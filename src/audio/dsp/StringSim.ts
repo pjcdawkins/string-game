@@ -259,7 +259,9 @@ const HALF_REGRIP_S = 0.003;
 const HALF_HOLD_S = 0.04;
 const HALF_LAG0 = 0.03;
 const HALF_LAG1 = 0.08;
-const RF_FIRM = 208; // effectiveRf() at full pressure: the hold while it grips
+/** Damper resistance of a finger at pressure `q` (0..1). */
+const fingerRf = (q: number): number => 200 * q * q * q + 8 * q;
+const RF_FIRM = fingerRf(1); // while it grips, a half-press holds like a firm stop
 
 // Tension-modulation reference amplitude (see delayTargets and
 // StringSpec.nlAmp2Ref). The geometric (stretching) nonlinearity raises pitch
@@ -822,7 +824,7 @@ export class StringSim {
     // near-rigid termination (kept finite so a trace of nut-side coupling
     // and finger damping remains, as on a real fingerboard)
     const q = Math.min(1, this.fingerPressure);
-    const rf = 200 * q * q * q + 8 * q;
+    const rf = fingerRf(q);
     // As the terminating node (see fingerNode) reaches the nut, fade the
     // damping out so the full string length speaks (the true open pitch)
     // instead of terminating a hair short and sounding slightly sharp — the

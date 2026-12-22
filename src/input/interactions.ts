@@ -639,7 +639,10 @@ export class Interactions {
     if (state.tool === "pick") engine.pluck(p, force * PICK_HOOK, PICK_CONTACT, angle);
     else engine.pluck(p, force * PIZZ_HOOK, PIZZ_CONTACT, angle);
     // vibration starts at the fingertip's bridge-side edge (the node)
-    const stopped = state.fingerOn && this.fingerPressure > STOP_PRESSURE ? fingerStop(state.fingerPos) : 0;
+    const stopped =
+      state.fingerOn && this.fingerPressure > STOP_PRESSURE
+        ? fingerStop(state.fingerPos, this.fingerPressure)
+        : 0;
     this.view.visual.pluckVisual(p, dx, stopped);
   }
 
