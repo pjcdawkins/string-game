@@ -62,9 +62,10 @@ point), but breaks the slur, so it is not done.
 
 ## Scores
 
-`scores/bwv1004.mxl` is the whole Partita No. 2 in D minor by J. S. Bach, from
-MuseScore.com, where it is published as CC0 1.0 Universal (public domain
-dedication). `scores/bwv1004-1-allemanda.txt` is generated from it by
+`scores/bwv1004.mxl` is the whole Partita No. 2 in D minor by J. S. Bach,
+transcribed by Quasi Cantando (formerly musemeister) and published at
+<https://musescore.com/musemeister/bach_1004> as CC0 1.0 Universal (public
+domain dedication). `scores/bwv1004-1-allemanda.txt` is generated from it by
 `node scripts/import-score.mjs`, which checks bar lengths, range and slurs.
 
 Its pitches and rhythms were compared with a separate encoding, the Mutopia

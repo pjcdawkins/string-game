@@ -27,7 +27,7 @@ const PIECES = [
     meta: {
       title: "Partita No. 2 in D minor, BWV 1004: Allemanda",
       composer: "J. S. Bach",
-      source: "bwv1004.mxl, from MuseScore.com",
+      source: "https://musescore.com/musemeister/bach_1004, transcribed by Quasi Cantando",
       licence: "CC0 1.0 Universal",
       key: "D minor",
       time: "4/4",
