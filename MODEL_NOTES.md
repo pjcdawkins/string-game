@@ -544,8 +544,70 @@ the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
 Current tuning lives in `src/input/interactions.ts` (`KEY_ATTACK_S`,
-`KEY_BITE_AMP` for keyboard strokes; pointer gestures and auto-bow keep the
-original +40% bite).
+`KEY_BITE_AMP` for keyboard strokes; pointer gestures keep the original +40%
+bite). The auto-bow has its own speed profile and shares `KEY_BITE_AMP`; see
+"Stroke speed profiles" below.
+
+## Stroke speed profiles (the automatic détaché)
+
+Held `Space` used to draw every stroke at a level speed with 90 ms ramps. It now
+follows the shapes motion capture finds in violinists (the bow-speed figure in
+<https://www.virtu.is/p/simulated-violin>), read off the plot into
+`src/input/strokeProfile.ts` and blended by stroke duration: a single swell
+peaking two thirds through for the shortest, a level middle and a surge into the
+bow change for longer ones. The profile averages 1, so a stroke covers the same
+distance as before.
+
+What the app reaches: a full stroke lasts 0.57 s / speed, so 0.95 s at the top
+speed and 2.6 s at the default. Only the first stroke after pressing `Space`,
+which has half to all of the hair left, can be shorter (down to ~0.48 s). So the
+medium and long shapes are what you hear; the short one is only blended in.
+Beyond 2.5 s, where the data stops, the opening and the surge keep their length
+in seconds and the level middle stretches.
+
+Four choices around the raw curves:
+
+- **Acceleration is capped** at the old ramp's (90 ms to the mean speed), since
+  the measured opening of a short stroke is steeper than that. The end of the
+  stroke is not capped: capping it clipped the surge and captured slightly worse.
+- **Every stroke starts from rest.** A fresh `Space` with the bow mid-hair used
+  to start at full speed. It is now a stroke in its own right, over the hair
+  that is left.
+- **The bite is the keyboard's +80%**, not +40%. Starting from rest with the
+  lighter bite cost first strokes at light pressure (speed 0.4: 90% -> 85%); the
+  heavier one more than recovers it. Same trade as in the table above.
+- **Force follows speed, upward only**: weight is multiplied by speed / mean
+  while that exceeds 1. The maximum force a string takes in Helmholtz motion
+  grows with bow speed, so this keeps the surge at a similar place in the
+  Schelleng diagram. Below the mean it stays at the setting; easing off there
+  would thin out the attack.
+
+Measured with `test/autoBowDriver.ts` (the real input class at 30 fps into
+`ViolinSim`). A stroke counts as captured when over 70% of its windows 0.5-0.85 s
+in (40-70% through, if shorter) are locked on the intended pitch, not an overtone
+or noise. Open, +4 and +7 semitones on each string:
+
+| captured, before -> after | G | D | A | E |
+|---|---|---|---|---|
+| default settings, first stroke (180 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
+| default settings, bow change (84 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
+| stress grid, first stroke (384 each) | 95 -> 97% | 96 -> 98% | 87 -> 96% | 82 -> 92% |
+| stress grid, bow change (384 each) | 92 -> 96% | 94 -> 95% | 91 -> 96% | 82 -> 88% |
+
+The stress grid is speeds 0.1 (first strokes only), 0.22, 0.4 and 0.6 against
+pressures 0.25, 0.45, 0.8 and 1.2. Its averages hide some corners that got worse
+(27 strokes each, so roughly +-10 points): first strokes on the E at speed 0.4,
+pressure 0.25 (81 -> 37%), and on the G at pressure 0.45 at speeds 0.4
+(100 -> 78%) and 0.6 (96 -> 81%). Others gained more, e.g. the E at speed 0.6,
+pressure 0.25 (0 -> 100%).
+
+At default settings the surge raises the level by 2.5-3 dB over mid-stroke and
+sharpens the pitch (tension modulation) by 8 cents on the G, 5 on the D, 3 on
+the A and under 1 on the E, with no loss of capture. It was therefore left at
+its measured height; halving it did not improve capture.
+
+Held arrows keep their level speed: the shape depends on how long the stroke
+will last, and a held key does not say. Pointer strokes are the player's own.
 
 ## Why the model is more capture-prone than a real violin
 

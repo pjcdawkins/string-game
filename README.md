@@ -106,7 +106,9 @@ npm run build    # production build (worklet bundles to a self-contained file)
   (a full length takes ~3.5 s, the same medium band as an unhurried pointer
   stroke; the stroke dies away when you run out of bow, so flip direction to
   keep it singing), holding `Space`
-  sustains an automatic détaché (release to stop; the arrows stay manual
+  sustains an automatic détaché whose speed and weight ebb and flow through
+  each stroke as a player's do, with a surge into the bow change (release to
+  stop; the arrows stay manual
   and override it while held), `↑`/`↓` slide the contact point toward the
   nut/bridge, and holding `[`/`]` eases off / leans into the string (bow
   pressure). Left hand on the number row — digits are semitones above the
@@ -142,8 +144,10 @@ src/
     pitch.ts                YIN pitch detector on the analyser output
   scene/                    Three.js: scene, slow-mo string, tool meshes
   input/interactions.ts     pointer gestures -> bow/pluck/finger, multi-touch
+  input/strokeProfile.ts    how speed evolves through an automatic stroke
   ui/hud.ts                 HUD (DOM): pickers, sliders, tuner, help
 test/stringsim.test.ts      physics regression tests (run in Node)
+test/autoBow.test.ts        the automatic détaché, played through the real model
 ```
 
 ### The audio model
