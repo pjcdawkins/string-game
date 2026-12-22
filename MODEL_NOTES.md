@@ -381,10 +381,20 @@ too (distortion on hard strokes: median −18 dB re the note, worst −11), and 
 one more often, because its resonances raise the peaks: in eight bars of Bach at
 the app's default bow, 7.7% of samples were within 10% of the ceiling, against 1.7%.
 The ceiling is now 2.88 with the same gain, and the limiter behind the worklet
-holds the level. Heard signal, hard strokes: median −34 dB, worst −27, about 1 dB
-quieter. Nothing clips in the whole Allemanda (peak 0.98); four strings plucked
-together at full force clip for 0.1 ms. The table above is measured before the
-limiter, so it no longer hides level differences behind the tanh.
+holds the level. The limiter takes 2 ms to act, so attacks overshoot it: a single
+hard pluck reached 1.06 of full scale and four at once 1.32, at 44.1 and 48 kHz
+alike. `peakCatcher.ts` therefore sits last: linear to 0.85, never above 0.95, with
+1 dB of gain that makes up for what the tanh used to add. Heard signal, median and
+worst distortion over 12 notes:
+
+| stroke | old tanh | now | loudness, old body and tanh → now |
+|---|---|---|---|
+| soft | −33 / −25 dB | −50 / −44 dB | −12.5 → −10.9 dB |
+| medium | −25 / −16 dB | −42 / −36 dB | −8.7 → −8.3 dB |
+| hard | −17 / −11 dB | −34 / −27 dB | −6.5 → −6.8 dB |
+
+The before/after table above is measured before the limiter, so it no longer hides
+level differences behind the tanh.
 
 **The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
 body, so the output nearly repeats twice per period and the pitch detector's fixed
@@ -392,7 +402,7 @@ threshold read them an octave high (44 of 312 plucked G-string readings, none wi
 the old body). `pitch.ts` now takes the first dip nearly as deep as the deepest,
 with depths interpolated between samples. Wrong readings over all strings, bowed
 and plucked, of 4368: old body and old detector 53; first new body 163, and 31 with
-the new detector; current gains 58. Smoothing the input first made it worse.
+the new detector; current gains and output stage 46. Smoothing the input first made it worse.
 
 **Cost.** All sections share the numerator x[n] − x[n−2], so a mode is three
 multiplies on flat typed arrays. In Node on the cloud machine used here, whole
