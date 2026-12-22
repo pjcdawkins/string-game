@@ -492,6 +492,17 @@ else ok("\\ switched to the pick");
 await pressBackslash();
 if ((await tool()) !== "bow") fail("second \\ did not return to arco");
 else ok("\\ toggled back to arco");
+// B = the Half press: a stopped finger settles in the buzzing zone and stays
+await page.keyboard.press("b");
+await page.keyboard.press("4");
+await page.waitForTimeout(700);
+const half = await page.evaluate(() => ({
+  p: window.__debug.state.fingerPressure,
+  lit: document.querySelector('[data-lm="half"]').classList.contains("on"),
+}));
+if (Math.abs(half.p - 0.45) > 0.02 || !half.lit)
+  fail(`Half mode did not hold half pressure (pressure=${half.p}, lit=${half.lit})`);
+else ok(`Half mode holds pressure ${half.p.toFixed(2)}`);
 // Esc resets tool and left-hand mode even from a non-default state
 await page.keyboard.press("p");
 await page.evaluate(() => { window.__debug.state.leftMode = "touch"; });

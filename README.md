@@ -101,6 +101,9 @@ npm run build    # production build (worklet bundles to a self-contained file)
   real flageolet. Unlike a firm stop, a light touch damps the string under
   the *middle* of the finger, so you centre the fingertip right on a node
   marker to make its harmonic speak.
+- **Buzz**: switch the left hand to *Half* and the finger presses too weakly to
+  hold the string: it grips, slips and rattles, most clearly away from the
+  simple harmonic nodes.
 - **Play from the keyboard** (desktop): hands sit like on the instrument.
   Right hand — `→` is a down bow, `←` an up bow at a fixed singing speed
   (a full length takes ~3.5 s, the same medium band as an unhurried pointer
@@ -162,8 +165,7 @@ nut |-- A --| finger |-- B --| bow/pluck |-- C --| bridge
   absorbs every mode without a node at that point); large `Rf` approaches a
   rigid termination — a stopped note whose pitch is set by the finger→bridge
   length. Held part-way between, the damper gives way to dry friction: the
-  string grips and slips under the finger and buzzes (no HUD control reaches
-  that pressure yet — see MODEL_NOTES).
+  string grips and slips under the finger and buzzes (see MODEL_NOTES).
 - **Bow junction**: the McIntyre–Schumacher–Woodhouse stick–slip friction
   model with a hyperbolic kinetic friction curve, solved in closed form (a
   quadratic per sample, plus the static-friction stick test). Bow position

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
-import { FINGER_RADIUS, STRINGS } from "../src/state";
+import { FINGER_RADIUS, LEFT_PRESSURE, STRINGS } from "../src/state";
 
 const FS = 48000;
+const { press: PRESS, half: HALF, touch: TOUCH } = LEFT_PRESSURE;
 
 /** The private bits of the finger contact the tests look inside. */
 interface Internals {
@@ -65,9 +66,9 @@ describe("half-pressed finger", () => {
         const v = nodes.map((node) => aperiodicity(bow(fingered(idx, node, q), 0.8), 0.55, 0.15));
         return v.reduce((x, y) => x + y) / v.length;
       };
-      expect(at(0.45)).toBeGreaterThan(0.1);
-      expect(at(0.13)).toBeLessThan(0.02);
-      expect(at(1)).toBeLessThan(0.02);
+      expect(at(HALF)).toBeGreaterThan(0.1);
+      expect(at(TOUCH)).toBeLessThan(0.02);
+      expect(at(PRESS)).toBeLessThan(0.02);
     });
   }
 
@@ -75,7 +76,7 @@ describe("half-pressed finger", () => {
     // the app's pressure ramps (interactions.ts): 14/s down onto the string,
     // 22/s easing off, stepped once per animation frame. At halfSm = 0 the
     // junction is the plain linear damper, so note changes are unaffected.
-    const ramps: Array<[number, number]> = [[0, 1], [0, 0.13], [0.13, 1], [1, 0.13], [1, 0]];
+    const ramps: Array<[number, number]> = [[0, PRESS], [0, TOUCH], [TOUCH, PRESS], [PRESS, TOUCH], [PRESS, 0]];
     for (const fps of [30, 60, 120]) {
       for (const [from, to] of ramps) {
         const sim = fingered(2, 0.28, from);
@@ -94,7 +95,7 @@ describe("half-pressed finger", () => {
     // ...whereas the same landing stopped half way does, once it is held
     const sim = fingered(2, 0.28, 0);
     bow(sim, 0.6, () => {
-      sim.fingerPressure += (0.45 - sim.fingerPressure) * ((14 * 128) / FS);
+      sim.fingerPressure += (HALF - sim.fingerPressure) * ((14 * 128) / FS);
     });
     expect(inside(sim).halfSm.value).toBeGreaterThan(0.95);
   });
@@ -102,7 +103,7 @@ describe("half-pressed finger", () => {
   it("is passive: the finger only ever takes energy out", () => {
     // force on the finger is 2(vh − v), so power in = 2v(vh − v) >= 0 exactly
     // when v lies between 0 and vh
-    const sim = fingered(2, 0.28, 0.45);
+    const sim = fingered(2, 0.28, HALF);
     bow(sim, 0.4);
     for (let i = 0; i < 20000; i++) {
       const vh = 4 * (Math.random() - 0.5);
@@ -113,13 +114,13 @@ describe("half-pressed finger", () => {
   });
 
   it("stays finite and bounded under wild fingering", () => {
-    const sim = fingered(0, 0.28, 0.45);
+    const sim = fingered(0, 0.28, HALF);
     let peak = 0;
     let block = 0;
     const out = bow(sim, 4, () => {
       if (block++ % 4 === 0) {
         sim.fingerPosition = Math.random();
-        sim.fingerPressure = block % 800 < 400 ? 0.45 : Math.random();
+        sim.fingerPressure = block % 800 < 400 ? HALF : Math.random();
         sim.bowPosition = Math.random();
         if (Math.random() < 0.05) sim.pluck(1.4, 0.02);
       }

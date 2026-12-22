@@ -7,7 +7,7 @@ import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
-import { state, fingerStop, FINGER_RADIUS } from "./state";
+import { state, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./state";
 import "./style.css";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -87,7 +87,9 @@ function frame(now: number): void {
   // node markers follow a firm stop: harmonics of the vibrating portion, which
   // begins at the fingertip's bridge-side edge (the terminating node)
   view.updateNodeMarkers(
-    state.fingerOn && input.fingerPressure > 0.55 ? fingerStop(state.fingerPos) : 0
+    state.fingerOn && input.fingerPressure > STOP_PRESSURE
+      ? fingerStop(state.fingerPos, input.fingerPressure)
+      : 0
   );
   view.updateMapping();
   view.render();

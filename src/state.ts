@@ -1,7 +1,17 @@
 import type { StringSpec } from "./audio/dsp/StringSim";
 
 export type Tool = "bow" | "pick" | "finger";
-export type LeftMode = "press" | "touch";
+export type LeftMode = "press" | "half" | "touch";
+
+/** Finger pressure each left-hand mode settles at: a firm stop, a half-press
+ * in the middle of the zone where the string buzzes against the finger (see
+ * HALF_* in audio/dsp/StringSim.ts), and a harmonic touch. */
+export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: 0.13 };
+
+/** Pressure above which the finger counts as stopping the string (drawn, and
+ * plucked, from the finger to the bridge) rather than brushing it. */
+export const STOP_PRESSURE = 0.3;
+
 /** Scale drawn as subtle fret-like guide lines on the fingerboard — and,
  * with "Snap to guides" on, the scale a pressed finger is lightly snapped
  * onto (see guides.ts / input/snap.ts): major/minor are tuned in
@@ -103,13 +113,13 @@ export const BOW_HAIR_UI_MAX = 0.08;
 export const FINGER_RADIUS = 0.015;
 
 /** Acoustic stopping node (fraction from the nut) for a fingertip whose
- * centre is at `center` and is pressed FIRMLY: the bridge-side edge of the
- * flattened contact patch. (A light Touch-mode brush instead damps the string
+ * centre is at `center`: the bridge-side edge of the contact patch, flattened
+ * fully by a firm press (the default) and less by a lighter one. (A light Touch-mode brush instead damps the string
  * under the finger's middle — the centre itself; see fingerNode in
  * audio/dsp/StringSim.ts.) Floored at 0 — at or above the nut the string
  * simply speaks open. */
-export function fingerStop(center: number): number {
-  return Math.max(0, center + FINGER_RADIUS);
+export function fingerStop(center: number, pressure = 1): number {
+  return Math.max(0, center + FINGER_RADIUS * pressure);
 }
 
 export interface AudioMeter {

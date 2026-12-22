@@ -366,13 +366,12 @@ and 0.41; the linear finger reads ≤ 0.005 throughout):
 - *Keeping the old pressure-dependent damper as the hold* (instead of the firm
   one): less buzz at ordinary bow speed (A 0.15 vs 0.31).
 
-**Reaching it from the UI: not possible today.** `Interactions` ramps the
-pressure to exactly 1 (Press) or 0.13 (Touch) and re-asserts that every frame,
-so a player can neither reach nor hold the zone; pen and touch pressure go to the
-bow. The smallest control would be a third Finger mode, *Half*, targeting ~0.45
-(a held modifier key would do on desktop). The three `leftMode` pressure targets
-in interactions.ts need it, as do snapping and the drawing, which treat anything
-at or below 0.55 as a touch.
+**Reaching it from the UI.** The *Half* finger mode (`B` on the keyboard) holds
+pressure 0.45 (`LEFT_PRESSURE` in state.ts); Press and Touch still settle at 1
+and 0.13. The finger sits where Press would put it, but flattens less, so its node
+lies 0.55 of a FINGER_RADIUS nut-ward: about 14 cents flat near the nut, more higher
+up. Everything that asks "is the string stopped?" outside the audio model uses
+`STOP_PRESSURE` (0.3), close to where the model itself starts treating it so.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

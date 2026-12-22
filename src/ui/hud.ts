@@ -1,5 +1,5 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
-import { state, notify, subscribe, STRINGS, freqToNote, fingerStop, BOW_HAIR_UI_MAX, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
+import { state, notify, subscribe, STRINGS, freqToNote, fingerStop, BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */
@@ -44,6 +44,7 @@ export class Hud {
       <div class="row seg-group" id="leftmode">
         <span class="lbl">Finger</span>
         <button class="seg lm" data-lm="press">Press</button>
+        <button class="seg lm" data-lm="half" title="Half-pressed: too weak to stop the string cleanly, so it buzzes">Half</button>
         <button class="seg lm" data-lm="touch">Touch<span class="hide-narrow">&nbsp;(harm.)</span></button>
         <button class="seg" id="lift">Lift ⌫</button>
       </div>
@@ -146,7 +147,8 @@ export class Hud {
         letting go of every digit leaves the finger latched there — <kbd>0</kbd> plays the open
         string and <kbd>Esc</kbd> lifts the hand (and returns the right hand to an ordinary
         bow). Hold <kbd>Shift</kbd> for portamento slides.
-        <kbd>S</kbd> is the firm press (stop), <kbd>H</kbd> the light touch (harmonics).
+        <kbd>S</kbd> is the firm press (stop), <kbd>H</kbd> the light touch (harmonics),
+        <kbd>B</kbd> the half press (buzz).
         <kbd>P</kbd> toggles pizzicato and <kbd>\\</kbd> the pick — press either again to return to
         the bow. Everything combines mid-stroke: slide the contact point, swell, and change
         fingers while bowing.</p>
@@ -156,7 +158,8 @@ export class Hud {
         and auto-bow alike, even mid-stroke), and <kbd>?</kbd> reopens this help.</p>
         <p>Try: slide the bow toward the bridge (ponticello glassiness) or over the
         fingerboard (tasto flute); crank bow pressure at low speed for the raucous
-        regime; touch ½, ⅓, ¼ nodes for harmonics.</p>
+        regime; touch ½, ⅓, ¼ nodes for harmonics; switch the finger to <b>Half</b>
+        for the buzz of a string not quite pressed down.</p>
         </div>
         <div class="card-foot">
           <button class="seg accent" id="closeHelp">Close</button>
@@ -196,7 +199,8 @@ export class Hud {
         aside, and lets it slip back hundreds of times a second — which is why bow speed
         and pressure behave (and misbehave) like the real thing. One simulated fingertip
         covers the whole left hand: pressed firmly it stops the string; brushing lightly
-        it silences every vibration without a node under it, leaving a harmonic.</p>
+        it silences every vibration without a node under it, leaving a harmonic; in between, its grip
+        keeps slipping and the string buzzes.</p>
         <p>All four strings are always sounding, and they end on one shared bridge that
         couples them — play a note whose overtones line up with another string's and
         that string blooms in sympathy. The force the strings exert on the bridge then
@@ -496,7 +500,7 @@ export class Hud {
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
     const at = (center: number) =>
-      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center);
+      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
     const f0 = STRINGS[state.stringIdx].spec.f0;
     if (state.fingerOn) {
       const n = freqToNote(f0 / (1 - at(state.fingerPos)));

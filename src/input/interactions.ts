@@ -27,7 +27,7 @@ import { SceneView, STRING_LEN, BRIDGE_RISE } from "../scene/scene";
 import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
-import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
+import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX, LEFT_PRESSURE, STOP_PRESSURE } from "../state";
 import { snapFinger } from "./snap";
 import type { GrabState } from "../scene/visualString";
 
@@ -489,7 +489,7 @@ export class Interactions {
     state.fingerOn = u.on;
     state.fingerPos = u.pos;
     this.fingerGlideTarget = null;
-    this.pressureTarget = !u.on ? 0 : state.leftMode === "press" ? 1 : 0.13;
+    this.pressureTarget = !u.on ? 0 : LEFT_PRESSURE[state.leftMode];
     notify();
   }
 
@@ -560,7 +560,7 @@ export class Interactions {
       this.rearticulate();
     }
     state.fingerOn = true;
-    this.pressureTarget = state.leftMode === "press" ? 1 : 0.13;
+    this.pressureTarget = LEFT_PRESSURE[state.leftMode];
     notify();
   }
 
@@ -620,7 +620,7 @@ export class Interactions {
     if (state.tool === "pick") engine.pluck(p, force * PICK_HOOK, PICK_CONTACT);
     else engine.pluck(p, force * PIZZ_HOOK, PIZZ_CONTACT);
     // vibration starts at the fingertip's bridge-side edge (the node)
-    const stopped = state.fingerOn && this.fingerPressure > 0.55 ? fingerStop(state.fingerPos) : 0;
+    const stopped = state.fingerOn && this.fingerPressure > STOP_PRESSURE ? fingerStop(state.fingerPos) : 0;
     this.view.visual.pluckVisual(p, dx, stopped);
   }
 
@@ -654,8 +654,7 @@ export class Interactions {
     this.fingerPressure +=
       (this.pressureTarget * (state.fingerOn ? 1 : 0) - this.fingerPressure) *
       Math.min(1, dt * rate);
-    if (state.fingerOn && state.leftMode === "press") this.pressureTarget = 1;
-    else if (state.fingerOn) this.pressureTarget = 0.13;
+    if (state.fingerOn) this.pressureTarget = LEFT_PRESSURE[state.leftMode];
     state.fingerPressure = this.fingerPressure;
     engine.setFinger(state.fingerOn, state.fingerPos, this.fingerPressure);
     // bow-hair width / tilt: a bow property, pushed continuously so a slider

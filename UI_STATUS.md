@@ -66,7 +66,9 @@ impossible until the bowing finger lifted.
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the
   board instead).
-- **Finger mode** — Press / Touch (harmonic) / Lift (top-left).
+- **Finger mode** — Press / Half (buzz) / Touch (harmonic) / Lift (top-left).
+  `S`, `B` and `H` pick the first three on desktop. Half snaps to the guides
+  like Press.
 - **Tool picker** — Bow / Pizz / Pick (bottom-right with the right-hand
   controls, over the upper-right bout on narrow screens). On desktop the three
   buttons share one fixed width; on narrow screens they take the same modest

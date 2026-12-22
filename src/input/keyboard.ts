@@ -17,7 +17,7 @@
  * mid-stroke. The string is chosen with Page Up/Page Down (one string at a
  * time, no looping) or by its letter name (G/D/A/E); , and . nudge the bow
  * speed down/up (manual and auto alike, even mid-stroke); S sets the firm
- * Press stop and H the light Touch (harmonics). P toggles pizzicato and \
+ * Press stop, H the light Touch (harmonics) and B the Half press (buzz). P toggles pizzicato and \
  * toggles the pick, each dropping back to the bow when pressed a second time.
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
@@ -154,6 +154,14 @@ export class Keyboard {
         e.preventDefault();
         if (e.repeat) return;
         state.leftMode = "touch";
+        notify();
+        return;
+      }
+      // B = "buzz": the Half press (as in the HUD)
+      if (letter === "B") {
+        e.preventDefault();
+        if (e.repeat) return;
+        state.leftMode = "half";
         notify();
         return;
       }
