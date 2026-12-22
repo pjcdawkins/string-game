@@ -196,8 +196,10 @@ function perform({ actions, end }) {
       if (a.bow !== 0) {
         state.autoBowSpeed = a.speed;
         state.bowForce = a.force;
-        if (a.retake) input.bowX = a.bowX;
-        else maxDrift = Math.max(maxDrift, Math.abs(input.bowX - a.bowX));
+        // check each stroke's travel on its own, then put the bow where the plan
+        // has it: small differences would otherwise add up over the piece
+        if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(input.bowX - a.bowX));
+        input.bowX = a.bowX;
       }
     }
     if (a.stop !== undefined) {

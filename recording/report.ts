@@ -82,7 +82,7 @@ export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "ra
   }
   if (rec.player.outOfBow) add(`the bow ran out of hair (${rec.player.outOfBow} frames)`);
   if (rec.player.maxDrift > 0.1) {
-    add(`bow travel is ${rec.player.maxDrift.toFixed(2)} off the plan: strokeTravel no longer matches the app`);
+    add(`a stroke's bow travel is ${rec.player.maxDrift.toFixed(2)} off the plan: strokeTravel no longer matches the app`);
   }
   return faults;
 }
