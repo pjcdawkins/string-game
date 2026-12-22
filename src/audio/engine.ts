@@ -11,7 +11,7 @@ import type { AudioMeter } from "../state";
 /** Wet mix level; kept low so the reverb stays an ambience, not an effect. The
  * convolver normalises by the response's own energy and length, so re-measure
  * the wet level whenever `roomImpulse` changes. */
-const REVERB_WET = 0.16;
+const REVERB_WET = 0.11;
 
 /** The room's response, with independent noise per channel for stereo width. */
 function makeImpulseResponse(ctx: AudioContext): AudioBuffer {

@@ -454,37 +454,44 @@ Which c is right cannot be read off this dataset.
 
 The room (`src/audio/reverb.ts`) is still synthesized noise, one independent
 channel per ear, mixed in beside the dry signal. It used to be white noise with
-a single 1.6 s decay: long for a small room, and hissy once the measured body
-sent more into it above 5 kHz. Now the noise is split into three bands that
-decay at their own rates. The body does not replace the room: its resonances are
+a single 1.6 s decay, so its treble rang as long as its lows, and the measured
+body sends more into it above 5 kHz. Now the noise is split into three bands
+that decay at their own rates: the lows and mids keep about the old length and
+the treble goes first. The body does not replace the room: its resonances are
 gone in 0.05-0.15 s, and the reverb is the only source of stereo width.
 
-The settings are choices, not measurements of a room: 0.9 s below 2 kHz, 0.55 s
-to 5 kHz, 0.3 s above. The band filters overlap, so what comes out is smoother
-(s to fall 60 dB, from the -5 to -25 dB stretch; same at 44.1 and 48 kHz):
+The settings are choices, not measurements of a room: 1.65 s below 900 Hz, 1.1 s
+to 2200 Hz, 0.35 s above. The band filters overlap, so what comes out is
+smoother (s to fall 60 dB, from the -5 to -25 dB stretch; same at 44.1 and
+48 kHz):
 
 | Hz | 250 | 500 | 1000 | 2000 | 4000 | 8000 | 12000 |
 |---|---|---|---|---|---|---|---|
 | before | 1.60 | 1.61 | 1.60 | 1.60 | 1.61 | 1.60 | 1.60 |
-| after | 0.90 | 0.90 | 0.88 | 0.81 | 0.67 | 0.49 | 0.41 |
+| after | 1.62 | 1.59 | 1.46 | 1.31 | 1.04 | 0.51 | 0.40 |
 
 **Level.** The convolver normalises by the response's energy and length, so a
-new response changes the gain: this one came out 0.9-1.3 dB louder, and
-`REVERB_WET` went from 0.18 to 0.16 to undo that. Wet level at 48 kHz, from
-Chromium's own ConvolverNode, mean of 12 notes from the model (1.2 s each) and
-12 noise draws:
+new response changes the gain: this one came out 4-4.5 dB(A) louder, 5 dB between
+200 and 1000 Hz. `REVERB_WET` went from 0.18 to 0.11, set by that band so the
+warmth of the room is kept. Wet level at 48 kHz, from Chromium's own
+ConvolverNode, mean of 12 notes from the model (1.2 s each) and 12 noise draws:
 
 | | before | after |
 |---|---|---|
-| bowed, whole note, dB(A) re dry | -25.5 | -25.2 |
-| plucked, whole note, dB(A) re dry | -24.8 | -24.9 |
-| bowed, 5-16 kHz while sounding, re dry in that band | -24.6 | -28.4 |
-| 0.1 s after a bowed note is cut, dB(A) re the note | -27.8 | -31.0 |
-| 0.45 s after | -40.8 | -54.4 |
+| bowed, whole note, 200-1000 Hz, re dry in that band | -25.6 | -25.0 |
+| plucked, the same | -24.9 | -24.3 |
+| bowed, whole note, dB(A) re dry | -25.5 | -25.7 |
+| plucked, the same | -24.8 | -25.0 |
+| bowed, 5-16 kHz while sounding, re dry in that band | -24.6 | -29.9 |
+| 0.1 s after a bowed note is cut, dB(A) re the note | -27.8 | -28.8 |
+| 0.45 s after | -40.8 | -42.3 |
 
-At 44.1 kHz all of these are 0-0.7 dB higher, before and after alike. Making both
-channels takes about 4 ms (2.5 before; Node on a cloud machine, not a phone).
-Nobody has judged it by ear yet.
+At 44.1 kHz these are up to 1.2 dB higher, before and after. Making both channels
+takes about 10 ms (2.5 before; Node on a cloud machine, not a phone).
+
+**Dead end: a shorter room.** 0.9 s in the lows and mids, at the same overall
+dB(A), made the instrument sound thinner on headphones. The version above has
+not been judged by ear yet.
 
 ## Firm stops on open-string nodes (added later than the notes below)
 

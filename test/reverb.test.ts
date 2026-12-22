@@ -16,14 +16,13 @@ function decayTime(ir: Float32Array, freq: number, fs: number): number {
 }
 
 describe.each([44100, 48000])("room reverb at %i Hz", (fs) => {
-  it("rings about 0.9 s at low and mid frequencies, and clearly less in the treble", () => {
+  it("rings long at low and mid frequencies, and clearly less in the treble", () => {
     const ir = roomImpulse(fs);
-    for (const f of [500, 1000]) {
-      expect(decayTime(ir, f, fs)).toBeGreaterThan(0.75);
-      expect(decayTime(ir, f, fs)).toBeLessThan(1.05);
-    }
-    expect(decayTime(ir, 4000, fs)).toBeLessThan(0.8);
-    expect(decayTime(ir, 8000, fs)).toBeLessThan(0.6);
+    expect(decayTime(ir, 500, fs)).toBeGreaterThan(1.35);
+    expect(decayTime(ir, 500, fs)).toBeLessThan(1.85);
+    expect(decayTime(ir, 1000, fs)).toBeGreaterThan(1.2);
+    expect(decayTime(ir, 4000, fs)).toBeLessThan(1.25);
+    expect(decayTime(ir, 8000, fs)).toBeLessThan(0.75);
   });
 
   it("is finite and starts and ends without a click", () => {

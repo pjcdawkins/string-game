@@ -1,17 +1,18 @@
 /**
  * Synthesized room reverb: the impulse response the engine's convolver plays.
  * Pure TypeScript, no Web Audio / DOM dependencies, so it can be unit-tested
- * in Node. The numbers are choices for a small, furnished room, not
+ * in Node. The numbers are choices for a warm, furnished room, not
  * measurements of one: see "Room reverb" in MODEL_NOTES.md.
  */
 import { OnePoleLP } from "./dsp/filters";
 
 /** Seconds to fall 60 dB, per band (`below` = the band's upper edge, Hz).
- * Treble goes first, as air and soft surfaces absorb it more. */
+ * Treble goes first, as air and soft surfaces absorb it more; the lows and mids
+ * ring on, which is what makes the room sound warm. */
 const DECAY = [
-  { below: 2000, t60: 0.9 },
-  { below: 5000, t60: 0.55 },
-  { below: Infinity, t60: 0.3 },
+  { below: 900, t60: 1.65 },
+  { below: 2200, t60: 1.1 },
+  { below: Infinity, t60: 0.35 },
 ];
 /** Fade-in, so the start neither clicks nor doubles the direct sound. */
 const FADE_IN_SECONDS = 0.01;
