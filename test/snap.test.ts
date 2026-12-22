@@ -6,7 +6,7 @@ import {
   guidePositions,
 } from "../src/guides";
 import { nodeTargets, snapPosition } from "../src/input/snap";
-import { FINGER_RADIUS, FINGERBOARD_END, MAX_STOP_NODE, state } from "../src/state";
+import { FINGER_RADIUS, FINGERBOARD_END, fingerStop, LEFT_PRESSURE, MAX_STOP_NODE, state } from "../src/state";
 
 /** Cents above the open string sounded by a fingertip centred at `p`. */
 function centerToCents(p: number): number {
@@ -77,6 +77,14 @@ describe("guide scales", () => {
       // the line sits a finger radius nut-ward of where the note speaks
       expect(centerToCents(g[0])).toBeCloseTo(mode === "chromatic" ? 100 : scaleCents(mode)[1], 6);
     }
+  });
+
+  it("keeps a Half finger in tune with the same scale", () => {
+    const half = scaleTargets("chromatic", LEFT_PRESSURE.half);
+    const press = scaleTargets("chromatic", LEFT_PRESSURE.press);
+    expect(half.length).toBe(press.length);
+    for (let i = 0; i < half.length; i++)
+      expect(fingerStop(half[i], LEFT_PRESSURE.half)).toBeCloseTo(fingerStop(press[i]), 9);
   });
 
   it("aims the touch targets dead on the nodes (a light touch damps under the finger's middle)", () => {

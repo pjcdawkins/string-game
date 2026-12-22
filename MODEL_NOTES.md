@@ -379,9 +379,11 @@ would be the one-sided contact above rather than this friction.
 
 **Reaching it from the UI.** The *Half* finger mode (`B` on the keyboard) holds
 pressure 0.45 (`LEFT_PRESSURE` in state.ts); Press and Touch still settle at 1
-and 0.13. The finger sits where Press would put it, but flattens less, so its node
-lies 0.55 of a FINGER_RADIUS nut-ward: about 14 cents flat near the nut, more higher
-up. Everything that asks "is the string stopped?" outside the audio model uses
+and 0.13. A half-pressed finger flattens less, so its node lies
+nearer the centre. The guide lines, snapping and digit keys allow for that (0.55 of a
+FINGER_RADIUS bridge-ward of the Press positions; without it Half read 14 cents flat
+near the nut and ~28 at the octave), and switching between Press and Half under a held
+finger rolls it by the same amount so the note stays put. Everything that asks "is the string stopped?" outside the audio model uses
 `STOP_PRESSURE` (0.3), close to where the model itself starts treating it so.
 
 ## Firm stops on open-string nodes (added later than the notes below)

@@ -262,6 +262,7 @@ export class Interactions {
   private wasKeyBowing = false;
   private keyStrokeTime = 0; // seconds since the current keyboard stroke began
   private fingerGlideTarget: number | null = null;
+  private prevLeftMode = state.leftMode;
 
   constructor(private view: SceneView, canvas: HTMLCanvasElement) {
     canvas.addEventListener("pointerdown", (e) => this.onDown(e));
@@ -659,6 +660,16 @@ export class Interactions {
     if (this.pluckAnim) {
       this.pluckAnim.life -= dt / KEY_PLUCK_ANIM_S;
       if (this.pluckAnim.life <= 0) this.pluckAnim = null;
+    }
+    // Press <-> Half under a held finger: the flesh flattens more or less, so
+    // the finger rolls that far the other way and the note stays put
+    if (state.leftMode !== this.prevLeftMode) {
+      if (state.fingerOn && state.leftMode !== "touch" && this.prevLeftMode !== "touch") {
+        const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
+        const from = this.fingerGlideTarget ?? state.fingerPos;
+        this.fingerGlideTarget = clamp(from + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
+      }
+      this.prevLeftMode = state.leftMode;
     }
     // portamento: the finger slides toward its target position
     if (this.fingerGlideTarget !== null && state.fingerOn) {

@@ -68,7 +68,7 @@ impossible until the bowing finger lifted.
   board instead).
 - **Finger mode** — Press / Half (buzz) / Touch (harmonic) / Lift (top-left).
   `S`, `B` and `H` pick the first three on desktop. Half snaps to the guides
-  like Press.
+  like Press; the lines shift slightly so its notes are in tune too.
 - **Tool picker** — Bow / Pizz / Pick (bottom-right with the right-hand
   controls, over the upper-right bout on narrow screens). On desktop the three
   buttons share one fixed width; on narrow screens they take the same modest

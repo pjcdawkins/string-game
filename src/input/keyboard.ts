@@ -22,7 +22,7 @@
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
 import { engine } from "../audio/engine";
-import { state, notify, STRINGS, FINGER_RADIUS } from "../state";
+import { state, notify, STRINGS, FINGER_RADIUS, LEFT_PRESSURE } from "../state";
 import type { Interactions } from "./interactions";
 
 /** Semitones above the open string contributed by each held finger key. */
@@ -308,7 +308,7 @@ export class Keyboard {
     // so aim it dead on (9+3 then touches the octave's ½-node flageolet).
     const stop = 1 - Math.pow(2, -semis / 12);
     this.input.placeFingerAt(
-      state.leftMode === "touch" ? stop : stop - FINGER_RADIUS,
+      state.leftMode === "touch" ? stop : stop - FINGER_RADIUS * LEFT_PRESSURE[state.leftMode],
       this.shiftHeld
     );
   }

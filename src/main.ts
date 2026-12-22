@@ -7,7 +7,7 @@ import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
-import { state, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./state";
+import { state, fingerStop, FINGER_RADIUS, LEFT_PRESSURE, STOP_PRESSURE } from "./state";
 import "./style.css";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -79,7 +79,7 @@ function frame(now: number): void {
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
   // otherwise. Guides depend on the string too (black-note lines are lighter).
-  view.setGuides(state.leftMode === "touch" ? "off" : state.guides, state.stringIdx);
+  view.setGuides(state.leftMode === "touch" ? "off" : state.guides, state.stringIdx, LEFT_PRESSURE[state.leftMode]);
   // node markers: off, only in Touch mode, or always (see MarkersMode)
   view.setNodeMarkersVisible(
     state.markers === "always" || (state.markers === "touch" && state.leftMode === "touch")
