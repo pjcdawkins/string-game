@@ -760,15 +760,15 @@ or noise. Open, +4 and +7 semitones on each string:
 |---|---|---|---|---|
 | default settings, first stroke (180 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
 | default settings, bow change (84 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
-| stress grid, first stroke (384 each) | 95 -> 97% | 96 -> 98% | 87 -> 96% | 82 -> 92% |
-| stress grid, bow change (384 each) | 92 -> 96% | 94 -> 95% | 91 -> 96% | 82 -> 88% |
+| stress grid, first stroke (384 each) | 94 -> 96% | 97 -> 98% | 88 -> 95% | 82 -> 92% |
+| stress grid, bow change (384 each) | 92 -> 96% | 93 -> 94% | 92 -> 93% | 80 -> 89% |
 
 The stress grid is speeds 0.1 (first strokes only), 0.22, 0.4 and 0.6 against
 pressures 0.25, 0.45, 0.8 and 1.2. Its averages hide some corners that got worse
 (27 strokes each, so roughly +-10 points): first strokes on the E at speed 0.4,
-pressure 0.25 (81 -> 37%), and on the G at pressure 0.45 at speeds 0.4
-(100 -> 78%) and 0.6 (96 -> 81%). Others gained more, e.g. the E at speed 0.6,
-pressure 0.25 (0 -> 100%).
+pressure 0.25 (59 -> 30%), and on the G at pressure 0.45 at speeds 0.4
+(100 -> 70%) and 0.6 (100 -> 81%). Others gained more, e.g. the E at speed 0.6,
+pressure 0.25 (4 -> 93%).
 
 At default settings the surge raises the level by 2.5-3 dB over mid-stroke and
 sharpens the pitch (tension modulation) by 8 cents on the G, 5 on the D, 3 on

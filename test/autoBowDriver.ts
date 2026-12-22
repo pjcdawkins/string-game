@@ -5,7 +5,6 @@
  * autoBow.test.ts and by ad-hoc measurement scripts (see "Stroke speed
  * profiles" in MODEL_NOTES.md).
  */
-import "./windowStub";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { engine } from "../src/audio/engine";
 import { Interactions } from "../src/input/interactions";
@@ -47,6 +46,8 @@ export interface Take {
 
 /** An `Interactions` with no page behind it, its engine calls handed to `onBow`. */
 export function headlessInput(onBow: (vel: number, force: number, pos: number) => void): Interactions {
+  // the constructor listens for keys on the window
+  (globalThis as { window?: unknown }).window ??= { addEventListener: () => {} };
   engine.setBow = (_on, vel, force, pos) => onBow(vel, force, pos);
   return new Interactions({} as SceneView, { addEventListener: () => {} } as unknown as HTMLCanvasElement);
 }
