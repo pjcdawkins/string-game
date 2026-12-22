@@ -87,6 +87,7 @@ const BOW_HARMONIC_AMP_SCALE = 1.4;
 export interface GrabState {
   p: number; // 0..1 from nut
   dx: number; // world-unit lateral displacement
+  along: number; // world-unit displacement along the string (the pluck angle)
 }
 
 export interface VisualInputs {

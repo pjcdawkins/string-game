@@ -100,8 +100,8 @@ export class ViolinSim {
   }
 
   /** Pluck the played string (at its current bow position). */
-  pluck(force: number, contactWidth = 0): void {
-    this.strings[this.played].pluck(force, contactWidth);
+  pluck(force: number, contactWidth?: number, angle?: number): void {
+    this.strings[this.played].pluck(force, contactWidth, angle);
   }
 
   /** Instantly silence the whole instrument. */

@@ -29,11 +29,10 @@ const BRIDGE_LOSS_SHARE = 0.1;
  * loss too. Its shorter phase delay is made up in the line (trimD), so the two
  * directions stay in tune and their partials do not beat. */
 const BRIDGE_DARKNESS_SHARE = 0.5;
-/** How strongly this direction drives the body, relative to the main one:
+/** How strongly this direction drives the bridge (and so the body and the
+ * other strings), relative to the main one:
  * about sqrt(BRIDGE_LOSS_SHARE), the share of power it hands the bridge. */
-const BODY_GAIN = 0.3;
-/** Pluck angle out of the bowing plane at amount = 1. */
-const MAX_ANGLE = Math.PI / 4;
+const BRIDGE_GAIN = 0.3;
 /** Per-bounce reflection left when a bow bears on the string: hair clamps this
  * motion too, so a stroke is not accompanied by an old pluck's aftersound. */
 const BOWED_REFLECTION = 0.85;
@@ -47,9 +46,13 @@ export class SecondPolarisation {
   /** Wave at the bridge this sample, and its share of the body drive. */
   atBridge = 0;
   bridgeForce = 0;
+  /** What it hands the other strings this sample. They hand nothing back, so
+   * this adds no feedback loop. */
+  transmitted = 0;
   /** Resolution of a pluck onto the two directions (cos, sin of its angle). */
   mainShare = 1;
   share = 0;
+  private amount = 0;
 
   // nut -> finger (A) and finger -> bridge (D: StringSim's B and C as one)
   private aR: DelayLine;
@@ -72,10 +75,15 @@ export class SecondPolarisation {
   }
 
   setAmount(amount: number): void {
-    const angle = MAX_ANGLE * Math.min(1, Math.max(0, amount));
-    this.mainShare = Math.cos(angle);
-    this.share = Math.sin(angle);
-    if (this.share === 0) this.clear();
+    this.amount = Math.min(1, Math.max(0, amount));
+    if (this.amount === 0) this.clear();
+  }
+
+  /** Point the coming pluck `angle` radians out of the bowing plane. */
+  aim(angle: number): void {
+    const a = this.amount * Math.min(Math.PI / 2, Math.max(0, angle));
+    this.mainShare = Math.cos(a);
+    this.share = Math.sin(a);
   }
 
   /** Per-block: follow the main direction's bridge filter, then sleep if the
@@ -117,7 +125,8 @@ export class SecondPolarisation {
     const dFng = this.dL.read(dD + this.trimD);
     const atBridge = this.dR.read(dD + this.trimD);
 
-    let out = -this.disp2.process(this.disp1.process(this.lp.process(atBridge)));
+    const filtered = this.lp.process(atBridge);
+    let out = -this.disp2.process(this.disp1.process(filtered));
     if (bowForce > 1e-4) out *= 1 - (1 - BOWED_REFLECTION) * Math.min(1, bowForce / 0.1);
 
     const vF = (2 / (2 + rf)) * (aFng + dFng);
@@ -128,12 +137,13 @@ export class SecondPolarisation {
 
     this.level2 += this.levelCoeff * (atBridge * atBridge - this.level2);
     this.atBridge = atBridge;
-    this.bridgeForce = BODY_GAIN * atBridge;
+    this.transmitted = BRIDGE_GAIN * filtered;
+    this.bridgeForce = BRIDGE_GAIN * atBridge;
   }
 
   clear(): void {
     this.active = false;
-    this.atBridge = this.bridgeForce = this.level2 = 0;
+    this.atBridge = this.bridgeForce = this.transmitted = this.level2 = 0;
     for (const d of [this.aR, this.aL, this.dR, this.dL]) d.clear();
     this.lp.clear();
     this.disp1.clear();

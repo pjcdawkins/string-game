@@ -34,7 +34,10 @@ npm run build    # production build (worklet bundles to a self-contained file)
   modulation, as on the real instrument.
 - **Pluck** with a plectrum (hard, bright) or a fingertip (soft, round): grab
   the string, bend it, release. The bend point shapes the spectrum (comb
-  filtering — pluck at 1/4 and the 4th harmonic family is missing). Grabbing
+  filtering — pluck at 1/4 and the 4th harmonic family is missing). The slope
+  of the pull is the pluck's angle: level plucks along the bow, a diagonal pull
+  lifts the string from the instrument for a softer start and a longer
+  aftersound. Grabbing
   can start from beside the board too — reach in from the flank and flick — so
   an open string can be plucked *sul tasto*, anywhere up its length. In the
   pluck tools it can start *on* the board as well: a pluck is a swipe across
@@ -187,7 +190,8 @@ nut |-- A --| finger |-- B --| bow/pluck |-- C --| bridge
   vibrating length.
 - **Second polarisation**: a pluck is pulled at an angle, so part of it rings
   toward the instrument, where the bridge takes less energy: a two-stage decay.
-  That line sleeps until a string is plucked, and bowing never excites it.
+  The gesture sets the angle (`input/pluck.ts`). The line sleeps until a string
+  is plucked, and bowing never excites it.
 - **Bridge**: inverting reflection through a one-pole loss/brightness filter
   plus two first-order allpasses for string stiffness (dispersion /
   inharmonicity); their group delay is compensated in the loop tuning. The

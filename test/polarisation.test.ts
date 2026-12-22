@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { LEVEL_ANGLE, readPull, STEEPEST_ANGLE } from "../src/input/pluck";
 import { STRINGS } from "../src/state";
 
 const FS = 48000;
@@ -125,6 +126,35 @@ describe("second polarisation (two-stage pluck decay)", () => {
     }
   });
 
+  it("a steeper pull starts softer and lingers longer", () => {
+    const run = (angle: number): Float32Array => {
+      const v = violin(1);
+      v.bowPosition = 0.85;
+      v.pluck(0.5, PIZZ, angle);
+      return render(v, 3.5);
+    };
+    const level = run(LEVEL_ANGLE);
+    const steep = run(STEEPEST_ANGLE);
+    expect(partial(steep, G.f0, 0.15).db).toBeLessThan(partial(level, G.f0, 0.15).db - 1);
+    expect(partial(steep, G.f0, 3).db).toBeGreaterThan(partial(level, G.f0, 3).db + 1);
+  });
+
+  it("an angled pluck still wakes the other strings", () => {
+    // open A: D and E share partials with it
+    const woken = (amount: number): number[] => {
+      const v = violin(amount, 2);
+      v.bowPosition = 0.85;
+      v.pluck(0.5, PIZZ);
+      render(v, 0.5);
+      return [v.strings[1].amplitude(), v.strings[3].amplitude()];
+    };
+    const before = woken(0);
+    woken(1).forEach((a, i) => {
+      expect(a).toBeGreaterThan(0.8 * before[i]);
+      expect(a).toBeLessThan(1.25 * before[i]);
+    });
+  });
+
   it("is passive: repeated hard plucks through every contact stay bounded and die away", () => {
     const v = violin(1);
     for (let i = 0; i < 24; i++) {
@@ -157,5 +187,33 @@ describe("second polarisation (two-stage pluck decay)", () => {
       return s.amplitude();
     };
     expect(ring(true)).toBeLessThan(0.05 * ring(false));
+  });
+});
+
+describe("reading a pluck from its pull", () => {
+  const MAX = 0.18;
+
+  it("length is the bend and slope is the angle", () => {
+    const level = readPull(0.1, 0, MAX);
+    expect(level.bend).toBeCloseTo(0.1);
+    expect(level.angle).toBeCloseTo(LEVEL_ANGLE);
+    expect(readPull(0, 0.1, MAX).angle).toBeCloseTo(STEEPEST_ANGLE);
+    // a diagonal pull is not weaker than a level one of the same length
+    expect(readPull(0.06, 0.08, MAX).bend).toBeCloseTo(0.1);
+  });
+
+  it("has no dead zone, and up/down and left/right are the same", () => {
+    const slight = readPull(0.1, 0.002, MAX).angle;
+    expect(slight).toBeGreaterThan(LEVEL_ANGLE);
+    expect(readPull(0.1, -0.002, MAX).angle).toBe(slight);
+    expect(readPull(-0.1, 0.002, MAX).angle).toBe(slight);
+  });
+
+  it("a long pull is held to the maximum bend without changing its angle", () => {
+    const short = readPull(0.03, 0.04, MAX);
+    const long = readPull(0.6, 0.8, MAX);
+    expect(long.bend).toBeCloseTo(MAX);
+    expect(long.angle).toBeCloseTo(short.angle);
+    expect(long.along / long.dx).toBeCloseTo(4 / 3);
   });
 });

@@ -29,9 +29,9 @@ export interface ViolinString {
  * for a gutty, floppier one. Does not affect f0. */
 export const STRING_TENSION = 2.0;
 
-/** How far plucks are angled out of the bowing plane, 0..1 (see
- * StringSpec.polarisation): the two-stage pluck decay. 0 turns it off and
- * restores the single-direction string exactly. */
+/** How much of each pluck's angle out of the bowing plane counts, 0..1 (see
+ * StringSpec.polarisation): the two-stage pluck decay. The angle itself comes
+ * from the gesture (input/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
 export const PLUCK_POLARISATION = 1;
 
 /** The set of strings, indexed left to right as seen on the instrument

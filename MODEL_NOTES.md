@@ -498,8 +498,7 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
   & Scavone; Desvages & Bilbao) were not read for this.
 - **Design.** In the bridge's principal axes its two-direction reflection
   matrix is diagonal, so the "coupled" pair is two independent lines and all
-  the coupling is in how the pluck resolves onto them (cos/sin of its angle, up
-  to 45 degrees). Taking the bowing direction as one axis means a bow cannot
+  the coupling is in how the pluck resolves onto them (cos/sin of its angle). Taking the bowing direction as one axis means a bow cannot
   start the other. The second line shares length, dispersion, finger and
   tension modulation, but takes 0.1 of the broadband bridge loss and half the
   lowpass coefficient, and drives the body at 0.3 (~sqrt(0.1)). It is passive by
@@ -517,7 +516,7 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
 
   The slow G cannot reach 0.5: the nut (0.997) alone costs 0.59/s, and it is
   shared with bowing, so it was left alone.
-- **What it does to the note** (pizz, whole instrument, A-weighted level re the
+- **What it does to the note** (pizz at 45 degrees, whole instrument, A-weighted level re the
   peak, before -> after):
 
   | note | to -20 dB | to -40 dB | to -60 dB | level at 2 s |
@@ -562,9 +561,32 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
   this too, but the lower-loss line makes it plainer: on G stopped at 5/4 the
   4th partial at 2 s goes from -72 to -46 dB, level with the fundamental. At 2^(4/12)
   it stays 34 dB below. A finger with real width would fix it in both lines.
-- **Not modelled:** the second direction neither drives nor hears the other
-  strings, so a pluck wakes them 3 dB less than it did (bowing is unchanged);
-  and pick and pizz share one angle.
+- **The other strings** hear the second direction through the same 0.3 as the
+  body. Without that a 45 degree pluck woke them exactly 3 dB less, which was the
+  model overstating it: the split is real, a bridge deaf to one direction is
+  not. It is one-way (they never drive the second line), so it adds no feedback
+  loop. The table and the CPU figures here predate it; it adds one multiply.
+- **The angle is the player's** (`src/input/pluck.ts`). The contact point is set
+  where the grab lands; the pull from there gives the bend (its length) and the
+  angle (its slope), 15 degrees for a level pull to 65 for one straight along
+  the string, linear and with no dead zone. Not 0, because a real pluck is
+  rarely level; not 90, where the note would all but vanish. The two ends and
+  the keyboard's fixed angles (pick 15, pizz 45) are choices, not measurements.
+  Pizz, fundamental against the old single-direction model, dB:
+
+  | string, angle | peak | 0.2 s | 1 s | 2 s | 3 s | other strings at 0.5 s |
+  |---|---|---|---|---|---|---|
+  | G, 15 | +0.3 | +0.4 | +1.0 | +2.1 | +3.9 | D +0.6, A +0.3 |
+  | G, 30 | +0.1 | +0.3 | +1.3 | +3.2 | +6.1 | D +0.6, A +0.1 |
+  | G, 45 | -0.5 | -0.5 | +1.0 | +3.7 | +7.4 | D -0.1, A -0.8 |
+  | G, 65 | -2.4 | -2.7 | -0.4 | +3.4 | +8.0 | D -2.1, A -3.3 |
+  | A, 15 | +0.3 | +0.6 | +2.0 | +6.6 | +14.8 | D +0.7, E +0.9 |
+  | A, 45 | -0.6 | -0.1 | +3.7 | +11.8 | +22.3 | D +0.3, E +0.8 |
+  | A, 65 | -2.7 | -2.2 | +3.4 | +13.1 | +24.2 | D -1.5, E -0.7 |
+
+  Pitch moves by at most 0.02 cents on partials 1-3. The ringing of the others
+  also lasts longer, being fed by the aftersound.
+- **Not modelled:** the other strings do not drive the second direction.
 
 Working notes from tuning the keyboard-stroke attack (PR #12), kept here
 because the measurements and the option space outlive that PR. The core

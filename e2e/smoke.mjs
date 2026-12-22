@@ -363,6 +363,21 @@ if (res.freq > 0 && Math.abs(res.freq - 440) > 440 * 0.04)
 else ok(`plucked open A at ${res.freq.toFixed(1)} Hz`);
 await page.screenshot({ path: "e2e/pluck.png" });
 
+// 10a. a diagonal pull tilts the pluck without moving its contact point
+await page.mouse.move(pl.clientX, pl.clientY);
+await page.mouse.down();
+const start = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+await page.mouse.move(pl.clientX + 40, pl.clientY - 40, { steps: 8 });
+const tilted = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+await page.mouse.up();
+if (tilted.p !== start.p || Math.abs(tilted.along) < 0.02 || Math.abs(tilted.dx) < 0.02)
+  fail(`diagonal pull misread: ${JSON.stringify({ start, tilted })}`);
+else ok("a diagonal pull tilts the pluck and keeps its contact point");
+await page.waitForTimeout(400);
+res.rms = await page.evaluate(() => window.__debug.state.meter.rms);
+if (res.rms < 0.002) fail(`diagonal pluck produced no sound (rms=${res.rms})`);
+else ok(`diagonal pluck sounding, rms=${res.rms.toFixed(4)}`);
+
 // 10b. multi-string left hand: a touch on another string's lane moves the
 // finger (and the sounding string, and so the bow) there; tapping the latched
 // finger leaves it latched; flicking it sideways lifts it; a tap in the

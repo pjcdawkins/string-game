@@ -108,12 +108,13 @@ export interface StringSpec {
    */
   thermal?: number;
   /**
-   * How far plucks are angled out of the bowing plane, 0..1 (0, or omitted,
-   * disables it). The part of the pull aimed at the instrument rings in a
-   * second, longer-lived direction and gives the note a two-stage decay (see
-   * SecondPolarisation). Bowing from silence is unaffected at any amount; a
-   * bow landing on a string still ringing from a pluck is not, because the
-   * pluck left less motion in the bowing plane.
+   * How much of a pluck's angle out of the bowing plane counts, 0..1 (0, or
+   * omitted, disables it). The part of the pull aimed at the instrument rings
+   * in a second, longer-lived direction and gives the note a two-stage decay
+   * (see SecondPolarisation). Bowing from silence is unaffected at any amount.
+   * Bowing while a pluck still rings, on this string or another, is not:
+   * mainly because the pluck left less motion in the bowing plane, and slightly
+   * through the shared tension and the bow damping the second direction.
    */
   polarisation?: number;
 }
@@ -291,6 +292,9 @@ const PLUCK_GAIN = 0.105;
 // floor stands in for that stiffness, and keeps a hard pizz right at the bridge
 // from arriving ~25 dB hot. 1/12 of the length is well outside normal playing.
 const PLUCK_MIN_LEG = 1 / 12;
+
+// Pluck angle out of the bowing plane when the caller gives none (radians).
+const PLUCK_ANGLE = Math.PI / 4;
 
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
@@ -603,8 +607,13 @@ export class StringSim {
    * rather than asserted. Legs are measured as FRACTIONS of the vibrating
    * length, not in samples, so the amplitude tracks the gesture rather than
    * the string's pitch (the pitch/loudness relation stays with PLUCK_LF_*).
+   *
+   * `angle` (radians) is how far the pull points out of the bowing plane; it
+   * splits the bend between the two directions (see SecondPolarisation) and
+   * does nothing unless spec.polarisation is set.
    */
-  pluck(force: number, contactWidth = 0): void {
+  pluck(force: number, contactWidth = 0, angle = PLUCK_ANGLE): void {
+    this.pol2.aim(angle);
     // Settle the geometry first. The segment delays normally GLIDE toward the
     // contact point (4 ms, so moving the bow doesn't zipper), but a pluck is an
     // event at a definite place: the string is caught, bent and released right
@@ -844,8 +853,9 @@ export class StringSim {
 
   /** Phase 1 of one sample: advance the delay smoothers, read the travelling
    * waves off the lines and push the wave arriving at the bridge through the
-   * termination's loss filter. Returns that loss-filtered wave — the signal
-   * this string hands to the bridge. A shared bridge junction (ViolinSim)
+   * termination's loss filter. Returns that loss-filtered wave (plus the
+   * second polarisation's share while one is ringing) — the signal this
+   * string hands to the bridge. A shared bridge junction (ViolinSim)
    * collects it from every string before any reflection is written back;
    * tickComplete() must follow exactly once per call. */
   tickBridgeRead(): number {
@@ -872,7 +882,8 @@ export class StringSim {
     this.amp2 += this.amp2Coeff * (sq - this.amp2);
 
     this.sBridgeR = this.bridgeLP.process(atBridge);
-    return this.sBridgeR;
+    // the siblings also feel the second direction, as faintly as the body does
+    return this.pol2.active ? this.sBridgeR + this.pol2.transmitted : this.sBridgeR;
   }
 
   /** Phase 2 of one sample: junctions, excitation, and the delay-line writes.
