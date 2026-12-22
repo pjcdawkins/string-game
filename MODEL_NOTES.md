@@ -480,6 +480,90 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   admittance — a shared Y_B(ω) with the body's input impedance would be the
   next step toward wolf-note territory.
 
+## Two-stage pluck decay: the second polarisation (added later than the notes below)
+
+A string moves two ways: along the bow, and toward the instrument. The bridge
+rocks easily the first way (that is how it drives the body) and hardly yields
+the second, so the two die at different rates, and a pluck at an angle sounds
+as a prompt note plus a quieter, longer aftersound. `SecondPolarisation.ts` adds
+the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
+1; 0 restores the single-direction string exactly).
+
+- **What was missing.** Each partial used to have one rate: open-G fundamental
+  1.37/s at 0.15-0.8 s and 1.39/s at 2.5-4 s. The reference plot (virtu.is,
+  "Simulated violin", read off by eye) has pairs, ~0.5 and ~1.2/s there. So our
+  existing direction already matched the FAST member; the slow one was absent.
+  That article shows the pairs but not how its two directions are modelled, so
+  the design below is ours, not a port. The papers it cites (Mansour, Woodhouse
+  & Scavone; Desvages & Bilbao) were not read for this.
+- **Design.** In the bridge's principal axes its two-direction reflection
+  matrix is diagonal, so the "coupled" pair is two independent lines and all
+  the coupling is in how the pluck resolves onto them (cos/sin of its angle, up
+  to 45 degrees). Taking the bowing direction as one axis means a bow cannot
+  start the other. The second line shares length, dispersion, finger and
+  tension modulation, but takes 0.1 of the broadband bridge loss and half the
+  lowpass coefficient, and drives the body at 0.3 (~sqrt(0.1)). It is passive by
+  construction: every reflection <= 1, no path between the lines.
+- **Rates now** (slow/fast per partial, 1/s, from the two lines' own bridge
+  waves; the fast column is the old model):
+
+  | open string | n=1 | n=2 | n=3 | n=4 |
+  |---|---|---|---|---|
+  | G | 0.71/1.39 | 0.87/1.69 | 1.13/2.15 | 1.50/2.90 |
+  | D | 1.17/2.07 | 1.76/2.65 | 2.75/3.77 | 4.12/5.31 |
+  | A | 2.01/3.37 | 3.65/5.07 | 6.39/8.04 | 10.2/12.2 |
+  | E | 3.97/5.99 | 9.36/12.0 | 18.3/22.1 | 30.8/36.2 |
+
+  The slow G cannot reach 0.5: the nut (0.997) alone costs 0.59/s, and it is
+  shared with bowing, so it was left alone.
+- **What it does to the note** (pizz, whole instrument, A-weighted level re the
+  peak, before -> after):
+
+  | note | to -20 dB | to -40 dB | to -60 dB | level at 2 s |
+  |---|---|---|---|---|
+  | open G | 1.18 -> 1.45 s | 2.60 -> 3.53 s | 4.13 -> >6 s | -32 -> -26 dB |
+  | open D | 0.88 -> 1.03 s | 1.93 -> 2.43 s | 3.03 -> 4.15 s | -42 -> -35 dB |
+  | open A | 0.63 -> 0.70 s | 1.30 -> 1.60 s | 1.98 -> 2.63 s | -61 -> -48 dB |
+  | open E | 0.35 -> 0.40 s | 0.73 -> 0.85 s | 1.13 -> 1.38 s | -105 -> -84 dB |
+  | G stopped at 5/4 | 0.60 -> 0.70 s | 1.23 -> 1.53 s | 1.88 -> 2.80 s | -64 -> -49 dB |
+  | A stopped at 3/2 | 0.23 -> 0.23 s | 0.43 -> 0.48 s | 0.80 -> 0.80 s | inaudible |
+
+  A real change on the open low strings, small on the E, and nil on high
+  stopped notes, where the finger's own loss is the same in both directions.
+  Peak level drops ~0.6 dB. These are measurements; nobody has judged it by ear.
+- **Bowing.** From silence, output is sample-for-sample identical at amounts 0
+  and 1 (same noise seed). Bowing into a string still ringing from a pluck is
+  NOT identical: the main direction holds 3 dB less, because the pull is split.
+  120 strokes at random ring phases, correct capture off -> on: G 91 -> 117 and
+  D/A/E 119 -> 119 with a 150 ms ramp; G 86 -> 77, D 97 -> 97, A 109 -> 99,
+  E 110 -> 107 with a 60 ms one. The "on" counts equal, exactly, those of the
+  old model plucked 3 dB softer, so the second line itself never reaches the
+  bow. A bow landing clamps the aftersound (0.85 per bounce).
+- **Cost.** The second line sleeps until plucked and again ~90 dB down (awake
+  11.5 s on the open G, 1.9 s on the E), so bowing pays nothing measurable.
+  Node on a cloud machine, % of realtime, whole ViolinSim, medians of 5 runs
+  with ~+-15% scatter: four strings ringing 1.6 before; 1.9 with one string
+  plucked, 3.5 (range 2.8-3.8) with all four, i.e. about double at worst.
+  Not measured on a phone.
+- **Dead end: detuning the pair.** Real pairs are split slightly, but here any
+  useful split is heard as beating: 0.5 cents buys nothing, 1.5 cents makes the
+  G's third partial dip and refill by 26 dB and SHORTENS the first 20 dB of
+  decay, 4 cents beats on every partial. The pair is therefore tuned to unison.
+- **Dead end: a gain-only difference.** Keeping the bridge filter identical
+  splits every partial by the same few tenths per second: less aftersound, and
+  almost none on stopped notes. Halving the lowpass coefficient helps, provided
+  its shorter phase delay is given back to the line; what mismatch remains is
+  far slower than the decay (0.0 dB envelope rise on every partial measured).
+  Quartering it gains little more. Body gain 0.5 gave a longer tail but a pluck
+  1 dB hotter.
+- **Known side effect.** A stop at an exact node of the OPEN string (5/4, 3/2)
+  barely damps the open-string modes that have a node there. The old model does
+  this too, but the lower-loss line makes it plainer: on G stopped at 5/4 the
+  4th partial at 2 s goes from -72 to -46 dB, level with the fundamental. At 2^(4/12)
+  it stays 34 dB below. A finger with real width would fix it in both lines.
+- **Not modelled:** the second direction neither drives nor hears the other
+  strings, and pick and pizz share one angle.
+
 Working notes from tuning the keyboard-stroke attack (PR #12), kept here
 because the measurements and the option space outlive that PR. The core
 question: why does this model need a slower, more choreographed attack than

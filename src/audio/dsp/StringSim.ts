@@ -39,6 +39,7 @@ import {
   RibbonAverager,
   Smoother,
 } from "./filters";
+import { SecondPolarisation } from "./SecondPolarisation";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
 
 export interface StringSpec {
@@ -106,6 +107,13 @@ export interface StringSpec {
    * StringSim.tickComplete); 0 leaves the classic velocity curve untouched.
    */
   thermal?: number;
+  /**
+   * How far plucks are angled out of the bowing plane, 0..1 (0, or omitted,
+   * disables it). The part of the pull aimed at the instrument rings in a
+   * second, longer-lived direction and gives the note a two-stage decay (see
+   * SecondPolarisation). Bowed notes are unaffected at any amount.
+   */
+  polarisation?: number;
 }
 
 export interface SimState {
@@ -408,6 +416,7 @@ export class StringSim {
   private disp1 = new AllpassDispersion();
   private disp2 = new AllpassDispersion();
   private nutCoeff = 0.997;
+  private pol2: SecondPolarisation;
 
   // Lossy torsional shunt at the bow (see setString / tickComplete). During a
   // slip the bow drives the string surface, which twists as well as translates;
@@ -491,6 +500,8 @@ export class StringSim {
     this.cR = new DelayLine(maxDelay);
     this.cL = new DelayLine(maxDelay);
 
+    this.pol2 = new SecondPolarisation(sampleRate, maxDelay);
+
     const slew = sampleRate * 0.004; // ~4 ms position/parameter glide
     this.dA = new Smoother(10, slew);
     this.dB = new Smoother(10, slew);
@@ -517,6 +528,7 @@ export class StringSim {
     const c = -0.12 * spec.stiffness;
     this.disp1.c = c;
     this.disp2.c = c;
+    this.pol2.setAmount(spec.polarisation ?? 0);
     // torsional admittance as a fraction of the transverse admittance; the
     // transverse share of a slip is then 1/(1 + torsional).
     const tors = Math.max(0, spec.torsional ?? 0);
@@ -666,7 +678,7 @@ export class StringSim {
       const n = Math.ceil(len) + 1;
       for (let tau = 1; tau <= n; tau++) {
         const s = Math.max(-nutSide, Math.min(bridgeSide, posAt(tau)));
-        line.addAt(tau, dir * profile(s));
+        line.addAt(tau, dir * this.pol2.mainShare * profile(s));
       }
     };
     // C: written at the bow, read at the bridge (cR) and vice versa (cL)
@@ -680,6 +692,7 @@ export class StringSim {
       load(this.aL, dA, (tau) => -(dB + tau), -1);
       load(this.aR, dA, (tau) => -(dB + dA - tau), 1);
     }
+    this.pol2.pluck(profile, stopped ? 0 : dA, dB, dC);
   }
 
   /** Instantly silence the string. */
@@ -688,6 +701,7 @@ export class StringSim {
     this.bridgeLP.clear();
     this.disp1.clear();
     this.disp2.clear();
+    this.pol2.clear();
     this.output.clear();
     this.amp2 = 0;
     this.temp = 0;
@@ -823,6 +837,7 @@ export class StringSim {
     this.tgtRf = this.effectiveRf();
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
+    this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
   }
 
   /** Phase 1 of one sample: advance the delay smoothers, read the travelling
@@ -846,7 +861,13 @@ export class StringSim {
     this.sAtBridge = atBridge;
 
     // amplitude tracker for the tension-modulation detune
-    this.amp2 += this.amp2Coeff * (atBridge * atBridge - this.amp2);
+    let sq = atBridge * atBridge;
+    if (this.pol2.active) {
+      // both directions stretch the string, so both count
+      this.pol2.tick(dA, dB + dC, this.nutCoeff, this.rfSm.value, this.bowForceSm.value);
+      sq += this.pol2.atBridge * this.pol2.atBridge;
+    }
+    this.amp2 += this.amp2Coeff * (sq - this.amp2);
 
     this.sBridgeR = this.bridgeLP.process(atBridge);
     return this.sBridgeR;
@@ -1026,10 +1047,11 @@ export class StringSim {
     }
   }
 
-  /** The raw wave that arrived at the bridge this sample (the string's
-   * contribution to the total bridge force) — valid after tickBridgeRead(). */
+  /** The raw wave that arrived at the bridge this sample, plus the second
+   * polarisation's share while one is ringing: the string's contribution to
+   * the total bridge force. Valid after tickBridgeRead(). */
   get bridgeForce(): number {
-    return this.sAtBridge;
+    return this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge;
   }
 
   /** Signed transverse friction force injected at the bow last sample (2Z times
@@ -1065,7 +1087,7 @@ export class StringSim {
     for (let n = 0; n < out.length; n++) {
       this.tickBridgeRead();
       this.tickComplete(0);
-      out[n] = this.output.process(this.sAtBridge);
+      out[n] = this.output.process(this.bridgeForce);
     }
   }
 }
