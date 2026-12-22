@@ -66,6 +66,27 @@ function stopAt(v: ViolinSim, playedF0: number, freq: number): void {
   v.fingerPressure = 1;
 }
 
+const FS_NODE = 48000;
+
+/** Peak level (dB) within ±6 cents of `freq`, over 0.2 s from `at` seconds. */
+function level(out: Float32Array, freq: number, at: number): number {
+  const n = FS_NODE * 0.2;
+  const start = Math.round(at * FS_NODE);
+  let best = 0;
+  for (let cents = -6; cents <= 6; cents++) {
+    const w = (2 * Math.PI * freq * Math.pow(2, cents / 1200)) / FS_NODE;
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < n; i++) {
+      const x = out[start + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+      re += x * Math.cos(w * i);
+      im += x * Math.sin(w * i);
+    }
+    best = Math.max(best, Math.hypot(re, im));
+  }
+  return 20 * Math.log10(best + 1e-15);
+}
+
 describe("ViolinSim (four strings coupled at the bridge)", () => {
   it("a stopped unison makes the matching open string ring sympathetically", () => {
     // stop E5 on the A string: exact unison with the open E (pure-fifth tuning)
@@ -83,18 +104,47 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expectNoNaN(bowRamped(control, 0.15, 0.4, 1.4));
     const eCtrlDuring = control.strings[E].amplitude();
 
-    // the coincident open string blooms well above the broadband bow-noise
-    // floor (which is all the detuned control's E collects)…
+    // the coincident open string blooms well above the little off-resonance
+    // vibration the detuned control's E collects…
     expect(eDuring).toBeGreaterThan(3 * eCtrlDuring);
     // …and stays a gentle halo well below the played note, not a duet
     expect(eDuring).toBeGreaterThan(0.04 * playedAmp);
     expect(eDuring).toBeLessThan(0.4 * playedAmp);
 
-    // after the bow lifts the forced noise dies within a few round trips but
-    // the resonantly accumulated energy keeps ringing — the audible halo
+    // after the bow lifts the resonantly accumulated energy keeps ringing —
+    // the audible halo
     expectNoNaN(render(unison, 0.3));
     expectNoNaN(render(control, 0.3));
     expect(unison.strings[E].amplitude()).toBeGreaterThan(3 * control.strings[E].amplitude());
+  });
+
+  it("amplitude() reads vibration, not the steady bend a bow puts in the string", () => {
+    // regression: a steady bow leaves a DC offset in every string's velocity
+    // waves. It is inaudible, but made up most of an idle string's reading.
+    const v = makeViolin(A);
+    render(v, 0.1);
+    stopAt(v, SPECS[A].f0, SPECS[E].f0 / Math.pow(2, 1 / 12)); // no coincidence with open E
+    bowRamped(v, 0.15, 0.4, 1.1);
+    v.bowOn = true;
+    const n = Math.round(0.3 * FS);
+    const one = new Float32Array(1);
+    const sum = [0, 0, 0, 0];
+    const sq = [0, 0, 0, 0];
+    const reading = [0, 0, 0, 0]; // mean square of amplitude()
+    for (let i = 0; i < n; i++) {
+      v.process(one);
+      v.strings.forEach((s, k) => {
+        sum[k] += s.bridgeForce / n;
+        sq[k] += s.bridgeForce ** 2 / n;
+        reading[k] += s.amplitude() ** 2 / n;
+      });
+    }
+    for (const k of [G, D, A, E]) {
+      const ac = Math.sqrt(sq[k] - sum[k] ** 2);
+      if (k !== A) expect(Math.abs(sum[k])).toBeGreaterThan(3 * ac); // the offset is there…
+      expect(Math.sqrt(reading[k]) / ac).toBeGreaterThan(0.9); // …and is not counted
+      expect(Math.sqrt(reading[k]) / ac).toBeLessThan(1.1);
+    }
   });
 
   it("a plucked open A wakes the D string through their shared 880 Hz partial", () => {
@@ -189,6 +239,25 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     }
     expect(ref).toBeGreaterThan(0); // the A string is genuinely ringing
     expect(Math.sqrt(diff / ref)).toBeLessThan(0.02);
+  });
+
+  it("a firm stop on an open-string node leaves no partial ringing on", () => {
+    // A fifth up, the 2nd partial has a node of the open string's 3rd mode
+    // right under the finger: a point damper never touches it.
+    const lateSecondPartial = (ratio: number): number => {
+      const v = new ViolinSim(FS_NODE, STRINGS.map((s) => s.spec), 0);
+      v.bowPosition = 0.85;
+      v.fingerOn = true;
+      v.fingerPressure = 1;
+      v.fingerPosition = 1 - 1 / ratio - FINGER_RADIUS;
+      v.process(new Float32Array(FS_NODE * 0.1)); // let the finger settle
+      v.pluck(0.48, 0.16);
+      const out = new Float32Array(FS_NODE * 2.3);
+      v.process(out);
+      const f = STRINGS[0].spec.f0 * ratio;
+      return level(out, 2 * f, 2.0) - level(out, f, 0.2);
+    };
+    expect(lateSecondPartial(3 / 2)).toBeLessThan(-60); // was -35 dB
   });
 
   it("stays finite and bounded under hard playing (coupling is passive)", () => {

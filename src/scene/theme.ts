@@ -44,7 +44,8 @@ export const LIGHT: SceneTheme = {
   bg: 0xece8df,
 };
 
-const query = window.matchMedia?.("(prefers-color-scheme: light)");
+// via globalThis, so modules that import this also load in Node (unit tests)
+const query = globalThis.matchMedia?.("(prefers-color-scheme: light)");
 
 export function currentTheme(): SceneTheme {
   return query?.matches ? LIGHT : DARK;
