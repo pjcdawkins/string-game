@@ -529,7 +529,7 @@ over 0.25 s from stroke start):
 | 200 ms | +40%  | ~98% | 100% | 100% | first fix: reliable but légato-soft |
 | 80 ms  | +80%  | ~99% | ~93% | 100% | fast, occasional whistle |
 | 50 ms  | +80%  | 100% | ~88% | ~30% | too fast for a landing finger |
-| **150 ms** | **+80%** | **100%** | **~99%** | **100%** | **current keyboard tuning** |
+| **150 ms** | **+80%** | **100%** | **~99%** | **100%** | keyboard tuning until the attack maps below |
 
 The shape matters more than any single number: reliability depends on
 *coordinating* force with acceleration (heavier bite ⇒ a faster ramp works),
@@ -543,9 +543,9 @@ to the octave — that contact point is a third of the *speaking* length from
 the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
-Current tuning lives in `src/input/interactions.ts` (`KEY_ATTACK_S`,
-`KEY_BITE_AMP` for keyboard strokes; pointer gestures and auto-bow keep the
-original +40% bite).
+Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes, and
+varies with the note (see "Attack maps" at the end); pointer gestures and
+auto-bow keep the original +40% bite.
 
 ## Why the model is more capture-prone than a real violin
 
@@ -585,7 +585,9 @@ reliability:
 - **Pitch-scaled attack**: make the ramp a fixed number of *periods*
   (~40) rather than milliseconds. High stops then attack in tens of
   milliseconds automatically, and the slowness concentrates on the low G
-  where it is least audible.
+  where it is least audible. **Tried, and it is worse**: it breaks the open E.
+  What the ramp should follow is the bow's place in the speaking length, not
+  the period — see "Attack maps" below.
 - **Regime assist**: the worklet knows the expected period and the slip
   cadence, so a wrong capture is detectable within a couple of periods; a
   brief force nudge then knocks the string back to the fundamental. An
@@ -594,3 +596,120 @@ reliability:
 - **Articulation control**: expose the trade to the player instead of hiding
   it — e.g. a double-tap arrow for a martelé attack (short ramp, heavy bite,
   real whistle risk), keeping the safe envelope for ordinary strokes.
+
+## Attack maps: how many periods to a clean note (added later than the notes above)
+
+Prompted by the bow-weight × acceleration plot in
+<https://www.virtu.is/p/simulated-violin> (a Guettler diagram; that page gives
+no numbers or criterion, so everything below is this model's own).
+
+**Reproduce**: `npm run attack-maps` (the maps), and `-- beta`, `-- envelope`,
+`-- compare` for the tables below. The measurement is `test/attackHarness.ts`;
+`test/keyAttack.test.ts` is the small guard in the normal suite. Trials are
+seeded; `--seed`, `--trials`, `--force`, `--speed`, `--pos` and `--coupled`
+vary the run.
+
+### A stricter criterion than pitch
+
+The earlier measurements classified the settled pitch. The simulator also
+knows when the bow is slipping, so the maps ask for actual Helmholtz motion:
+exactly ONE slip per period of the intended pitch, sustained to the end of the
+stroke. The two disagree in an audible way. With the old 150 ms / +80% attack
+the pitch is right ~100% of the time (confirming the table above), but a
+smaller second slip per period can linger — on the open G for a median of
+about half a second, with ~30% of strokes still not clean at 0.8 s. "Right
+pitch" was hiding how slowly the low strings clean up.
+
+A clean start under a barely moving bow is still a quiet one, so the harness
+also records when the bridge wave comes within 6 dB of its settled level. (That
+figure means nothing in the land, change and slur scenarios, where the string
+is already loud.)
+
+### The maps
+
+Constant force, constant acceleration up to speed 0.32, from silence, contact
+0.88. Clean % / median periods to clean (failures count as infinite; – = under
+half were clean), 32 trials per cell, force 0.45, by acceleration ÷ force:
+
+| note | 0.5 | 1 | 2 | 4 | 8 | 16 | 32 |
+|------|-----|---|---|---|---|----|----|
+| open G | 91 / 35 | 81 / 21 | 53 / 147 | 0 | 0 | 0 | 0 |
+| open D | 88 / 38 | 94 / 26 | 91 / 33 | 38 | 6 | 0 | 0 |
+| open A | 100 / 50 | 100 / 29 | 97 / 28 | 78 / 121 | 19 | 0 | 0 |
+| open E | 100 / 67 | 100 / 39 | 100 / 26 | 94 / 21 | 41 | 0 | 0 |
+| G+5 | 44 | 63 / 92 | 100 / 16 | 100 / 10 | 84 / 120 | 0 | 0 |
+| A+5 | 100 / 85 | 100 / 69 | 100 / 31 | 100 / 14 | 100 / 11 | 81 / 77 | 0 |
+| G+12 | 100 / 232 | 94 / 103 | 91 / 66 | 94 / 55 | 100 / 12 | 100 / 5 | 100 / 27 |
+| A+12 | 100 / 228 | 100 / 105 | 100 / 64 | 100 / 46 | 100 / 27 | 100 / 16 | 100 / 6 |
+
+It is a proper Guettler wedge: too fast never cleans up, too slow takes
+proportionally longer, and the best cells speak in 5–25 periods. More force
+widens the fast side (hence the bite). Two readings matter for the attack:
+
+- **The open strings share nearly one wedge** (best around 1–4) although their
+  periods span 3.4×. A ramp of a fixed number of periods is therefore wrong
+  for them: 40 periods is 61 ms on the open E, well outside.
+- **Stopping the string moves the wedge a long way**, and mostly not because
+  the period shortens. Stopping also raises β, the bow–bridge distance as a
+  fraction of the speaking length. Separating the two (`-- beta`, force 0.45,
+  fastest acceleration ÷ force that is still ≥90% clean): doubling β on an
+  open string, same period, raises the edge at least 8× (D 2 → 32, A 2 → 32,
+  E 4 → 32; G from below 1 to 16). An octave at the same β raises it far less
+  on the low three strings (D 2 → 2, A 2 → 4), though 8× on the E.
+
+### The keyboard attack now follows β
+
+`keyAttack()` in `src/input/keyAttack.ts`: ramp = 150 ms × (0.12/β)², between
+67 and 150 ms, with a bite of +120% from rest and +80% on a bow change. The
+open strings at the default contact keep their 150 ms; a whole tone up gets
+119 ms, a fourth 84, a fifth and above 67. A fast or light stroke is a higher
+acceleration per unit force, so the ramp stretches back by (speed ÷ force)
+relative to the defaults. It is never slower than the old 150 ms.
+
+All strings; open, +2, +4, +5, +7 and +12 semitones; 40 trials per cell on
+seeds not used for tuning. Clean % (worst cell) · median / p90 ms to clean,
+averaged over cells with failures counted as 800:
+
+|        | β law (shipped) | fixed 150 ms, +80% | 40 periods | 66 periods |
+|--------|-----------------|--------------------|------------|------------|
+| all    | **98 (73) · 59 / 167** | 97 (65) · 87 / 240 | 90 (8) · 148 / 310 | 96 (40) · 87 / 277 |
+| cold   | 97 · 66 / 201 | 95 · 103 / 250 | 78 · 276 / 502 | 92 · 119 / 359 |
+| ring   | 99 · 72 / 130 | 97 · 101 / 220 | 93 · 151 / 226 | 96 · 100 / 267 |
+| land   | 99 · 43 / 132 | 97 · 105 / 302 | 80 · 253 / 377 | 95 · 108 / 291 |
+| repeat | 98 · 65 / 189 | 98 · 94 / 263 | 94 · 89 / 300 | 97 · 83 / 282 |
+| change | 97 · 90 / 267 | 97 · 99 / 317 | 94 · 114 / 369 | 95 · 92 / 362 |
+| slur   | 99 · 14 / 80 | 98 · 21 / 100 | (as fixed) | (as fixed) |
+| G      | 96 · 125 / 347 | 92 · 198 / 526 | 91 · 202 / 510 | 93 · 152 / 568 |
+| E      | 100 · 20 / 41 | 99 · 28 / 61 | 75 · 224 / 415 | 94 · 64 / 147 |
+
+(Period ramps used the +80% bite. New scenarios: *repeat* is the same note
+again after a brief lift, *change* a reversed arrow, *slur* a finger change
+under a moving bow, which restarts only the bite.) From silence the level comes
+up in 39 ms instead of 59. A second run, 120 trials per cell: clean 97.2% →
+98.2%, median 84 → 59 ms; of 140 cells, 12 significantly more reliable and 2
+less (D open/ring 100 → 93%, A+2/land 100 → 88%), and 11 with a noticeably
+slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
+(`--coupled`) 95.4 → 97.2%, 121 → 77 ms. At other settings the average clean
+rate rose too — force 0.25: 73 → 80%, force 0.8: 96 → 97%, speed ×1.6:
+78 → 84%, contact 0.80: 92 → 96%, contact 0.93: 41 → 50% — except speed ×0.6,
+level at 98%.
+
+### Dead ends and remaining weak spots
+
+- **Per-string ramps**: 200 or 250 ms on the open strings gave no consistent
+  gain, even on the G, and cost loudness. β alone was enough.
+- **+120% bite on bow changes**: 94.2% clean against 96.6% with +80%. A string
+  already in Helmholtz motion wants less force, not more.
+- **No speed ÷ force correction** (measured at +80% bite): shorter ramps then fall out of the wedge at
+  force 0.25 (72 → 60% clean) and speed ×1.6 (77 → 68%).
+- **Smoothing the 30 fps parameter steps** (the same envelope evaluated every
+  audio block) is worse, 94.5% against 97.6%. The stepped version starts the
+  bow one frame in rather than from exactly zero, and that seems to help.
+- The success rate is **not monotone** in ramp or bite; neighbouring settings
+  can differ by 20 points in one cell. Trust averages over many cells.
+- A finger landing a fourth up with the bow at 0.80 is still poor (down to
+  ~20% clean in the worst cell; the pitch is right), and a bow at 0.93 is
+  unreliable with any of these envelopes.
+- The open G remains the slowest note. The maps say it wants force ≥0.8 at a
+  modest acceleration (22 periods at force 1.2), i.e. more bow weight, not a
+  different ramp.

@@ -8,7 +8,7 @@
  *   npm run attack-maps -- envelope     # keyboard ramp x bite, per pitch
  *   npm run attack-maps -- compare      # shipped attack vs fixed and by-period
  *
- * Options: --trials=N, --seed=N, --force=F, --speed=V, --coupled (drive all
+ * Options: --trials=N, --seed=N, --force=F, --speed=V, --pos=P, --coupled (drive all
  * four strings through the bridge; ~4x slower). Trials are seeded, so a run
  * is reproducible; change --seed to check that a difference holds up.
  */
@@ -19,7 +19,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 const STRING_NAMES = ["G", "D", "A", "E"];
-const SCENARIOS = ["cold", "ring", "land", "change"];
+const SCENARIOS = ["cold", "ring", "land", "repeat", "change", "slur"];
 
 async function main() {
   const args = process.argv.slice(2);
@@ -50,6 +50,7 @@ async function main() {
     const common = {
       speed: opt("speed", 0.32),
       force: opt("force", 0.45),
+      bowPos: opt("pos", 0.88),
       ...(args.includes("--coupled") ? { coupled: true } : {}),
     };
     const seed = opt("seed", 1);
@@ -194,8 +195,8 @@ async function envelope({ run, common }) {
 /** Candidate envelopes over every string, pitch and scenario. */
 async function compare({ H, run, common }) {
   const candidates = {
-    shipped: () => H.shippedAttack(),
-    "fixed 150 ms": () => ({ rampS: 0.15, bite: 0.8 }),
+    shipped: (c) => H.shippedAttack({ ...c, ...common }),
+    "fixed 150 ms": () => H.FIXED_ATTACK,
     "40 periods": (c) => ({ rampS: 40 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
     "66 periods": (c) => ({ rampS: 66 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
   };
@@ -235,7 +236,7 @@ else {
     const d =
       drive.kind === "guettler"
         ? H.guettlerDrive(drive.accel, drive.force)
-        : H.keyDrive(drive.attack, setup.speed, setup.force);
+        : (setup.scenario === "slur" ? H.slurDrive : H.keyDrive)(drive.attack, setup.speed, setup.force);
     parentPort.postMessage({ i, r: H.measure(setup, d, trials, seed) });
   });
 }

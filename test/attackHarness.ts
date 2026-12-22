@@ -19,7 +19,7 @@
  */
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { KEY_ATTACK, keyBite, keyRamp } from "../src/input/keyAttack";
+import { keyAttack, keyBite, keyRamp, KEY_BOW_SPEED } from "../src/input/keyAttack";
 import type { KeyAttack } from "../src/input/keyAttack";
 import { FINGER_RADIUS, STRINGS } from "../src/state";
 
@@ -43,9 +43,12 @@ const FINGER_LAND_RATE = 14;
  * - cold:   from silence
  * - ring:   the string still rings from another note; finger already in place
  * - land:   the string rings open and the finger lands with the stroke
+ * - repeat: the same note again after a brief lift
  * - change: a bow change on the same note (arrow reversed mid-stroke)
+ * - slur:   a finger change under a moving bow, which restarts only the bite
+ *           (drive it with slurDrive)
  */
-export type Scenario = "cold" | "ring" | "land" | "change";
+export type Scenario = "cold" | "ring" | "land" | "repeat" | "change" | "slur";
 
 export interface Setup {
   string: number; // index into STRINGS
@@ -79,9 +82,18 @@ export function pitchOf(string: number, semis: number): number {
 }
 
 /** The attack the app plays for this note. */
-export function shippedAttack(): KeyAttack {
-  return KEY_ATTACK;
+export function shippedAttack(s: Setup): KeyAttack {
+  return keyAttack({
+    node: 1 - Math.pow(2, -s.semis / 12),
+    bowPos: s.bowPos ?? 0.88,
+    speed: s.speed ?? KEY_BOW_SPEED,
+    force: s.force ?? 0.45,
+    reversal: s.scenario === "change",
+  });
 }
+
+/** The fixed attack every note used before the maps (150 ms, +80%). */
+export const FIXED_ATTACK: KeyAttack = { rampS: 0.15, bite: 0.8 };
 
 /** Deterministic force noise per trial (mulberry32). */
 function prng(seed: number): () => number {
@@ -104,6 +116,11 @@ export function keyDrive(attack: KeyAttack, speed = 0.32, force = 0.45): Drive {
       force: force * keyBite(n * FRAME_S, attack),
     };
   };
+}
+
+/** A finger change mid-stroke: the bow is already at speed, the bite restarts. */
+export function slurDrive(attack: KeyAttack, speed = 0.32, force = 0.45): Drive {
+  return (t) => ({ vel: speed, force: force * keyBite(Math.floor(t / FRAME_S + 1e-9) * FRAME_S, attack) });
 }
 
 /** Constant force and constant acceleration up to `cap`: a Guettler attack. */
@@ -172,7 +189,7 @@ function loudAt(x: Float32Array, period: number): number {
 }
 
 /** Play one stroke and time its attack. `drive` is the stroke under test; the
- * preparation before it is always the reference keyboard stroke. */
+ * preparation before it is always the same 150 ms, +80% stroke. */
 export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResult {
   const { string, semis, scenario } = setup;
   const noise = Math.random;
@@ -218,7 +235,7 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
       ctl.bowOn = false;
     };
 
-    const prep = keyDrive(KEY_ATTACK);
+    const prep = keyDrive(FIXED_ATTACK); // fixed, so candidates compare like for like
     if (scenario === "ring") {
       finger(semis > 0 ? Math.max(0, semis - 2) : 3, 1);
       run(0.35, bow(prep, -1));
@@ -228,6 +245,13 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
       finger(0, 0);
       run(0.35, bow(prep, -1));
       run(FRAME_S, lift);
+    } else if (scenario === "repeat") {
+      finger(semis, 1);
+      run(0.35, bow(prep, -1));
+      run((1 + (seed % 3)) * FRAME_S, lift);
+    } else if (scenario === "slur") {
+      finger(semis > 0 ? Math.max(0, semis - 2) : 2, 1);
+      run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, 1));
     } else if (scenario === "change") {
       finger(semis, 1);
       run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, -1)); // vary the phase
