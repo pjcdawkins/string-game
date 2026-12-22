@@ -257,12 +257,15 @@ interesting part — see the trade below.
   strokes too: at `w = 0.08` they added ~+11 dB of spurious 4–16 kHz to the low
   strings, *brightening* a control meant to round the tone.
   - *The bound.* Friction can pull the string point toward the bow's speed,
-    never past it and never away from it. So `e` is held between 0 and
-    `vBow − vh`, in stick and slip alike, which makes the friction's power
-    relative to the bow, `2e·(vJ − vBow)`, ≤ 0 on every sample. No special case
+    never past it and never away from it. So `vJ − vh` is held between 0 and
+    `vBow − vh`, in stick and slip alike, which makes the contact's power
+    relative to the bow, `2(vJ − vh)·(vJ − vBow)`, ≤ 0 on every sample. No special case
     for a still bow: a creeping one had the same trouble and gets the same cure.
-    (The low-passed torsional reduction is applied afterwards, exactly as at
-    width 0; its wedge gate shuts it off for a still bow.)
+    The bound is applied to the friction and again after the low-passed
+    torsional reduction, whose lag could otherwise carry `vJ` slightly outside.
+    That second leak is tiny (≤ 0.005% of the bow's work) and exists at width 0
+    too, where it is left alone to keep the default sound bit-identical.
+    `test/stringsim.test.ts` checks the power sample by sample.
   - *The centring.* The waves about to reach the bow are already in the delay
     lines, so the averager reads them early by its own `L − 1` sample delay.
     `W` is then real, between 0 and 1, and the stick branch passive without

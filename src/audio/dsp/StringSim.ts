@@ -217,6 +217,10 @@ const BOW_HAIR_WIDTH = 0; // default: point contact (a fraction of the open-stri
 const MAX_HAIR_SAMPLES = 7;
 const MAX_HAIR_HALF = Math.ceil((MAX_HAIR_SAMPLES + 1) / 2); // = 4, boxcar buffer size
 
+/** `e` limited to the range between 0 and `full`, whichever sign `full` has. */
+const between = (e: number, full: number): number =>
+  full > 0 ? Math.min(full, Math.max(0, e)) : Math.max(full, Math.min(0, e));
+
 // Terminating-node positions (fraction of the string from the nut) over which
 // a stopped finger releases into the open string as it nears the nut. With the
 // node at or below NUT_OPEN the string is fully open; the damping ramps back to
@@ -1069,12 +1073,17 @@ export class StringSim {
         // obeys that by construction, but a force worked out from the average
         // vhBar and applied at vh need not — when the average also lagged vh, the
         // junction PUMPED the string (a bow at rest kept it sounding forever).
-        // So hold the excursion between 0 and vBow − vh,
-        // which makes the friction's power on the string relative to the bow,
-        // 2Z·fExc·(vJ − vBow), ≤ 0 on every sample, stick and slip alike.
-        const full = vBow - vh;
-        fExc = full > 0 ? Math.min(full, Math.max(0, fExc)) : Math.max(full, Math.min(0, fExc));
+        // So hold the excursion between 0 and vBow − vh, which makes the power
+        // the contact puts into the string relative to the bow,
+        // 2Z·(vJ − vh)·(vJ − vBow), ≤ 0 on every sample, stick and slip alike.
+        // The twist loss follows from the bounded force, and vJ is bounded once
+        // more after it (below), so its lag cannot carry vJ back outside.
+        fExc = between(fExc, vBow - vh);
         vJ = vh + fExc;
+        if (slipping) {
+          torsTarget = (1 - torsFrac) * fExc;
+          vSlip = vBow - vJ;
+        }
       }
     }
     // Cooling every sample (thermal only): first-order relaxation of the flash
@@ -1092,6 +1101,7 @@ export class StringSim {
     // torsTarget ≡ 0 and torsRed ≡ 0, leaving vJ bit-for-bit unchanged.
     this.torsRed += this.torsRedCoeff * (torsTarget - this.torsRed);
     vJ -= this.torsRed;
+    if (flat && fb > 1e-4) vJ = vh + between(vJ - vh, vBow - vh);
     this.fricLast = 2 * fExc; // 2Z·excursion = the transverse friction force
     this.slipVelLast = vSlip;
     const bowToC = vJ - cBow;

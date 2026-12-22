@@ -394,6 +394,43 @@ describe("StringSim", () => {
     expect(topDb(1, 0.251, 0.06) - topDb(1, 0.251, 0)).toBeLessThan(-1);
   }, 30000);
 
+  it("the finite-hair contact never adds energy relative to the bow", () => {
+    // The bound that keeps the ribbon junction passive, checked on what the
+    // junction actually emits (twist loss included): each sample the string
+    // point must end up between its free velocity and the bow's speed.
+    interface Junction {
+      sBBow: number;
+      sCBow: number;
+      bL: { read(delay: number): number };
+      bowVelSm: { value: number };
+    }
+    let worst = -Infinity;
+    for (const { spec } of STRINGS)
+      for (const width of [0.05, 0.08])
+        for (const force of [0.15, 0.45, 1])
+          for (const speed of [0.03, 0.2, 0.4]) {
+            const sim = new StringSim(FS);
+            sim.setString(spec);
+            sim.bowHairWidth = width;
+            sim.bowOn = true;
+            sim.bowForce = force;
+            sim.bowPosition = 0.88;
+            const j = sim as unknown as Junction;
+            for (let i = 0; i < 0.4 * FS; i++) {
+              if (i % 128 === 0) {
+                sim.bowVelocity = speed * Math.min(1, i / FS / 0.1);
+                sim.beginBlock();
+              }
+              sim.tickBridgeRead();
+              sim.tickComplete(0);
+              const free = j.sBBow + j.sCBow;
+              const out = j.bL.read(1) + j.sBBow; // the wave sent back = v − incoming
+              worst = Math.max(worst, (out - free) * (out - j.bowVelSm.value));
+            }
+          }
+    expect(worst).toBeLessThan(1e-6); // zero, but for the lines' float32 rounding
+  }, 30000);
+
   it("flat hair does not jump to the octave on high stops", () => {
     // Regression: the pumping junction locked the octave on ~a quarter of these
     // strokes on the D. The true period must correlate clearly better than half
