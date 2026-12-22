@@ -38,10 +38,12 @@ const PITCH_FROM_S = 0.6; // where the settled pitch is classified
 
 /** Finger pressure approach rate in interactions.ts (a landing finger). */
 const FINGER_LAND_RATE = 14;
+const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
 
 /**
  * - cold:   from silence
- * - ring:   the string still rings from another note; finger already in place
+ * - ring:   the string still rings from another note; the finger is already in
+ *           place for a stopped note, already lifted for an open one
  * - land:   the string rings open and the finger lands with the stroke
  * - repeat: the same note again after a brief lift
  * - change: a bow change on the same note (arrow reversed mid-stroke)
@@ -53,6 +55,9 @@ export type Scenario = "cold" | "ring" | "land" | "repeat" | "change" | "slur";
 export interface Setup {
   string: number; // index into STRINGS
   semis: number; // stopped pitch, semitones above the open string
+  /** instead of a stop: a light touch at 1/n of the string, sounding the nth
+   * harmonic (semis is then ignored) */
+  harmonic?: number;
   scenario: Scenario;
   force?: number; // Pressure setting
   speed?: number; // full bow speed, model units
@@ -84,7 +89,8 @@ export function pitchOf(string: number, semis: number): number {
 /** The attack the app plays for this note. */
 export function shippedAttack(s: Setup): KeyAttack {
   return keyAttack({
-    node: 1 - Math.pow(2, -s.semis / 12),
+    touch: s.harmonic !== undefined,
+    node: s.harmonic ? 1 / s.harmonic : 1 - Math.pow(2, -s.semis / 12),
     bowPos: s.bowPos ?? 0.88,
     speed: s.speed ?? KEY_BOW_SPEED,
     force: s.force ?? 0.45,
@@ -94,6 +100,10 @@ export function shippedAttack(s: Setup): KeyAttack {
 
 /** The fixed attack every note used before the maps (150 ms, +80%). */
 export const FIXED_ATTACK: KeyAttack = { rampS: 0.15, bite: 0.8 };
+
+function soundingPitch(s: Setup): number {
+  return s.harmonic ? pitchOf(s.string, 0) * s.harmonic : pitchOf(s.string, s.semis);
+}
 
 /** Deterministic force noise per trial (mulberry32). */
 function prng(seed: number): () => number {
@@ -200,11 +210,17 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
     if (!all) solo.setString(STRINGS[string].spec);
     const ctl = all ?? solo;
     const played = all ? all.strings[string] : solo;
-    const one = new Float32Array(1);
+    const block = new Float32Array(BLOCK);
     ctl.bowPosition = setup.bowPos ?? 0.88;
 
     const stopAt = (s: number) => 1 - Math.pow(2, -s / 12) - FINGER_RADIUS;
     const finger = (s: number, pressure: number) => {
+      if (setup.harmonic && s === semis) {
+        ctl.fingerOn = true;
+        ctl.fingerPosition = 1 / setup.harmonic;
+        ctl.fingerPressure = TOUCH_PRESSURE * pressure;
+        return;
+      }
       ctl.fingerOn = s > 0;
       ctl.fingerPosition = stopAt(s);
       ctl.fingerPressure = s > 0 ? pressure : 0;
@@ -212,17 +228,26 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
     // run `seconds`, calling `ctrl` once per audio block and `each` per sample
     const run = (seconds: number, ctrl: (t: number) => void, each?: (i: number) => void) => {
       const n = Math.round(seconds * FS);
-      for (let i = 0; i < n; i++) {
-        if (i % BLOCK === 0) {
-          ctrl(i / FS);
-          if (!all) solo.beginBlock();
+      for (let i = 0; i < n; i += BLOCK) {
+        ctrl(i / FS);
+        const len = Math.min(BLOCK, n - i);
+        if (all) {
+          // whole blocks, as the worklet renders them; the samples inside are
+          // observed by hooking the played string's own tick
+          let k = i;
+          played.tickComplete = (bridgeIn) => {
+            StringSim.prototype.tickComplete.call(played, bridgeIn);
+            each?.(k++);
+          };
+          all.process(block.subarray(0, len));
+        } else {
+          solo.beginBlock();
+          for (let k = i; k < i + len; k++) {
+            solo.tickBridgeRead();
+            solo.tickComplete(0);
+            each?.(k);
+          }
         }
-        if (all) all.process(one);
-        else {
-          solo.tickBridgeRead();
-          solo.tickComplete(0);
-        }
-        each?.(i);
       }
     };
     const bow = (d: Drive, sign: 1 | -1) => (t: number) => {
@@ -287,7 +312,7 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
         }
       }
     );
-    const period = FS / pitchOf(string, semis);
+    const period = FS / soundingPitch(setup);
     const on = cleanOnset(slips, period, STROKE_S * FS);
     const ok = on >= 0 && on <= LATEST_S * FS;
     return {
@@ -332,7 +357,7 @@ export function measure(setup: Setup, drive: Drive, trials: number, seed0 = 1): 
     pitchRate: pitchOk / trials,
     medMs: 1000 * quantile(secs, 0.5),
     p90Ms: 1000 * quantile(secs, 0.9),
-    medPeriods: quantile(secs, 0.5) * pitchOf(setup.string, setup.semis),
+    medPeriods: quantile(secs, 0.5) * soundingPitch(setup),
     medLoudMs: 1000 * quantile(loud, 0.5),
   };
 }

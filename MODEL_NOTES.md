@@ -606,8 +606,8 @@ no numbers or criterion, so everything below is this model's own).
 **Reproduce**: `npm run attack-maps` (the maps), and `-- beta`, `-- envelope`,
 `-- compare` for the tables below. The measurement is `test/attackHarness.ts`;
 `test/keyAttack.test.ts` is the small guard in the normal suite. Trials are
-seeded; `--seed`, `--trials`, `--force`, `--speed`, `--pos` and `--coupled`
-vary the run.
+seeded; `--seed` and `--trials` vary any run, and `--force`, `--speed`, `--pos`
+and `--coupled` the two that play the keyboard stroke (`envelope`, `compare`).
 
 ### A stricter criterion than pitch
 
@@ -689,7 +689,7 @@ up in 39 ms instead of 59. A second run, 120 trials per cell: clean 97.2% →
 98.2%, median 84 → 59 ms; of 140 cells, 12 significantly more reliable and 2
 less (D open/ring 100 → 93%, A+2/land 100 → 88%), and 11 with a noticeably
 slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
-(`--coupled`) 95.4 → 97.2%, 121 → 77 ms. At other settings the average clean
+(`--coupled`, 16 trials per cell) 97 → 98%, 87 → 63 ms. At other settings the average clean
 rate rose too — force 0.25: 73 → 80%, force 0.8: 96 → 97%, speed ×1.6:
 78 → 84%, contact 0.80: 92 → 96%, contact 0.93: 41 → 50% — except speed ×0.6,
 level at 98%.
@@ -700,6 +700,11 @@ level at 98%.
   gain, even on the G, and cost loudness. β alone was enough.
 - **+120% bite on bow changes**: 94.2% clean against 96.6% with +80%. A string
   already in Helmholtz motion wants less force, not more.
+- **Light-touch harmonics** (`--harmonic=N`, 60 trials per cell): the heavier
+  bite helps the third harmonic (91 → 95% clean, 119 → 91 ms) but hurts the
+  octave one (97 → 95%, 74 → 99 ms), so Touch mode keeps the original 150 ms,
+  +80%. The fourth harmonic never meets the one-slip criterion with either
+  attack, though it sounds at the right pitch.
 - **No speed ÷ force correction** (measured at +80% bite): shorter ramps then fall out of the wedge at
   force 0.25 (72 → 60% clean) and speed ×1.6 (77 → 68%).
 - **Smoothing the 30 fps parameter steps** (the same envelope evaluated every

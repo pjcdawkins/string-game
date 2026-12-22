@@ -8,8 +8,10 @@
  *   npm run attack-maps -- envelope     # keyboard ramp x bite, per pitch
  *   npm run attack-maps -- compare      # shipped attack vs fixed and by-period
  *
- * Options: --trials=N, --seed=N, --force=F, --speed=V, --pos=P, --coupled (drive all
- * four strings through the bridge; ~4x slower). Trials are seeded, so a run
+ * Options: --trials=N, --seed=N; and for envelope and compare, which play the
+ * keyboard stroke, --force=F, --speed=V, --pos=P, --coupled (drive all four
+ * strings through the bridge; ~4x slower) and, for compare, --harmonic=N (light
+ * touch at 1/N instead of stops). Trials are seeded, so a run
  * is reproducible; change --seed to check that a difference holds up.
  */
 import { mkdtempSync, rmSync } from "node:fs";
@@ -29,6 +31,10 @@ async function main() {
     return hit ? Number(hit.split("=")[1]) : fallback;
   };
   const modes = { maps, beta, envelope, compare };
+  const fixed = args.filter((a) => /^--(force|speed|pos|coupled|harmonic)/.test(a));
+  const ignored = { maps: fixed, beta: fixed, envelope: fixed.filter((a) => a.startsWith("--harmonic")) }[mode];
+  if (ignored?.length)
+    throw new Error(`${ignored.join(", ")} has no effect on "${mode}", which sets its own strokes`);
   if (!modes[mode]) throw new Error(`unknown mode "${mode}" (${Object.keys(modes).join(", ")})`);
 
   // bundle the TypeScript harness once, for this process and the workers
@@ -59,7 +65,7 @@ async function main() {
       console.log(`(${t} trials per cell, seed ${seed})\n`);
       return pool(url, tasks.map((task) => ({ ...task, trials: t, seed })));
     };
-    await modes[mode]({ H, run, common });
+    await modes[mode]({ H, run, common, harmonic: opt("harmonic", 0) });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -193,14 +199,16 @@ async function envelope({ run, common }) {
 }
 
 /** Candidate envelopes over every string, pitch and scenario. */
-async function compare({ H, run, common }) {
+async function compare({ H, run, common, harmonic }) {
   const candidates = {
     shipped: (c) => H.shippedAttack({ ...c, ...common }),
     "fixed 150 ms": () => H.FIXED_ATTACK,
     "40 periods": (c) => ({ rampS: 40 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
     "66 periods": (c) => ({ rampS: 66 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
   };
-  const cells = cellsFor([0, 2, 4, 5, 7, 12]);
+  const cells = harmonic
+    ? cellsFor([12]).filter((c) => c.scenario !== "slur").map((c) => ({ ...c, harmonic }))
+    : cellsFor([0, 2, 4, 5, 7, 12]);
   const names = Object.keys(candidates);
   const tasks = names.flatMap((k) =>
     cells.map((c) => ({ setup: { ...c, ...common }, drive: { kind: "key", attack: candidates[k](c) } }))

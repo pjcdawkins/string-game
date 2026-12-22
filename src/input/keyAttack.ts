@@ -42,10 +42,15 @@ export interface KeyStroke {
   force: number;
   /** the bow reversed without leaving the string */
   reversal: boolean;
+  /** a finger is lightly touching a harmonic node */
+  touch: boolean;
 }
 
 /** The attack for a stroke, fixed when it starts. */
 export function keyAttack(s: KeyStroke): KeyAttack {
+  // flageolets gain nothing overall from the scaled attack (the octave speaks
+  // later, the third harmonic sooner), so they keep the original one
+  if (s.touch) return { rampS: RAMP_S, bite: BITE_CHANGE };
   const beta = (1 - s.bowPos) / Math.max(0.01, 1 - s.node);
   // what the string feels is acceleration per unit force, so a fast or light
   // stroke gives back some of the speed-up (never past RAMP_S)

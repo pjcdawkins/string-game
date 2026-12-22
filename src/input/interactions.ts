@@ -29,6 +29,7 @@ import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
 import { keyAttack, keyBite, keyRamp, KEY_BOW_SPEED } from "./keyAttack";
+import type { KeyAttack } from "./keyAttack";
 import { snapFinger } from "./snap";
 import type { GrabState } from "../scene/visualString";
 
@@ -159,8 +160,8 @@ const ACCEL_REF = 4.0; // gesture speed (world units/s) giving half the extra ga
 // the *visible* speed scales with the bow's on-screen size, faster on a wide
 // desktop bow, so a held arrow no longer crawls across a stubby bow.) Also how
 // fast the up/down arrows slide the contact point along the string.
-// KEY_BOW_SPEED (keyAttack.ts) is the manual stroke speed at the *default* bow-speed setting;
-// arrow strokes scale with the shared setting (state.autoBowSpeed, nudged by
+// KEY_BOW_SPEED (keyAttack.ts) is the manual stroke speed at the *default*
+// bow-speed setting; arrow strokes scale with the shared setting (state.autoBowSpeed, nudged by
 // , / .) about that default, so one control governs both the manual and the
 // auto bow and it responds live even mid-stroke. BOW_SPEED_DEFAULT mirrors the
 // state's initial autoBowSpeed.
@@ -249,7 +250,7 @@ export class Interactions {
   private keyStrokeTime = 0; // seconds since the current keyboard stroke began
   // fixed at the start of each stroke, so a finger moving mid-attack can't
   // make the bow speed jump
-  private keyStrokeAttack = { rampS: 0.15, bite: 0.8 };
+  private keyStrokeAttack: KeyAttack | null = null;
   private fingerGlideTarget: number | null = null;
 
   constructor(private view: SceneView, canvas: HTMLCanvasElement) {
@@ -715,13 +716,13 @@ export class Interactions {
       // scale the tuned default speed by the shared bow-speed setting, so
       // , / . slow down / speed up the arrow-key strokes too, live
       const speed = KEY_BOW_SPEED * (state.autoBowSpeed / BOW_SPEED_DEFAULT);
-      if (this.keyBowDir !== this.prevKeyBowDir) {
+      if (this.keyBowDir !== this.prevKeyBowDir || !this.keyStrokeAttack) {
         // a fresh stroke or a bow change gets the starting "bite"
         this.biteTimer = 0;
         this.keyStrokeTime = 0;
         this.keyStrokeAttack = keyAttack({
-          // a light touch doesn't shorten the string
-          node: state.fingerOn && state.leftMode === "press" ? fingerStop(state.fingerPos) : 0,
+          node: state.fingerOn ? fingerStop(state.fingerPos) : 0,
+          touch: state.fingerOn && state.leftMode === "touch",
           bowPos: this.bowPos,
           speed,
           force,
