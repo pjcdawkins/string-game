@@ -24,18 +24,41 @@ function fingered(idx: number, node: number, pressure: number): StringSim {
 
 /** Render a keyboard-style stroke (150 ms ramp, +80% bite); `each` runs every
  * 128-sample block with the time in seconds. */
-function bow(sim: StringSim, seconds: number, each?: (t: number) => void): Float32Array {
+function bow(
+  sim: StringSim,
+  seconds: number,
+  each?: (t: number) => void,
+  { force = 0.45, speed = 0.32 } = {}
+): Float32Array {
   const out = new Float32Array(Math.round(seconds * FS));
   sim.bowOn = true;
   sim.bowPosition = 0.88;
   for (let i = 0; i < out.length; i += 128) {
     const t = i / FS;
-    sim.bowVelocity = 0.32 * Math.min(1, t / 0.15);
-    sim.bowForce = 0.45 * (1 + 0.8 * Math.max(0, 1 - t / 0.25));
+    sim.bowVelocity = speed * Math.min(1, t / 0.15);
+    sim.bowForce = force * (1 + 0.8 * Math.max(0, 1 - t / 0.25));
     each?.(t);
     sim.process(out.subarray(i, Math.min(i + 128, out.length)));
   }
   return out;
+}
+
+/** Magnitude of the strongest of the first three harmonics of `f`. */
+function toneAt(x: Float32Array, f: number, from: number, seconds: number): number {
+  const a = Math.round(from * FS);
+  const n = Math.round(seconds * FS);
+  let best = 0;
+  for (let h = 1; h <= 3; h++) {
+    let re = 0;
+    let im = 0;
+    for (let i = 0; i < n; i++) {
+      const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / n));
+      re += w * x[a + i] * Math.cos((2 * Math.PI * h * f * i) / FS);
+      im += w * x[a + i] * Math.sin((2 * Math.PI * h * f * i) / FS);
+    }
+    best = Math.max(best, Math.hypot(re, im));
+  }
+  return best;
 }
 
 /** Share of the signal that does not repeat: 1 − the best normalised
@@ -71,6 +94,20 @@ describe("half-pressed finger", () => {
       expect(at(PRESS)).toBeLessThan(0.02);
     });
   }
+
+  it("keeps its note and its buzz at full bow pressure (the grip follows the bow)", () => {
+    // with a fixed grip a heavy bow overpowered the finger: the string slipped
+    // free and sounded the open note or a harmonic, almost cleanly
+    for (const [idx, s] of STRINGS.entries()) {
+      for (const node of [0.28, 0.41]) {
+        const x = bow(fingered(idx, node, HALF), 0.9, undefined, { force: 1.2, speed: 0.22 });
+        const stopped = toneAt(x, s.spec.f0 / (1 - node), 0.5, 0.35);
+        const open = toneAt(x, s.spec.f0, 0.5, 0.35);
+        expect(stopped, `${s.name} at ${node}`).toBeGreaterThan(open);
+        expect(aperiodicity(x, 0.55, 0.15), `${s.name} at ${node}`).toBeGreaterThan(0.1);
+      }
+    }
+  });
 
   it("never engages while a finger lands, lifts or changes mode, at any frame rate", () => {
     // the app's pressure ramps (interactions.ts): 14/s down onto the string,

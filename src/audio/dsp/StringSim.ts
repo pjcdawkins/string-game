@@ -245,6 +245,13 @@ const HALF_OUT1 = 0.8;
 // bow) that breaks the hold. Exponential in pressure, as finger force is.
 const HALF_GRIP = 0.02; // at pressure 0.3
 const HALF_GRIP_SLOPE = 1.7; // decades per unit pressure
+// A player leans on a half-pressed finger as they lean on the bow. A fixed grip
+// is overpowered by a heavy bow (the string escapes to the open note or a
+// harmonic) and stops cleanly under a light one, so the grip follows the bow
+// force, as (force / REF)^EXP. HALF_GRIP is the value at the default force.
+const HALF_BOW_REF = 0.45;
+const HALF_BOW_EXP = 1.2;
+const HALF_BOW_MIN = 0.6; // of REF: any looser and a light bow slips free too
 // Each re-grip scales it log-uniformly by 10^±this. Without the scatter the
 // slips phase-lock to the bow and the "buzz" is a clean, periodic tone.
 const HALF_GRIP_SCATTER = 1;
@@ -850,7 +857,10 @@ export class StringSim {
       (1 - ramp(q, HALF_OUT0, HALF_OUT1)) *
       (1 - ramp(lag, HALF_LAG0, HALF_LAG1)) *
       this.nutFade();
-    this.tgtGrip = HALF_GRIP * Math.pow(10, HALF_GRIP_SLOPE * (q - 0.3));
+    const lean = this.bowOn
+      ? Math.pow(Math.min(6, Math.max(HALF_BOW_MIN, this.bowForce / HALF_BOW_REF)), HALF_BOW_EXP)
+      : 1;
+    this.tgtGrip = HALF_GRIP * lean * Math.pow(10, HALF_GRIP_SLOPE * (q - 0.3));
   }
 
   /** String velocity under the finger, given the free velocity `vh` (the sum

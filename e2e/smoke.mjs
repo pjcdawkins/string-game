@@ -527,6 +527,18 @@ const halfNote = await stopNote();
 await page.keyboard.press("s");
 await page.waitForTimeout(900);
 const pressNote = await stopNote();
+// a mode change and a new finger inside one frame must not shift it twice
+const sameFrame = await page.evaluate(async () => {
+  const { state, input } = window.__debug;
+  state.leftMode = "half";
+  input.placeFingerAt(state.fingerPos);
+  const placed = state.fingerPos;
+  await new Promise((r) => setTimeout(r, 600));
+  return Math.abs(state.fingerPos - placed);
+});
+if (sameFrame > 1e-6) fail(`finger moved ${sameFrame} after a same-frame mode change`);
+else ok("a finger placed right after a mode change stays put");
+await page.keyboard.press("s");
 if (!/[+-][01]¢$/.test(halfNote) || !/[+-][01]¢$/.test(pressNote))
   fail(`Half/Press notes are out of tune (half "${halfNote}", press "${pressNote}")`);
 else ok(`Half and Press agree on the note (${halfNote} / ${pressNote})`);

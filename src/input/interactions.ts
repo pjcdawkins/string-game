@@ -571,6 +571,7 @@ export class Interactions {
    * (portamento) instead of jumping. */
   placeFingerAt(s: number, glide = false): void {
     const p = clamp(snapFinger(s), FINGER_MIN, FINGER_DRAG_MAX);
+    this.prevLeftMode = state.leftMode; // placed for this mode: nothing to roll
     if (glide && state.fingerOn) {
       this.fingerGlideTarget = p;
     } else {
@@ -587,6 +588,7 @@ export class Interactions {
     // a drag is a glissando: the gentler, smoother snap so the slide sweeps the
     // string rather than dragging note to note (see snapFinger)
     state.fingerPos = clamp(snapFinger(s, true), FINGER_MIN, FINGER_DRAG_MAX);
+    this.prevLeftMode = state.leftMode;
     this.fingerGlideTarget = null; // a pointer drag takes over from any glide
     notify();
   }

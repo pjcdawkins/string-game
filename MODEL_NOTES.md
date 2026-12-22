@@ -337,8 +337,21 @@ buzz from about 0.6 up.)
 - *Firm stops and harmonic touches are untouched*: outside pressure 0.18–0.8 the
   contact is off and the junction is the old one, bit for bit.
 - *It speaks ~0.2 s after the finger starts to land*, once the pressure settles.
-- *It follows the bow.* Soft and ordinary strokes buzz; a very heavy one (speed
-  0.5, force 0.9) mostly overpowers the grip (0.05–0.13).
+- *The grip follows the bow.* A player leans on a half-pressed finger as they
+  lean on the bow. With a fixed grip, Pressure at its maximum (force 1.2, speed
+  0.22) pulled the string free: 0 of 8 trials per string kept the stopped note,
+  the rest sounding the open string or a harmonic at 0.05–0.11 aperiodic. The grip
+  now scales as (force / 0.45)^1.2 while the bow is on. At force 0.8–2.1 and speed
+  0.22 every string keeps its note in 12 of 12 trials, at 0.29–0.42. Exponent 1
+  still let some fast strokes escape; 1.4 buzzed less. The scale stops falling
+  below 0.6 of the default force, because a looser grip let light strokes slip
+  free too. Fast, light strokes (force ≤ 0.45, speed 0.4) still barely buzz.
+- *Slow and heavy is crunchy, not reliably subharmonic.* At force 1.2, contact
+  0.94 and speed 0.07, Half reads 0.33–0.41 aperiodic where Press is a clean note
+  (≤ 0.01). At contact 0.8 a pitch well below the note (under 0.62 of it) appears in
+  3–5 of 12 trials, but Press does that more often there (4–9 of 12) and more
+  purely: the rattle breaks up the regularity a subharmonic needs. On the E at
+  contact 0.88, speed 0.02–0.04, it is mostly crunch (0.76–0.82).
 - *On a low harmonic's node (¼, ⅓, ½) there is no buzz* (≤ 0.02): the harmonic
   leaves the string still under the finger, so there is nothing to slip. The
   article's figure does buzz near ⅓; ours does not.
@@ -368,6 +381,14 @@ buzz from about 0.6 up.)
   model for motion *towards* the board, i.e. for the second direction (below).
 - *Keeping the old pressure-dependent damper as the hold* (instead of the firm
   one): less buzz at ordinary bow speed (A 0.15 vs 0.31).
+
+- *Scaling the harmonic touch with the bow as well*: tried for the same reason,
+  not adopted. A firmer touch turns into a stop. At force 0.8–2.1 the G's ¼
+  flageolet went from 4 of 4 captures to 0 of 4 with 2.4× the damping, the A
+  gained some ½ flageolets only by losing ⅓, and the E gained ½ only in the slowest,
+  heaviest strokes. At speed 0.3 the present
+  touch holds ½, ⅓ and ¼ on every string up to force 1.2; it is slow strokes at that
+  force that break up, on the A and E most.
 
 **The second direction keeps its linear damper.** `SecondPolarisation` has a
 finger junction of its own, and a half-press does not grip and slip there. Only a
