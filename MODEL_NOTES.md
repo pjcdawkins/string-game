@@ -324,24 +324,32 @@ from it in under 20 s; `scripts/body/measure.mjs` produces the tables below.
 **Where the output gains come from.** Admittance says how far the bridge moves,
 not what is heard, so gain = measured peak mobility × a radiation correction:
 
-- *The correction is smooth* (10 nodes, 330–5200 Hz, plus one level for A0) and
-  comes from 23 recordings of the same violin made in the same phase. A Helmholtz
-  bridge force has 1/n harmonics, so the overlap of many notes separates one
-  shared response from the per-frame loudness. The same estimator run on this
-  model's own dry bridge force is subtracted, so our source's darkness (−19 dB
-  re 1/n by 8 kHz) is not counted twice. Two halves of the recordings agree
-  within ~1 dB; another session with other takes, within ~4 dB. It includes one
-  room and one microphone position.
-- *Mode-to-mode ratios are mobility*, not radiation. A mode that moves the bridge
-  but radiates badly is too loud here, and the reverse. The dataset cannot
-  settle that; it would take a measured force-to-pressure response.
+- *It comes from 236 recordings* of the three violins in three sessions each. A
+  Helmholtz bridge force has 1/n harmonics, so the overlap of many notes separates
+  one shared response from the per-frame loudness. The same estimator run on this
+  model's own dry bridge force is subtracted, so our source's darkness (−19 dB re
+  1/n by 8 kHz) is not counted twice. The nine violin/session sets differ by
+  0.5–1.6 dB (sd), 2.4 at 196 Hz. Rooms and microphones are included.
+- *It leans warm on purpose* (`WARMTH = 1` in fit_body.py): one standard deviation
+  of those nine sets up below ~1.1 kHz and down above. The first version followed
+  one violin in one session, which turned out to be the leanest set of the nine
+  from 276 to 614 Hz, and was judged "weedy" next to the old body on headphones.
+  How far to lean is taste; this stays about inside what the sets span.
+- *It is smooth*, 14 nodes over 330–5200 Hz plus one level for A0, with a penalised
+  deviation per mode (sd 2.7 dB, at most 11). A purely smooth curve left dips of
+  3–4 dB near 650 and 1220 Hz that the recordings do not show, one of them on the
+  open E. With the deviations the chain follows its target within 1.1 dB from
+  390 Hz up (4 dB below).
+- *Mode-to-mode ratios are mostly mobility*, not radiation. A mode that moves the
+  bridge but radiates badly may be too loud here, and the reverse. The dataset
+  cannot settle that; it would take a measured force-to-pressure response.
 - *Signs.* All modes are positive except A0. That one matters: below the air
   resonance the flow through the f-holes cancels the plates' volume change
   (Weinreich), so A0 radiates against them. With +A0 the fit was 11 dB too loud
   at 196 Hz and 4 dB too weak at 310–350 Hz, and it answered by switching A0 off.
   With −A0 the low end follows the recordings within ~4 dB and A0 gets a real
-  level. The other signs are unknown. All-positive makes the dips between modes
-  deep, and probably explains the 3–4 dB shortfall near 650 and 1220 Hz.
+  level. The other signs are unknown. Choosing them to fit the recordings gained
+  only 0.1 dB rms, so they stay positive.
 - *Above ~5 kHz single modes are not resolved.* Lifting the few narrow ones the
   fit finds there to the target level would whistle, so one broad bandpass
   (6.2 kHz, Q 1.5) stands for all of them.
@@ -350,31 +358,30 @@ not what is heard, so gain = measured peak mobility × a radiation correction:
 
 | | bowed | plucked | loudest peak (ceiling 0.72) |
 |---|---|---|---|
-| level, before → after | 62.0 → 62.1 | 41.9 → 42.0 | 0.61 → 0.68 |
-| per string, change | G +0.4, D +0.4, A −0.9, E +0.3 | G +0.2, D +1.0, A −0.4, E 0.0 | |
-| note-to-note spread (sd), A string | 1.4 → 3.7 | 3.0 → 6.5 | |
+| level, before → after | 62.0 → 61.9 | 41.9 → 41.9 | 0.61 → 0.69 |
+| per string, change | G +0.4, D +1.2, A −0.5, E −0.6 | G +0.6, D +2.0, A +0.2, E −1.1 | |
+| note-to-note spread (sd), A string | 1.4 → 3.1 | 3.0 → 5.8 | |
 
-The levels match without any trim, re-measured with the second polarisation in
-(plucks at 45 degrees). Change in 1/3-octave balance, bowed:
+The levels match without any trim (plucks at 45 degrees). Change in 1/3-octave
+balance, bowed, for the first version and the current one:
 
 | Hz | 200 | 252 | 318 | 400 | 504 | 635 | 800 | 1008 | 1270 | 1600 | 2016 | 2540 | 3200 | 4032 | 5080 | 6400 | 8064 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| dB | −16 | −7 | −2 | +1 | −1 | −7 | +2 | +5 | 0 | −2 | +2 | −2 | +1 | +3 | +4 | +6 | +6 |
+| first | −16 | −7 | −2 | +1 | −1 | −7 | +2 | +5 | 0 | −2 | +2 | −2 | +1 | +3 | +4 | +6 | +6 |
+| now | −14 | −5 | +1 | +4 | −2 | −2 | +1 | +3 | −3 | −6 | +2 | −4 | 0 | +2 | +1 | +3 | +2 |
 
-What to listen for: the lowest G-string notes lose most of their fundamental (a
-real violin barely radiates below A0; the old filter's dry share hid that), notes
-are less even, since single resonances now stick out, and there is more air above
-4 kHz. The last point is the least certain: it leans on the recordings'
-brightness and lifts the bow noise too. To tame it, lower the last entry in the
-table.
+What to listen for: the lowest G-string notes still lose most of their fundamental.
+That part is real: all nine sets put 196 Hz 20–27 dB below the middle, and the old
+filter's dry share hid it. Notes are also less even, since single resonances now
+stick out. For more or less warmth change `WARMTH` and refit.
 
 **The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
 body, so the output nearly repeats twice per period and the pitch detector's fixed
 threshold read them an octave high (44 of 312 plucked G-string readings, none with
 the old body). `pitch.ts` now takes the first dip nearly as deep as the deepest,
 with depths interpolated between samples. Wrong readings over all strings, bowed
-and plucked, of 4368: old body and old detector 53; new body 163, and 31 with the
-new detector. Of those, 12 are also there without any body filter.
+and plucked, of 4368: old body and old detector 53; first new body 163, and 31 with
+the new detector; current gains 58. Smoothing the input first made it worse.
 
 **Cost.** All sections share the numerator x[n] − x[n−2], so a mode is three
 multiplies on flat typed arrays. In Node on the cloud machine used here, whole

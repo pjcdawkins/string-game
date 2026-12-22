@@ -12,10 +12,11 @@ Needs numpy + scipy. See MODEL_NOTES.md, "Measured body".
 
 1. Modes (frequency, Q, peak mobility): one driving-point admittance of one real
    violin (admittance.py). The other takes of the same violin are the check.
-2. Output gains: peak mobility x a smooth radiation correction, fitted so the
-   1/3-octave response of the whole output chain follows the bridge-force ->
-   microphone response of the same violin (radiation.py). Mode-to-mode ratios
-   are measured mobility; only the slow envelope comes from recordings.
+2. Output gains: peak mobility x a radiation correction, fitted so the
+   1/3-octave response of the output chain follows the bridge-force -> microphone
+   response of ALL THREE violins (radiation.py): their mean, leaned one standard
+   deviation towards the warm side (WARMTH). The correction is a smooth curve plus
+   a small, penalised deviation per mode.
 """
 import glob
 import sys
@@ -27,11 +28,16 @@ from scipy.optimize import least_squares
 from admittance import F_HI, F_LO, bandpass, db_error, half_power_q, load, modal_fit, passive_delay
 from radiation import GRID, harmonic_frames, solve_response
 
-VIOLIN, PHASE, TAKE, SESSION = "Klimke", 2, 4, 3  # session 3 was recorded in phase 2
+VIOLIN, PHASE, TAKE = "Klimke", 2, 4  # the admittance the modes come from
+VIOLINS, SESSIONS = ("Klimke", "Levaggi", "Stoppani"), (1, 2, 3)  # radiation
+# Tone, in standard deviations over those nine violin/session sets: + lifts what
+# lies below ~1.1 kHz and lowers what lies above. 0 is their mean.
+WARMTH = 1.0
 N_MODES = 48
 F_RESOLVED = 5200.0  # above this single modes are not resolved: a broad term instead
 BROAD = [(6200.0, 1.5)]
-ENVELOPE = np.geomspace(330, F_RESOLVED, 10)  # correction nodes, ~0.44 octave apart
+ENVELOPE = np.geomspace(330, F_RESOLVED, 14)  # correction nodes, ~0.3 octave apart
+DEVIATION = 1.5  # cost of a mode leaving the smooth curve, dB of misfit per neper
 F_AIR = 300.0  # modes below are the A0 group: own level, and negative sign
 
 
@@ -59,26 +65,29 @@ def output_gains(f0, Q, a, target):
     B, BB = bandpass(f, f0, Q), bandpass(f, fb, qb)
     n = len(ENVELOPE)
 
+    dev = slice(n + 1 + len(BROAD), None)
+
     def gains(x):
         env = np.interp(np.log(f0), np.log(ENVELOPE), x[:n])
-        env = np.where(f0 < F_AIR, x[n], env)
-        return np.where(f0 < F_AIR, -1, 1) * a * np.exp(env), np.exp(x[n + 1 :])
+        env = np.where(f0 < F_AIR, x[n], env + x[dev])
+        return np.where(f0 < F_AIR, -1, 1) * a * np.exp(env), np.exp(x[n + 1 : dev.start])
 
     def level(x):
         g, gb = gains(x)
         return third_octave(f, B @ g + BB @ gb, GRID)
 
-    goal = target - np.mean(target[(GRID > 300) & (GRID < 5000)])
     # absolute level: 0 dB = the dry bridge force; loudness is matched afterwards
-    x0 = np.r_[np.full(n + 1, 2.0), np.full(len(BROAD), -1.0)]
-    fit = least_squares(lambda x: np.r_[level(x) - goal, 0.8 * np.diff(x[:n], 2)], x0)
+    x0 = np.r_[np.full(n + 1, 2.0), np.full(len(BROAD), -1.0), np.zeros(len(f0))]
+    fit = least_squares(lambda x: np.r_[level(x) - target, 0.35 * np.diff(x[:n], 2), DEVIATION * x[dev]], x0)
     g, gb = gains(fit.x)
-    return np.r_[f0, fb], np.r_[Q, qb], np.r_[g, gb], level(fit.x) - goal
+    print(f"per-mode deviation: sd {8.686 * np.std(fit.x[dev]):.1f} dB, max {8.686 * abs(fit.x[dev]).max():.1f} dB")
+    return np.r_[f0, fb], np.r_[Q, qb], np.r_[g, gb], level(fit.x) - target
 
 
 def main(root, dry, out_ts):
     path = lambda p, k: f"{root}/admittances/Phase {p}/{VIOLIN}/measurement_{k}.csv"
-    wavs = sorted(glob.glob(f"{root}/recordings/Session {SESSION}/{VIOLIN}/*/*.wav"))
+    sets = [sorted(glob.glob(f"{root}/recordings/Session {s}/{v}/*/*.wav")) for v in VIOLINS for s in SESSIONS]
+    wavs = sum(sets, [])
     with ProcessPoolExecutor() as pool:
         rec = pool.map(harmonic_frames, wavs + [dry])
         f, Y, tau, passive = corrected(path(PHASE, TAKE))
@@ -93,13 +102,17 @@ def main(root, dry, out_ts):
     for name, lo, hi in (("A0", 255, 285), ("B1-", 415, 470), ("B1+", 505, 560)):
         print(f"  {name}: %.0f Hz, half-power Q %.1f" % half_power_q(f, Y, lo, hi))
 
-    frames = sum(rec[:-1], [])
-    R, Rm = solve_response(frames), solve_response(rec[-1])
-    print(f"radiation: {len(wavs)} recordings, {len(frames)} frames")
+    by_file = dict(zip(wavs, rec))
+    Rm = solve_response(rec[-1])
+    T = np.array([solve_response(sum((by_file[w] for w in s), [])) - Rm for s in sets])
+    T -= T[:, (GRID > 300) & (GRID < 5000)].mean(axis=1, keepdims=True)
+    mean, sd = T.mean(axis=0), T.std(axis=0, ddof=1)
+    target = mean - WARMTH * sd * np.tanh(1.5 * np.log2(GRID / 1100))
+    print(f"radiation: {len(wavs)} recordings, {sum(map(len, rec[:-1]))} frames")
     k = (f0 > F_LO - 10) & (f0 < F_RESOLVED)
-    fo, qo, go, err = output_gains(f0[k], Q[k], a[k], R - Rm)
-    for row in zip(GRID, R, Rm, err):
-        print("  %5.0f Hz  recorded %6.1f  model source %6.1f  chain - target %5.1f dB" % row)
+    fo, qo, go, err = output_gains(f0[k], Q[k], a[k], target)
+    for row in zip(GRID, mean, sd, target, err):
+        print("  %5.0f Hz  violins %6.1f +- %3.1f  target %6.1f  chain - target %5.1f dB" % row)
     print(f"{len(fo)} output modes, |gain| {abs(go).min():.4f}..{abs(go).max():.3f}")
 
     rows = "\n".join(f"  [{x:.1f}, {y:.1f}, {z:.4f}]," for x, y, z in zip(fo, qo, go))
