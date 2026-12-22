@@ -47,12 +47,14 @@ On main at 0cf8764, quarter = 60, noise seeds 1 to 3, 541 judged notes a run:
 - After the bow leaves a stopped string, that string rings on at its *open*
   pitch: the model has no finger on unplayed strings. 35 of 140 such crossings
   leave the other strings within 10 dB of the bowed one.
-- About 1.6% of samples are deep in the safety saturator (above 0.65 of 0.72)
+- About 1.7% of samples are within a tenth of the safety saturator's ceiling
   at the app's default bow speed and pressure.
 
 The limits in `report.ts` only catch what is plainly wrong: a pitch more than a
 quarter tone out for most of a note, a note 25 dB below the typical one, or
-over 0.1% of samples heavily saturated. They are not set to make main pass.
+over 0.1% of samples heavily saturated, or a heard peak within 1 dB of clipping.
+They are not set to make main pass. The saturator's ceiling is measured on each
+branch by overdriving the output stage.
 
 Two choices of the player affect the count, so are worth knowing. Moving the
 bow nearer the bridge on higher notes doubled the wrong notes, so it stays at

@@ -339,6 +339,16 @@ async function replay(log) {
   return { out, bowed, ringing };
 }
 
+/** The output saturator's ceiling, found by overdriving it: the value differs
+ * between branches and is not exported. */
+async function outputCeiling() {
+  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
+  const output = new BodyOutput(RATE);
+  let top = 0;
+  for (let i = 0; i < 64; i++) top = Math.max(top, Math.abs(output.process(i % 2 ? 1e9 : -1e9)));
+  return top;
+}
+
 // --- write and report ------------------------------------------------------
 
 function wav(channels, rate) {
@@ -396,6 +406,7 @@ const { text, faults, results } = report({
   mismatch,
   mix: [left, right],
   dry,
+  ceiling: await outputCeiling(),
   bowed: inNode.bowed,
   ringing: inNode.ringing,
   rate: RATE,
