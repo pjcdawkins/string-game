@@ -356,11 +356,11 @@ not what is heard, so gain = measured peak mobility × a radiation correction:
 
 **Before/after** (44-note scale over all strings, same seeded strokes, dB(A)):
 
-| | bowed | plucked | loudest peak (ceiling 0.72) |
+| | bowed | plucked | loudest peak |
 |---|---|---|---|
-| level, before → after | 62.0 → 61.9 | 41.9 → 41.9 | 0.61 → 0.69 |
-| per string, change | G +0.4, D +1.2, A −0.5, E −0.6 | G +0.6, D +2.0, A +0.2, E −1.1 | |
-| note-to-note spread (sd), A string | 1.4 → 3.1 | 3.0 → 5.8 | |
+| level, before → after | 62.8 → 62.9 | 42.0 → 42.0 | 0.87 → 1.29 |
+| per string, change | G −0.3, D +1.9, A −0.1, E −0.5 | G +0.5, D +1.9, A +0.2, E −1.1 | |
+| note-to-note spread (sd), A string | 1.8 → 4.2 | 3.1 → 5.9 | |
 
 The levels match without any trim (plucks at 45 degrees). Change in 1/3-octave
 balance, bowed, for the first version and the current one:
@@ -368,12 +368,23 @@ balance, bowed, for the first version and the current one:
 | Hz | 200 | 252 | 318 | 400 | 504 | 635 | 800 | 1008 | 1270 | 1600 | 2016 | 2540 | 3200 | 4032 | 5080 | 6400 | 8064 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | first | −16 | −7 | −2 | +1 | −1 | −7 | +2 | +5 | 0 | −2 | +2 | −2 | +1 | +3 | +4 | +6 | +6 |
-| now | −14 | −5 | +1 | +4 | −2 | −2 | +1 | +3 | −3 | −6 | +2 | −4 | 0 | +2 | +1 | +3 | +2 |
+| now | −15 | −6 | +1 | +5 | −2 | −3 | +1 | +2 | −5 | −6 | +2 | −5 | 0 | +2 | +1 | +3 | +2 |
 
 What to listen for: the lowest G-string notes still lose most of their fundamental.
 That part is real: all nine sets put 196 Hz 20–27 dB below the middle, and the old
 filter's dry share hid it. Notes are also less even, since single resonances now
 stick out. For more or less warmth change `WARMTH` and refit.
+
+**The output saturator was distorting.** `BodyOutput` ended in a tanh with a 0.72
+ceiling, meant as a safety net, but any loud note reached it. It bent the old body
+too (distortion on hard strokes: median −18 dB re the note, worst −11), and the new
+one more often, because its resonances raise the peaks: in eight bars of Bach at
+the app's default bow, 7.7% of samples were within 10% of the ceiling, against 1.7%.
+The ceiling is now 2.88 with the same gain, and the limiter behind the worklet
+holds the level. Heard signal, hard strokes: median −34 dB, worst −27, about 1 dB
+quieter. Nothing clips in the whole Allemanda (peak 0.98); four strings plucked
+together at full force clip for 0.1 ms. The table above is measured before the
+limiter, so it no longer hides level differences behind the tanh.
 
 **The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
 body, so the output nearly repeats twice per period and the pitch detector's fixed
