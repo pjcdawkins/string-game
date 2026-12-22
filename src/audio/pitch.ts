@@ -4,6 +4,11 @@
  * honest — it comes from the actual audio output.
  */
 
+/** Normalised difference below which a dip counts as a period at all. */
+const THRESHOLD = 0.15;
+/** How much shallower than the deepest dip the chosen one may be. */
+const DIP_MARGIN = 0.03;
+
 const BUF = new Float32Array(2048);
 
 export function detectPitch(analyser: AnalyserNode, sampleRate: number): number {
@@ -32,21 +37,22 @@ export function detectPitch(analyser: AnalyserNode, sampleRate: number): number 
     runningSum += d[tau];
     cmndf[tau] = runningSum > 0 ? (d[tau] * tau) / runningSum : 1;
   }
-  const threshold = 0.15;
-  let tauEst = -1;
+  // Every dip, with its position and depth interpolated between samples (a high
+  // note's period is a few dozen samples, too coarse to compare depths raw).
+  const dips: { tau: number; depth: number }[] = [];
+  let deepest = 1;
   for (let tau = minLag; tau <= maxLag; tau++) {
-    if (cmndf[tau] < threshold) {
-      while (tau + 1 <= maxLag && cmndf[tau + 1] < cmndf[tau]) tau++;
-      tauEst = tau;
-      break;
-    }
+    const [a, b, c] = [cmndf[tau - 1], cmndf[tau], cmndf[tau + 1]];
+    if (b >= THRESHOLD || b > a || b >= c) continue;
+    const shift = (0.5 * (a - c)) / (a - 2 * b + c);
+    const depth = b - 0.25 * (a - c) * shift;
+    dips.push({ tau: tau + shift, depth });
+    deepest = Math.min(deepest, depth);
   }
-  if (tauEst < 0) return 0;
-  // parabolic refinement
-  const a = cmndf[tauEst - 1];
-  const b = cmndf[tauEst];
-  const c = cmndf[tauEst + 1];
-  const denom = a - 2 * b + c;
-  const shift = denom !== 0 ? (0.5 * (a - c)) / denom : 0;
-  return sampleRate / (tauEst + shift);
+  // Take the first dip nearly as deep as the deepest, not just the first below
+  // the threshold: a note whose odd harmonics fall between the body's resonances
+  // (G#3 and A3 do) almost repeats after half a period too, and would otherwise
+  // read an octave high.
+  const dip = dips.find((d) => d.depth < deepest + DIP_MARGIN);
+  return dip ? sampleRate / dip.tau : 0;
 }

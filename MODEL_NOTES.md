@@ -368,6 +368,14 @@ are less even, since single resonances now stick out, and there is more air abov
 brightness and lifts the bow noise too. To tame it, lower the last entry in the
 table.
 
+**The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
+body, so the output nearly repeats twice per period and the pitch detector's fixed
+threshold read them an octave high (44 of 312 plucked G-string readings, none with
+the old body). `pitch.ts` now takes the first dip nearly as deep as the deepest,
+with depths interpolated between samples. Wrong readings over all strings, bowed
+and plucked, of 4368: old body and old detector 53; new body 163, and 31 with the
+new detector. Of those, 12 are also there without any body filter.
+
 **Cost.** All sections share the numerator x[n] − x[n−2], so a mode is three
 multiplies on flat typed arrays. In Node on the cloud machine used here, whole
 violin, % of real time, medians of 5 processes, old body → new: bowed 2.5 → 3.1,
