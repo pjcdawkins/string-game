@@ -144,6 +144,7 @@ src/
     dsp/ModalBank.ts        many resonances in parallel (body filter)
     dsp/filters.ts          delay line, one-pole, allpass, biquad, smoother
     processor.worklet.ts    thin AudioWorklet wrapper (k-rate params + port)
+    reverb.ts               the room: a synthesized impulse response
     engine.ts               main-thread engine: context, node, meter
     pitch.ts                YIN pitch detector on the analyser output
   scene/                    Three.js: scene, slow-mo string, tool meshes
