@@ -535,9 +535,48 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   neighbours that are not ringing (up to 27% of full bloom before, 0 now), and
   true resonances keep most of theirs (E5 unison 56% -> 53%; the largest drop is
   69% -> 51%, on the open A beside the hardest open E stroke).
-- **Not modelled yet:** the unplayed strings are always open (a latched
-  finger only stops the played string), and the bridge junction still
-  reflects each string through its own filter rather than one true bridge
+- **The finger left behind by a crossing.** `selectString` used to whisk the
+  finger off the string being left, which put the stopped note's energy into the
+  open string: it rang on, at the wrong pitch, under the next note. The finger
+  now stays down for 0.2 s (`FINGER_STAY_S`), then rests on the string, easing
+  from pressure 0.4 to 0.1 over 0.15 s, then is gone. That light contact is near
+  the resistance at which a finger absorbs most (rf of about 1/tan(pi x) for a
+  stop at fraction x, so ~3-6 low on the string); easing all the way from a firm
+  press spends too little time there. The second polarisation needs nothing of
+  its own, as it uses the same finger. Open pitch on the string left, relative
+  to the stopped note (0.4 s keyboard stroke, 0.2 s window starting 0.15 s /
+  0.45 s after the crossing; pizz is within 6 dB of these at 0.15 s):
+
+  | string | stop | before | after |
+  |---|---|---|---|
+  | G | 1 semitone | -6 / -10 | -19 / -37 |
+  | G | 2 semitones | -10 / -14 | -44 / -76 |
+  | G | 4 semitones | -18 / -22 | -62 / -120 |
+  | D | 2 semitones | -14 / -20 | -52 / -114 |
+  | A | 2 semitones | -23 / -33 | -65 / -143 |
+  | E | 2 semitones | -38 / -53 | -84 / -157 |
+
+  A stop next to the nut is the weakest case: the string hardly moves there, so
+  the finger has little to damp.
+  The stopped note itself is now what carries over, briefly: in the Allemanda
+  below the other strings sit at -6 dB (median) against the new note early on,
+  where the open ring sat at -13.
+  - *When it lifts.* Only by itself, or when the hand returns to that string,
+    whose finger controls then apply at once. Esc and the other lifts act on the
+    played string; 0.35 s is too short to need a control, or to be drawn. Lifting
+    on the played string is unchanged and still lets the open string sound.
+  - *Sympathy.* While it is down that string cannot answer at its open pitch.
+    Playing E5 on the A after leaving a stopped E, the open E is down to 3 dB
+    under its usual bloom at 0.5 s and level with it by 0.7 s.
+  - *Attacks.* The recording test's Allemanda (branch claude/bach-recording, 541
+    judged notes, seeds 1-4) has 36 wrong notes in all before and 33 after. A
+    0.1 s stay also gave 33; lifting at once, still damped, 48; and a 0.45 s stay
+    33 in seeds 1 and 2 alone, against 19 before and 17 with 0.2 s. A full-speed bow
+    arriving on a quiet string is unreliable with or without this, and the old
+    open ring sometimes helped it catch.
+- **Not modelled yet:** fingers held down on the unplayed strings (beyond the
+  moment above, a latched finger only stops the played string), and the bridge
+  junction still reflects each string through its own filter rather than one true bridge
   admittance — a shared Y_B(ω) with the body's input impedance would be the
   next step toward wolf-note territory.
 

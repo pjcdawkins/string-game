@@ -33,8 +33,8 @@
  * The body is likewise shared: one modal filter bank driven by the SUM of
  * the bridge forces, because the top plate feels one bridge, not four.
  * Consequences that fall out for free, all real: switching strings leaves
- * the old string ringing until it decays; a lifted finger leaves the open
- * string sounding quietly; sympathetic ring-on is audible after the played
+ * the old string ringing until it decays (under the finger that stopped it,
+ * see FINGER_STAY_S); a lifted finger leaves the open string sounding quietly; sympathetic ring-on is audible after the played
  * note stops; slightly detuned near-coincidences beat instead of blooming.
  */
 
@@ -54,6 +54,21 @@ import type { SimState, StringSpec } from "./StringSim";
  */
 const BRIDGE_COUPLING = 0.0015;
 
+/**
+ * The finger left behind by a string crossing. Whisking it off at once drops
+ * the stopped note's energy into the open string, which then rings on under the
+ * next note. A player's finger tends to stay down a moment, and its flesh damps
+ * the string as it lifts: so it stays for FINGER_STAY_S, then rests on the
+ * string, easing from pressure FINGER_EASE_FROM to FINGER_EASE_TO (about a
+ * harmonic touch, where the finger absorbs most) over FINGER_EASE_S, then is
+ * gone. Short enough that the open strings are soon free to ring in sympathy.
+ * See MODEL_NOTES "The finger left behind by a crossing".
+ */
+const FINGER_STAY_S = 0.2;
+const FINGER_EASE_S = 0.15;
+const FINGER_EASE_FROM = 0.4;
+const FINGER_EASE_TO = 0.1;
+
 export class ViolinSim {
   readonly strings: StringSim[];
 
@@ -70,6 +85,8 @@ export class ViolinSim {
   masterGain = 0.9;
 
   private played: number;
+  /** Seconds since the bow and hand left each string (unused on the played one). */
+  private sinceLeft: number[];
 
   // shared body: one bridge drives one top plate (the same output chain the
   // solo StringSim path uses — see BodyOutput)
@@ -78,21 +95,25 @@ export class ViolinSim {
   // per-sample scratch for the junction (no allocation in process())
   private rWave: Float64Array;
 
-  constructor(sampleRate: number, specs: StringSpec[], playedIdx = 0) {
+  constructor(private readonly sampleRate: number, specs: StringSpec[], playedIdx = 0) {
     this.strings = specs.map((spec) => {
       const sim = new StringSim(sampleRate);
       sim.setString(spec);
       return sim;
     });
     this.played = Math.min(this.strings.length - 1, Math.max(0, playedIdx));
+    this.sinceLeft = specs.map(() => Infinity);
     this.rWave = new Float64Array(this.strings.length);
     this.output = new BodyOutput(sampleRate);
   }
 
   /** Move the bow/finger to another string. Nothing is reset: the string
-   * just left keeps ringing and decays on its own, as on the instrument. */
+   * just left keeps ringing and decays on its own, as on the instrument, and
+   * a finger stopping it stays down a moment before it lifts (FINGER_STAY_S). */
   selectString(idx: number): void {
-    if (idx >= 0 && idx < this.strings.length) this.played = idx;
+    if (idx === this.played || !(idx >= 0 && idx < this.strings.length)) return;
+    this.sinceLeft[this.played] = 0;
+    this.played = idx;
   }
 
   get playedIndex(): number {
@@ -107,6 +128,7 @@ export class ViolinSim {
   /** Instantly silence the whole instrument. */
   reset(): void {
     for (const s of this.strings) s.reset();
+    this.sinceLeft.fill(Infinity);
     this.output.clear();
   }
 
@@ -142,15 +164,23 @@ export class ViolinSim {
         s.fingerPosition = this.fingerPosition;
         s.fingerPressure = this.fingerPressure;
       } else {
-        // nothing touches an unplayed string: no bow, no finger — and no
-        // inherited geometry either. Positions keep their last values (the
+        // nothing touches an unplayed string: no bow, no finger (but for the
+        // one still lifting off a string just left) — and no inherited
+        // geometry either. Positions keep their last values (the
         // transparent finger junction makes them acoustically moot), and
         // contact=false pins the bridge filter to the string's neutral
         // darkness so the played string's bow can't colour or retune a
         // string that is merely ringing.
         s.contact = false;
         s.bowOn = false;
-        s.fingerOn = false;
+        const easing = this.sinceLeft[k] - FINGER_STAY_S;
+        if (easing >= FINGER_EASE_S) s.fingerOn = false;
+        else if (easing >= 0) {
+          const eased =
+            FINGER_EASE_FROM + (FINGER_EASE_TO - FINGER_EASE_FROM) * (easing / FINGER_EASE_S);
+          s.fingerPressure = Math.min(s.fingerPressure, eased);
+        }
+        this.sinceLeft[k] += out.length / this.sampleRate;
       }
       s.beginBlock();
     }
