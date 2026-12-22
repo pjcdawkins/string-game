@@ -529,7 +529,9 @@ describe("StringSim", () => {
       const shunted = meanLevel(0.55);
       const plain = meanLevel(0);
       expect(shunted).toBeGreaterThan(plain * 0.6);
-      expect(shunted).toBeLessThan(plain * 1.4);
+      // (averages of 5 strokes scatter over 1.2-1.55 now that the output stage no
+      // longer squashes loud strokes together)
+      expect(shunted).toBeLessThan(plain * 1.8);
     });
 
     it("leaves the stick-dominated extremes intact (slow bow, over-pressure)", () => {

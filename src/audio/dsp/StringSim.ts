@@ -315,6 +315,14 @@ const FLESH_DC_HZ = 20;
 const fleshLoss = (rf: number): number =>
   (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
 
+// Safety saturation at the very end: a tanh that is close to linear for anything
+// played and only stops runaway levels. Levels are kept by the limiter behind the
+// worklet (engine.ts), which turns loud notes down instead of bending their
+// waveform. The ceiling is above 1 on purpose: samples stay floating point until
+// after that limiter. It used to be 0.72, which distorted every loud note.
+const OUTPUT_CEILING = 2.88;
+const OUTPUT_GAIN = 1.008;
+
 /**
  * Bridge force -> ear: DC blocking, the modal body-filter bank, dry/wet mix,
  * master gain, a gentle safety saturation, and 512-sample RMS metering of
@@ -344,8 +352,7 @@ export class BodyOutput {
     const dry = this.dc.process(force);
     const wet = this.bypass * dry + this.body.process(dry);
     let y = this.masterGain * ((1 - this.bodyMix) * dry + this.bodyMix * wet);
-    // gentle safety saturation
-    y = Math.tanh(1.4 * y) * 0.72;
+    y = OUTPUT_CEILING * Math.tanh((OUTPUT_GAIN * y) / OUTPUT_CEILING);
 
     this.rmsAcc += y * y;
     this.rmsCount++;

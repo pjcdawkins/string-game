@@ -113,14 +113,29 @@ describe("measured body", () => {
     }
   });
 
-  it("is as loud as the body it replaced, and never leans on the saturator more", () => {
+  it("is as loud as the body it replaced, and the output stage does not distort it", () => {
     const level = (body: BodyModel) => {
       const notes = [0, 1, 2, 3].map((k) => bow(new ViolinSim(FS, SPECS, k, body), 0.8).subarray(0.3 * FS));
-      return { db: notes.reduce((s, x) => s + 20 * Math.log10(rms(x)), 0) / 4, peak: Math.max(...notes.map((x) => x.reduce((m, y) => Math.max(m, Math.abs(y)), 0))) };
+      return notes.reduce((s, x) => s + 20 * Math.log10(rms(x)), 0) / 4;
     };
     const [classic, measured] = [level(CLASSIC_BODY), level(MEASURED_BODY)];
-    expect(Math.abs(measured.db - classic.db)).toBeLessThan(2.5);
-    expect(measured.peak).toBeLessThan(0.71); // the tanh ceiling is 0.72
+    expect(Math.abs(measured - classic)).toBeLessThan(2.5);
+    // a loud open A, the resonance peak of this body: the saturator's bend,
+    // against the same note rendered too quietly to reach it
+    const loud = (gain: number) => {
+      const random = Math.random;
+      let s = 1;
+      Math.random = () => (s = (s * 48271) % 2147483647) / 2147483647;
+      const v = new ViolinSim(FS, SPECS, 2);
+      v.masterGain *= gain;
+      const x = bow(v, 0.8, 0.5).subarray(0.3 * FS);
+      Math.random = random;
+      return x;
+    };
+    const [x, y] = [loud(0.02), loud(1)];
+    const dot = (a: Float32Array, b: Float32Array) => a.reduce((acc, q, i) => acc + q * b[i], 0);
+    const share = 1 - dot(x, y) ** 2 / (dot(x, x) * dot(y, y));
+    expect(10 * Math.log10(share)).toBeLessThan(-25); // it was -15 with a 0.72 ceiling
   });
 });
 
