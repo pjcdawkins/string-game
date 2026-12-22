@@ -470,8 +470,12 @@ export class StringSim {
   private slipVal = 0;
   private slipCount = 0;
 
-  // slow EMA of squared string amplitude, drives tension-modulation detune
+  // slow EMA of squared string amplitude, drives tension-modulation detune.
+  // Measured about ampMean, the bridge wave's own running mean: a bow also bends
+  // the string steadily to one side, and that offset is not vibration (see
+  // MODEL_NOTES "The amplitude tracker ignores the steady bend").
   private amp2 = 0;
+  private ampMean = 0;
   private amp2Coeff = 0;
   // amplitude at which the tension-modulation detune is zero (the string sounds
   // exactly f0): the ordinario reference, from spec.nlAmp2Ref (see delayTargets).
@@ -709,6 +713,7 @@ export class StringSim {
     this.disp2.clear();
     this.output.clear();
     this.amp2 = 0;
+    this.ampMean = 0;
     this.temp = 0;
     this.fricLast = 0;
     this.slipVelLast = 0;
@@ -864,8 +869,11 @@ export class StringSim {
     const atBridge = this.cR.read(dC);
     this.sAtBridge = atBridge;
 
-    // amplitude tracker for the tension-modulation detune
-    this.amp2 += this.amp2Coeff * (atBridge * atBridge - this.amp2);
+    // amplitude tracker for the tension-modulation detune: exponentially
+    // weighted mean and variance (never negative, no extra time constant)
+    const dev = atBridge - this.ampMean;
+    this.ampMean += this.amp2Coeff * dev;
+    this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * dev * dev);
 
     this.sBridgeR = this.bridgeLP.process(atBridge);
     return this.sBridgeR;
