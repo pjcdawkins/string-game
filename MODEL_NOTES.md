@@ -223,8 +223,10 @@ interesting part — see the trade below.
 - **What it does.** The friction curve used to react to the string velocity at
   a single sample, `vh = bBow + cBow`. With hair width it reacts to that
   velocity *averaged over the contact patch*. Rounding the corner the friction
-  *sees* spreads the moment of slip across the patch, which starves the brief
-  secondary slip-within-a-period that captures the octave (double-slip).
+  *sees* spreads the moment of slip across the patch, which rounds off the top
+  of the tone. It was added to starve the brief secondary slip-within-a-period
+  that captures the octave (double-slip); see "The trade" for why that credit
+  was withdrawn.
 - **Centre-weighted, not flat.** A real ribbon presses hardest at its middle, so
   the weighting is a **triangular** (Bartlett) window, not a boxcar —
   implemented as two cascaded boxcars (a triangle is the convolution of two
@@ -267,32 +269,33 @@ interesting part — see the trade below.
     help; the bound covers the slip branch and the shortest segments, where
     there is not room for the full lead. The bound alone, on the lagging
     average, also stops the pumping, but double-slips the open low strings in
-    ordinary strokes. Taking back only half the lag rounds the tone more
-    (−4.5 dB against −3 dB at 4–8 kHz, `w = 0.08`, low strings) but costs light,
-    fast strokes: open G at force 0.3, speed 0.25 locks 65% of the time, against
-    98% centred and 100% at width 0.
+    ordinary strokes. Taking back only half the lag does weaken the octave
+    partial on high stops (D at 0.7: 48% -> 10%) and takes ~1 dB more off the
+    top, but pulls those notes up to 34 cents flat and costs light, fast strokes
+    (open G at force 0.3, speed 0.25 locks 65% of the time, against 98% centred
+    and 100% at width 0).
   - *What it does to the sound.* Attacks are about as reliable as at width 0
     (86% over a wide force/speed/position grid at `w = 0.08`; the pumping
     junction managed 75%), and strokes on high stops, where it jumped to the
-    octave 17% (G) and 28% (D) of the time, now lock ≥ 99%.
-- **The trade, and why it's off by default.** The suppression only becomes
-  audible once the boxcar half-length reaches **4** (`w ≈ 0.05` on the G): at a
-  firm stop two-thirds up the shipped G, bowed over the fingerboard, 2f holds
-  ~0.71 of the f+2f energy with a point contact and half-length 4 pulls it back
-  to ~0.57. (On a bare string, without thermal or torsional friction, the centred
-  ribbon does not suppress it; the ~0.4–0.55 once quoted here for that string
-  came from the lag.) But **half-length 4 is also
-  where the costs bite**, all on the low strings whose window is widest:
-  ponticello darkens, the attack softens, and — before the junction was made
-  passive (above), leaned on hard near the bridge —
-  a low open string can tip into a surface whistle (the over-smoothed friction
-  loses the fundamental's corner and locks a higher mode; the smoke test's
-  mid-stroke G switch caught exactly this). Half-length 3 (`w ≲ 0.04`) is clean
-  everywhere but barely suppresses. There is no single width that both suppresses
-  well and leaves the low G untouched, so the default is point contact and the
-  slider lets a player flatten the hair when they want the steadier, rounder
-  sound and can live with the trade. `test/stringsim.test.ts` pins the mechanism
-  on the shipped G at `w = 0.06` (point > 0.6, flattened at least 0.08 below).
+    octave 17% (G) and 28% (D) of the time, now lock ≥ 99%. The top is rounder:
+    −3 to −5 dB at 4–8 kHz on the G and D at `w = 0.08`, where the pumping
+    junction added 10–16 dB.
+- **The trade, and why it's off by default.** The ribbon trades top for
+  roundness, and mostly on the low strings, whose window is widest: at boxcar
+  half-length 4 (`w ≈ 0.05` up on the G) ponticello darkens. A player who wants
+  the edge should not have to find a control to get it back, so the default is
+  point contact.
+  - *It is not an octave suppressor.* These notes used to say so, on the
+    evidence of 2f's share of the f+2f energy at a firm stop two-thirds up a
+    bare G, bowed over the fingerboard (0.69 -> 0.4–0.55 at half-length 4). That
+    drop came from the lag: it arrived with the pumping, erratic from stroke to
+    stroke and 5–20 cents flat. With the ribbon centred the share hardly moves
+    (shipped G, `w = 0.06`: 0.772 -> 0.763; D: 0.48 -> 0.46), and it was only
+    ever a strong 2nd partial: the string is locked at the fundamental in both.
+    Beware of measuring it at a fixed frequency: a loud G drifts sharp or flat
+    by enough to fake a 0.15 drop, so sum a band around each partial.
+  - `test/stringsim.test.ts` pins what is left: the rounder top, and no jump to
+    the octave on high stops.
 - **Reconciled with thermal friction (now shipped).** The pressure whistle above
   was the *hard* cost — the one that made flat hair genuinely risky rather than
   merely a tone change. Thermal friction (added since; per-string, always on)
@@ -305,23 +308,19 @@ interesting part — see the trade below.
   section used to carry is confirmed — with thermal in, the pressure whistle is
   tamed and the width feature is no longer *needed* as a stabiliser. It stays off
   by default now for the softer reasons: the remaining costs are pure tone
-  (ponticello darkens, the attack softens at half-length 4), and its
-  double-slip-suppression job is largely covered by thermal and the torsional
-  shunt. The `MAX_HAIR_SAMPLES` cap stays put regardless: the half-length-5
+  (ponticello darkens), and double-slip suppression is the job of thermal and
+  the torsional shunt. The `MAX_HAIR_SAMPLES` cap stays put regardless: the half-length-5
   pseudo-flautando it guards against is an *averaging* artifact (the window
   rounding the fundamental's own corner away), not a friction one, so thermal
   does not touch it.
 - **Guardrail.** `MAX_HAIR_SAMPLES` caps the half-length at 4. Past 5 the
   over-smoothing becomes pathological on every string (a bright pseudo-flautando,
   ~0.99 octave), so no slider position, however far, can reach it.
-- **Still the #3 stabiliser — now more tone than stabiliser.** The model's attack
-  choreography (see below) already lands Helmholtz on ordinary strokes, so there
-  is little double-slip left to remove there; the gains show up in the
-  octave-prone corners (flautando nodes, light fast bow) — and those are now
-  handled by thermal friction, which widens the same wedge without the ponticello
-  cost. So with thermal shipped the Hair control is really a tone colour
-  (edge = focused/bright, flat = round/steady) that a player dials in, more than a
-  stabiliser the model relies on.
+- **A tone colour, not a stabiliser.** The model's attack choreography (see
+  below) already lands Helmholtz on ordinary strokes, and thermal friction
+  covers the octave-prone corners. The Hair control is a colour (edge =
+  focused/bright, flat = round) that a player dials in, not something the model
+  relies on.
 
 ## Firm stops on open-string nodes (added later than the notes below)
 
@@ -670,12 +669,12 @@ reliability:
    the velocity curve locks in, and as a bonus tames the finite-hair
    pressure whistle, so that stabiliser is no longer needed for it.
 3. **Finite bow-hair width.** A ribbon of hair rather than a point contact
-   averages slip timing across the contact patch and suppresses double-slip.
+   averages slip timing across the contact patch, which was expected to suppress
+   double-slip.
    *Implemented as the opt-in "Hair" control* — see "Finite bow-hair width" at
-   the top. The lowest-impact of the three, as ranked: it trims the octave-prone
-   corners but leaves ordinary strokes (already choreographed into Helmholtz)
-   untouched, and its useful strength coincides with where it starts costing the
-   low strings — so it ships off, as bow tilt the player dials in.
+   the top. The lowest-impact of the three, as ranked: once its junction was
+   made passive it turned out to round the tone rather than suppress the octave,
+   so it ships off, as bow tilt the player dials in.
 
 ## Cheaper options, short of new physics
 

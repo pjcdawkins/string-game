@@ -175,10 +175,9 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // responds to the string velocity *averaged over the contact patch*, not to a
 // single sample of it. The Helmholtz corner takes a finite time to sweep under
 // that patch; averaging over that time rounds the corner the friction curve
-// sees, which spreads (averages) the moment of slip across the patch and
-// suppresses the secondary slip-within-a-period that captures the octave
-// (double-slip). See Pitteroff & Woodhouse, and MODEL_NOTES.md ("Why the model
-// is more capture-prone").
+// sees, which spreads (averages) the moment of slip across the patch and rounds
+// off the top of the tone. See Pitteroff & Woodhouse, and MODEL_NOTES.md
+// ("Finite bow-hair width").
 //
 // The averaging is CENTRE-WEIGHTED (a triangular window, RibbonAverager): the
 // hair presses hardest at the ribbon's middle, and a triangle keeps far more of
@@ -193,12 +192,10 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // the high ones, exactly as a fixed-width bow behaves in practice. That span is
 // the triangle's base (2L-1); the RibbonAverager's boxcar half-length L is half
 // of it.
-// Default OFF (point contact): the ribbon averaging softens the low strings'
-// attack a touch and, leaned on hard near the bridge, can tip a low open string
-// into a surface whistle — so the model ships as the original single-point
-// friction and the ribbon is opt-in via bowHairWidth (the "Hair" control), the
-// bow's tilt from edge (0) to flat. ~0.05 is where double-slip suppression
-// becomes audible; MAX_HAIR_SAMPLES caps the safe span above that.
+// Default OFF (point contact): the ribbon darkens the low strings, ponticello
+// most of all, so the model ships as the original single-point friction and the
+// ribbon is opt-in via bowHairWidth (the "Hair" control), the bow's tilt from
+// edge (0) to flat. MAX_HAIR_SAMPLES caps the safe span.
 const BOW_HAIR_WIDTH = 0; // default: point contact (a fraction of the open-string length when set)
 // Ceiling on the patch span (triangular base). The averaging over-rounds the
 // fundamental's own corner and flips the string into a bright, over-smoothed
