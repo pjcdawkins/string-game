@@ -777,6 +777,9 @@ no numbers or criterion, so everything below is this model's own).
 `test/keyAttack.test.ts` is the small guard in the normal suite. Trials are
 seeded; `--seed` and `--trials` vary any run, and `--force`, `--speed`, `--pos`
 and `--coupled` the two that play the keyboard stroke (`envelope`, `compare`).
+The figures were taken again after the fingertip loss, the amplitude tracker
+fix and the second polarisation landed; they moved only slightly. (The dead
+ends at the end, bar the harmonics, were measured just before.)
 
 ### A stricter criterion than pitch
 
@@ -802,14 +805,14 @@ half were clean), 32 trials per cell, force 0.45, by acceleration ÷ force:
 
 | note | 0.5 | 1 | 2 | 4 | 8 | 16 | 32 |
 |------|-----|---|---|---|---|----|----|
-| open G | 91 / 35 | 81 / 21 | 53 / 147 | 0 | 0 | 0 | 0 |
+| open G | 91 / 35 | 81 / 21 | 53 / 146 | 0 | 0 | 0 | 0 |
 | open D | 88 / 38 | 94 / 26 | 91 / 33 | 38 | 6 | 0 | 0 |
 | open A | 100 / 50 | 100 / 29 | 97 / 28 | 78 / 121 | 19 | 0 | 0 |
 | open E | 100 / 67 | 100 / 39 | 100 / 26 | 94 / 21 | 41 | 0 | 0 |
-| G+5 | 44 | 63 / 92 | 100 / 16 | 100 / 10 | 84 / 120 | 0 | 0 |
-| A+5 | 100 / 85 | 100 / 69 | 100 / 31 | 100 / 14 | 100 / 11 | 81 / 77 | 0 |
-| G+12 | 100 / 232 | 94 / 103 | 91 / 66 | 94 / 55 | 100 / 12 | 100 / 5 | 100 / 27 |
-| A+12 | 100 / 228 | 100 / 105 | 100 / 64 | 100 / 46 | 100 / 27 | 100 / 16 | 100 / 6 |
+| G+5 | 47 | 69 / 92 | 100 / 15 | 100 / 10 | 84 / 123 | 0 | 0 |
+| A+5 | 100 / 85 | 100 / 79 | 100 / 36 | 100 / 14 | 100 / 11 | 81 / 78 | 0 |
+| G+12 | 100 / 232 | 81 / 126 | 88 / 65 | 94 / 55 | 100 / 12 | 100 / 5 | 100 / 27 |
+| A+12 | 100 / 187 | 100 / 120 | 100 / 62 | 100 / 46 | 100 / 27 | 100 / 16 | 100 / 6 |
 
 It is a proper Guettler wedge: too fast never cleans up, too slow takes
 proportionally longer, and the best cells speak in 5–25 periods. More force
@@ -841,27 +844,29 @@ averaged over cells with failures counted as 800:
 
 |        | β law (shipped) | fixed 150 ms, +80% | 40 periods | 66 periods |
 |--------|-----------------|--------------------|------------|------------|
-| all    | **98 (73) · 59 / 167** | 97 (65) · 87 / 240 | 90 (8) · 148 / 310 | 96 (40) · 87 / 277 |
-| cold   | 97 · 66 / 201 | 95 · 103 / 250 | 78 · 276 / 502 | 92 · 119 / 359 |
-| ring   | 99 · 72 / 130 | 97 · 101 / 220 | 93 · 151 / 226 | 96 · 100 / 267 |
-| land   | 99 · 43 / 132 | 97 · 105 / 302 | 80 · 253 / 377 | 95 · 108 / 291 |
-| repeat | 98 · 65 / 189 | 98 · 94 / 263 | 94 · 89 / 300 | 97 · 83 / 282 |
-| change | 97 · 90 / 267 | 97 · 99 / 317 | 94 · 114 / 369 | 95 · 92 / 362 |
-| slur   | 99 · 14 / 80 | 98 · 21 / 100 | (as fixed) | (as fixed) |
-| G      | 96 · 125 / 347 | 92 · 198 / 526 | 91 · 202 / 510 | 93 · 152 / 568 |
-| E      | 100 · 20 / 41 | 99 · 28 / 61 | 75 · 224 / 415 | 94 · 64 / 147 |
+| all    | **98 (73) · 59 / 174** | 97 (68) · 88 / 228 | 89 (5) · 152 / 325 | 95 (40) · 93 / 280 |
+| cold   | 98 · 66 / 201 | 95 · 102 / 252 | 77 · 276 / 520 | 92 · 120 / 352 |
+| ring   | 98 · 74 / 176 | 97 · 113 / 229 | 93 · 148 / 255 | 96 · 105 / 293 |
+| land   | 99 · 45 / 153 | 97 · 101 / 271 | 81 · 250 / 380 | 94 · 122 / 308 |
+| repeat | 99 · 61 / 180 | 98 · 94 / 267 | 94 · 92 / 356 | 96 · 86 / 277 |
+| change | 97 · 90 / 261 | 97 · 98 / 264 | 92 · 142 / 354 | 95 · 108 / 359 |
+| slur   | 99 · 14 / 70 | 98 · 23 / 96 | (as fixed) | (as fixed) |
+| G      | 95 · 123 / 353 | 91 · 203 / 516 | 90 · 200 / 512 | 92 · 171 / 577 |
+| E      | 99 · 20 / 63 | 99 · 29 / 61 | 74 · 246 / 476 | 94 · 65 / 142 |
 
 (Period ramps used the +80% bite. New scenarios: *repeat* is the same note
 again after a brief lift, *change* a reversed arrow, *slur* a finger change
 under a moving bow, which restarts only the bite.) From silence the level comes
-up in 39 ms instead of 59. A second run, 120 trials per cell: clean 97.2% →
-98.2%, median 84 → 59 ms; of 140 cells, 12 significantly more reliable and 2
-less (D open/ring 100 → 93%, A+2/land 100 → 88%), and 11 with a noticeably
-slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
-(`--coupled`, 16 trials per cell) 97 → 98%, 87 → 63 ms. At other settings the average clean
-rate rose too — force 0.25: 73 → 80%, force 0.8: 96 → 97%, speed ×1.6:
-78 → 84%, contact 0.80: 92 → 96%, contact 0.93: 41 → 50% — except speed ×0.6,
-level at 98%.
+up in 39 ms instead of 59. A second run, 120 trials per cell: clean 97.1% →
+98.1%, median 84 → 60 ms. That is an average, not a gain everywhere: of 140
+cells, 11 are significantly more reliable and 5 less (at 2σ, where chance alone
+gives about 3 each way). The largest losses are A+2/land 100 → 91% and open D,
+99 → 92% in ring and 100 → 94% in repeat. Twelve have a noticeably slower
+median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge (`--coupled`,
+16 trials per cell) 97 → 98%, 86 → 62 ms. At other settings the average clean
+rate rose too — force 0.25: 73 → 81%, force 0.8: 96 → 97%, speed ×1.6:
+77 → 84%, contact 0.80: 93 → 96%, contact 0.93: 40 → 50% — and at speed ×0.6
+it is level at 98%.
 
 ### Dead ends and remaining weak spots
 
@@ -870,8 +875,8 @@ level at 98%.
 - **+120% bite on bow changes**: 94.2% clean against 96.6% with +80%. A string
   already in Helmholtz motion wants less force, not more.
 - **Light-touch harmonics** (`--harmonic=N`, 60 trials per cell): the heavier
-  bite helps the third harmonic (91 → 95% clean, 119 → 91 ms) but hurts the
-  octave one (97 → 95%, 74 → 99 ms), so Touch mode keeps the original 150 ms,
+  bite helps the third harmonic (91 → 95% clean, 114 → 89 ms) but hurts the
+  octave one (97 → 94%, 74 → 105 ms), so Touch mode keeps the original 150 ms,
   +80%. The fourth harmonic never meets the one-slip criterion with either
   attack, though it sounds at the right pitch.
 - **No speed ÷ force correction** (measured at +80% bite): shorter ramps then fall out of the wedge at
