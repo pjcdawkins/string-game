@@ -7,6 +7,7 @@ import workletUrl from "./processor.worklet.ts?worker&url";
 import { roomImpulse } from "./reverb";
 import { STRINGS } from "../state";
 import type { AudioMeter } from "../state";
+import { peakCatcher } from "./peakCatcher";
 
 /** Wet mix level; kept low so the reverb stays an ambience, not an effect. The
  * convolver normalises by the response's own energy and length, so re-measure
@@ -160,7 +161,15 @@ export class Engine {
       analyser.connect(convolver);
       convolver.connect(wetGain);
       wetGain.connect(limiter);
-      limiter.connect(ctx.destination);
+      // Overshoots the limiter is too slow for: see peakCatcher.ts.
+      const catcher = peakCatcher();
+      const intoShaper = ctx.createGain();
+      intoShaper.gain.value = catcher.inputGain;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = catcher.curve;
+      limiter.connect(intoShaper);
+      intoShaper.connect(shaper);
+      shaper.connect(ctx.destination);
       node.port.onmessage = (e: MessageEvent) => {
         if (e.data?.type === "state") {
           this.meter = {
