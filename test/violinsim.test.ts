@@ -324,6 +324,34 @@ describe("a still or barely moving bow with the hair laid flat", () => {
       }
   }, 60000);
 
+  it("damps a string plucked at an angle, in both its directions", () => {
+    // stringAmplitudes() counts the second polarisation as well as the bowed
+    // direction, so neither may keep ringing under a still bow.
+    const ring = (k: number, node: number, width: number, bow: boolean): number => {
+      const v = makeViolin(k);
+      v.bowHairWidth = width;
+      if (node > 0) {
+        v.fingerOn = true;
+        v.fingerPosition = node - FINGER_RADIUS;
+        v.fingerPressure = 1;
+        render(v, 0.05);
+      }
+      v.pluck(0.7, PLUCK_CONTACT, Math.PI / 4);
+      render(v, 0.1);
+      v.bowOn = bow; // default force and position, velocity 0
+      render(v, 1.5);
+      return v.stringAmplitudes()[k];
+    };
+    for (const k of [G, D, A, E])
+      for (const node of [0, 0.33]) {
+        const lifted = ring(k, node, 0, false);
+        for (const width of [0, ...WIDTHS])
+          expect(ring(k, node, width, true), `string ${k} node ${node} hair ${width}`).toBeLessThan(
+            Math.max(1e-4, lifted * 0.1),
+          );
+      }
+  }, 60000);
+
   it("damps a plucked string in the slip branch too", () => {
     // so light a bow that the ringing string keeps breaking away and slipping
     const ring = (width: number, bow: boolean): number => {
