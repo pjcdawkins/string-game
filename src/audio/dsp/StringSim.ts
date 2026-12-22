@@ -296,6 +296,23 @@ const PLUCK_MIN_LEG = 1 / 12;
 // Pluck angle out of the bowing plane when the caller gives none (radians).
 const PLUCK_ANGLE = Math.PI / 4;
 
+// Loss the finger's flesh adds to the wave it sends back up the nut side. The
+// finger junction is a single point, so an open-string mode with a node exactly
+// there (stops at 5/4, 4/3, 3/2...) never moves it, escapes its damping, and
+// outlives the rest of the stopped note. A real fingertip also covers string on
+// the nut side of the node. Grows with the damper resistance above
+// FLESH_RF_MIN, so light touches, which need the nut side alive for their
+// harmonics, are untouched. See MODEL_NOTES "Firm stops on open-string nodes".
+const FLESH_LOSS = 0.3; // fraction lost per reflection at a full press
+const FLESH_RF_MIN = 8; // damper resistance at pressure ~0.3
+const FLESH_RF_SPAN = 200; // reaches FLESH_LOSS at full pressure (rf = 208)
+// The loss acts only above this: bowing leaves a steady offset in the waves, and
+// damping that too would let more of it through the finger into every string's
+// amplitude(). Inaudible (the output blocks DC), but it reads as vibration.
+const FLESH_DC_HZ = 20;
+const fleshLoss = (rf: number): number =>
+  (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
+
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
   [275, 9, 1.5], // "breathing" A0 mode
@@ -415,6 +432,8 @@ export class StringSim {
   private dB: Smoother;
   private dC: Smoother;
   private rfSm: Smoother;
+  private fleshDc = 0; // steady part of the wave sent to the nut (FLESH_DC_HZ)
+  private fleshDcCoeff: number;
   private bowVelSm: Smoother;
   private bowForceSm: Smoother;
 
@@ -468,8 +487,12 @@ export class StringSim {
   private slipVal = 0;
   private slipCount = 0;
 
-  // slow EMA of squared string amplitude, drives tension-modulation detune
+  // slow EMA of squared string amplitude, drives tension-modulation detune.
+  // Measured about ampMean, the bridge wave's own running mean: a bow also bends
+  // the string steadily to one side, and that offset is not vibration (see
+  // MODEL_NOTES "The amplitude tracker ignores the steady bend").
   private amp2 = 0;
+  private ampMean = 0;
   private amp2Coeff = 0;
   // amplitude at which the tension-modulation detune is zero (the string sounds
   // exactly f0): the ordinario reference, from spec.nlAmp2Ref (see delayTargets).
@@ -513,6 +536,7 @@ export class StringSim {
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
     this.rfSm = new Smoother(0, sampleRate * 0.003);
+    this.fleshDcCoeff = 1 - Math.exp((-2 * Math.PI * FLESH_DC_HZ) / sampleRate);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
     this.amp2Coeff = 1 - Math.exp(-1 / (0.03 * sampleRate)); // ~30 ms tracker
@@ -708,6 +732,7 @@ export class StringSim {
 
   /** Instantly silence the string. */
   reset(): void {
+    this.fleshDc = 0;
     for (const d of [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL]) d.clear();
     this.bridgeLP.clear();
     this.disp1.clear();
@@ -715,6 +740,7 @@ export class StringSim {
     this.pol2.clear();
     this.output.clear();
     this.amp2 = 0;
+    this.ampMean = 0;
     this.temp = 0;
     this.fricLast = 0;
     this.slipVelLast = 0;
@@ -872,14 +898,19 @@ export class StringSim {
     const atBridge = this.cR.read(dC);
     this.sAtBridge = atBridge;
 
-    // amplitude tracker for the tension-modulation detune
-    let sq = atBridge * atBridge;
+    // amplitude tracker for the tension-modulation detune: exponentially
+    // weighted mean and variance (never negative, no extra time constant)
+    const dev = atBridge - this.ampMean;
+    this.ampMean += this.amp2Coeff * dev;
+    let sq = dev * dev;
     if (this.pol2.active) {
-      // both directions stretch the string, so both count
-      this.pol2.tick(dA, dB + dC, this.nutCoeff, this.rfSm.value, this.bowForceSm.value);
+      // both directions stretch the string, so both count; the second is never
+      // bowed, so it carries no steady offset to take out
+      const rf = this.rfSm.value;
+      this.pol2.tick(dA, dB + dC, this.nutCoeff, rf, fleshLoss(rf), this.bowForceSm.value);
       sq += this.pol2.atBridge * this.pol2.atBridge;
     }
-    this.amp2 += this.amp2Coeff * (sq - this.amp2);
+    this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * sq);
 
     this.sBridgeR = this.bridgeLP.process(atBridge);
     // the siblings also feel the second direction, as faintly as the body does
@@ -905,7 +936,11 @@ export class StringSim {
     const tCoef = 2 / (2 + rf);
     const vF = tCoef * (this.sAFng + this.sBFng);
     const fngToB = vF - this.sBFng;
-    const fngToA = vF - this.sAFng;
+    // the flesh behind a firm stop soaks up part of what goes back to the nut
+    const flesh = fleshLoss(rf);
+    const toNut = vF - this.sAFng;
+    this.fleshDc += this.fleshDcCoeff * (toNut - this.fleshDc);
+    const fngToA = toNut - flesh * (toNut - this.fleshDc);
 
     // --- bow junction: stick-slip friction with a lossy torsional shunt and
     // optional thermal (temperature-dependent) coefficients.

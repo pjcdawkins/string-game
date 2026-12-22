@@ -118,8 +118,9 @@ export class SecondPolarisation {
     }
   }
 
-  /** One sample, with the main direction's current geometry and contacts. */
-  tick(dA: number, dD: number, nut: number, rf: number, bowForce: number): void {
+  /** One sample, with the main direction's current geometry and contacts
+   * (`rf`, `flesh`: the finger's damping and its extra loss on the nut side). */
+  tick(dA: number, dD: number, nut: number, rf: number, flesh: number, bowForce: number): void {
     const atNut = this.aL.read(dA);
     const aFng = this.aR.read(dA);
     const dFng = this.dL.read(dD + this.trimD);
@@ -131,7 +132,7 @@ export class SecondPolarisation {
 
     const vF = (2 / (2 + rf)) * (aFng + dFng);
     this.aR.write(-nut * atNut);
-    this.aL.write(vF - aFng);
+    this.aL.write((1 - flesh) * (vF - aFng));
     this.dR.write(vF - dFng);
     this.dL.write(out);
 

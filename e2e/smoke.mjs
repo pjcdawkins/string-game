@@ -4,6 +4,8 @@
  * produces a tone at the expected pitch. Run with:
  *
  *   npm run build && node e2e/smoke.mjs
+ *
+ * Set CHROMIUM_PATH to use a browser other than the one Playwright installed.
  */
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -16,6 +18,7 @@ const server = await preview({ root, preview: { port: 5198, strictPort: true } }
 const url = "http://localhost:5198/";
 
 const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH, // unset = Playwright's own browser
   args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
@@ -23,7 +26,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, has
 const errors = [];
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 page.on("console", (m) => {
-  if (m.type() === "error") errors.push(`console: ${m.text()}`);
+  if (m.type() === "error") errors.push(`console: ${m.text()} (${m.location().url})`);
 });
 
 await page.goto(url);
