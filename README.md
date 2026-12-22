@@ -10,6 +10,7 @@ npm install
 npm run dev      # open the printed URL (Chromium recommended for dev mode)
 npm test         # physics unit tests (pitch, harmonics, Helmholtz motion…)
 npm run build    # production build (worklet bundles to a self-contained file)
+npm run recording  # play a whole Bach movement on the built app, to a WAV and a report
 ```
 
 ## What you can do
@@ -148,6 +149,7 @@ src/
   input/interactions.ts     pointer gestures -> bow/pluck/finger, multi-touch
   ui/hud.ts                 HUD (DOM): pickers, sliders, tuner, help
 test/stringsim.test.ts      physics regression tests (run in Node)
+recording/                  scores, player and listener for `npm run recording`
 ```
 
 ### The audio model
@@ -230,6 +232,15 @@ in Node. `npm test` verifies, with an autocorrelation pitch estimator:
 - a softer (wider) plucking implement rolls the top off monotonically and
   leaves the fundamental alone;
 - silence stays silent and every sample stays finite.
+
+`npm run recording` is a longer check to run by hand, on any branch: the built
+app plays the Allemanda from Bach's Partita No. 2 (BWV 1004) through its own
+input layer and worklet, faster than real time. It writes a WAV to
+`recordings/` (git-ignored) and reports tuning, onsets, wrong bow regimes and
+strings left ringing, bar by bar. It exits non-zero when it finds a fault,
+which the current model has. For a quick run use
+`npm run recording -- --bars 1-4`; for the other options, and what the report
+can and cannot tell, see [recording/README.md](recording/README.md).
 
 ### Visual model
 

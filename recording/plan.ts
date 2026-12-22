@@ -1,0 +1,329 @@
+/**
+ * Turns a score into what the two hands do and when. Pure and deterministic:
+ * no audio and no browser, so test/recording.test.ts can check it quickly.
+ *
+ * The choices are deliberately plain. They are meant to be sensible playing
+ * that shows the instrument as it is, not tricks that hide its weak spots.
+ *
+ * - Strings: the easiest first-position fingering, avoiding string crossings
+ *   inside a slur (see COST). Open strings are used freely.
+ * - Bowing: a slur is one bow, any other note gets its own, and strokes
+ *   alternate. Each section's upbeat is an up bow, so bar 1 starts down.
+ * - Lengths: every note is held until the next; a rest lifts the bow.
+ * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
+ * - Contact: the bow stays at the app's default contact point.
+ * - Phrasing: a slightly faster bow on beats 1 and 3, and a small slowing over
+ *   the last bar of the piece.
+ * - Chords: one bowed string and one finger cannot hold a chord, so it is
+ *   broken upward from the beat and the top note is held. A unison is played
+ *   once. Both are listed in `compromises`.
+ */
+import { WHOLE, barLength, last, midi, pitchName } from "./score";
+import type { Item, Pitch, Score } from "./score";
+
+export type Tuning = "pythagorean" | "equal";
+
+export interface PlanOptions {
+  tempo?: number; // quarter notes a minute; default from the score
+  repeats?: boolean;
+  bars?: [number, number]; // inclusive
+  tuning?: Tuning;
+}
+
+export interface PlannedNote {
+  bar: number;
+  beat: number; // 1-based, fractional
+  name: string;
+  freq: number; // what it should sound at
+  string: number; // 0 = G .. 3 = E
+  stop: number; // where the string is stopped, fraction from the nut; 0 = open
+  start: number; // seconds
+  end: number;
+  slurred: boolean; // reached without a new bow
+  rolled: boolean; // a lower chord note, only touched in passing
+}
+
+export interface Action {
+  time: number;
+  string?: number;
+  stop?: number; // 0 lifts the finger
+  contact?: number;
+  /** Start a stroke (direction ±1), or lift the bow (0). */
+  bow?: -1 | 0 | 1;
+  speed?: number; // the app's bow-speed setting
+  force?: number; // the app's pressure setting
+  bowX?: number; // where along the hair the stroke starts, in the app's units
+  retake?: boolean; // the bow is lifted and set down at bowX, not carried on
+}
+
+export interface Plan {
+  notes: PlannedNote[];
+  actions: Action[];
+  duration: number; // to the end of the last note
+  tuning: Tuning;
+  tempo: number;
+  compromises: string[];
+  retakes: number; // strokes where the bow was set down elsewhere on its hair
+}
+
+export const STRING_NAMES = ["G", "D", "A", "E"];
+/** Open strings in semitones above C-1, and exact: pure fifths from A440. */
+const OPEN_MIDI = [55, 62, 69, 76];
+export const OPEN_FREQ = [440 * (4 / 9), 440 * (2 / 3), 440, 440 * (3 / 2)];
+
+/** The app's default bow speed and pressure settings (src/state.ts). */
+export const SPEED = 0.22;
+export const FORCE = 0.45;
+/** The app's default contact point (Interactions.bowPos). */
+const CONTACT = 0.88;
+const DOWNBEAT_SPEED = 1.08;
+const HALF_BAR_SPEED = 1.04;
+/** Time given to each lower note of a broken chord. */
+const ROLL_S = 0.09;
+/** Extra length of the last bar's four quarters. */
+const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
+
+/** Fingering costs; the total over the piece is minimised. */
+const COST = {
+  fourthFinger: 1, // a fifth above the open string
+  shift: 4, // anything higher leaves first position...
+  shiftStep: 1, // ...more so per semitone
+  crossing: 0.5, // per string moved at a bow change
+  slurredCrossing: 3, // per string moved inside a slur
+};
+const MAX_STOP = 14;
+
+const FIFTHS: Record<string, number> = { F: -4, C: -3, G: -2, D: -1, A: 0, E: 1, B: 2 };
+
+/**
+ * Pythagorean: every note is a chain of pure fifths from A, which agrees with
+ * the open strings and gives the high leading notes violinists tend to play
+ * in an unaccompanied line. Equal: 12 equal semitones from A440.
+ */
+export function noteFrequency(p: Pitch, tuning: Tuning): number {
+  if (tuning === "equal") return 440 * 2 ** ((midi(p) - 69) / 12);
+  const chain = FIFTHS[p.letter] + 7 * p.alter;
+  const semis = midi(p) - 69;
+  const octaves = Math.round((semis - 7 * chain) / 12);
+  return 440 * 1.5 ** chain * 2 ** octaves;
+}
+
+/** Where the bow may go, in the app's units (its hair runs out at 1.2). */
+const BOW_LIMIT = 1.1;
+
+/** How far the app's arrow-key stroke moves the bow (KEY_BOW_SPEED,
+ * KEY_BOW_XRATE and KEY_ATTACK_S in src/input/interactions.ts). The player
+ * checks it against the real thing at every stroke. */
+const strokeTravel = (seconds: number, speed: number): number =>
+  (speed / SPEED) * 0.32 * 2.1 * Math.max(0, seconds - 0.075);
+
+/**
+ * Share out the bow. A stroke heading for the end of the hair is slowed a
+ * little and one heading back is sped up a little. If it would still run out,
+ * the bow is set down again further back, as a player's retake, and slowed
+ * for a slur too long for the whole bow.
+ */
+export function shareBow(
+  bowX: number,
+  dir: number,
+  seconds: number,
+  planned: number
+): { speed: number; from: number; to: number } {
+  const outward = Math.max(-1, Math.min(1, bowX * dir));
+  const speed = planned * (1 - 0.12 * outward);
+  const to = bowX + dir * strokeTravel(seconds, speed);
+  if (Math.abs(to) <= BOW_LIMIT) return { speed, from: bowX, to };
+  // a slur longer than the whole bow has to be played with a slower one
+  const slower = Math.min(1, (2 * BOW_LIMIT) / strokeTravel(seconds, planned));
+  const travel = strokeTravel(seconds, planned * slower);
+  const from = (-dir * travel) / 2;
+  return { speed: planned * slower, from, to: from + dir * travel };
+}
+
+interface Event {
+  bar: number;
+  beat: number;
+  tick: number; // position in the whole performance
+  item: Item;
+  sectionStart: boolean;
+}
+
+/** Bars in playing order, with repeats and the bar range applied. */
+function unfold(score: Score, opts: PlanOptions): Event[] {
+  const full = barLength(score);
+  const [from, to] = opts.bars ?? [1, Infinity];
+  const events: Event[] = [];
+  let tick = 0;
+  for (const s of score.sections) {
+    for (let pass = 0; pass < (opts.repeats && s.repeat ? 2 : 1); pass++) {
+      let first = true;
+      for (const b of s.bars) {
+        const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
+        if (n < from || n > to) continue;
+        const length = b.items.reduce((sum, it) => sum + it.length, 0);
+        let at = b.upbeat ? full - length : 0;
+        for (const item of b.items) {
+          events.push({ bar: b.number, beat: 1 + (at * 4) / WHOLE, tick, item, sectionStart: first });
+          first = false;
+          at += item.length;
+          tick += item.length;
+        }
+      }
+    }
+  }
+  if (!events.length) throw new Error("no bars in that range");
+  return events;
+}
+
+interface Voice {
+  event: Event;
+  pitch: Pitch;
+  slurred: boolean;
+  rolled: boolean;
+  offset: number; // seconds into the event (broken chords)
+}
+
+/** The cheapest string for every note (dynamic programming over strings). */
+export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean }[]): number[] {
+  const best: { cost: number; from: number }[][] = [];
+  notes.forEach((n, i) => {
+    best.push(
+      OPEN_MIDI.map((open, s) => {
+        const semis = n.midi - open;
+        if (semis < 0 || semis > MAX_STOP) return { cost: Infinity, from: -1 };
+        const own = semis < 7 ? 0 : semis === 7 ? COST.fourthFinger : COST.shift + (semis - 8) * COST.shiftStep;
+        if (i === 0) return { cost: own, from: -1 };
+        let pick = { cost: Infinity, from: -1 };
+        best[i - 1].forEach((p, from) => {
+          if (n.chordUp && from >= s) return; // chord notes need rising strings
+          const cost = p.cost + own + Math.abs(s - from) * (n.slurred ? COST.slurredCrossing : COST.crossing);
+          if (cost < pick.cost) pick = { cost, from };
+        });
+        return pick;
+      })
+    );
+  });
+  const out: number[] = [];
+  let s = last(best)!.reduce((a, b, i, all) => (b.cost < all[a].cost ? i : a), 0);
+  for (let i = notes.length - 1; i >= 0; i--) {
+    if (best[i][s].cost === Infinity) throw new Error("a note or chord cannot be fingered");
+    out.unshift(s);
+    s = best[i][s].from;
+  }
+  return out;
+}
+
+export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
+  const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
+  const tuning = opts.tuning ?? "pythagorean";
+  const events = unfold(score, opts);
+  const compromises: string[] = [];
+
+  // --- time: constant, but for the last bar of the piece
+  const quarter = WHOLE / 4;
+  const total = last(events)!.tick + last(events)!.item.length;
+  const lastBar = last(last(score.sections)!.bars)!.number;
+  const slowFrom =
+    last(events)!.bar === lastBar
+      ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
+      : undefined;
+  const seconds = (tick: number): number => {
+    let quarters = tick / quarter;
+    if (slowFrom !== undefined) {
+      FINAL_SLOWING.forEach((stretch, i) => {
+        const into = tick / quarter - (slowFrom / quarter + i);
+        quarters += (stretch - 1) * Math.min(1, Math.max(0, into));
+      });
+    }
+    return (quarters * 60) / tempo;
+  };
+
+  // --- which notes sound, with chords broken and slurs resolved
+  const voices: Voice[] = [];
+  let inSlur = false;
+  for (const event of events) {
+    const { item } = event;
+    const where = `bar ${event.bar}, beat ${+event.beat.toFixed(2)}`;
+    const names = item.pitches.map(pitchName);
+    const pitches = item.pitches.filter((_, i) => names.indexOf(names[i]) === i);
+    if (pitches.length < item.pitches.length) {
+      compromises.push(`${where}: unison ${names[0]} (two strings in the score) played on one string`);
+    }
+    if (pitches.length > 1) {
+      compromises.push(`${where}: chord ${names.join(" ")} broken upward, ${last(names)} held`);
+    }
+    // a bar range can cut a slur open; its remainder just starts a new bow
+    const joined = inSlur && voices.length > 0 && !event.sectionStart;
+    pitches.sort((a, b) => midi(a) - midi(b));
+    pitches.forEach((pitch, i) => {
+      voices.push({
+        event,
+        pitch,
+        slurred: joined || i > 0,
+        rolled: i < pitches.length - 1,
+        offset: i * ROLL_S,
+      });
+    });
+    if (item.slurEnd) inSlur = false;
+    if (item.slurStart) inSlur = true;
+  }
+
+  const strings = chooseStrings(
+    voices.map((v, i) => ({
+      midi: midi(v.pitch),
+      slurred: v.slurred,
+      chordUp: i > 0 && voices[i - 1].event === v.event,
+    }))
+  );
+
+  const notes = voices.map((v, i): PlannedNote => {
+    const start = seconds(v.event.tick) + v.offset;
+    const freq = noteFrequency(v.pitch, tuning);
+    const semis = midi(v.pitch) - OPEN_MIDI[strings[i]];
+    return {
+      bar: v.event.bar,
+      beat: v.event.beat,
+      name: pitchName(v.pitch),
+      freq,
+      string: strings[i],
+      stop: semis === 0 ? 0 : 1 - OPEN_FREQ[strings[i]] / freq,
+      start,
+      end: v.rolled ? start + ROLL_S : seconds(v.event.tick + v.event.item.length),
+      slurred: v.slurred && !!voices[i - 1],
+      rolled: v.rolled,
+    };
+  });
+
+  // --- hands
+  const actions: Action[] = [];
+  let dir: -1 | 1 = 1;
+  let bowX = 0;
+  let retakes = 0;
+  notes.forEach((n, i) => {
+    const prev = notes[i - 1];
+    const e = voices[i].event;
+    const a: Action = { time: n.start };
+    if (!prev) a.contact = CONTACT;
+    if (!prev || prev.string !== n.string) a.string = n.string;
+    if (!prev || prev.string !== n.string || prev.stop !== n.stop) a.stop = n.stop;
+    if (!n.slurred) {
+      dir = e.sectionStart ? (score.sections[0].bars[0].upbeat ? -1 : 1) : dir === 1 ? -1 : 1;
+      let final = i;
+      while (notes[final + 1]?.slurred) final++;
+      const accent = e.beat === 1 ? DOWNBEAT_SPEED : e.beat === 3 ? HALF_BAR_SPEED : 1;
+      a.bow = dir;
+      const share = shareBow(bowX, dir, notes[final].end - n.start, SPEED * accent);
+      a.retake = share.from !== bowX;
+      if (a.retake) retakes++;
+      a.speed = share.speed;
+      a.force = FORCE;
+      a.bowX = share.from;
+      bowX = share.to;
+    }
+    actions.push(a);
+    const next = notes[i + 1];
+    if (!next || next.start - n.end > 1e-6) actions.push({ time: n.end, bow: 0 });
+  });
+
+  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes };
+}

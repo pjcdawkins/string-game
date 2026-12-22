@@ -1,0 +1,406 @@
+/**
+ * Plays a real piece on the built app and records it: a longer, more musical
+ * end-to-end test than smoke.mjs. Not part of CI. Run with:
+ *
+ *   npm run recording                     # the whole Allemanda, no repeats
+ *   npm run recording -- --bars 1-4       # a quick look
+ *   npm run recording -- --help
+ *
+ * How it stays honest: the built page is loaded unchanged, and its own input
+ * layer (attacks, bites, finger landing) and audio graph (worklet, limiter,
+ * reverb) do the playing. Only the browser around them is substituted:
+ *
+ *  1. AudioContext builds an OfflineAudioContext, so the engine's graph renders
+ *     faster than real time;
+ *  2. the page's frame loop is stopped and `input.update()` is called on a
+ *     virtual 30 fps clock, with a frame placed on every note, while the
+ *     values it writes to the worklet's parameters are logged;
+ *  3. that log is laid out as parameter automation and rendered.
+ *
+ * Math.random is seeded in the page and in the worklet, so a run repeats
+ * exactly. The same log is then replayed through ViolinSim in Node: if the two
+ * signals agree, every control change landed on its intended sample.
+ */
+import { chromium } from "playwright";
+import { preview, runnerImport } from "vite";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { fileURLToPath } from "node:url";
+import { execFileSync } from "node:child_process";
+import { parseArgs } from "node:util";
+import path from "node:path";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+const load = async (file) => (await runnerImport(path.join(root, file))).module;
+
+const RATE = 48000;
+const QUANTUM = 128;
+const LEAD_S = 0.2; // silence before the first note
+const TAIL_S = 3; // the last note's ring
+
+const { values: args } = parseArgs({
+  options: {
+    score: { type: "string", default: "bwv1004-1-allemanda" },
+    tempo: { type: "string" },
+    bars: { type: "string" },
+    repeats: { type: "boolean", default: false },
+    tuning: { type: "string", default: "pythagorean" },
+    seed: { type: "string", default: "1" },
+    out: { type: "string" },
+    help: { type: "boolean", default: false },
+  },
+});
+if (args.help) {
+  console.log(`npm run recording -- [options]
+  --bars 5 | 1-4      only these bars
+  --tempo 60          quarter notes a minute (default: the score's)
+  --repeats           play the repeats
+  --tuning NAME       pythagorean (default: pure fifths, like the open strings) or equal
+  --seed 1            bow-noise seed; the same seed gives the same recording
+  --score NAME        a file in recording/scores (default: ${"bwv1004-1-allemanda"})
+  --out FILE          output .wav (default: recordings/<score>-<branch>.wav)`);
+  process.exit(0);
+}
+const number = (name, text) => {
+  const n = Number(text);
+  if (!(n > 0)) throw new Error(`--${name} needs a positive number, not "${text}"`);
+  return n;
+};
+if (!["pythagorean", "equal"].includes(args.tuning)) throw new Error(`unknown tuning "${args.tuning}"`);
+let bars;
+if (args.bars) {
+  const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
+  if (!m) throw new Error(`--bars needs a bar or a range such as 1-4, not "${args.bars}"`);
+  bars = [Number(m[1]), Number(m[2] ?? m[1])];
+}
+const seed = number("seed", args.seed);
+
+// --- plan ------------------------------------------------------------------
+
+const { parseScore, validateScore } = await load("recording/score.ts");
+const { planPerformance } = await load("recording/plan.ts");
+const { report } = await load("recording/report.ts");
+const score = parseScore(await readFile(path.join(root, "recording/scores", `${args.score}.txt`), "utf8"));
+const problems = validateScore(score);
+if (problems.length) throw new Error(`bad score:\n${problems.join("\n")}`);
+const plan = planPerformance(score, {
+  tempo: args.tempo ? number("tempo", args.tempo) : undefined,
+  repeats: args.repeats,
+  tuning: args.tuning,
+  bars,
+});
+for (const n of plan.notes) {
+  n.start += LEAD_S;
+  n.end += LEAD_S;
+}
+for (const a of plan.actions) a.time += LEAD_S;
+const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) * QUANTUM;
+
+// --- play and render in the browser ----------------------------------------
+
+/** Seeded generator (mulberry32), shared by the page, the worklet and Node. */
+const seededRandom = (s) => () => {
+  s = (s + 0x6d2b79f5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+const seedScript = `Math.random = (${seededRandom})(${seed});`;
+
+/** Runs in the page before the app: swaps the browser's audio for an offline
+ * context and logs what the app sends to its worklet. */
+function substituteBrowser({ frames, rate, seedScript }) {
+  (0, eval)(seedScript);
+  // the player calls input.update() itself; the app's own frame loop never runs
+  window.requestAnimationFrame = () => 0;
+
+  const rec = (window.__rec = { now: 0, params: [], messages: [], ctx: null, node: null });
+  const NativeNode = window.AudioWorkletNode;
+  window.AudioContext = function () {
+    const ctx = new OfflineAudioContext(3, frames, rate);
+    rec.ctx = ctx;
+    // left and right as heard, plus the dry instrument on a third channel
+    const merger = ctx.createChannelMerger(3);
+    merger.connect(ctx.destination);
+    const speakers = ctx.createGain();
+    speakers.channelCount = 2;
+    speakers.channelCountMode = "explicit";
+    const splitter = ctx.createChannelSplitter(2);
+    speakers.connect(splitter);
+    splitter.connect(merger, 0, 0);
+    splitter.connect(merger, 1, 1);
+    rec.dry = (node) => node.connect(merger, 0, 2);
+    Object.defineProperty(ctx, "destination", { value: speakers });
+    const addModule = ctx.audioWorklet.addModule.bind(ctx.audioWorklet);
+    ctx.audioWorklet.addModule = async (url) => {
+      await addModule(URL.createObjectURL(new Blob([seedScript], { type: "text/javascript" })));
+      return addModule(url);
+    };
+    return ctx;
+  };
+  window.AudioWorkletNode = class extends NativeNode {
+    constructor(...a) {
+      super(...a);
+      rec.node = this;
+      rec.dry(this);
+      const last = new Map();
+      this.logged = {
+        get: (name) => ({
+          set value(v) {
+            if (last.get(name) === v) return;
+            last.set(name, v);
+            rec.params.push({ time: rec.now, name, value: v });
+          },
+        }),
+      };
+      this.loggedPort = {
+        postMessage: (data) => rec.messages.push({ time: rec.now, data }),
+      };
+    }
+    get parameters() {
+      return this.logged;
+    }
+    get port() {
+      return this.loggedPort;
+    }
+    get realParameters() {
+      return super.parameters;
+    }
+    get realPort() {
+      return super.port;
+    }
+  };
+}
+
+/** Plays the plan through the app's own input layer on a virtual clock. */
+function perform({ actions, end }) {
+  const { state, engine, input, FINGER_RADIUS } = window.__debug;
+  const rec = window.__rec;
+  state.snap = false; // the plan has exact positions; no magnet to the guides
+  state.tool = "bow";
+  state.leftMode = "press";
+  let maxDrift = 0;
+  let outOfBow = 0;
+
+  const apply = (a) => {
+    if (a.string !== undefined) {
+      state.stringIdx = a.string;
+      engine.selectString(a.string);
+    }
+    if (a.bow !== undefined) {
+      if (a.bow === input.keyBowDir) {
+        // the same direction again: lift for an instant, so it is a new stroke
+        input.keyBowDir = 0;
+        input.update(0);
+      }
+      input.keyBowDir = a.bow;
+      if (a.bow !== 0) {
+        state.autoBowSpeed = a.speed;
+        state.bowForce = a.force;
+        if (a.retake) input.bowX = a.bowX;
+        else maxDrift = Math.max(maxDrift, Math.abs(input.bowX - a.bowX));
+      }
+    }
+    if (a.stop !== undefined) {
+      if (a.stop === 0) input.liftFinger();
+      else input.placeFingerAt(a.stop - FINGER_RADIUS);
+    }
+    if (a.contact !== undefined) input.bowPos = a.contact;
+  };
+
+  let t = 0;
+  for (const a of [...actions, { time: end }]) {
+    const gap = a.time - t;
+    const steps = Math.max(1, Math.ceil(gap * 30 - 1e-6));
+    for (let i = 1; i <= steps; i++) {
+      rec.now = t + (gap * i) / steps;
+      if (i === steps) apply(a);
+      input.update(gap / steps);
+      if (Math.abs(input.bowX) >= 1.199) outOfBow++;
+    }
+    t = a.time;
+  }
+  return { maxDrift, outOfBow };
+}
+
+/** Lays the log out on the real worklet node and renders it. */
+async function render({ rate, quantum }) {
+  const { ctx, node, params, messages } = window.__rec;
+  const block = (time) => Math.round((time * rate) / quantum);
+  const log = { params: [], messages: [] };
+  for (const { time, name, value } of params) {
+    const p = node.realParameters.get(name);
+    // half a sample early, so rounding cannot push it into the next block
+    p.setValueAtTime(value, Math.max(0, (block(time) * quantum - 0.5) / rate));
+    log.params.push({ block: block(time), name, value: Math.fround(value) });
+  }
+  const byBlock = new Map();
+  for (const { time, data } of messages) {
+    const b = block(time);
+    log.messages.push({ block: b, data });
+    if (b === 0) node.realPort.postMessage(data);
+    else byBlock.set(b, [...(byBlock.get(b) ?? []), data]);
+  }
+  for (const [b, list] of byBlock) {
+    void ctx.suspend((b * quantum) / rate).then(async () => {
+      for (const data of list) node.realPort.postMessage(data);
+      await ctx.resume();
+    });
+  }
+  const started = performance.now();
+  const buffer = await ctx.startRendering();
+  const ms = performance.now() - started;
+  window.__out = [0, 1, 2].map((c) => new Uint8Array(buffer.getChannelData(c).slice().buffer));
+  return { ms, log };
+}
+
+/** One piece of a rendered channel as base64 (page.evaluate carries JSON). */
+function readChunk({ channel, from, size }) {
+  const bytes = window.__out[channel].subarray(from, from + size);
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+async function record() {
+  const server = await preview({ root, logLevel: "error", preview: { port: 5199, strictPort: false } });
+  const browser = await chromium.launch({
+    executablePath: process.env.CHROMIUM_PATH, // unset = Playwright's own browser
+    args: ["--mute-audio"],
+  });
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+    await page.addInitScript(substituteBrowser, { frames, rate: RATE, seedScript });
+    await page.goto(server.resolvedUrls.local[0]);
+    await page.waitForFunction(() => window.__debug !== undefined);
+    await page.evaluate(() => window.__debug.engine.ensureStarted());
+    const player = await page.evaluate(perform, { actions: plan.actions, end: frames / RATE });
+    const { ms, log } = await page.evaluate(render, { rate: RATE, quantum: QUANTUM });
+    const channels = [];
+    const size = 3 * 2 ** 20;
+    for (let channel = 0; channel < 3; channel++) {
+      const bytes = Buffer.alloc(frames * 4);
+      for (let from = 0; from < bytes.length; from += size) {
+        Buffer.from(await page.evaluate(readChunk, { channel, from, size }), "base64").copy(bytes, from);
+      }
+      channels.push(new Float32Array(bytes.buffer, bytes.byteOffset, frames));
+    }
+    if (errors.length) throw new Error(`the page reported errors:\n${errors.join("\n")}`);
+    return { player, log, channels, renderMs: ms };
+  } finally {
+    await browser.close();
+    await server.close();
+  }
+}
+
+// --- replay in Node --------------------------------------------------------
+
+/**
+ * The same control log through ViolinSim directly, block for block. Besides
+ * the output it taps each string at the bridge, which the browser cannot give:
+ * `bowed` is the string under the bow alone, `ringing` all the others.
+ */
+async function replay(log) {
+  const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
+  const { STRINGS } = await load("src/state.ts");
+  const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
+  const events = [
+    ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index) })),
+    ...log.params.map((p) => ({
+      block: p.block,
+      run: () => (sim[p.name] = typeof sim[p.name] === "boolean" ? p.value > 0.5 : p.value),
+    })),
+  ].sort((a, b) => a.block - b.block);
+  const out = new Float32Array(frames);
+  const bowed = new Float32Array(frames);
+  const ringing = new Float32Array(frames);
+  const body = sim.output;
+  const process = body.process.bind(body);
+  let at = 0;
+  body.process = (force) => {
+    bowed[at] = sim.strings[sim.playedIndex].bridgeForce;
+    ringing[at] = force - bowed[at];
+    at++;
+    return process(force);
+  };
+  const original = Math.random;
+  Math.random = seededRandom(seed);
+  let next = 0;
+  for (let b = 0; b < frames / QUANTUM; b++) {
+    while (events[next]?.block <= b) events[next++].run();
+    sim.process(out.subarray(b * QUANTUM, (b + 1) * QUANTUM));
+  }
+  Math.random = original;
+  if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
+  return { out, bowed, ringing };
+}
+
+// --- write and report ------------------------------------------------------
+
+function wav(channels, rate) {
+  const n = channels[0].length;
+  const b = Buffer.alloc(44 + n * channels.length * 2);
+  b.write("RIFF", 0);
+  b.writeUInt32LE(b.length - 8, 4);
+  b.write("WAVEfmt ", 8);
+  b.writeUInt32LE(16, 16);
+  b.writeUInt16LE(1, 20);
+  b.writeUInt16LE(channels.length, 22);
+  b.writeUInt32LE(rate, 24);
+  b.writeUInt32LE(rate * channels.length * 2, 28);
+  b.writeUInt16LE(channels.length * 2, 32);
+  b.writeUInt16LE(16, 34);
+  b.write("data", 36);
+  b.writeUInt32LE(b.length - 44, 40);
+  let at = 44;
+  for (let i = 0; i < n; i++) {
+    for (const c of channels) {
+      const v = Number.isFinite(c[i]) ? Math.max(-1, Math.min(1, c[i])) : 0;
+      b.writeInt16LE(Math.round(v * 32767), at);
+      at += 2;
+    }
+  }
+  return b;
+}
+
+const git = (...a) => {
+  try {
+    return execFileSync("git", ["-C", root, ...a], { encoding: "utf8" }).trim();
+  } catch {
+    return "";
+  }
+};
+const branch = git("rev-parse", "--abbrev-ref", "HEAD").replace(/[^\w.-]+/g, "-") || "local";
+
+const { player, log, channels, renderMs } = await record();
+const [left, right, dry] = channels;
+const inNode = await replay(log);
+let mismatch = 0;
+for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] - inNode.out[i]));
+
+const name = args.score + (args.bars ? `-bars${args.bars}` : "") + `-${branch}`;
+const out = path.resolve(args.out ?? path.join(root, "recordings", `${name}.wav`));
+await mkdir(path.dirname(out), { recursive: true });
+await writeFile(out, wav([left, right], RATE));
+
+const { text, faults, results } = report({
+  title: score.meta.title,
+  revision: `${branch} ${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "src") ? " + local changes to src" : ""}`,
+  plan,
+  log,
+  player,
+  mismatch,
+  mix: [left, right],
+  dry,
+  bowed: inNode.bowed,
+  ringing: inNode.ringing,
+  rate: RATE,
+  quantum: QUANTUM,
+  renderMs,
+});
+await writeFile(out.replace(/\.wav$/, "") + ".json", JSON.stringify({ faults, results }, null, 1));
+console.log(text);
+console.log(`\nRecording: ${out}`);
+process.exitCode = faults.length ? 1 : 0;

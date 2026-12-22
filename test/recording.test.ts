@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+import { analyseNotes } from "../recording/analyse";
+import { convertMusicXml } from "../recording/musicxml";
+import { OPEN_FREQ, chooseStrings, noteFrequency, planPerformance, shareBow } from "../recording/plan";
+import type { PlannedNote } from "../recording/plan";
+import { checkPlayer, judgeNotes } from "../recording/report";
+import { formatScore, midi, parsePitch, parseScore, pitchName, validateScore } from "../recording/score";
+import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
+
+const allemanda = parseScore(text);
+const tiny = (bars: string): ReturnType<typeof parseScore> => parseScore(`time: 4/4\ntempo: 60\nsection A\n${bars}`);
+
+describe("score format", () => {
+  it("round-trips the Allemanda", () => {
+    expect(formatScore(allemanda)).toBe(text.replace(/^#.*\n/, ""));
+  });
+
+  it("holds a complete, valid Allemanda", () => {
+    expect(validateScore(allemanda)).toEqual([]);
+    expect(allemanda.sections.map((s) => s.bars.filter((b) => !b.upbeat).length)).toEqual([16, 16]);
+    expect(allemanda.sections.every((s) => s.repeat)).toBe(true);
+    const pitches = allemanda.sections.flatMap((s) => s.bars.flatMap((b) => b.items.flatMap((i) => i.pitches)));
+    pitches.sort((a, b) => midi(a) - midi(b));
+    expect(pitchName(pitches[0])).toBe("G#3");
+    expect(pitchName(pitches[pitches.length - 1])).toBe("D6");
+    // D minor: starts and ends on D
+    expect(pitchName(allemanda.sections[0].bars[0].items[0].pitches[0])).toBe("D4");
+  });
+
+  it("reports bad bars, low notes and loose slurs", () => {
+    expect(validateScore(tiny("1 | D4/4 D4/4 D4/4"))[0]).toMatch(/bar 1: 144 ticks/);
+    expect(validateScore(tiny("1 | F3/1"))[0]).toMatch(/below G3/);
+    expect(validateScore(tiny("1 | D4/2( E4/2"))[0]).toMatch(/never ends/);
+    expect(() => tiny("1 | H4/1")).toThrow(/bad pitch/);
+  });
+});
+
+describe("MusicXML", () => {
+  const note = (step: string, duration: number, more = ""): string =>
+    `<note>${more.includes("<chord/>") ? "<chord/>" : ""}<pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration>${more}</note>`;
+
+  it("reads upbeats, slurs, chords, second voices and repeats", () => {
+    const xml = `<score><measure number="0" implicit="yes"><attributes><divisions>2</divisions></attributes>${note("D", 2)}</measure>
+      <measure number="1">${note("D", 4, '<voice>1</voice><notations><slur type="start"/></notations>')}${note("E", 2, '<voice>1</voice><notations><slur type="stop"/></notations>')}
+      <backup><duration>6</duration></backup>${note("A", 4, "<voice>2</voice>").replace(">4</octave>", ">3</octave>")}
+      <barline><repeat direction="backward"/></barline></measure></score>`;
+    const [s] = convertMusicXml(xml, 0, 2);
+    expect(formatScore({ meta: {}, sections: [s] }).trim()).toBe("section A repeat\nup | D4/4\n1  | [A3 D4]/2( E4/4)");
+  });
+
+  it("refuses what it cannot represent", () => {
+    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<tie/>")}</measure></score>`;
+    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<tie>/);
+  });
+});
+
+describe("planning", () => {
+  it("tunes the open strings exactly, in pure fifths", () => {
+    ["G3", "D4", "A4", "E5"].forEach((n, i) => {
+      expect(noteFrequency(parsePitch(n), "pythagorean")).toBeCloseTo(OPEN_FREQ[i], 9);
+    });
+    // a pure fifth chain puts C#5 81/64 above A4; equal temperament does not
+    expect(noteFrequency(parsePitch("C#5"), "pythagorean")).toBeCloseTo((440 * 81) / 64, 9);
+    expect(noteFrequency(parsePitch("Bb3"), "pythagorean")).toBeCloseTo((440 * 256) / 243 / 2, 9);
+    expect(noteFrequency(parsePitch("A5"), "equal")).toBeCloseTo(880, 9);
+  });
+
+  it("keeps a slur on one string where the hand allows", () => {
+    const line = (slurred: boolean): { midi: number; slurred: boolean; chordUp: boolean }[] =>
+      [67, 69].map((m, i) => ({ midi: m, slurred: slurred && i > 0, chordUp: false })); // G4 A4
+    expect(chooseStrings(line(true))).toEqual([1, 1]); // fourth finger
+    expect(chooseStrings(line(false))).toEqual([1, 2]); // open A
+  });
+
+  it("alternates bows, plays slurs in one, and starts sections up", () => {
+    const strokes = (s: ReturnType<typeof tiny>): (number | undefined)[] =>
+      planPerformance(s).actions.filter((a) => a.bow).map((a) => a.bow);
+    expect(strokes(parseScore("time: 4/4\nsection A\nup | D4/4\n1 | D4/4( E4/4 F4/4) G4/4"))).toEqual([-1, 1, -1]);
+    expect(planPerformance(allemanda).actions.filter((a) => a.bow)[0].bow).toBe(-1);
+  });
+
+  it("places every note in time, in tune and on the string", () => {
+    const plan = planPerformance(allemanda, { tempo: 60 });
+    expect(plan.notes[1].start).toBeCloseTo(0.25, 9); // bar 1 after the upbeat
+    for (const n of plan.notes) {
+      expect(n.end).toBeGreaterThan(n.start);
+      expect(OPEN_FREQ[n.string] / (1 - n.stop)).toBeCloseTo(n.freq, 6);
+      expect(n.stop).toBeLessThan(0.45);
+    }
+    expect(plan.duration).toBeCloseTo(128 + 0.03 + 0.06 + 0.12 + 0.75 * 0.2, 6); // the last bar slows
+    expect(planPerformance(allemanda, { repeats: true }).notes.length).toBe(2 * plan.notes.length);
+  });
+
+  it("breaks chords upward and lists them", () => {
+    const plan = planPerformance(tiny("1 | [A3 E4 C#5 A5]/2 [D4 D4]/2"));
+    expect(plan.notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 1]);
+    expect(plan.notes.map((n) => n.rolled)).toEqual([true, true, true, false, false]);
+    expect(plan.compromises).toHaveLength(2);
+  });
+
+  it("selects bars, with the upbeat that leads into them", () => {
+    const notes = planPerformance(allemanda, { bars: [17, 18] }).notes;
+    expect([notes[0].name, notes[0].start]).toEqual(["E5", 0]);
+    expect(new Set(notes.map((n) => n.bar))).toEqual(new Set([16, 17, 18]));
+    expect(() => planPerformance(allemanda, { bars: [40, 41] })).toThrow(/no bars/);
+  });
+
+  it("never plans past the end of the bow", () => {
+    for (const a of planPerformance(allemanda, { tempo: 40 }).actions) {
+      if (a.bow) expect(Math.abs(a.bowX!)).toBeLessThanOrEqual(1.1 + 1e-9);
+    }
+    for (const seconds of [0.1, 1, 3, 6]) {
+      for (const from of [-1.1, 0, 1.1]) {
+        const s = shareBow(from, 1, seconds, 0.22);
+        expect(Math.max(Math.abs(s.from), Math.abs(s.to))).toBeLessThanOrEqual(1.1 + 1e-9);
+      }
+    }
+  });
+});
+
+describe("listening", () => {
+  const rate = 48000;
+  const notes = planPerformance(tiny("1 | A4/4 B4/4 C5/4 r/4")).notes;
+  /** Three notes, each a buzzy tone at `ratio` times its written pitch. */
+  const play = (ratios: number[]): Float32Array => {
+    const x = new Float32Array(4 * rate);
+    notes.forEach((n, k) => {
+      for (let i = Math.round(n.start * rate); i < n.end * rate; i++) {
+        for (let h = 1; h < 6; h++) x[i] += (0.2 / h) * Math.sin((2 * Math.PI * h * n.freq * ratios[k] * i) / rate);
+      }
+    });
+    return x;
+  };
+  const listen = (ratios: number[]): ReturnType<typeof analyseNotes> => {
+    const x = play(ratios);
+    return analyseNotes({ dry: x, bowed: x, ringing: new Float32Array(x.length) }, rate, notes);
+  };
+
+  it("measures tuning in cents", () => {
+    const got = listen([1, 2 ** (10 / 1200), 2 ** (-20 / 1200)]);
+    expect(got.map((r) => r.verdict)).toEqual(["ok", "ok", "ok"]);
+    [0, 10, -20].forEach((c, i) => expect(Math.abs(got[i].cents - c)).toBeLessThan(1));
+    expect(judgeNotes(got)).toEqual([]);
+  });
+
+  it("names octaves, whistles, stuck notes and silence", () => {
+    expect(listen([2, 3, 1]).map((r) => r.verdict)).toEqual(["octave", "whistle", "ok"]);
+    expect(listen([1, notes[0].freq / notes[1].freq, 0]).map((r) => r.verdict)).toEqual(["ok", "previous", "silent"]);
+    expect(judgeNotes(listen([2, 1, 1]))[0].text).toMatch(/A4 .*octave/);
+  });
+
+  it("blames the player when the wrong thing was asked for", () => {
+    const n: PlannedNote = notes[0]; // the open A
+    const log = (finger: number): Parameters<typeof checkPlayer>[0]["log"] => ({
+      messages: [],
+      params: Object.entries({ bowOn: 1, bowVelocity: 0.3, fingerOn: finger ? 1 : 0, fingerPosition: finger }).map(
+        ([name, value]) => ({ block: 0, name, value })
+      ),
+    });
+    const plan = { ...planPerformance(tiny("1 | A4/1")), notes: [n] };
+    const base = { plan, player: { maxDrift: 0, outOfBow: 0 }, rate, quantum: 128 };
+    expect(checkPlayer({ ...base, log: log(0) })).toEqual([]);
+    expect(checkPlayer({ ...base, log: log(0.2) })[0].text).toMatch(/finger/);
+    // equal temperament asks for an E5 the open string is 2 cents sharp of
+    const [e] = planPerformance(tiny("1 | E5/1"), { tuning: "equal" }).notes;
+    const onE = { ...log(0), messages: [{ block: 0, data: { type: "selectString", index: 3 } }] };
+    expect(checkPlayer({ ...base, plan: { ...plan, notes: [e] }, log: onE })).toEqual([]);
+  });
+});
