@@ -1091,6 +1091,11 @@ export class StringSim {
     return this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge;
   }
 
+  /** The second polarisation's share of bridgeForce (0 while it sleeps). */
+  get secondForce(): number {
+    return this.pol2.bridgeForce;
+  }
+
   /** The wave a rigid bridge would send back (sign flipped): the incoming one
    * after loss and stiffness, main direction only. Valid after tickBridgeRead(). */
   get bridgeWave(): number {

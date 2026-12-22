@@ -97,6 +97,7 @@ export class ViolinSim {
   private bridge: ModalBank;
   private z: Float64Array;
   private zSum: number;
+  private bridgeLive = false; // the bridge holds motion from a coupled block
 
   // per-sample scratch for the junction (no allocation in process())
   private rWave: Float64Array;
@@ -187,7 +188,13 @@ export class ViolinSim {
 
     if (this.bodyCoupling > 0) {
       this.processCoupled(out);
+      this.bridgeLive = true;
       return;
+    }
+    if (this.bridgeLive) {
+      // don't keep the bridge's motion for whenever coupling is next turned on
+      this.bridge.clear();
+      this.bridgeLive = false;
     }
 
     const r = this.rWave;
@@ -233,6 +240,9 @@ export class ViolinSim {
     const n = sims.length;
     const d = c * bridge.direct;
     const norm = 1 / (1 + d * this.zSum);
+    // the body hears the net force that moves the bridge, in the units of the
+    // uncoupled path (one incoming wave) for a string of average impedance
+    const toWave = n / (2 * this.zSum);
     for (let i = 0; i < out.length; i++) {
       let s = 0;
       for (let k = 0; k < n; k++) {
@@ -240,13 +250,13 @@ export class ViolinSim {
         s += 2 * z[k] * sims[k].bridgeWave;
       }
       const v = (d * s + c * bridge.memory()) * norm;
-      bridge.process(s - v * this.zSum);
-      let force = 0;
+      let force = s - v * this.zSum;
+      bridge.process(force);
       for (let k = 0; k < n; k++) {
         sims[k].tickComplete(v);
-        force += sims[k].bridgeForce;
+        force += 2 * z[k] * sims[k].secondForce;
       }
-      out[i] = this.output.process(force);
+      out[i] = this.output.process(force * toWave);
     }
     bridge.flush();
   }

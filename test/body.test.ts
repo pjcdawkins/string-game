@@ -168,6 +168,41 @@ describe("bodyCoupling (experimental, off by default)", () => {
     expect(ring(1)).toBeLessThan(0.3 * ring(0));
   });
 
+  it("lets opposite string forces cancel before they reach the body", () => {
+    // feed the junction directly: two strings whose waves are in inverse
+    // proportion to the impedances ViolinSim gives them (0.343 and 0.234)
+    const play = (waves: number[]) => {
+      const v = new ViolinSim(FS, SPECS.slice(0, 2), 0);
+      v.bodyCoupling = 0.5;
+      let t = 0;
+      v.strings.forEach((s, k) => {
+        s.tickBridgeRead = () => (k === 0 ? t++ : 0);
+        const wave = { get: () => waves[k] * Math.sin(0.06 * t) };
+        Object.defineProperties(s, { bridgeWave: wave, bridgeForce: wave });
+      });
+      const out = new Float32Array(4800);
+      v.process(out);
+      return rms(out);
+    };
+    expect(play([0.234, 0])).toBeGreaterThan(0.01);
+    expect(play([0.234, -0.343])).toBeLessThan(1e-6);
+  });
+
+  it("does not replay an old bridge state when switched off and on again", () => {
+    const v = new ViolinSim(FS, SPECS, 2);
+    v.bodyCoupling = 1;
+    bow(v, 0.5);
+    v.bowOn = false;
+    v.bodyCoupling = 0;
+    const buf = new Float32Array(FS);
+    v.process(buf);
+    for (const s of v.strings) s.reset(); // the strings are silent...
+    v.process(buf);
+    v.bodyCoupling = 1;
+    v.process(buf);
+    expect(v.stringAmplitudes().every((a) => a < 1e-9)).toBe(true); // ...and stay so
+  });
+
   it("only loses energy after a pluck in any direction, the second one included", () => {
     for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
       for (const c of [1, 4]) {

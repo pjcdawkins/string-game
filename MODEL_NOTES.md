@@ -401,6 +401,12 @@ passive termination and still reaches the ear through the body, but in this mode
 the other strings do not feel it: its one-way share would be energy that its own
 line never gives up, and the junction would no longer be passive.
 
+The body is driven by the net force that moves the bridge, Σ Z_k(2u_k − v), so
+opposite string forces cancel for the ear too (at first it heard the plain sum of
+the incoming waves, as the uncoupled path does). That weights the strings by
+impedance: against coupling off, a bowed G is about 1–2 dB louder and the A and
+E 1–2 dB quieter, with slightly less treble on the upper strings.
+
 String impedances (0.34/0.23/0.19/0.18 kg/s) are textbook-range values, not
 measured. Results against a scale `c` on the measured mobility, 37 notes, plucks
 in the bowing plane (angle 0):
