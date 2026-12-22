@@ -17,6 +17,7 @@ const outPrefix = process.argv[2] ?? "shot";
 
 const server = await preview({ root, preview: { port: 5199, strictPort: true } });
 const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH, // unset = Playwright's own browser
   args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
 });
 

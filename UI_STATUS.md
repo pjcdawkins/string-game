@@ -123,6 +123,11 @@ impossible until the bowing finger lifted.
   and plucks, and the stop the touch laid down on landing is taken back
   (the sideways lift flick therefore only exists under the bow; the nut tap,
   the corner tap and `Esc` still lift in the pluck tools).
+- **Pluck pull** (`src/input/pluck.ts`, pizz / pick) — where the grab lands is
+  the contact point and stays put; the pull's length is the strength and its
+  slope is the pluck angle, from level (15°) to straight along the string
+  (65°). Steeper pulls start softer and linger longer. Keyboard plucks use a
+  fixed angle per tool.
 - **Keyboard shortcuts** (`src/input/keyboard.ts`) — arrows bow (`→` down
   bow, `←` up bow, `↑`/`↓` contact point), `Space` (held) auto-bows,
   `[`/`]` (held) ramp the bow pressure, digits (held) add their semitones

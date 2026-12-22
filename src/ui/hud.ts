@@ -118,7 +118,9 @@ export class Hud {
         rounder, with steadier attacks). With <b>Pick</b>/<b>Pizz</b>, grab the string below the
         fingerboard, or reach in from either side of the board, bend it sideways and
         release — so you can pluck an open string sul tasto, anywhere up its length; how
-        far you pull sets the attack, and <b>Pressure</b> scales it too.</p>
+        far you pull sets the attack, and <b>Pressure</b> scales it too. Pull diagonally to
+        lift the string away from the instrument: the steeper the pull, the softer the start
+        and the longer the note lingers.</p>
         <p><b>Left hand</b>: tap anywhere on the fingerboard to place a finger — it stays
         (latches) so you can bow with the mouse. Tap a different string to move the finger
         there; the bow follows it. Tapping a string at the nut, or its letter in the

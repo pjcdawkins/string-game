@@ -39,6 +39,11 @@ export interface ViolinString {
  * for a gutty, floppier one. Does not affect f0. */
 export const STRING_TENSION = 2.0;
 
+/** How much of each pluck's angle out of the bowing plane counts, 0..1 (see
+ * StringSpec.polarisation): the two-stage pluck decay. The angle itself comes
+ * from the gesture (input/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
+export const PLUCK_POLARISATION = 1;
+
 /** The set of strings, indexed left to right as seen on the instrument
  * (lowest first) — the same order as the visual lanes in scene/lanes.ts.
  * Tuned in exact 3:2 fifths from A440, as a violinist tunes by ear — not in
@@ -73,10 +78,10 @@ export const STRING_TENSION = 2.0;
 // each string to its own ordinario keeps ordinary bowing in tune while a
 // louder-than-ordinario stroke (higher amp²) still pushes sharp, as it should.
 export const STRINGS: ViolinString[] = [
-  { name: "G3", numeral: "IV", spec: { f0: 440 * (2 / 3) * (2 / 3), darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4 } },
-  { name: "D4", numeral: "III", spec: { f0: 440 * (2 / 3), darkness: 0.35, loss: 0.3, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.25, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35 } },
-  { name: "A4", numeral: "II", spec: { f0: 440.0, darkness: 0.28, loss: 0.3, stiffness: 0.15, nonlinearity: 0.15, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.45, thermal: 0.3 } },
-  { name: "E5", numeral: "I", spec: { f0: 440 * (3 / 2), darkness: 0.15, loss: 0.25, stiffness: 0.1, nonlinearity: 0.06, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25 } },
+  { name: "G3", numeral: "IV", spec: { f0: 440 * (2 / 3) * (2 / 3), darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION } },
+  { name: "D4", numeral: "III", spec: { f0: 440 * (2 / 3), darkness: 0.35, loss: 0.3, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.25, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION } },
+  { name: "A4", numeral: "II", spec: { f0: 440.0, darkness: 0.28, loss: 0.3, stiffness: 0.15, nonlinearity: 0.15, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.45, thermal: 0.3, polarisation: PLUCK_POLARISATION } },
+  { name: "E5", numeral: "I", spec: { f0: 440 * (3 / 2), darkness: 0.15, loss: 0.25, stiffness: 0.1, nonlinearity: 0.06, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25, polarisation: PLUCK_POLARISATION } },
 ];
 
 /** Fraction of the string length (from the nut) covered by the fingerboard.
