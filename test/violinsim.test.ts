@@ -83,18 +83,47 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expectNoNaN(bowRamped(control, 0.15, 0.4, 1.4));
     const eCtrlDuring = control.strings[E].amplitude();
 
-    // the coincident open string blooms well above the broadband bow-noise
-    // floor (which is all the detuned control's E collects)…
+    // the coincident open string blooms well above the little off-resonance
+    // vibration the detuned control's E collects…
     expect(eDuring).toBeGreaterThan(3 * eCtrlDuring);
     // …and stays a gentle halo well below the played note, not a duet
     expect(eDuring).toBeGreaterThan(0.04 * playedAmp);
     expect(eDuring).toBeLessThan(0.4 * playedAmp);
 
-    // after the bow lifts the forced noise dies within a few round trips but
-    // the resonantly accumulated energy keeps ringing — the audible halo
+    // after the bow lifts the resonantly accumulated energy keeps ringing —
+    // the audible halo
     expectNoNaN(render(unison, 0.3));
     expectNoNaN(render(control, 0.3));
     expect(unison.strings[E].amplitude()).toBeGreaterThan(3 * control.strings[E].amplitude());
+  });
+
+  it("amplitude() reads vibration, not the steady bend a bow puts in the string", () => {
+    // regression: a steady bow leaves a DC offset in every string's velocity
+    // waves. It is inaudible, but made up most of an idle string's reading.
+    const v = makeViolin(A);
+    render(v, 0.1);
+    stopAt(v, SPECS[A].f0, SPECS[E].f0 / Math.pow(2, 1 / 12)); // no coincidence with open E
+    bowRamped(v, 0.15, 0.4, 1.1);
+    v.bowOn = true;
+    const n = Math.round(0.3 * FS);
+    const one = new Float32Array(1);
+    const sum = [0, 0, 0, 0];
+    const sq = [0, 0, 0, 0];
+    const reading = [0, 0, 0, 0]; // mean square of amplitude()
+    for (let i = 0; i < n; i++) {
+      v.process(one);
+      v.strings.forEach((s, k) => {
+        sum[k] += s.bridgeForce / n;
+        sq[k] += s.bridgeForce ** 2 / n;
+        reading[k] += s.amplitude() ** 2 / n;
+      });
+    }
+    for (const k of [G, D, A, E]) {
+      const ac = Math.sqrt(sq[k] - sum[k] ** 2);
+      if (k !== A) expect(Math.abs(sum[k])).toBeGreaterThan(3 * ac); // the offset is there…
+      expect(Math.sqrt(reading[k]) / ac).toBeGreaterThan(0.9); // …and is not counted
+      expect(Math.sqrt(reading[k]) / ac).toBeLessThan(1.1);
+    }
   });
 
   it("a plucked open A wakes the D string through their shared 880 Hz partial", () => {

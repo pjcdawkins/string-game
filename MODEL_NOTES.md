@@ -468,12 +468,40 @@ instrument and `selectString` just moves the bow/finger. Design notes:
 - **Measurement method** (mirrors the attack-tuning method below): drive
   ViolinSim in Node, ramped attack, read each string's 30 ms bridge-wave
   envelope (`StringSim.amplitude()`) during the stroke and again ~0.3 s after
-  bow-off — the bow's force noise puts a broadband forced floor (γ-scaled)
-  on every sympathizer while bowing, but it dies within a few round trips of
-  bow-off while resonantly accumulated energy rings on. Levels at γ=0.0015:
-  stopped-E5-on-A unison rings the open E at 4.5–5× the semitone-detuned
-  control (both during and after); a plucked open A rings the D (shared
-  880 Hz partial) at ~16× the G's floor. `test/violinsim.test.ts` pins these.
+  bow-off. Levels at γ=0.0015: stopped-E5-on-A unison rings the open E at
+  ~20× the semitone-detuned control (both during and after); a plucked open A
+  rings the D (shared 880 Hz partial) at ~17× the G's level.
+  `test/violinsim.test.ts` pins these (loosely). Earlier versions of these notes
+  gave 4.5–5× for the unison and blamed a broadband bow-noise floor on the idle
+  strings; that floor was a steady offset — see the next bullet.
+- **The amplitude tracker ignores the steady bend.** A bow pulls the string to
+  one side as well as shaking it, and that static bend is a DC offset in the
+  velocity waves. DC is just another resonance of the loop (two inverting ends,
+  gain ~0.993 per round trip), so it builds up, crosses the bridge through γ
+  into the idle strings, and takes 0.25 s (E) to 0.77 s (G) to fade after
+  bow-off. It flips sign with the bow, grows with force (idle E: 0.0028, 0.0047,
+  0.0081 at force 0.2, 0.4, 0.8, while the vibration stays at 0.0009), and is
+  zero on the idle strings if the cross-string path alone is DC-blocked. The
+  output blocks it, but `amplitude()` used to count it. Bridge wave beside a
+  bowed D#5 on the A (pos 0.88, force 0.4, speed 0.15):
+
+  | string | DC | vibration (RMS) | `amplitude()` before -> after |
+  |--------|----|-----------------|-------------------------------|
+  | G | -0.0036 | 0.0003 | 0.0036 -> 0.0003 |
+  | D | -0.0042 | 0.0004 | 0.0043 -> 0.0004 |
+  | A (played) | 0.026 | 0.241 | 0.242 -> 0.241 |
+  | E | -0.0047 | 0.0009 | 0.0048 -> 0.0009 |
+
+  The tracker now measures variance about its own 30 ms running mean. The
+  waveguide is untouched: on the played string the bend is real, and removing it
+  there would change what the friction curve sees. Tension modulation barely
+  notices (at ordinario amp² drops by 0.0005–0.0012 and the detune by at most
+  0.04 c; at most 0.13 c on any stroke tried), so `nlAmp2Ref` stands. Across 864
+  attacks the same regime was captured in all but one. The visible change is the
+  idle-string shimmer (SYMP_* in scene.ts): hard strokes no longer light
+  neighbours that are not ringing (up to 27% of full bloom before, 0 now), and
+  true resonances keep most of theirs (E5 unison 56% -> 53%; the largest drop is
+  69% -> 51%, on the open A beside the hardest open E stroke).
 - **Not modelled yet:** the unplayed strings are always open (a latched
   finger only stops the played string), and the bridge junction still
   reflects each string through its own filter rather than one true bridge
