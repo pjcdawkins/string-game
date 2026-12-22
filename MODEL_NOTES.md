@@ -470,9 +470,9 @@ fundamental every time, with levels within 0.04 dB.
 
 The loss skips everything below 20 Hz (`FLESH_DC_HZ`). A steady bow leaves a DC
 offset in the velocity waves of all four strings; damping it too raised the
-offset by about half. That is inaudible (the output blocks DC), but
-`amplitude()` counts it: an idle E beside a bowed D#5 reads ~0.0047, of which
-only ~0.0009 is vibration.
+offset by about half. That is inaudible (the output blocks DC), and
+`amplitude()` now ignores it too (see the coupled-bridge section), so the loss
+simply leaves it alone.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

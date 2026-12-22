@@ -1,6 +1,10 @@
 name = "string-game"
 compatibility_date = "2024-12-01"
 
+# Gives each branch preview a public workers.dev URL. Only a production deploy
+# (main) applies this. The live site keeps to the custom domain below.
+preview_urls = true
+
 routes = [
   { pattern = "string.ligetiquartet.com", custom_domain = true }
 ]
