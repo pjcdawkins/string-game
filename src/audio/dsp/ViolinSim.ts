@@ -34,25 +34,13 @@
  * the bridge forces, because the top plate feels one bridge, not four.
  * Consequences that fall out for free, all real: switching strings leaves
  * the old string ringing until it decays (under the finger that stopped it,
- * see FINGER_STAY_S); a lifted finger leaves the open string sounding quietly; sympathetic ring-on is audible after the played
- * note stops; slightly detuned near-coincidences beat instead of blooming.
+ * see FINGER_STAY_S); a lifted finger leaves the open string sounding quietly;
+ * sympathetic ring-on is audible after the played note stops; slightly
+ * detuned near-coincidences beat instead of blooming.
  */
 
 import { BodyOutput, StringSim } from "./StringSim";
 import type { SimState, StringSpec } from "./StringSim";
-
-/**
- * Bridge cross-transmission γ: the fraction of each string's loss-filtered
- * incoming bridge wave handed to EACH other string per reflection. Physically
- * this is a small share of the termination's (1 − H) energy shortfall. The
- * audible sympathetic level is γ amplified by the receiving string's Q — a
- * receiving round-trip gain of ~0.994 builds an on-coincidence resonance up
- * by ~×160 — so γ ≈ 1e-3 lands the open-string ring around 15–20 dB below
- * the played note at a perfect unison: clearly there, gently, as on the
- * instrument. It also keeps the coupled system safely passive: the worst
- * fully-coincident loop eigenvalue grows by only (N−1)·γ ≈ 0.003.
- */
-const BRIDGE_COUPLING = 0.0015;
 
 /**
  * The finger left behind by a string crossing. Whisking it off at once drops
@@ -69,6 +57,19 @@ const FINGER_EASE_S = 0.15;
 const FINGER_EASE_FROM = 0.4;
 const FINGER_EASE_TO = 0.1;
 
+/**
+ * Bridge cross-transmission γ: the fraction of each string's loss-filtered
+ * incoming bridge wave handed to EACH other string per reflection. Physically
+ * this is a small share of the termination's (1 − H) energy shortfall. The
+ * audible sympathetic level is γ amplified by the receiving string's Q — a
+ * receiving round-trip gain of ~0.994 builds an on-coincidence resonance up
+ * by ~×160 — so γ ≈ 1e-3 lands the open-string ring around 15–20 dB below
+ * the played note at a perfect unison: clearly there, gently, as on the
+ * instrument. It also keeps the coupled system safely passive: the worst
+ * fully-coincident loop eigenvalue grows by only (N−1)·γ ≈ 0.003.
+ */
+const BRIDGE_COUPLING = 0.0015;
+
 export class ViolinSim {
   readonly strings: StringSim[];
 
@@ -84,9 +85,9 @@ export class ViolinSim {
   bodyMix = 0.75;
   masterGain = 0.9;
 
-  private played: number;
   /** Seconds since the bow and hand left each string (unused on the played one). */
   private sinceLeft: number[];
+  private played: number;
 
   // shared body: one bridge drives one top plate (the same output chain the
   // solo StringSim path uses — see BodyOutput)
@@ -95,14 +96,14 @@ export class ViolinSim {
   // per-sample scratch for the junction (no allocation in process())
   private rWave: Float64Array;
 
-  constructor(private readonly sampleRate: number, specs: StringSpec[], playedIdx = 0) {
+  constructor(sampleRate: number, specs: StringSpec[], playedIdx = 0) {
     this.strings = specs.map((spec) => {
       const sim = new StringSim(sampleRate);
       sim.setString(spec);
       return sim;
     });
-    this.played = Math.min(this.strings.length - 1, Math.max(0, playedIdx));
     this.sinceLeft = specs.map(() => Infinity);
+    this.played = Math.min(this.strings.length - 1, Math.max(0, playedIdx));
     this.rWave = new Float64Array(this.strings.length);
     this.output = new BodyOutput(sampleRate);
   }
@@ -127,8 +128,8 @@ export class ViolinSim {
 
   /** Instantly silence the whole instrument. */
   reset(): void {
-    for (const s of this.strings) s.reset();
     this.sinceLeft.fill(Infinity);
+    for (const s of this.strings) s.reset();
     this.output.clear();
   }
 
@@ -180,7 +181,7 @@ export class ViolinSim {
             FINGER_EASE_FROM + (FINGER_EASE_TO - FINGER_EASE_FROM) * (easing / FINGER_EASE_S);
           s.fingerPressure = Math.min(s.fingerPressure, eased);
         }
-        this.sinceLeft[k] += out.length / this.sampleRate;
+        this.sinceLeft[k] += out.length / s.fs;
       }
       s.beginBlock();
     }
