@@ -286,6 +286,39 @@ interesting part — see the trade below.
   cost. So with thermal shipped the Hair control is really a tone colour
   (edge = focused/bright, flat = round/steady) that a player dials in, more than a
   stabiliser the model relies on.
+
+## Firm stops on open-string nodes (added later than the notes below)
+
+The finger junction is a damper at a single point. A firm stop at a simple ratio
+(5/4, 4/3, 3/2) lands on a node of some open-string mode; that mode never moves
+the finger, so it escaped the finger's damping and rang on after a pluck. On the
+G stopped a fifth up, the 2nd partial at 2 s was -35 dB (relative to the
+fundamental at 0.2 s) while the fundamental itself was at -44; 20 cents flat of
+the fifth it was at -82.
+
+A real fingertip also covers string behind the node, so the wave the junction
+sends back to the nut now loses `FLESH_LOSS` (0.3) at a full press. It only
+removes energy, and only from the nut side. Partial levels at 2 s after a pluck
+(contact 0.85, contact width 0.16), before -> after:
+
+| stop | partial | G3 | D4 | A4 |
+|------|---------|----|----|----|
+| 5/4 | 4th | -73 -> -102 | -146 -> -183 | below -200 |
+| 4/3 | 3rd | -58 -> -94 | -99 -> -116 | -195 -> -195 |
+| 3/2 | 2nd | -35 -> -72 | -73 -> -154 | -140 -> -217 |
+
+Partials with no node under the finger move by about 1 dB at most down to
+-150 dB. The amount is not critical: 0.1 and 0.6 give nearly the same result.
+Below pressure ~0.3 the loss is exactly zero, so harmonic touches are unchanged.
+Bowed attacks onto these stops (landing finger, ringing string) still capture the
+fundamental every time, with levels within 0.04 dB.
+
+The loss skips everything below 20 Hz (`FLESH_DC_HZ`). A steady bow leaves a DC
+offset in the velocity waves of all four strings; damping it too raised the
+offset by about half. That is inaudible (the output blocks DC), but
+`amplitude()` counts it: an idle E beside a bowed D#5 reads ~0.0047, of which
+only ~0.0009 is vibration.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

@@ -282,6 +282,21 @@ const PLUCK_GAIN = 0.105;
 // from arriving ~25 dB hot. 1/12 of the length is well outside normal playing.
 const PLUCK_MIN_LEG = 1 / 12;
 
+// Loss the finger's flesh adds to the wave it sends back up the nut side. The
+// finger junction is a single point, so an open-string mode with a node exactly
+// there (stops at 5/4, 4/3, 3/2...) never moves it, escapes its damping, and
+// outlives the rest of the stopped note. A real fingertip also covers string on
+// the nut side of the node. Grows with the damper resistance above
+// FLESH_RF_MIN, so light touches, which need the nut side alive for their
+// harmonics, are untouched. See MODEL_NOTES "Firm stops on open-string nodes".
+const FLESH_LOSS = 0.3; // fraction lost per reflection at a full press
+const FLESH_RF_MIN = 8; // damper resistance at pressure ~0.3
+const FLESH_RF_SPAN = 200; // reaches FLESH_LOSS at full pressure (rf = 208)
+// The loss acts only above this: bowing leaves a steady offset in the waves, and
+// damping that too would let more of it through the finger into every string's
+// amplitude(). Inaudible (the output blocks DC), but it reads as vibration.
+const FLESH_DC_HZ = 20;
+
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
   [275, 9, 1.5], // "breathing" A0 mode
@@ -401,6 +416,8 @@ export class StringSim {
   private dB: Smoother;
   private dC: Smoother;
   private rfSm: Smoother;
+  private fleshDc = 0; // steady part of the wave sent to the nut (FLESH_DC_HZ)
+  private fleshDcCoeff: number;
   private bowVelSm: Smoother;
   private bowForceSm: Smoother;
 
@@ -496,6 +513,7 @@ export class StringSim {
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
     this.rfSm = new Smoother(0, sampleRate * 0.003);
+    this.fleshDcCoeff = 1 - Math.exp((-2 * Math.PI * FLESH_DC_HZ) / sampleRate);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
     this.amp2Coeff = 1 - Math.exp(-1 / (0.03 * sampleRate)); // ~30 ms tracker
@@ -684,6 +702,7 @@ export class StringSim {
 
   /** Instantly silence the string. */
   reset(): void {
+    this.fleshDc = 0;
     for (const d of [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL]) d.clear();
     this.bridgeLP.clear();
     this.disp1.clear();
@@ -871,7 +890,11 @@ export class StringSim {
     const tCoef = 2 / (2 + rf);
     const vF = tCoef * (this.sAFng + this.sBFng);
     const fngToB = vF - this.sBFng;
-    const fngToA = vF - this.sAFng;
+    // the flesh behind a firm stop soaks up part of what goes back to the nut
+    const flesh = (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
+    const toNut = vF - this.sAFng;
+    this.fleshDc += this.fleshDcCoeff * (toNut - this.fleshDc);
+    const fngToA = toNut - flesh * (toNut - this.fleshDc);
 
     // --- bow junction: stick-slip friction with a lossy torsional shunt and
     // optional thermal (temperature-dependent) coefficients.
