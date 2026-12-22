@@ -307,8 +307,8 @@ const FLESH_LOSS = 0.3; // fraction lost per reflection at a full press
 const FLESH_RF_MIN = 8; // damper resistance at pressure ~0.3
 const FLESH_RF_SPAN = 200; // reaches FLESH_LOSS at full pressure (rf = 208)
 // The loss acts only above this: bowing leaves a steady offset in the waves, and
-// damping that too would let more of it through the finger into every string's
-// amplitude(). Inaudible (the output blocks DC), but it reads as vibration.
+// damping that too would let more of it through the finger into every string.
+// Neither the output nor amplitude() sees it, so it is best left as it was.
 const FLESH_DC_HZ = 20;
 const fleshLoss = (rf: number): number =>
   (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
