@@ -176,7 +176,7 @@ ${whole}
 
 const svgPath = path.join(os.tmpdir(), "bow-view.svg");
 fs.writeFileSync(svgPath, svg);
-const b = await chromium.launch();
+const b = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
 const p = await b.newPage({ viewport: { width: 1540, height: 1220 }, deviceScaleFactor: 1 });
 await p.goto(`file://${svgPath}`);
 await p.screenshot({ path: outPng });
