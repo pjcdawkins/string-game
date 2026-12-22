@@ -240,17 +240,51 @@ interesting part — see the trade below.
   triangle's base (`2L−1`); the boxcar half-length is `L`. With `bowHairWidth
   = 0` (`L = 1`) the average is a pass-through, `vhBar = vh`, and the junction is
   bit-for-bit the original point contact.
-- **How it stays passive.** The friction force is computed from the patch-
-  averaged relative velocity `vBow − vhBar` and applied to the *true* point
-  velocity: `vJ = vh + (vJbar − vhBar)`, still bounded by the same friction
-  curve — nothing added to the loop's energy budget.
+- **How it stays passive (fix: the bow that never let go).** The friction force
+  is computed from the patch-averaged relative velocity `vBow − vhBar` and
+  applied to the *true* point velocity, `vJ = vh + e`. These notes used to claim
+  that was passive because the friction curve still bounded `e`. It wasn't: a
+  bound on the *size* of the force says nothing about its *phase*. With the bow
+  at rest, stick gives `vJ = (1 − W)·vh`, where `W = A(ω)·e^{−jω(L−1)}` is the
+  causal averager (`A` the triangle's magnitude), and the junction absorbs
+  `2|vh|²(Re W − |W|²)`, which is negative wherever `cos ω(L−1) < A(ω)` — at
+  EVERY frequency for `L = 2`, below ~18 kHz for `L = 3` and ~12 kHz for
+  `L = 4`. So a motionless bow drove the string: with the Hair control up it
+  sounded forever at 0.02–0.1 rms (reachable in the app by holding the pointer
+  still). The slip branch had the same flaw, and both ran during ordinary
+  strokes too: at `w = 0.08` they added ~+11 dB of spurious 4–16 kHz to the low
+  strings, *brightening* a control meant to round the tone.
+  - *The bound.* Friction can pull the string point toward the bow's speed,
+    never past it and never away from it. So `e` is held between 0 and
+    `vBow − vh`, in stick and slip alike, which makes the friction's power
+    relative to the bow, `2e·(vJ − vBow)`, ≤ 0 on every sample. No special case
+    for a still bow: a creeping one had the same trouble and gets the same cure.
+    (The low-passed torsional reduction is applied afterwards, exactly as at
+    width 0; its wedge gate shuts it off for a still bow.)
+  - *The centring.* The waves about to reach the bow are already in the delay
+    lines, so the averager reads them early by its own `L − 1` sample delay.
+    `W` is then real, between 0 and 1, and the stick branch passive without
+    help; the bound covers the slip branch and the shortest segments, where
+    there is not room for the full lead. The bound alone, on the lagging
+    average, also stops the pumping, but double-slips the open low strings in
+    ordinary strokes. Taking back only half the lag rounds the tone more
+    (−4.5 dB against −3 dB at 4–8 kHz, `w = 0.08`, low strings) but costs light,
+    fast strokes: open G at force 0.3, speed 0.25 locks 65% of the time, against
+    98% centred and 100% at width 0.
+  - *What it does to the sound.* Attacks are about as reliable as at width 0
+    (86% over a wide force/speed/position grid at `w = 0.08`; the pumping
+    junction managed 75%), and strokes on high stops, where it jumped to the
+    octave 17% (G) and 28% (D) of the time, now lock ≥ 99%.
 - **The trade, and why it's off by default.** The suppression only becomes
   audible once the boxcar half-length reaches **4** (`w ≈ 0.05` on the G): at a
-  firm stop two-thirds up the G, bowed over the fingerboard, a point contact
-  locks the octave (2f holds ~0.69 of the f+2f energy, near deterministically)
-  and half-length 4 pulls it back to ~0.4–0.55. But **half-length 4 is also
+  firm stop two-thirds up the shipped G, bowed over the fingerboard, 2f holds
+  ~0.71 of the f+2f energy with a point contact and half-length 4 pulls it back
+  to ~0.57. (On a bare string, without thermal or torsional friction, the centred
+  ribbon does not suppress it; the ~0.4–0.55 once quoted here for that string
+  came from the lag.) But **half-length 4 is also
   where the costs bite**, all on the low strings whose window is widest:
-  ponticello darkens, the attack softens, and — leaned on hard near the bridge —
+  ponticello darkens, the attack softens, and — before the junction was made
+  passive (above), leaned on hard near the bridge —
   a low open string can tip into a surface whistle (the over-smoothed friction
   loses the fundamental's corner and locks a higher mode; the smoke test's
   mid-stroke G switch caught exactly this). Half-length 3 (`w ≲ 0.04`) is clean
@@ -258,14 +292,16 @@ interesting part — see the trade below.
   well and leaves the low G untouched, so the default is point contact and the
   slider lets a player flatten the hair when they want the steadier, rounder
   sound and can live with the trade. `test/stringsim.test.ts` pins the mechanism
-  at `w = 0.06` (point > 0.55, flattened at least 0.08 below).
+  on the shipped G at `w = 0.06` (point > 0.6, flattened at least 0.08 below).
 - **Reconciled with thermal friction (now shipped).** The pressure whistle above
   was the *hard* cost — the one that made flat hair genuinely risky rather than
   merely a tone change. Thermal friction (added since; per-string, always on)
   resists exactly that spurious high-mode lock, and it is measurably gone: the
   heavy near-bridge low-G stroke that whistles ~100% of the time with flat hair
   and the classic curve holds the fundamental ~100% of the time with thermal
-  engaged (pinned in `test/stringsim.test.ts`). So the forward reference this
+  engaged. (The bound above has since removed the whistle at its source: it was
+  the junction pumping, and the fundamental now holds ~100% with the classic
+  curve too, which is what `test/stringsim.test.ts` pins.) So the forward reference this
   section used to carry is confirmed — with thermal in, the pressure whistle is
   tamed and the width feature is no longer *needed* as a stabiliser. It stays off
   by default now for the softer reasons: the remaining costs are pure tone

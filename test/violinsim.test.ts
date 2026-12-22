@@ -212,3 +212,62 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expect(rms(out, 0.1, 0.3)).toBeLessThan(1e-6);
   });
 });
+
+describe("a still or barely moving bow with the hair laid flat", () => {
+  // Regression: the finite-hair junction applied a friction force worked out
+  // from a lagging average of the string's velocity to the velocity itself, so
+  // it pumped the string. With the Hair control up, a motionless bow resting on
+  // a string kept it sounding forever (rms 0.02-0.1, ordinary bowing being
+  // 0.1-0.35). A bow at rest has no energy to give: it can only damp.
+  const WIDTHS = [0.02, 0.05, 0.08];
+
+  /** Bow string `k` until it speaks, change the bow speed to `vel`, and return
+   * the level `seconds` later (the bow stays on the string throughout). */
+  const levelAfter = (k: number, width: number, node: number, vel: number, seconds: number): number => {
+    const v = makeViolin(k);
+    v.bowHairWidth = width;
+    if (node > 0) {
+      v.fingerOn = true;
+      v.fingerPosition = node - FINGER_RADIUS;
+      v.fingerPressure = 1;
+    }
+    v.bowOn = true; // default force 0.3 and position 0.88
+    v.bowVelocity = 0.2;
+    render(v, 1);
+    expect(v.getState().rms).toBeGreaterThan(0.05);
+    v.bowVelocity = vel;
+    expectNoNaN(render(v, seconds));
+    return v.getState().rms;
+  };
+
+  it("lets every string die away under a still bow, open and stopped", () => {
+    for (const width of WIDTHS)
+      for (const k of [G, D, A, E])
+        for (const node of [0, 0.33])
+          expect(levelAfter(k, width, node, 0, 2.5), `string ${k} node ${node} hair ${width}`).toBeLessThan(1e-3);
+  }, 60000);
+
+  it("sounds a creeping bow no louder than a point contact does", () => {
+    for (const k of [G, D])
+      for (const vel of [0.0005, 0.002]) {
+        const point = levelAfter(k, 0, 0, vel, 2.5);
+        expect(levelAfter(k, 0.08, 0, vel, 2.5), `string ${k} speed ${vel}`).toBeLessThan(point * 2.5);
+      }
+  }, 60000);
+
+  it("damps a plucked string in the slip branch too", () => {
+    // so light a bow that the ringing string keeps breaking away and slipping
+    const ring = (width: number, bow: boolean): number => {
+      const v = makeViolin(G);
+      v.bowHairWidth = width;
+      v.bowForce = 0.004;
+      v.pluck(0.7, PLUCK_CONTACT);
+      v.bowOn = bow;
+      render(v, 0.2);
+      if (bow) expect(v.getState().slipRatio).toBeGreaterThan(0.2);
+      render(v, 0.6);
+      return v.stringAmplitudes()[G];
+    };
+    for (const width of WIDTHS) expect(ring(width, true)).toBeLessThan(ring(width, false) * 0.8);
+  }, 30000);
+});

@@ -912,7 +912,18 @@ export class StringSim {
     // the patch (see RibbonAverager); the resulting increment is applied to the
     // TRUE point velocity vh. A half-length of 1 leaves vhBar = vh (point
     // contact, the default), recovering the plain torsional junction exactly.
-    const vhBar = this.ribbon.process(vh);
+    // The averager is causal, so on its own it reports the string L−1 samples
+    // late. The waves about to reach the bow are already in the delay lines, so
+    // read them that much early: the patch then sits centred on the bow point.
+    const flat = this.hairHalf > 1;
+    let vhIn = vh;
+    if (flat) {
+      const lead = this.hairHalf - 1;
+      vhIn =
+        this.bR.read(Math.max(1, this.dB.value - lead)) +
+        this.cL.read(Math.max(1, this.dC.value - lead));
+    }
+    const vhBar = this.ribbon.process(vhIn);
     // Thermal (plastic) friction: soften the DYNAMIC friction coefficient by
     // θ(T), where T is the lumped contact temperature carried between samples
     // (see THERMAL_*). θ = 1/(1 + β·T) drops with heat, so muD falls as the
@@ -947,8 +958,9 @@ export class StringSim {
       const ad = Math.abs(d);
       if (ad <= k * muS) {
         // stick: string moves with the bow (torsion is a slip-only loss). With
-        // a finite patch this rides the averaged velocity, so vJ equals vBow
-        // exactly only at hair width 0 (vhBar = vh). No sliding, so no heating.
+        // a finite patch this rides the averaged velocity (then bounded, see
+        // below), so vJ always equals vBow only at hair width 0 (vhBar = vh).
+        // No sliding, so no heating.
         vJ = vh + (vBow - vhBar);
         fExc = vBow - vhBar; // held-stick force excursion (no sliding: vSlip = 0)
       } else {
@@ -984,6 +996,19 @@ export class StringSim {
         if (this.thermalBeta > 0) this.temp += THERMAL_KHEAT * 2 * (ad - s) * s * wedge;
         fExc = sgn * (ad - s);
         vSlip = sgn * s;
+      }
+      if (flat) {
+        // Friction opposes sliding: it can pull the string point toward the
+        // bow's speed, never past it and never away from it. A point contact
+        // obeys that by construction, but a force worked out from the average
+        // vhBar and applied at vh need not — when the average also lagged vh, the
+        // junction PUMPED the string (a bow at rest kept it sounding forever).
+        // So hold the excursion between 0 and vBow − vh,
+        // which makes the friction's power on the string relative to the bow,
+        // 2Z·fExc·(vJ − vBow), ≤ 0 on every sample, stick and slip alike.
+        const full = vBow - vh;
+        fExc = full > 0 ? Math.min(full, Math.max(0, fExc)) : Math.max(full, Math.min(0, fExc));
+        vJ = vh + fExc;
       }
     }
     // Cooling every sample (thermal only): first-order relaxation of the flash

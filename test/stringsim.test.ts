@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
-import { FINGER_RADIUS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/state";
 
 const FS = 48000;
 
@@ -366,8 +366,8 @@ describe("StringSim", () => {
     // across the contact patch, spreading the moment of slip and starving the
     // secondary slip-within-a-period that captures the octave. At a stop two-
     // thirds up the G string, bowed steadily over the fingerboard, a point
-    // contact (bowHairWidth = 0) locks into the octave; the ribbon pulls it
-    // back toward the stopped fundamental. Measured as the octave partial's
+    // contact (bowHairWidth = 0) leaves the octave dominant; the ribbon pulls
+    // it back toward the stopped fundamental. Measured as the octave partial's
     // share of the energy at the fundamental + its octave (Goertzel), averaged
     // over a few strokes to smooth the friction model's force noise.
     const goertzel = (buf: Float32Array, f: number, from: number, to: number): number => {
@@ -386,13 +386,14 @@ describe("StringSim", () => {
     };
     const octaveShare = (width: number): number => {
       const node = 0.7;
-      const f0 = 196;
+      const spec = STRINGS[0].spec; // the shipped G, thermal and torsion included
+      const f0 = spec.f0;
       const sounding = f0 / (1 - node); // ~653 Hz
       let acc = 0;
-      const strokes = 4;
+      const strokes = 12;
       for (let k = 0; k < strokes; k++) {
         const sim = new StringSim(FS);
-        sim.setString({ f0, darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0 });
+        sim.setString(spec);
         sim.bowHairWidth = width;
         sim.fingerOn = true;
         sim.fingerPosition = node - FINGER_RADIUS;
@@ -411,7 +412,7 @@ describe("StringSim", () => {
     };
     const point = octaveShare(0); // classic single-point friction (the default)
     const ribbon = octaveShare(0.06); // hair laid flat (the "Hair" slider well up)
-    expect(point).toBeGreaterThan(0.55); // point contact locks the octave in
+    expect(point).toBeGreaterThan(0.6); // point contact: the octave dominates
     expect(ribbon).toBeLessThan(point - 0.08); // flattening the hair suppresses it
   });
 
@@ -739,13 +740,14 @@ describe("StringSim", () => {
       expect(pont).toBeGreaterThan(tasto * 1.6); // ponticello still ≫ tasto
     }, 30000);
 
-    it("tames the flat-hair pressure whistle on the low G (composes with the Hair control)", () => {
-      // #54's finite-hair note: at its useful strength the flat hair, leaned on
-      // hard near the bridge, tips the low open G into a surface whistle (a high
-      // mode locks and the fundamental is lost). Thermal friction resists that
-      // spurious high-mode lock, so with it engaged the fundamental holds — the
-      // two stabilisers compose. Fraction of heavy near-bridge strokes that keep
-      // the ~196 Hz fundamental, hair flat (w = 0.06), off vs on.
+    it("holds the low G under heavy near-bridge pressure with the hair flat, thermal or not", () => {
+      // The flat hair, leaned on hard near the bridge, used to tip the low open
+      // G into a surface whistle (a high mode locks and the fundamental is
+      // lost) unless thermal friction resisted it. That whistle was the ribbon
+      // junction pumping energy into the string; with the friction bounded (see
+      // tickComplete) the fundamental holds with the classic curve too. Fraction
+      // of heavy near-bridge strokes that keep the ~196 Hz fundamental, hair
+      // flat (w = 0.06), thermal off and on.
       const fundamentalRate = (thermal: number, trials: number): number => {
         let ok = 0;
         for (let k = 0; k < trials; k++) {
@@ -770,8 +772,8 @@ describe("StringSim", () => {
       };
       const off = fundamentalRate(0, 28);
       const on = fundamentalRate(0.4, 28);
-      expect(off).toBeLessThan(0.35); // flat hair alone whistles under heavy pressure
-      expect(on).toBeGreaterThan(0.85); // thermal holds the fundamental
+      expect(off).toBeGreaterThan(0.85);
+      expect(on).toBeGreaterThan(0.85);
     }, 60000);
   });
 
