@@ -478,22 +478,22 @@ smoother (s to fall 60 dB, from the -5 to -25 dB stretch; same at 44.1 and
 | after | 1.62 | 1.59 | 1.46 | 1.31 | 1.04 | 0.51 | 0.40 |
 
 **Level.** The convolver normalises by the response's energy and length, so a
-new response changes the gain: this one came out 4-4.5 dB(A) louder, 5 dB between
+new response changes the gain: this one came out 4.5-5 dB(A) louder, 5 dB between
 200 and 1000 Hz. `REVERB_WET` went from 0.18 to 0.11, set by that band so the
 warmth of the room is kept. Wet level at 48 kHz, from Chromium's own
 ConvolverNode, mean of 12 notes from the model (1.2 s each) and 12 noise draws:
 
 | | before | after |
 |---|---|---|
-| bowed, whole note, 200-1000 Hz, re dry in that band | -25.6 | -25.0 |
-| plucked, the same | -24.9 | -24.3 |
-| bowed, whole note, dB(A) re dry | -25.5 | -25.7 |
-| plucked, the same | -24.8 | -25.0 |
-| bowed, 5-16 kHz while sounding, re dry in that band | -24.6 | -29.9 |
-| 0.1 s after a bowed note is cut, dB(A) re the note | -27.8 | -28.8 |
-| 0.45 s after | -40.8 | -42.3 |
+| bowed, whole note, 200-1000 Hz, re dry in that band | -25.7 | -24.9 |
+| plucked, the same | -24.9 | -24.2 |
+| bowed, whole note, dB(A) re dry | -25.6 | -25.4 |
+| plucked, the same | -24.9 | -24.7 |
+| bowed, 5-16 kHz while sounding, re dry in that band | -24.7 | -29.9 |
+| 0.1 s after a bowed note is cut, dB(A) re the note | -27.9 | -28.2 |
+| 0.45 s after | -40.8 | -41.3 |
 
-At 44.1 kHz these are up to 1.2 dB higher, before and after. Making both channels
+At 44.1 kHz these are up to 1.3 dB higher, before and after. Making both channels
 takes about 10 ms (2.5 before; Node on a cloud machine, not a phone).
 
 **Dead end: a shorter room.** 0.9 s in the lows and mids, at the same overall
