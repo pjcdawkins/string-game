@@ -38,6 +38,9 @@
  * note stops; slightly detuned near-coincidences beat instead of blooming.
  */
 
+import { BRIDGE_ADMITTANCE, MEASURED_BODY } from "./bodyModes";
+import type { BodyModel } from "./bodyModes";
+import { ModalBank } from "./ModalBank";
 import { BodyOutput, StringSim } from "./StringSim";
 import type { SimState, StringSpec } from "./StringSim";
 
@@ -54,6 +57,13 @@ import type { SimState, StringSpec } from "./StringSim";
  */
 const BRIDGE_COUPLING = 0.0015;
 
+/**
+ * String wave impedances G, D, A, E in kg/s, for `bodyCoupling`: Z = T / (2 L f0)
+ * with L = 328 mm and typical synthetic-core tensions of 44, 45, 55 and 77 N.
+ * Textbook-range values, not measurements of the violin the body comes from.
+ */
+const STRING_IMPEDANCE = [0.343, 0.234, 0.191, 0.178];
+
 export class ViolinSim {
   readonly strings: StringSim[];
 
@@ -66,8 +76,16 @@ export class ViolinSim {
   fingerOn = false;
   fingerPosition = 0.3;
   fingerPressure = 0;
-  bodyMix = 0.75;
+  bodyMix = 1;
   masterGain = 0.9;
+
+  /** EXPERIMENTAL, off by default. 0 = the strings meet at a nearly rigid
+   * bridge (BRIDGE_COUPLING only). Above 0 they share the MEASURED bridge
+   * admittance, scaled by this factor (1 = as measured): the bridge then moves,
+   * and body resonances damp, detune and couple the strings. Replaces the γ
+   * coupling. Passive at any value >= 0; see MODEL_NOTES.md for what it does to
+   * tuning and why it is not on. */
+  bodyCoupling = 0;
 
   private played: number;
 
@@ -75,10 +93,15 @@ export class ViolinSim {
   // solo StringSim path uses — see BodyOutput)
   private output: BodyOutput;
 
+  // bridge admittance for bodyCoupling, and the string impedances loading it
+  private bridge: ModalBank;
+  private z: Float64Array;
+  private zSum: number;
+
   // per-sample scratch for the junction (no allocation in process())
   private rWave: Float64Array;
 
-  constructor(sampleRate: number, specs: StringSpec[], playedIdx = 0) {
+  constructor(sampleRate: number, specs: StringSpec[], playedIdx = 0, body: BodyModel = MEASURED_BODY) {
     this.strings = specs.map((spec) => {
       const sim = new StringSim(sampleRate);
       sim.setString(spec);
@@ -86,7 +109,10 @@ export class ViolinSim {
     });
     this.played = Math.min(this.strings.length - 1, Math.max(0, playedIdx));
     this.rWave = new Float64Array(this.strings.length);
-    this.output = new BodyOutput(sampleRate);
+    this.output = new BodyOutput(sampleRate, body);
+    this.bridge = new ModalBank(BRIDGE_ADMITTANCE, sampleRate);
+    this.z = Float64Array.from(specs, (_, k) => STRING_IMPEDANCE[k] ?? STRING_IMPEDANCE[0]);
+    this.zSum = this.z.reduce((a, b) => a + b, 0);
   }
 
   /** Move the bow/finger to another string. Nothing is reset: the string
@@ -108,6 +134,7 @@ export class ViolinSim {
   reset(): void {
     for (const s of this.strings) s.reset();
     this.output.clear();
+    this.bridge.clear();
   }
 
   getState(): SimState {
@@ -158,6 +185,11 @@ export class ViolinSim {
     this.output.bodyMix = this.bodyMix;
     this.output.masterGain = this.masterGain;
 
+    if (this.bodyCoupling > 0) {
+      this.processCoupled(out);
+      return;
+    }
+
     const r = this.rWave;
     for (let i = 0; i < out.length; i++) {
       // gather every string's loss-filtered incoming bridge wave first…
@@ -177,5 +209,40 @@ export class ViolinSim {
       // --- output: total bridge force -> the shared body/output chain
       out[i] = this.output.process(force);
     }
+  }
+
+  /**
+   * The same loop with all strings on one moving bridge. String k arrives with
+   * the lossy, dispersed wave u_k and pushes with Z_k (2 u_k - v), so with the
+   * bridge admittance split into its instantaneous part d and its memory m,
+   *
+   *   v = d F + m,   F = S - v ΣZ,   S = 2 Σ Z_k u_k   =>   v = (d S + m) / (1 + d ΣZ)
+   *
+   * and the reflection is v - u_k. No delay-free loop is approximated away, all
+   * modes have positive mobility and u_k has passed only losses and allpasses,
+   * so the junction can never return more energy than it received.
+   */
+  private processCoupled(out: Float32Array): void {
+    const { strings: sims, bridge, z } = this;
+    const c = this.bodyCoupling;
+    const n = sims.length;
+    const d = c * bridge.direct;
+    const norm = 1 / (1 + d * this.zSum);
+    for (let i = 0; i < out.length; i++) {
+      let s = 0;
+      for (let k = 0; k < n; k++) {
+        sims[k].tickBridgeRead();
+        s += 2 * z[k] * sims[k].bridgeWave;
+      }
+      const v = (d * s + c * bridge.memory()) * norm;
+      bridge.process(s - v * this.zSum);
+      let force = 0;
+      for (let k = 0; k < n; k++) {
+        sims[k].tickComplete(v);
+        force += sims[k].bridgeForce;
+      }
+      out[i] = this.output.process(force);
+    }
+    bridge.flush();
   }
 }

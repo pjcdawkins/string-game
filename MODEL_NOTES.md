@@ -286,6 +286,141 @@ interesting part — see the trade below.
   cost. So with thermal shipped the Hair control is really a tone colour
   (edge = focused/bright, flat = round/steady) that a player dials in, more than a
   stabiliser the model relies on.
+
+## Measured body (added later than the notes below)
+
+The output filter used to be eight hand-picked bandpasses (Q 6–11) plus a 49%
+dry share. It is now 45 modes fitted to a real violin (`MEASURED_BODY` in
+`src/audio/dsp/bodyModes.ts`, run by `ModalBank.ts`). It is still output-only:
+nothing it does reaches the strings. The coupled version is a separate option,
+off by default (last part of this section).
+
+**Data.** CNSM Dataset v1.0.0, Hugo Pauget Ballesteros (2026), CC BY 4.0,
+<https://doi.org/10.5281/zenodo.18696785>: bridge admittances of three violins,
+21 takes in all, and recordings of the same violins being played. The zip is
+650 MB and is not in the repo. `scripts/body/fit_body.py` regenerates the tables
+from it in under 20 s; `scripts/body/measure.mjs` produces the tables below.
+
+- **The published phase carries ~1.2 ms of latency.** As delivered, Re Y > 0 in
+  only about half the bins, which no driving-point admittance can do. Removing
+  one constant delay (1204–1212 µs across all takes, chosen by that criterion
+  alone) makes it ≥ 99% from 190 to 5000 Hz in all 21. So the data really is
+  driving-point, and the correction is not a guess.
+- **Modes.** Vector fitting finds the poles; they are then refined as
+  Σ a_k/(1 + jQ_k(f/f_k − f_k/f)) with every a_k > 0 (passive by construction)
+  and pruned. Take used: "Klimke", phase 2, no. 4. With 48 modes the median error
+  is 0.65 dB (90th percentile 2.9 dB) over 190–8000 Hz. Against the four other
+  takes of the same violin it is 0.9–1.6 dB. Fewer are
+  hardly worse (40: 0.61 dB, 32: 0.72 dB), so there is room to cut on slow
+  devices. The article's "well over 100" is not needed to match this data.
+- **A0 has a Q of about 24, not 35.** The estimate read off the article's plot
+  (Q ≈ 35 near 275 Hz) is at the very top of what these violins show. Pole fits
+  of the 21 takes put the main mode at 262–277 Hz with a median Q of 24: 20–32
+  in 19 takes, one outlier at 11 and one at 36. The take used has 23.6. The raw
+  half-power width gives less, 8–22, because A0 is a small bump on the skirt of
+  its neighbours; read that as a lower bound. B1−/B1+ (≈440 and ≈540 Hz) come out
+  mostly around 20–30. Q 35–50 does occur, but mostly above 700 Hz.
+
+**Where the output gains come from.** Admittance says how far the bridge moves,
+not what is heard, so gain = measured peak mobility × a radiation correction:
+
+- *The correction is smooth* (10 nodes, 330–5200 Hz, plus one level for A0) and
+  comes from 23 recordings of the same violin made in the same phase. A Helmholtz
+  bridge force has 1/n harmonics, so the overlap of many notes separates one
+  shared response from the per-frame loudness. The same estimator run on this
+  model's own dry bridge force is subtracted, so our source's darkness (−19 dB
+  re 1/n by 8 kHz) is not counted twice. Two halves of the recordings agree
+  within ~1 dB; another session with other takes, within ~4 dB. It includes one
+  room and one microphone position.
+- *Mode-to-mode ratios are mobility*, not radiation. A mode that moves the bridge
+  but radiates badly is too loud here, and the reverse. The dataset cannot
+  settle that; it would take a measured force-to-pressure response.
+- *Signs.* All modes are positive except A0. That one matters: below the air
+  resonance the flow through the f-holes cancels the plates' volume change
+  (Weinreich), so A0 radiates against them. With +A0 the fit was 11 dB too loud
+  at 196 Hz and 4 dB too weak at 310–350 Hz, and it answered by switching A0 off.
+  With −A0 the low end follows the recordings within ~4 dB and A0 gets a real
+  level. The other signs are unknown. All-positive makes the dips between modes
+  deep, and probably explains the 3–4 dB shortfall near 650 and 1220 Hz.
+- *Above ~5 kHz single modes are not resolved.* Lifting the few narrow ones the
+  fit finds there to the target level would whistle, so one broad bandpass
+  (6.2 kHz, Q 1.5) stands for all of them.
+
+**Before/after** (44-note scale over all strings, same seeded strokes, dB(A)):
+
+| | bowed | plucked | loudest peak (ceiling 0.72) |
+|---|---|---|---|
+| level, before → after | 62.0 → 62.1 | 41.8 → 41.9 | 0.61 → 0.68 |
+| per string, change | G +0.4, D +0.4, A −0.9, E +0.3 | G +0.2, D +1.0, A −0.4, E 0.0 | |
+| note-to-note spread (sd), A string | 1.4 → 3.7 | 3.0 → 6.5 | |
+
+The levels match without any trim. Change in 1/3-octave balance, bowed:
+
+| Hz | 200 | 252 | 318 | 400 | 504 | 635 | 800 | 1008 | 1270 | 1600 | 2016 | 2540 | 3200 | 4032 | 5080 | 6400 | 8064 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| dB | −16 | −7 | −2 | +1 | −1 | −7 | +2 | +5 | 0 | −2 | +2 | −2 | +1 | +3 | +4 | +6 | +6 |
+
+What to listen for: the lowest G-string notes lose most of their fundamental (a
+real violin barely radiates below A0; the old filter's dry share hid that), notes
+are less even, since single resonances now stick out, and there is more air above
+4 kHz. The last point is the least certain: it leans on the recordings'
+brightness and lifts the bow noise too. To tame it, lower the last entry in the
+table.
+
+**Cost.** All sections share the numerator x[n] − x[n−2], so a mode is three
+multiplies on flat typed arrays. In Node on the cloud machine used here the body
+alone goes from ~0.3–0.5% to ~0.9% of real time and the whole violin from ~2.0%
+to ~2.3% (runs of the same code differ by ±0.5% with JIT decisions). **Not
+measured on a phone.** At 5–10× slower that would be 12–23% of the audio thread,
+of which the body is under half. A mode bank fed silence also decays into
+denormals, and the DC blocker holds it there for good: after a long silence the
+body cost 5.2% instead of 0.9%. `ModalBank` now cuts both off (0.8%).
+
+**Dead ends.** Weighting the fit per linear bin starves the low modes, and A0
+came out at Q 9–15; per octave fixes it. Keeping the 0.25 dry share of the old
+`bodyMix` put a floor under the low end and again drove A0 to zero, so the
+default mix is now 1 and the model has no dry path (`bodyMix = 0` is still the
+raw string). Free vector fitting reaches 0.2 dB, but with residues of any phase,
+which is neither passive nor meaningful as mode shapes.
+
+### Coupling the strings to it (`ViolinSim.bodyCoupling`, off)
+
+The step the coupled-bridge section below asks for: replace γ by one shared
+admittance. String k arrives with the lossy, dispersed wave u_k and pushes with
+Z_k(2u_k − v); the bridge answers v = Y·F. The bank's instantaneous part is
+solved for exactly, so there is no added delay in the loop. With a_k > 0 and the
+bilinear transform the junction is passive at any strength. The stiffness
+allpasses had to move in front of the junction for that; behind it the energy
+balance no longer holds. The uncoupled path is unchanged by the move.
+
+String impedances (0.34/0.23/0.19/0.18 kg/s) are textbook-range values, not
+measured. Results against a scale `c` on the measured mobility, 37 notes:
+
+| c | 0 (γ model) | 0.25 | 0.5 | 1 |
+|---|---|---|---|---|
+| bowed notes on pitch | 111/111 | 111/111 | 111/111 | 108/111 |
+| largest bowed error | 4.7 c | 5.5 c | 6.7 c | 6.6 c |
+| largest pluck shift | 2.0 c | 6.6 c | 9.7 c | 17 c (one note unreadable) |
+| open A decay | 35 dB/s | 97 | 213 | 205 |
+| open A captured, force 0.4 / 0.8 (of 20) | 20 / 20 | 20 / 20 | 20 / 20 | 12 / 20 |
+| E5-on-A sympathy re played note | −24 dB | −27 dB | −21 dB | −15 dB |
+| whole violin, % of real time | 2.1 | 2.7 | 3.3 | 2.8 |
+
+It works and it is stable: heavy bowing stays bounded, and after bow-off the
+strings only lose energy, also at c = 4. It even finds a **wolf note** by itself.
+This violin's B1− sits at 439 Hz, right on the open A, and at c = 1 a light bow
+loses the fundamental to a higher regime, while a heavier bow holds it, as on a
+real instrument. The sympathetic ring also gets more selective (unison vs a
+semitone off: 8.4× instead of 2.9×).
+
+Why it stays off: at full strength the open A dies far too fast and plucks near
+strong modes go audibly out of tune. Two known causes. Each string's own loss
+filter was tuned with the body's share already in it, so that loss is counted
+twice; and the admittance was taken at one point on the bridge, not at the string
+notches. c ≈ 0.25 costs almost nothing in tuning and is the place to continue
+from, after re-tuning `loss`/`darkness` per string to the *intrinsic* losses.
+Which c is right cannot be read off this dataset.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
@@ -478,7 +613,8 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   finger only stops the played string), and the bridge junction still
   reflects each string through its own filter rather than one true bridge
   admittance — a shared Y_B(ω) with the body's input impedance would be the
-  next step toward wolf-note territory.
+  next step toward wolf-note territory. (Tried since, behind an option that is
+  off by default: see "Coupling the strings to it" under "Measured body".)
 
 Working notes from tuning the keyboard-stroke attack (PR #12), kept here
 because the measurements and the option space outlive that PR. The core

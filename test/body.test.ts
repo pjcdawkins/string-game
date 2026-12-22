@@ -1,0 +1,170 @@
+import { describe, expect, it } from "vitest";
+import { ModalBank } from "../src/audio/dsp/ModalBank";
+import { BRIDGE_ADMITTANCE, CLASSIC_BODY, MEASURED_BODY } from "../src/audio/dsp/bodyModes";
+import type { BodyModel } from "../src/audio/dsp/bodyModes";
+import { BiquadBP } from "../src/audio/dsp/filters";
+import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { STRINGS } from "../src/state";
+
+const FS = 48000;
+const SPECS = STRINGS.map((s) => s.spec);
+
+/** Deterministic white noise in [-1, 1). */
+function noise(n: number): Float64Array {
+  let s = 12345;
+  return Float64Array.from({ length: n }, () => {
+    s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff;
+    return s / 0x40000000 - 1;
+  });
+}
+
+function rms(x: ArrayLike<number>): number {
+  let acc = 0;
+  for (let i = 0; i < x.length; i++) acc += x[i] * x[i];
+  return Math.sqrt(acc / x.length);
+}
+
+function bow(v: ViolinSim, seconds: number, force = 0.4): Float32Array {
+  v.bowOn = true;
+  v.bowForce = force;
+  v.bowPosition = 0.88;
+  const out = new Float32Array(Math.round((seconds * FS) / 128) * 128);
+  for (let i = 0; i < out.length; i += 128) {
+    v.bowVelocity = 0.2 * Math.min(1, i / FS / 0.15);
+    v.process(out.subarray(i, i + 128));
+  }
+  return out;
+}
+
+/** Autocorrelation pitch of the last ~0.2 s, searched within ±`span` of f0. */
+function pitchNear(x: Float32Array, f0: number, span = 0.45): number {
+  const n = 8192;
+  const lo = Math.floor(FS / (f0 * (1 + span)));
+  const hi = Math.ceil(FS / (f0 * (1 - span)));
+  const a = x.length - n - hi - 1;
+  const r: number[] = [];
+  let best = lo + 1;
+  for (let t = lo; t <= hi; t++) {
+    let s = 0;
+    for (let i = 0; i < n; i++) s += x[a + i] * x[a + i + t];
+    r[t] = s;
+    if (t > lo && t < hi && s > r[best]) best = t;
+  }
+  const [p, q, w] = [r[best - 1], r[best], r[best + 1]];
+  return FS / (best + (p - w) / (2 * (p - 2 * q + w)));
+}
+
+describe("ModalBank", () => {
+  it("equals the same modes run as separate biquads", () => {
+    const bank = new ModalBank(MEASURED_BODY.modes, FS);
+    const singles = MEASURED_BODY.modes.map(([f, q, g]) => {
+      const b = new BiquadBP();
+      b.set(f, q, g, FS);
+      return b;
+    });
+    for (const x of noise(4000)) {
+      const want = singles.reduce((s, b) => s + b.process(x), 0);
+      expect(Math.abs(bank.process(x) - want)).toBeLessThan(1e-9);
+    }
+  });
+
+  it("splits its next output into memory plus direct gain times input", () => {
+    const bank = new ModalBank(BRIDGE_ADMITTANCE, FS);
+    for (const x of noise(500)) {
+      const predicted = bank.memory() + bank.direct * x;
+      expect(bank.process(x)).toBeCloseTo(predicted, 10);
+    }
+  });
+
+  it("goes to exact zero in silence instead of lingering in denormals", () => {
+    const bank = new ModalBank(MEASURED_BODY.modes, FS);
+    bank.process(1);
+    let y = 1;
+    for (let i = 0; i < 20 * FS; i++) {
+      y = bank.process(5e-324); // what a decayed DC blocker feeds it for ever
+      if (i % 512 === 0) bank.flush();
+    }
+    expect(y).toBe(0);
+  });
+});
+
+describe("measured body", () => {
+  it("is stable and finite at the sample rates browsers use", () => {
+    for (const fs of [44100, 48000, 96000]) {
+      const bank = new ModalBank(MEASURED_BODY.modes, fs);
+      bank.process(1);
+      let tail = 0;
+      for (let i = 1; i < fs; i++) {
+        const y = bank.process(0);
+        if (i > 0.9 * fs) tail = Math.max(tail, Math.abs(y));
+      }
+      expect(tail).toBeLessThan(1e-9);
+    }
+  });
+
+  it("has a passive bridge admittance: it never returns net energy", () => {
+    expect(BRIDGE_ADMITTANCE.every(([, , g]) => g > 0)).toBe(true);
+    const bank = new ModalBank(BRIDGE_ADMITTANCE, FS);
+    let energy = 0;
+    // noise, then silence, then a reversed burst: force x velocity, summed
+    for (const f of [...noise(5000), ...new Float64Array(3000), ...noise(5000).reverse()]) {
+      energy += f * bank.process(f);
+      expect(energy).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("is as loud as the body it replaced, and never leans on the saturator more", () => {
+    const level = (body: BodyModel) => {
+      const notes = [0, 1, 2, 3].map((k) => bow(new ViolinSim(FS, SPECS, k, body), 0.8).subarray(0.3 * FS));
+      return { db: notes.reduce((s, x) => s + 20 * Math.log10(rms(x)), 0) / 4, peak: Math.max(...notes.map((x) => x.reduce((m, y) => Math.max(m, Math.abs(y)), 0))) };
+    };
+    const [classic, measured] = [level(CLASSIC_BODY), level(MEASURED_BODY)];
+    expect(Math.abs(measured.db - classic.db)).toBeLessThan(2.5);
+    expect(measured.peak).toBeLessThan(0.71); // the tanh ceiling is 0.72
+  });
+});
+
+describe("bodyCoupling (experimental, off by default)", () => {
+  it("is off by default", () => {
+    expect(new ViolinSim(FS, SPECS).bodyCoupling).toBe(0);
+  });
+
+  it("stays bounded under a crushing bow and then only loses energy", () => {
+    for (const c of [1, 4]) {
+      const v = new ViolinSim(FS, SPECS, 0);
+      v.bodyCoupling = c;
+      const loud = bow(v, 1.5, 1.4);
+      expect(loud.every(Number.isFinite)).toBe(true);
+      v.bowOn = false;
+      const buf = new Float32Array(FS / 2);
+      const total = () => v.stringAmplitudes().reduce((s, a) => s + a * a, 0);
+      let last = Infinity;
+      for (let i = 0; i < 6; i++) {
+        v.process(buf);
+        expect(total()).toBeLessThan(last);
+        last = total();
+      }
+    }
+  });
+
+  it("keeps bowed open strings within 5 cents at a quarter of the measured mobility", () => {
+    SPECS.forEach((spec, k) => {
+      const v = new ViolinSim(FS, SPECS, k);
+      v.bodyCoupling = 0.25;
+      v.bodyMix = 0;
+      const cents = 1200 * Math.log2(pitchNear(bow(v, 1), spec.f0) / spec.f0);
+      expect(Math.abs(cents)).toBeLessThan(5);
+    });
+  });
+
+  it("damps the open A, which sits on this violin's B1- mode", () => {
+    const ring = (c: number) => {
+      const v = new ViolinSim(FS, SPECS, 2);
+      v.bodyCoupling = c;
+      v.pluck(0.5, 0.02);
+      v.process(new Float32Array(0.4 * FS));
+      return v.strings[2].amplitude();
+    };
+    expect(ring(1)).toBeLessThan(0.3 * ring(0));
+  });
+});

@@ -136,6 +136,8 @@ the UI today.
 src/
   audio/
     dsp/StringSim.ts        the physical model (pure TS, no Web Audio)
+    dsp/bodyModes.ts        the body: mode tables fitted to a measured violin
+    dsp/ModalBank.ts        many resonances in parallel (body filter)
     dsp/filters.ts          delay line, one-pole, allpass, biquad, smoother
     processor.worklet.ts    thin AudioWorklet wrapper (k-rate params + port)
     engine.ts               main-thread engine: context, node, meter
@@ -187,8 +189,9 @@ nut |-- A --| finger |-- B --| bow/pluck |-- C --| bridge
 - **Bridge**: inverting reflection through a one-pole loss/brightness filter
   plus two first-order allpasses for string stiffness (dispersion /
   inharmonicity); their group delay is compensated in the loop tuning. The
-  transmitted bridge force drives a small modal **body filter** (eight
-  violin-ish resonances) and a DC blocker, with a soft safety saturator.
+  transmitted bridge force drives a modal **body filter** (45
+  resonances fitted to a measured violin) and a DC blocker, with a soft safety
+  saturator.
 - Per-string presets (G/D/A/E) vary f0, brightness, loss and stiffness.
 
 Delay-line lengths are slewed per sample, so finger glissandi and bow
@@ -199,6 +202,7 @@ repositioning are click-free.
 Measured cost of the full model (bowing + stopped finger + body filter) is
 **≈1% of realtime** in Node on this machine — a single string in optimised
 JIT-compiled TypeScript has ~100× headroom inside the AudioWorklet thread.
+The whole instrument (four coupled strings and the 45-mode body) is ≈2.3%.
 WASM would buy nothing here; it becomes interesting for multi-string
 instruments with sympathetic coupling or FDTD stiff-string models.
 
@@ -245,6 +249,10 @@ string that visibly depresses onto the fingerboard under the finger.
   thermal (temperature-dependent) rosin friction, both damping the bow point
   during slip. A finite-width bow-hair ribbon is available too, as the opt-in
   "Hair" control; still no two-point finger model — see ideas below.
+- The body is fitted to the bridge admittance and recordings of one real violin
+  (`scripts/body/`; see "Measured body" in [MODEL_NOTES.md](MODEL_NOTES.md)). It
+  only filters the output; letting it act back on the strings exists as an
+  experiment, `ViolinSim.bodyCoupling`, and is off.
 - Ideas next: recorded-impulse body convolution, pizz damping (palm mute),
   fingers on the unplayed strings (retuning their sympathetic pitches, as a
   real stopped string's sympathy moves), practice games.
@@ -252,3 +260,12 @@ string that visibly depresses onto the fingerboard under the finger.
   torsional-loss, thermal-friction and finite-bow-width upgrades already in,
   and the richer versions still to come that would make attacks as responsive
   as a real violin's), see [MODEL_NOTES.md](MODEL_NOTES.md).
+
+## Data credits
+
+The body resonances are derived from the
+[CNSM Dataset](https://doi.org/10.5281/zenodo.18696785) v1.0.0 by Hugo Pauget
+Ballesteros (2026), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
+was fitted to one of its bridge admittances, with output gains derived from its
+recordings.

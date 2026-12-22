@@ -22,7 +22,7 @@
  *   into the delay lines as an initial condition and lets it go (see there).
  * - The BRIDGE reflects through a one-pole loss/brightness filter and a pair
  *   of allpasses that model string stiffness (dispersion / inharmonicity).
- *   The transmitted bridge force drives a small modal body filter.
+ *   The transmitted bridge force drives a modal body filter (bodyModes.ts).
  *
  * Everything is pure TypeScript with no Web Audio dependency, so the model is
  * unit-testable in Node and runs comfortably in real time inside an
@@ -32,13 +32,15 @@
 
 import {
   AllpassDispersion,
-  BiquadBP,
   DCBlocker,
   DelayLine,
   OnePoleLP,
   RibbonAverager,
   Smoother,
 } from "./filters";
+import { MEASURED_BODY } from "./bodyModes";
+import type { BodyModel } from "./bodyModes";
+import { ModalBank } from "./ModalBank";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
 
 export interface StringSpec {
@@ -282,18 +284,6 @@ const PLUCK_GAIN = 0.105;
 // from arriving ~25 dB hot. 1/12 of the length is well outside normal playing.
 const PLUCK_MIN_LEG = 1 / 12;
 
-/** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
-const BODY_MODES: ReadonlyArray<[number, number, number]> = [
-  [275, 9, 1.5], // "breathing" A0 mode
-  [460, 8, 1.2],
-  [550, 11, 1.0],
-  [700, 7, 0.9],
-  [1000, 7, 0.8],
-  [1400, 8, 0.7],
-  [2600, 6, 0.85],
-  [3400, 7, 0.5],
-];
-
 /**
  * Bridge force -> ear: DC blocking, the modal body-filter bank, dry/wet mix,
  * master gain, a gentle safety saturation, and 512-sample RMS metering of
@@ -303,29 +293,26 @@ const BODY_MODES: ReadonlyArray<[number, number, number]> = [
  * saturation cannot diverge between the two.
  */
 export class BodyOutput {
-  bodyMix = 0.75; // 0 = raw string, 1 = full body filter
+  bodyMix = 1; // 0 = raw string, 1 = full body filter
   masterGain = 0.9;
 
   private dc = new DCBlocker();
-  private body: BiquadBP[] = [];
+  private body: ModalBank;
+  private bypass: number;
   private rmsAcc = 0;
   private rmsVal = 0;
   private rmsCount = 0;
 
-  constructor(sampleRate: number) {
-    for (const [f, q, g] of BODY_MODES) {
-      const bq = new BiquadBP();
-      bq.set(f, q, g, sampleRate);
-      this.body.push(bq);
-    }
+  constructor(sampleRate: number, model: BodyModel = MEASURED_BODY) {
+    this.body = new ModalBank(model.modes, sampleRate, model.gain);
+    this.bypass = model.dry;
   }
 
   /** One sample: bridge force in, speaker sample out. */
   process(force: number): number {
     const dry = this.dc.process(force);
-    let wet = 0;
-    for (let i = 0; i < this.body.length; i++) wet += this.body[i].process(dry);
-    let y = this.masterGain * ((1 - this.bodyMix) * dry + this.bodyMix * (0.32 * dry + wet));
+    const wet = this.bypass * dry + this.body.process(dry);
+    let y = this.masterGain * ((1 - this.bodyMix) * dry + this.bodyMix * wet);
     // gentle safety saturation
     y = Math.tanh(1.4 * y) * 0.72;
 
@@ -335,6 +322,7 @@ export class BodyOutput {
       this.rmsVal = Math.sqrt(this.rmsAcc / this.rmsCount);
       this.rmsAcc = 0;
       this.rmsCount = 0;
+      this.body.flush();
     }
     return y;
   }
@@ -345,7 +333,7 @@ export class BodyOutput {
 
   clear(): void {
     this.dc.clear();
-    for (const b of this.body) b.clear();
+    this.body.clear();
   }
 }
 
@@ -370,7 +358,7 @@ export class StringSim {
    * DIFFERENT string, which would otherwise alter (and, via the filter's
    * phase delay, subtly retune) a freely ringing string's decay. */
   contact = true;
-  bodyMix = 0.75; // 0 = raw string, 1 = full body filter
+  bodyMix = 1; // 0 = raw string, 1 = full body filter
   masterGain = 0.9;
   /** Bow-hair ribbon width, as a fraction of the OPEN-string length. Sets the
    * contact-patch averaging window at the bow junction (see BOW_HAIR_WIDTH).
@@ -848,8 +836,9 @@ export class StringSim {
     // amplitude tracker for the tension-modulation detune
     this.amp2 += this.amp2Coeff * (atBridge * atBridge - this.amp2);
 
-    this.sBridgeR = this.bridgeLP.process(atBridge);
-    return this.sBridgeR;
+    const lossy = this.bridgeLP.process(atBridge);
+    this.sBridgeR = this.disp2.process(this.disp1.process(lossy));
+    return lossy;
   }
 
   /** Phase 2 of one sample: junctions, excitation, and the delay-line writes.
@@ -865,7 +854,7 @@ export class StringSim {
     const nutOut = -this.nutCoeff * this.sAtNut;
 
     // --- bridge reflection (loss + stiffness) plus cross-string transmission
-    const bridgeOut = -this.disp2.process(this.disp1.process(this.sBridgeR)) + bridgeIn;
+    const bridgeOut = -this.sBridgeR + bridgeIn;
 
     // --- finger junction (damper of resistance rf, Z = 1 both sides)
     const tCoef = 2 / (2 + rf);
@@ -1030,6 +1019,12 @@ export class StringSim {
    * contribution to the total bridge force) — valid after tickBridgeRead(). */
   get bridgeForce(): number {
     return this.sAtBridge;
+  }
+
+  /** The wave a rigid bridge would send back (sign flipped): the incoming one
+   * after loss and stiffness. Valid after tickBridgeRead(). */
+  get bridgeWave(): number {
+    return this.sBridgeR;
   }
 
   /** Signed transverse friction force injected at the bow last sample (2Z times
