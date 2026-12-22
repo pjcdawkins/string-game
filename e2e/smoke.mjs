@@ -4,6 +4,8 @@
  * produces a tone at the expected pitch. Run with:
  *
  *   npm run build && node e2e/smoke.mjs
+ *
+ * Set CHROMIUM_PATH to use a browser other than the one Playwright installed.
  */
 import { chromium } from "playwright";
 import { preview } from "vite";
@@ -16,6 +18,7 @@ const server = await preview({ root, preview: { port: 5198, strictPort: true } }
 const url = "http://localhost:5198/";
 
 const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH, // unset = Playwright's own browser
   args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, hasTouch: true });
@@ -23,7 +26,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, has
 const errors = [];
 page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
 page.on("console", (m) => {
-  if (m.type() === "error") errors.push(`console: ${m.text()}`);
+  if (m.type() === "error") errors.push(`console: ${m.text()} (${m.location().url})`);
 });
 
 await page.goto(url);
@@ -362,6 +365,21 @@ if (res.freq > 0 && Math.abs(res.freq - 440) > 440 * 0.04)
   fail(`plucked open A pitch off: ${res.freq.toFixed(1)} Hz`);
 else ok(`plucked open A at ${res.freq.toFixed(1)} Hz`);
 await page.screenshot({ path: "e2e/pluck.png" });
+
+// 10a. a diagonal pull tilts the pluck without moving its contact point
+await page.mouse.move(pl.clientX, pl.clientY);
+await page.mouse.down();
+const start = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+await page.mouse.move(pl.clientX + 40, pl.clientY - 40, { steps: 8 });
+const tilted = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+await page.mouse.up();
+if (tilted.p !== start.p || Math.abs(tilted.along) < 0.02 || Math.abs(tilted.dx) < 0.02)
+  fail(`diagonal pull misread: ${JSON.stringify({ start, tilted })}`);
+else ok("a diagonal pull tilts the pluck and keeps its contact point");
+await page.waitForTimeout(400);
+res.rms = await page.evaluate(() => window.__debug.state.meter.rms);
+if (res.rms < 0.002) fail(`diagonal pluck produced no sound (rms=${res.rms})`);
+else ok(`diagonal pluck sounding, rms=${res.rms.toFixed(4)}`);
 
 // 10b. multi-string left hand: a touch on another string's lane moves the
 // finger (and the sounding string, and so the bow) there; tapping the latched

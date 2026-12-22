@@ -28,6 +28,7 @@ import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
+import { readPull } from "./pluck";
 import { snapFinger } from "./snap";
 import { EDGE_S, strokeSpeed } from "./strokeProfile";
 import type { GrabState } from "../scene/visualString";
@@ -94,6 +95,11 @@ const PIZZ_CONTACT = 0.16;
 // it already had. A bit under, not far under.
 const PICK_HOOK = 1.0;
 const PIZZ_HOOK = 0.8;
+
+// Pluck angle out of the bowing plane for keyboard plucks, which have no pull
+// to read one from (radians): a pick crosses the string, a finger lifts it.
+const PICK_KEY_ANGLE = (15 * Math.PI) / 180;
+const PIZZ_KEY_ANGLE = (45 * Math.PI) / 180;
 
 // Lateral half-width (world units) of the left-hand catch on the fingerboard: a
 // touch within this of the strings' centre line stops the string, while one
@@ -237,6 +243,7 @@ export class Interactions {
   // drag, or the pointer lifting on a tap).
   private leftUndo: { on: boolean; pos: number; idx: number } | null = null;
   private pressureTarget = 0;
+  private grabS = 0; // string coordinate where the current pluck-grab landed
   private pointerRawX = 0; // raw pointer lateral position (pre-acceleration)
   private gestureDx = 0; // raw pointer movement accumulated since last frame
   private pointerForce = -1; // pen/touch pressure if meaningful
@@ -402,9 +409,20 @@ export class Interactions {
       // in the flank pulls the string aside from there: reach in and flick to
       // pizz an open string anywhere up its length.
       const p = clamp(c.s, this.implementMin(), BOW_MAX);
-      const dx = clamp(c.x - this.view.activeLaneX(p), -MAX_BEND, MAX_BEND);
-      this.grabbed = { p, dx };
+      this.grabS = c.s;
+      this.grabbed = { p, dx: 0, along: 0 };
+      this.pullTo(c);
     }
+  }
+
+  /** Bend the grabbed string toward the pointer. The contact point stays where
+   * the grab landed; moving along the string from there tilts the pull. */
+  private pullTo(c: { s: number; x: number }): void {
+    const g = this.grabbed;
+    if (!g) return;
+    const pull = readPull(c.x - this.view.activeLaneX(g.p), (c.s - this.grabS) * STRING_LEN, MAX_BEND);
+    g.dx = pull.dx;
+    g.along = pull.along;
   }
 
   private onMove(e: PointerEvent): void {
@@ -458,11 +476,7 @@ export class Interactions {
         this.pointerRawX = c.x;
         this.bowPos = clamp(c.s, this.implementMin(), BOW_MAX);
       } else if (this.grabbed) {
-        this.grabbed.dx = clamp(
-          c.x - this.view.activeLaneX(this.grabbed.p),
-          -MAX_BEND,
-          MAX_BEND
-        );
+        this.pullTo(c);
       }
       return;
     }
@@ -515,8 +529,12 @@ export class Interactions {
       if (this.grabbed) {
         const g = this.grabbed;
         this.grabbed = null;
-        const bend = Math.abs(g.dx) / MAX_BEND;
-        if (bend > 0.015) this.doPluck(g.p, this.pluckForce(bend), g.dx);
+        const pull = readPull(g.dx, g.along, MAX_BEND);
+        const bend = pull.bend / MAX_BEND;
+        // a steep pull still sets the string swinging sideways, by its share
+        // of the bend, though it was barely held aside
+        const swing = Math.max(Math.abs(g.dx), pull.bend * Math.cos(pull.angle));
+        if (bend > 0.015) this.doPluck(g.p, this.pluckForce(bend), g.dx < 0 ? -swing : swing, pull.angle);
       }
     }
   }
@@ -599,7 +617,7 @@ export class Interactions {
     // no real bend to measure, so stand in a nominal pull; Pressure scales it
     const force = this.pluckForce(KEY_PLUCK_BEND);
     const dx = dir * MAX_BEND * Math.min(1, force / 1.2);
-    this.doPluck(p, force, dx);
+    this.doPluck(p, force, dx, state.tool === "pick" ? PICK_KEY_ANGLE : PIZZ_KEY_ANGLE);
     // show the plectrum/fingertip flicking off the string (mouse plucks show it
     // via `grabbed`; a key pluck is instantaneous, so animate the retract)
     this.pluckAnim = { p, dx, life: 1 };
@@ -613,14 +631,15 @@ export class Interactions {
   }
 
   /** Excite the active string and seed its ring-down, shared by the pointer and
-   * keyboard plucks. `dx` is the bend for the visual snap. */
-  private doPluck(p: number, force: number, dx: number): void {
+   * keyboard plucks. `dx` is the bend for the visual snap, `angle` the
+   * pull's tilt out of the bowing plane. */
+  private doPluck(p: number, force: number, dx: number, angle: number): void {
     // the string is released from the bend it is holding; each implement sets
     // how much of the pull reaches it and how sharp a corner it leaves behind
     // — a plectrum releases an almost ideal one (bright), a fingertip a
     // rounded one (mellow). See StringSim.pluck.
-    if (state.tool === "pick") engine.pluck(p, force * PICK_HOOK, PICK_CONTACT);
-    else engine.pluck(p, force * PIZZ_HOOK, PIZZ_CONTACT);
+    if (state.tool === "pick") engine.pluck(p, force * PICK_HOOK, PICK_CONTACT, angle);
+    else engine.pluck(p, force * PIZZ_HOOK, PIZZ_CONTACT, angle);
     // vibration starts at the fingertip's bridge-side edge (the node)
     const stopped = state.fingerOn && this.fingerPressure > 0.55 ? fingerStop(state.fingerPos) : 0;
     this.view.visual.pluckVisual(p, dx, stopped);
