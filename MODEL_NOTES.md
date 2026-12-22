@@ -503,7 +503,8 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
   start the other. The second line shares length, dispersion, finger and
   tension modulation, but takes 0.1 of the broadband bridge loss and half the
   lowpass coefficient, and drives the body at 0.3 (~sqrt(0.1)). It is passive by
-  construction: every reflection <= 1, no path between the lines.
+  construction: every reflection <= 1, and no wave passes between the lines
+  (they share only the tension modulation, which sums both amplitudes).
 - **Rates now** (slow/fast per partial, 1/s, from the two lines' own bridge
   waves; the fast column is the old model):
 
@@ -562,7 +563,8 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
   4th partial at 2 s goes from -72 to -46 dB, level with the fundamental. At 2^(4/12)
   it stays 34 dB below. A finger with real width would fix it in both lines.
 - **Not modelled:** the second direction neither drives nor hears the other
-  strings, and pick and pizz share one angle.
+  strings, so a pluck wakes them 3 dB less than it did (bowing is unchanged);
+  and pick and pizz share one angle.
 
 Working notes from tuning the keyboard-stroke attack (PR #12), kept here
 because the measurements and the option space outlive that PR. The core

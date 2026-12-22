@@ -111,7 +111,9 @@ export interface StringSpec {
    * How far plucks are angled out of the bowing plane, 0..1 (0, or omitted,
    * disables it). The part of the pull aimed at the instrument rings in a
    * second, longer-lived direction and gives the note a two-stage decay (see
-   * SecondPolarisation). Bowed notes are unaffected at any amount.
+   * SecondPolarisation). Bowing from silence is unaffected at any amount; a
+   * bow landing on a string still ringing from a pluck is not, because the
+   * pluck left less motion in the bowing plane.
    */
   polarisation?: number;
 }

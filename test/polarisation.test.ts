@@ -144,7 +144,8 @@ describe("second polarisation (two-stage pluck decay)", () => {
   });
 
   it("a bow landing on the string stops the aftersound", () => {
-    // force without speed: only the second direction's clamping differs
+    // force without speed: the friction junction holds the main direction
+    // still and the clamp damps the second, so both must die for this to pass
     const ring = (land: boolean): number => {
       const s = new StringSim(FS);
       s.setString({ ...G, polarisation: 1 });

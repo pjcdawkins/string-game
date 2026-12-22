@@ -15,8 +15,10 @@
  * is already accounted for by how the pluck is resolved onto them. Taking the
  * bowing direction as one axis means a bow cannot start the other.
  *
- * It is passive (every reflection is <= 1, no path between the lines) and
- * sleeps, costing nothing, until a pluck starts it. See MODEL_NOTES.md.
+ * No wave passes between the lines. They do share one tension: StringSim adds
+ * both amplitudes when it works out how far loud playing sharpens the string,
+ * so each can shift the other's pitch slightly. Every reflection is <= 1, so
+ * the line is passive, and it sleeps, costing nothing, until a pluck starts it. See MODEL_NOTES.md.
  */
 
 import { AllpassDispersion, DelayLine, OnePoleLP } from "./filters";
