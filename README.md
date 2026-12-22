@@ -161,7 +161,9 @@ nut |-- A --| finger |-- B --| bow/pluck |-- C --| bridge
   space: `Rf = 0` is the open string; small `Rf` is a harmonic touch (it
   absorbs every mode without a node at that point); large `Rf` approaches a
   rigid termination — a stopped note whose pitch is set by the finger→bridge
-  length, with realistic leakage/damping in between.
+  length. Held part-way between, the damper gives way to dry friction: the
+  string grips and slips under the finger and buzzes (no HUD control reaches
+  that pressure yet — see MODEL_NOTES).
 - **Bow junction**: the McIntyre–Schumacher–Woodhouse stick–slip friction
   model with a hyperbolic kinetic friction curve, solved in closed form (a
   quadratic per sample, plus the static-friction stick test). Bow position
@@ -244,7 +246,7 @@ string that visibly depresses onto the fingerboard under the finger.
   attack wedge (see below): a simplified lossy torsional impedance and
   thermal (temperature-dependent) rosin friction, both damping the bow point
   during slip. A finite-width bow-hair ribbon is available too, as the opt-in
-  "Hair" control; still no two-point finger model — see ideas below.
+  "Hair" control. A two-point finger was measured and left out (MODEL_NOTES).
 - Ideas next: recorded-impulse body convolution, pizz damping (palm mute),
   fingers on the unplayed strings (retuning their sympathetic pitches, as a
   real stopped string's sympathy moves), practice games.

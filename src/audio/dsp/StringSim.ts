@@ -11,7 +11,9 @@
  *   the string. Rf = 0 is a transparent (open string) junction; small Rf is a
  *   light harmonic touch (it absorbs every mode that does not have a node at
  *   the touch point, leaving the natural harmonic); large Rf approaches a
- *   rigid stop, which shortens the speaking length to finger->bridge.
+ *   rigid stop, which shortens the speaking length to finger->bridge. Held
+ *   part-way between, the contact is dry friction instead: it grips and slips,
+ *   and the string buzzes (see HALF_* and fingerVelocity).
  * - The BOW junction applies the classic stick-slip friction model
  *   (McIntyre/Schumacher/Woodhouse): a hyperbolic kinetic friction curve,
  *   solved in closed form (quadratic) each sample, optionally with the friction
@@ -217,6 +219,37 @@ const MAX_HAIR_HALF = Math.ceil((MAX_HAIR_SAMPLES + 1) / 2); // = 4, boxcar buff
 const NUT_OPEN = 0.015;
 const NUT_FADE = 0.03;
 
+// Half-pressed finger: dry friction instead of a damper (see fingerVelocity and
+// MODEL_NOTES "Half-pressed finger"). Pressed part-way, the fingertip pinches
+// the string against the board too weakly to hold it: the string sticks until
+// the tangential force beats the grip, then slides, and every re-grip catches
+// the flesh a little differently — a buzz. The zone is a window of pressure
+// between the harmonic touch (0.13) and the firm stop (1), both of which keep
+// the plain linear damper untouched.
+const HALF_IN0 = 0.18; // fades in over IN0..IN1 (clear of the harmonic touch)
+const HALF_IN1 = 0.3;
+const HALF_OUT0 = 0.65; // and back out over OUT0..OUT1 into the firm stop
+const HALF_OUT1 = 0.8;
+// Grip: the free string velocity at the finger (peaks ~0.7 under an ordinary
+// bow) that breaks the hold. Exponential in pressure, as finger force is.
+const HALF_GRIP = 0.02; // at pressure 0.3
+const HALF_GRIP_SLOPE = 1.7; // decades per unit pressure
+// Each re-grip scales it log-uniformly by 10^±this. Without the scatter the
+// slips phase-lock to the bow and the "buzz" is a clean, periodic tone.
+const HALF_GRIP_SCATTER = 1;
+// The flesh creeps while it holds, so the grip is re-drawn this often even
+// without a slip — else one strong draw that a soft bow cannot break would
+// hold for good, and the buzz would fall silent into a clean stop.
+const HALF_REGRIP_S = 0.003;
+// Only a HELD half-press buzzes: the contact fades out as the pressure runs
+// ahead of its own ~40 ms average by LAG0..LAG1. A finger landing or lifting
+// crosses the zone far too fast to qualify, so note changes and the attacks on
+// them stay exactly as they were.
+const HALF_HOLD_S = 0.04;
+const HALF_LAG0 = 0.03;
+const HALF_LAG1 = 0.08;
+const RF_FIRM = 208; // effectiveRf() at full pressure: the hold while it grips
+
 // Tension-modulation reference amplitude (see delayTargets and
 // StringSpec.nlAmp2Ref). The geometric (stretching) nonlinearity raises pitch
 // with vibration amplitude — but a real string is ALWAYS vibrating when its
@@ -349,6 +382,11 @@ export class BodyOutput {
   }
 }
 
+/** 0 below `lo`, 1 above `hi`, linear between. */
+function ramp(x: number, lo: number, hi: number): number {
+  return Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+}
+
 export class StringSim {
   readonly fs: number;
 
@@ -401,6 +439,13 @@ export class StringSim {
   private dB: Smoother;
   private dC: Smoother;
   private rfSm: Smoother;
+  // half-pressed finger (see HALF_* and fingerVelocity)
+  private halfSm: Smoother; // 0 = linear damper, 1 = dry friction
+  private gripSm: Smoother;
+  private pressSlow: Smoother;
+  private gripRand = 1;
+  private gripAge = 0; // samples since the grip was last drawn
+  private gripped = true;
   private bowVelSm: Smoother;
   private bowForceSm: Smoother;
 
@@ -468,6 +513,9 @@ export class StringSim {
   private tgtB = 0;
   private tgtC = 0;
   private tgtRf = 0;
+  private tgtPress = 0;
+  private tgtHalf = 0;
+  private tgtGrip = 0;
   private tgtVel = 0;
   private tgtForce = 0;
   private vcKnee = 0.015;
@@ -496,6 +544,9 @@ export class StringSim {
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
     this.rfSm = new Smoother(0, sampleRate * 0.003);
+    this.halfSm = new Smoother(0, sampleRate * 0.003);
+    this.gripSm = new Smoother(0, sampleRate * 0.003);
+    this.pressSlow = new Smoother(0, sampleRate * HALF_HOLD_S);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
     this.amp2Coeff = 1 - Math.exp(-1 / (0.03 * sampleRate)); // ~30 ms tracker
@@ -695,6 +746,10 @@ export class StringSim {
     this.slipVelLast = 0;
     this.ribbon.clear();
     this.torsRed = 0;
+    this.halfSm.jump(0);
+    this.gripRand = 1;
+    this.gripAge = 0;
+    this.gripped = true;
   }
 
   getState(): SimState {
@@ -723,8 +778,53 @@ export class StringSim {
     // min-segment clamp in delayTargets() would otherwise hold the junction
     // ~2 samples off the nut. This also releases the stop smoothly into the
     // open string as the finger slides up, like a glissando from the open note.
-    const nutFade = Math.min(1, Math.max(0, (this.fingerNode() - NUT_OPEN) / NUT_FADE));
-    return rf * nutFade;
+    return rf * this.nutFade();
+  }
+
+  private nutFade(): number {
+    return ramp(this.fingerNode(), NUT_OPEN, NUT_OPEN + NUT_FADE);
+  }
+
+  /** Targets for the half-pressed contact (see HALF_*). */
+  private updateHalfPress(): void {
+    const q = this.fingerOn ? Math.min(1, Math.max(0, this.fingerPressure)) : 0;
+    this.tgtPress = q;
+    this.tgtHalf = 0;
+    if (q <= HALF_IN0 || q >= HALF_OUT1) return;
+    const lag = Math.abs(q - this.pressSlow.value);
+    this.tgtHalf =
+      ramp(q, HALF_IN0, HALF_IN1) *
+      (1 - ramp(q, HALF_OUT0, HALF_OUT1)) *
+      (1 - ramp(lag, HALF_LAG0, HALF_LAG1)) *
+      this.nutFade();
+    this.tgtGrip = HALF_GRIP * Math.pow(10, HALF_GRIP_SLOPE * (q - 0.3));
+  }
+
+  /** String velocity under the finger, given the free velocity `vh` (the sum
+   * of the two incoming waves) and the linear damper `rf`. The force on the
+   * finger is 2(vh − v), so ANY v between 0 and vh only takes energy out;
+   * both the damper and the dry contact stay in that range whatever their
+   * state, which is what makes the switching unconditionally stable. */
+  private fingerVelocity(vh: number, rf: number): number {
+    if (this.tgtHalf === 0 && this.halfSm.value < 1e-4) {
+      this.halfSm.jump(0);
+      this.gripSm.jump(this.tgtGrip);
+      return (2 / (2 + rf)) * vh;
+    }
+    const w = this.halfSm.tick(this.tgtHalf);
+    const grip = w * this.gripSm.tick(this.tgtGrip) * this.gripRand;
+    const a = Math.abs(vh);
+    if (a > grip) {
+      // sliding: friction takes `grip` off the motion, the damper fades away
+      this.gripped = false;
+      return (2 / (2 + rf * (1 - w))) * Math.sign(vh) * (a - grip);
+    }
+    if (!this.gripped || ++this.gripAge > HALF_REGRIP_S * this.fs) {
+      this.gripped = true;
+      this.gripAge = 0;
+      this.gripRand = Math.pow(10, HALF_GRIP_SCATTER * (2 * Math.random() - 1));
+    }
+    return (2 / (2 + rf + w * (RF_FIRM - rf))) * vh;
   }
 
   /** Where the finger acts on the string (unclamped; fraction from the nut).
@@ -821,6 +921,7 @@ export class StringSim {
     this.tgtB = tB;
     this.tgtC = tC;
     this.tgtRf = this.effectiveRf();
+    this.updateHalfPress();
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
   }
@@ -867,9 +968,10 @@ export class StringSim {
     // --- bridge reflection (loss + stiffness) plus cross-string transmission
     const bridgeOut = -this.disp2.process(this.disp1.process(this.sBridgeR)) + bridgeIn;
 
-    // --- finger junction (damper of resistance rf, Z = 1 both sides)
-    const tCoef = 2 / (2 + rf);
-    const vF = tCoef * (this.sAFng + this.sBFng);
+    // --- finger junction (damper of resistance rf, Z = 1 both sides; dry
+    // friction instead while a half-press is held)
+    this.pressSlow.tick(this.tgtPress);
+    const vF = this.fingerVelocity(this.sAFng + this.sBFng, rf);
     const fngToB = vF - this.sBFng;
     const fngToA = vF - this.sAFng;
 

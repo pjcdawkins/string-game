@@ -286,6 +286,94 @@ interesting part — see the trade below.
   cost. So with thermal shipped the Hair control is really a tone colour
   (edge = focused/bright, flat = round/steady) that a player dials in, more than a
   stabiliser the model relies on.
+
+## Half-pressed finger: dry friction, not a damper (added later than the notes below)
+
+Pressing half-way should buzz: open-string partials under a light finger, a
+noisy band at intermediate force, then the stopped note (the target figure is in
+https://www.virtu.is/p/simulated-violin, whose fingertip is two contact points
+8 mm apart). The finger here was one linear damper, and a linear junction cannot
+buzz at any setting: it only sets how much each partial leaks. The fix is in
+`src/audio/dsp/StringSim.ts` (`fingerVelocity`, `updateHalfPress`, `HALF_*`).
+
+**The physics.** The modelled motion runs *along* the board, across the
+fingertip, so what holds a stopped string is dry friction. Pinched too weakly,
+it sticks until the tangential force beats the grip, then slides against that
+constant force. With `vh` the free velocity at the finger: below the grip, the
+firm-stop damper; above it, `v = sign(vh)(|vh| − grip)`. The grip is exponential
+in pressure. The force on the finger is `2(vh − v)`, so any `v` between 0 and
+`vh` only removes energy; both branches stay there whatever the state, so it is
+stable without tuning. It is memoryless apart from the grip draw.
+
+**The two choices that matter.**
+
+- *The grip is random, per re-grip.* With a constant grip the slips phase-lock
+  to the bow and the result is a clean periodic tone, slightly brighter. Drawing
+  it log-uniformly over 10^±1 at each re-grip gives the noise. It must also be
+  re-drawn while it *holds* (every 3 ms, flesh creep): otherwise one strong draw
+  that a soft bow cannot break holds for good and the buzz dies into a clean stop.
+- *Only a held half-press buzzes.* The contact fades out while the pressure runs
+  ahead of its own 40 ms average. The app's landing takes ~50 ms to cross the
+  zone, and without this gate the attacks on it suffered: a 50 ms bow ramp on a
+  finger landing at ⅓ of the E fell from 100% capture to 73% (30% with the final,
+  wider zone). Gated, landings, lifts and Press/Touch changes are bit-identical to
+  the linear model at 30, 60 and 120 fps on all four strings.
+
+**What it does, measured** (keyboard-style stroke, speed 0.32, force 0.45;
+"aperiodic" = 1 − best normalised autocorrelation, mean over nodes 0.206, 0.28
+and 0.41; the linear finger reads ≤ 0.005 throughout):
+
+| pressure | 0.25 | 0.3 | 0.35 | 0.4 | 0.45 | 0.5 | 0.55 | 0.6 | 0.65 | 0.7 |
+|----------|------|-----|------|-----|------|-----|------|-----|------|-----|
+| G3 | 0.01 | 0.04 | 0.09 | 0.14 | 0.16 | 0.16 | 0.15 | 0.16 | 0.17 | 0.00 |
+| D4 | 0.02 | 0.06 | 0.10 | 0.15 | 0.24 | 0.25 | 0.23 | 0.24 | 0.18 | 0.00 |
+| A4 | 0.02 | 0.09 | 0.20 | 0.26 | 0.32 | 0.32 | 0.28 | 0.24 | 0.20 | 0.00 |
+| E5 | 0.01 | 0.05 | 0.13 | 0.16 | 0.27 | 0.29 | 0.26 | 0.21 | 0.17 | 0.00 |
+
+- *Firm stops and harmonic touches are untouched*: outside pressure 0.18–0.8 the
+  contact is off and the junction is the old one, bit for bit.
+- *It speaks ~0.2 s after the finger starts to land*, once the pressure settles.
+- *It follows the bow.* Soft and ordinary strokes buzz; a very heavy one (speed
+  0.5, force 0.9) mostly overpowers the grip (0.02–0.14).
+- *On a low harmonic's node (¼, ⅓, ½) there is no buzz* (≤ 0.01): the harmonic
+  leaves the string still under the finger, so there is nothing to slip. The
+  article's figure does buzz near ⅓; ours does not.
+- *A half-pressed pluck* rattles a little and dies between a stop and the old
+  dull thud (−21 to −32 dB over 0.2 s; firm −6 to −28, linear −42 to −85).
+- *Glissandi at half pressure* have no larger sample-to-sample kinks than the
+  buzz held still (within ~40%); firm ones are the old code path.
+- *Cost*: none measurable. The four-string instrument runs at ~2% of realtime in
+  Node with or without it, run-to-run scatter being larger than the difference.
+  Unfingered strings only pay for a smoother tick and a branch.
+
+**Dead ends.**
+
+- *A second contact point 8 mm nut-ward* (prototyped as its own short segment,
+  removed). Alone, with linear dampers, it adds no buzz: ≤ 0.004 aperiodic from
+  0.3 pressure up. With dry friction at both points the band only shifts, peaking
+  higher on the D and lower on the A and E (at 0.4 pressure, one point vs two:
+  G 0.11/0.15, D 0.14/0.20, A 0.27/0.16, E 0.18/0.14). It also hurts: a
+  harmonic touch is on its node at one point only, so the G's octave flageolet
+  decays 21 dB over ~0.35 s instead of 7. And 8 mm is 3.0 / 2.0 / 1.3 / 0.9
+  samples at 48 kHz (G/D/A/E): under the one-sample minimum on the E, and a
+  linear-interpolated read, i.e. an extra lowpass, on the A.
+- *A one-sided board* (string pinned until the force beats a preload, then in
+  flight against it until it lands): stable, and brighter, but it locked to the
+  bow (≤ 0.01 aperiodic). With random preload it reached 0.06–0.08, about half
+  of what dry friction gave in the same scan, for one more state. It is the right
+  model for motion *towards* the board, so worth revisiting with a second
+  polarisation.
+- *Keeping the old pressure-dependent damper as the hold* (instead of the firm
+  one): less buzz at ordinary bow speed (A 0.15 vs 0.31).
+
+**Reaching it from the UI: not possible today.** `Interactions` ramps the
+pressure to exactly 1 (Press) or 0.13 (Touch) and re-asserts that every frame,
+so a player can neither reach nor hold the zone; pen and touch pressure go to the
+bow. The smallest control would be a third Finger mode, *Half*, targeting ~0.45
+(a held modifier key would do on desktop). The three `leftMode` pressure targets
+in interactions.ts need it, as do snapping and the drawing, which treat anything
+at or below 0.55 as a touch.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
