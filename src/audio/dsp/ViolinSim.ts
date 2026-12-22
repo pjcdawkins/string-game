@@ -126,8 +126,8 @@ export class ViolinSim {
   }
 
   /** Pluck the played string (at its current bow position). */
-  pluck(force: number, contactWidth = 0): void {
-    this.strings[this.played].pluck(force, contactWidth);
+  pluck(force: number, contactWidth?: number, angle?: number): void {
+    this.strings[this.played].pluck(force, contactWidth, angle);
   }
 
   /** Instantly silence the whole instrument. */
@@ -221,6 +221,11 @@ export class ViolinSim {
    * and the reflection is v - u_k. No delay-free loop is approximated away, all
    * modes have positive mobility and u_k has passed only losses and allpasses,
    * so the junction can never return more energy than it received.
+   *
+   * Only the main direction meets the junction. A plucked string's second one
+   * (SecondPolarisation) keeps its own passive termination and is still heard
+   * through the body, but the other strings do not feel it here: its one-way
+   * share would be energy that its own line never gives up.
    */
   private processCoupled(out: Float32Array): void {
     const { strings: sims, bridge, z } = this;

@@ -161,10 +161,51 @@ describe("bodyCoupling (experimental, off by default)", () => {
     const ring = (c: number) => {
       const v = new ViolinSim(FS, SPECS, 2);
       v.bodyCoupling = c;
-      v.pluck(0.5, 0.02);
+      v.pluck(0.5, 0.02, 0); // in the bowing plane: the body cannot damp the other
       v.process(new Float32Array(0.4 * FS));
       return v.strings[2].amplitude();
     };
     expect(ring(1)).toBeLessThan(0.3 * ring(0));
+  });
+
+  it("only loses energy after a pluck in any direction, the second one included", () => {
+    for (const angle of [0, Math.PI / 4, Math.PI / 2]) {
+      for (const c of [1, 4]) {
+        const v = new ViolinSim(FS, SPECS, 0);
+        v.bodyCoupling = c;
+        v.pluck(1, 0.02, angle);
+        const buf = new Float32Array(FS / 4);
+        v.process(buf);
+        const total = () => v.stringAmplitudes().reduce((s, a) => s + a * a, 0);
+        let last = total();
+        expect(last).toBeGreaterThan(0);
+        for (let i = 0; i < 8; i++) {
+          v.process(buf);
+          expect(total()).toBeLessThan(last);
+          last = total();
+        }
+      }
+    }
+  });
+});
+
+describe("the second polarisation and the body", () => {
+  it("sounds through the measured body, coupled or not, at its 0.3 share", () => {
+    const play = (angle: number, c: number) => {
+      const v = new ViolinSim(FS, SPECS, 0);
+      v.bodyCoupling = c;
+      v.masterGain = 0.05; // well below the saturator: levels compare directly
+      v.pluck(0.5, 0.16, angle);
+      const out = new Float32Array(0.1 * FS);
+      v.process(out);
+      return rms(out);
+    };
+    for (const c of [0, 0.25]) {
+      // before the decays part ways, straight at the instrument is the same
+      // note at the second direction's body gain
+      const ratio = play(Math.PI / 2, c) / play(0, c);
+      expect(ratio).toBeGreaterThan(0.25);
+      expect(ratio).toBeLessThan(0.45);
+    }
   });
 });

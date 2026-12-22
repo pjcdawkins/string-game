@@ -34,7 +34,10 @@ npm run build    # production build (worklet bundles to a self-contained file)
   modulation, as on the real instrument.
 - **Pluck** with a plectrum (hard, bright) or a fingertip (soft, round): grab
   the string, bend it, release. The bend point shapes the spectrum (comb
-  filtering — pluck at 1/4 and the 4th harmonic family is missing). Grabbing
+  filtering — pluck at 1/4 and the 4th harmonic family is missing). The slope
+  of the pull is the pluck's angle: level plucks along the bow, a diagonal pull
+  lifts the string from the instrument for a softer start and a longer
+  aftersound. Grabbing
   can start from beside the board too — reach in from the flank and flick — so
   an open string can be plucked *sul tasto*, anywhere up its length. In the
   pluck tools it can start *on* the board as well: a pluck is a swipe across
@@ -136,6 +139,7 @@ the UI today.
 src/
   audio/
     dsp/StringSim.ts        the physical model (pure TS, no Web Audio)
+    dsp/SecondPolarisation.ts  the string's motion toward the instrument (plucks)
     dsp/bodyModes.ts        the body: mode tables fitted to a measured violin
     dsp/ModalBank.ts        many resonances in parallel (body filter)
     dsp/filters.ts          delay line, one-pole, allpass, biquad, smoother
@@ -186,6 +190,10 @@ nut |-- A --| finger |-- B --| bow/pluck |-- C --| bridge
   spectrum come out on their own. The implement is a contact *width*
   rounding the triangle's corner — plectrum ≈ 0.6%, fingertip ≈ 16% of the
   vibrating length.
+- **Second polarisation**: a pluck is pulled at an angle, so part of it rings
+  toward the instrument, where the bridge takes less energy: a two-stage decay.
+  The gesture sets the angle (`input/pluck.ts`). The line sleeps until a string
+  is plucked, and bowing never excites it.
 - **Bridge**: inverting reflection through a one-pole loss/brightness filter
   plus two first-order allpasses for string stiffness (dispersion /
   inharmonicity); their group delay is compensated in the loop tuning. The
@@ -202,7 +210,8 @@ repositioning are click-free.
 Measured cost of the full model (bowing + stopped finger + body filter) is
 **≈1% of realtime** in Node on this machine — a single string in optimised
 JIT-compiled TypeScript has ~100× headroom inside the AudioWorklet thread.
-The whole instrument (four coupled strings and the 45-mode body) is ≈2.3%.
+The whole instrument (four coupled strings and the 45-mode body) is ≈3% bowed
+and ≈4% with all four strings ringing from a pluck.
 WASM would buy nothing here; it becomes interesting for multi-string
 instruments with sympathetic coupling or FDTD stiff-string models.
 
