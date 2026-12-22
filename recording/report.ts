@@ -3,9 +3,9 @@
  * checked from the control log alone (was the right thing asked for, at the
  * right time?), so what is left is the violin's answer to correct playing.
  */
-import { analyseNotes, checkSignal, median, ringAfter } from "./analyse";
+import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./analyse";
 import type { NoteResult, Verdict } from "./analyse";
-import { STRING_NAMES } from "./plan";
+import { OPEN_FREQ, STRING_NAMES } from "./plan";
 import type { Plan, PlannedNote } from "./plan";
 import { FINGER_RADIUS } from "../src/state";
 
@@ -26,6 +26,7 @@ export interface Recording {
   ceiling: number; // the highest level its output saturator lets through
   bowed: Float32Array; // the string under the bow alone, from the Node replay
   ringing: Float32Array; // all the other strings
+  strings: Float32Array[]; // each string alone
   rate: number;
   quantum: number;
   renderMs: number;
@@ -171,12 +172,13 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   say(`Time to speak, slurred: ${onsets(slurred)}`);
   const over = judged.filter((r) => r.ringing > 0);
   say(`Strings left ringing: median ${fixed(median(judged.map((r) => r.ringing)))} dB against the bowed string; louder than it for ${over.length} notes`);
-  const caught = judged.filter((r) => {
-    const prev = plan.notes[plan.notes.indexOf(r.note) - 1];
-    return prev && prev.string !== r.note.string && prev.stop > 0;
-  });
-  if (caught.length) {
-    say(`  after leaving a stopped string, which then rings open: ${caught.length} notes, median ${fixed(median(caught.map((r) => r.ringing)))} dB, ${caught.filter((r) => r.ringing > -10).length} above -10 dB`);
+  const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, OPEN_FREQ);
+  if (left.length) {
+    const open = left.map((l) => l.open).filter(Number.isFinite);
+    const stopped = left.map((l) => l.stopped).filter(Number.isFinite);
+    say(`  a stopped string after the bow leaves it (${left.length} times), against the bowed string:`);
+    say(`    at its open pitch: median ${fixed(median(open))} dB, above -20 dB ${open.filter((x) => x > -20).length} times`);
+    say(`    at the pitch it was stopped at: median ${fixed(median(stopped))} dB`);
   }
   const kinds = new Map<Verdict, number>();
   for (const r of judged) kinds.set(r.verdict, (kinds.get(r.verdict) ?? 0) + 1);

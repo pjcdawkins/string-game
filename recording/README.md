@@ -45,8 +45,9 @@ On main at 0cf8764, quarter = 60, noise seeds 1 to 3, 541 judged notes a run:
   25 of the 27 were under slurs, where the finger or string changes in mid-bow.
 - Tuning: typical error 2 cents, 95% of notes within about 6.
 - After the bow leaves a stopped string, that string rings on at its *open*
-  pitch: the model has no finger on unplayed strings. 35 of 140 such crossings
-  leave the other strings within 10 dB of the bowed one.
+  pitch: the model has no finger on unplayed strings. Against the bowed string
+  the open pitch has a median of -30 dB, and is above -20 dB at 40 of 142 such
+  crossings. The pitch it was stopped at is gone (-75 dB).
 - About 1.7% of samples are within a tenth of the safety saturator's ceiling
   at the app's default bow speed and pressure.
 

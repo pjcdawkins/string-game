@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { analyseNotes } from "../recording/analyse";
+import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { OPEN_FREQ, chooseStrings, noteFrequency, planPerformance, shareBow } from "../recording/plan";
 import type { PlannedNote } from "../recording/plan";
@@ -147,6 +147,22 @@ describe("listening", () => {
     expect(listen([2, 3, 1]).map((r) => r.verdict)).toEqual(["octave", "whistle", "ok"]);
     expect(listen([1, notes[0].freq / notes[1].freq, 0]).map((r) => r.verdict)).toEqual(["ok", "previous", "silent"]);
     expect(judgeNotes(listen([2, 1, 1]))[0].text).toMatch(/A4 .*octave/);
+  });
+
+  it("tells an open string breaking out from a stopped one ringing down", () => {
+    const pair = planPerformance(tiny("1 | E4/8 A4/8 r/4 r/2")).notes; // D string, then the open A
+    const tone = (freq: number, level: number): Float32Array =>
+      Float32Array.from({ length: rate }, (_, i) => level * Math.SQRT2 * Math.sin((2 * Math.PI * freq * i) / rate));
+    const listenTo = (freq: number): ReturnType<typeof leftStrings> => {
+      const strings = OPEN_FREQ.map((_, k) => (k === 1 ? tone(freq, 0.1) : new Float32Array(rate)));
+      return leftStrings(strings, tone(440, 1), rate, pair, OPEN_FREQ);
+    };
+    const [open] = listenTo(OPEN_FREQ[1]);
+    expect(open.open).toBeCloseTo(-20, 0);
+    expect(open.stopped).toBeLessThan(-50);
+    const [stopped] = listenTo(pair[0].freq);
+    expect(stopped.stopped).toBeCloseTo(-20, 0);
+    expect(stopped.open).toBeLessThan(-50);
   });
 
   it("blames the player when the wrong thing was asked for", () => {

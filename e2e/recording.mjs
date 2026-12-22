@@ -318,11 +318,13 @@ async function replay(log) {
   const out = new Float32Array(frames);
   const bowed = new Float32Array(frames);
   const ringing = new Float32Array(frames);
+  const strings = sim.strings.map(() => new Float32Array(frames));
   const body = sim.output;
   const process = body.process.bind(body);
   let at = 0;
   body.process = (force) => {
-    bowed[at] = sim.strings[sim.playedIndex].bridgeForce;
+    strings.forEach((s, k) => (s[at] = sim.strings[k].bridgeForce));
+    bowed[at] = strings[sim.playedIndex][at];
     ringing[at] = force - bowed[at];
     at++;
     return process(force);
@@ -336,7 +338,7 @@ async function replay(log) {
   }
   Math.random = original;
   if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
-  return { out, bowed, ringing };
+  return { out, bowed, ringing, strings };
 }
 
 /** The output saturator's ceiling, found by overdriving it: the value differs
@@ -409,6 +411,7 @@ const { text, faults, results } = report({
   ceiling: await outputCeiling(),
   bowed: inNode.bowed,
   ringing: inNode.ringing,
+  strings: inNode.strings,
   rate: RATE,
   quantum: QUANTUM,
   renderMs,

@@ -148,6 +148,66 @@ export function analyseNotes({ dry, bowed: x, ringing }: Signals, rate: number, 
   });
 }
 
+/** RMS of a steady sine at `freq` within x[from, to), through a Hann window. */
+function toneLevel(x: Float32Array, rate: number, freq: number, from: number, to: number): number {
+  const n = to - from;
+  const w = (2 * Math.PI * freq) / rate;
+  let re = 0;
+  let im = 0;
+  for (let i = 0; i < n; i++) {
+    const v = x[from + i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / n));
+    re += v * Math.cos(w * i);
+    im += v * Math.sin(w * i);
+  }
+  return (Math.hypot(re, im) * 4) / n / Math.SQRT2;
+}
+
+export interface LeftString {
+  open: number; // dB against the bowed string: the left string at its open pitch
+  stopped: number; // the same, at the pitch the finger was holding
+}
+
+/** Longest and shortest listen to a string that was left. */
+const LEFT_MAX_S = 0.4;
+const LEFT_MIN_S = 0.12;
+
+/**
+ * What a stopped string does after the bow moves to another: ring down at the
+ * pitch it had, or break out at its open pitch. `strings` are the four strings
+ * at the bridge, `openFreq` their open pitches. The first four partials count,
+ * except where the two pitches share one or the new note would excite it.
+ */
+export function leftStrings(
+  strings: Float32Array[],
+  bowed: Float32Array,
+  rate: number,
+  notes: PlannedNote[],
+  openFreq: number[]
+): LeftString[] {
+  return notes.slice(1).flatMap((note, i) => {
+    const prev = notes[i];
+    if (prev.stop === 0 || prev.string === note.string) return [];
+    const again = notes.slice(i + 2).find((n) => n.string === prev.string)?.start ?? Infinity;
+    const until = Math.min(again, note.start + LEFT_MAX_S, bowed.length / rate);
+    if (until - note.start < LEFT_MIN_S) return [];
+    const from = Math.round(note.start * rate);
+    const to = Math.round(until * rate);
+    const partials = (f: number): number[] => [1, 2, 3, 4].map((h) => h * f);
+    const near = (f: number, base: number): boolean => {
+      const h = Math.max(1, Math.round(f / base));
+      return Math.abs(f / (h * base) - 1) < 0.03;
+    };
+    const level = (f: number, other: number): number => {
+      const own = partials(f).filter((p) => !near(p, other) && !near(p, note.freq));
+      if (!own.length) return NaN;
+      const x = strings[prev.string];
+      return db(Math.hypot(...own.map((p) => toneLevel(x, rate, p, from, to)))) - db(spread(bowed, from, to));
+    };
+    const open = openFreq[prev.string];
+    return [{ open: level(open, prev.freq), stopped: level(prev.freq, open) }];
+  });
+}
+
 export interface SignalCheck {
   nonFinite: number;
   peak: number;
