@@ -1,4 +1,4 @@
-import { SceneView } from "./scene/scene";
+import { SceneView, STRING_LEN } from "./scene/scene";
 import { setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
 import { Interactions, BOW_MAX, BOW_END, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
@@ -164,7 +164,7 @@ function updateTools(dt: number): void {
       // the grab displacement is relative to the string's own lane
       mesh.position.set(
         view.activeLaneX(input.grabbed.p) + input.grabbed.dx,
-        view.sToY(input.grabbed.p),
+        view.sToY(input.grabbed.p + input.grabbed.along / STRING_LEN),
         0.06
       );
       setToolOpacity(mesh, 1);
