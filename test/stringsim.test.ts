@@ -393,6 +393,7 @@ describe("StringSim", () => {
       for (let k = 0; k < strokes; k++) {
         const sim = new StringSim(FS);
         sim.setString({ f0, darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0 });
+        sim.bodyMix = 0; // the string's own balance, not the body's
         sim.bowHairWidth = width;
         sim.fingerOn = true;
         sim.fingerPosition = node - FINGER_RADIUS;

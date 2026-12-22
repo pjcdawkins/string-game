@@ -7,7 +7,7 @@
 /** Normalised difference below which a dip counts as a period at all. */
 const THRESHOLD = 0.15;
 /** How much shallower than the deepest dip the chosen one may be. */
-const DIP_MARGIN = 0.03;
+const DIP_MARGIN = 0.025;
 
 const BUF = new Float32Array(2048);
 
