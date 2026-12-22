@@ -72,6 +72,8 @@ const BRIDGE_COUPLING = 0.0015;
 
 export class ViolinSim {
   readonly strings: StringSim[];
+  /** Seconds since the bow and hand left each string (unused on the played one). */
+  private sinceLeft: number[];
 
   // --- control inputs, mirroring StringSim's; they act on the played string
   bowOn = false;
@@ -85,8 +87,6 @@ export class ViolinSim {
   bodyMix = 0.75;
   masterGain = 0.9;
 
-  /** Seconds since the bow and hand left each string (unused on the played one). */
-  private sinceLeft: number[];
   private played: number;
 
   // shared body: one bridge drives one top plate (the same output chain the
