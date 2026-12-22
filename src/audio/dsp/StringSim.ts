@@ -39,6 +39,7 @@ import {
   RibbonAverager,
   Smoother,
 } from "./filters";
+import { SecondPolarisation } from "./SecondPolarisation";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
 
 export interface StringSpec {
@@ -106,6 +107,16 @@ export interface StringSpec {
    * StringSim.tickComplete); 0 leaves the classic velocity curve untouched.
    */
   thermal?: number;
+  /**
+   * How much of a pluck's angle out of the bowing plane counts, 0..1 (0, or
+   * omitted, disables it). The part of the pull aimed at the instrument rings
+   * in a second, longer-lived direction and gives the note a two-stage decay
+   * (see SecondPolarisation). Bowing from silence is unaffected at any amount.
+   * Bowing while a pluck still rings, on this string or another, is not:
+   * mainly because the pluck left less motion in the bowing plane, and slightly
+   * through the shared tension and the bow damping the second direction.
+   */
+  polarisation?: number;
 }
 
 export interface SimState {
@@ -282,6 +293,9 @@ const PLUCK_GAIN = 0.105;
 // from arriving ~25 dB hot. 1/12 of the length is well outside normal playing.
 const PLUCK_MIN_LEG = 1 / 12;
 
+// Pluck angle out of the bowing plane when the caller gives none (radians).
+const PLUCK_ANGLE = Math.PI / 4;
+
 // Loss the finger's flesh adds to the wave it sends back up the nut side. The
 // finger junction is a single point, so an open-string mode with a node exactly
 // there (stops at 5/4, 4/3, 3/2...) never moves it, escapes its damping, and
@@ -296,6 +310,8 @@ const FLESH_RF_SPAN = 200; // reaches FLESH_LOSS at full pressure (rf = 208)
 // damping that too would let more of it through the finger into every string's
 // amplitude(). Inaudible (the output blocks DC), but it reads as vibration.
 const FLESH_DC_HZ = 20;
+const fleshLoss = (rf: number): number =>
+  (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
 
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
@@ -425,6 +441,7 @@ export class StringSim {
   private disp1 = new AllpassDispersion();
   private disp2 = new AllpassDispersion();
   private nutCoeff = 0.997;
+  private pol2: SecondPolarisation;
 
   // Lossy torsional shunt at the bow (see setString / tickComplete). During a
   // slip the bow drives the string surface, which twists as well as translates;
@@ -512,6 +529,8 @@ export class StringSim {
     this.cR = new DelayLine(maxDelay);
     this.cL = new DelayLine(maxDelay);
 
+    this.pol2 = new SecondPolarisation(sampleRate, maxDelay);
+
     const slew = sampleRate * 0.004; // ~4 ms position/parameter glide
     this.dA = new Smoother(10, slew);
     this.dB = new Smoother(10, slew);
@@ -539,6 +558,7 @@ export class StringSim {
     const c = -0.12 * spec.stiffness;
     this.disp1.c = c;
     this.disp2.c = c;
+    this.pol2.setAmount(spec.polarisation ?? 0);
     // torsional admittance as a fraction of the transverse admittance; the
     // transverse share of a slip is then 1/(1 + torsional).
     const tors = Math.max(0, spec.torsional ?? 0);
@@ -611,8 +631,13 @@ export class StringSim {
    * rather than asserted. Legs are measured as FRACTIONS of the vibrating
    * length, not in samples, so the amplitude tracks the gesture rather than
    * the string's pitch (the pitch/loudness relation stays with PLUCK_LF_*).
+   *
+   * `angle` (radians) is how far the pull points out of the bowing plane; it
+   * splits the bend between the two directions (see SecondPolarisation) and
+   * does nothing unless spec.polarisation is set.
    */
-  pluck(force: number, contactWidth = 0): void {
+  pluck(force: number, contactWidth = 0, angle = PLUCK_ANGLE): void {
+    this.pol2.aim(angle);
     // Settle the geometry first. The segment delays normally GLIDE toward the
     // contact point (4 ms, so moving the bow doesn't zipper), but a pluck is an
     // event at a definite place: the string is caught, bent and released right
@@ -688,7 +713,7 @@ export class StringSim {
       const n = Math.ceil(len) + 1;
       for (let tau = 1; tau <= n; tau++) {
         const s = Math.max(-nutSide, Math.min(bridgeSide, posAt(tau)));
-        line.addAt(tau, dir * profile(s));
+        line.addAt(tau, dir * this.pol2.mainShare * profile(s));
       }
     };
     // C: written at the bow, read at the bridge (cR) and vice versa (cL)
@@ -702,6 +727,7 @@ export class StringSim {
       load(this.aL, dA, (tau) => -(dB + tau), -1);
       load(this.aR, dA, (tau) => -(dB + dA - tau), 1);
     }
+    this.pol2.pluck(profile, stopped ? 0 : dA, dB, dC);
   }
 
   /** Instantly silence the string. */
@@ -711,6 +737,7 @@ export class StringSim {
     this.bridgeLP.clear();
     this.disp1.clear();
     this.disp2.clear();
+    this.pol2.clear();
     this.output.clear();
     this.amp2 = 0;
     this.ampMean = 0;
@@ -847,12 +874,14 @@ export class StringSim {
     this.tgtRf = this.effectiveRf();
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
+    this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
   }
 
   /** Phase 1 of one sample: advance the delay smoothers, read the travelling
    * waves off the lines and push the wave arriving at the bridge through the
-   * termination's loss filter. Returns that loss-filtered wave — the signal
-   * this string hands to the bridge. A shared bridge junction (ViolinSim)
+   * termination's loss filter. Returns that loss-filtered wave (plus the
+   * second polarisation's share while one is ringing) — the signal this
+   * string hands to the bridge. A shared bridge junction (ViolinSim)
    * collects it from every string before any reflection is written back;
    * tickComplete() must follow exactly once per call. */
   tickBridgeRead(): number {
@@ -873,10 +902,19 @@ export class StringSim {
     // weighted mean and variance (never negative, no extra time constant)
     const dev = atBridge - this.ampMean;
     this.ampMean += this.amp2Coeff * dev;
-    this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * dev * dev);
+    let sq = dev * dev;
+    if (this.pol2.active) {
+      // both directions stretch the string, so both count; the second is never
+      // bowed, so it carries no steady offset to take out
+      const rf = this.rfSm.value;
+      this.pol2.tick(dA, dB + dC, this.nutCoeff, rf, fleshLoss(rf), this.bowForceSm.value);
+      sq += this.pol2.atBridge * this.pol2.atBridge;
+    }
+    this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * sq);
 
     this.sBridgeR = this.bridgeLP.process(atBridge);
-    return this.sBridgeR;
+    // the siblings also feel the second direction, as faintly as the body does
+    return this.pol2.active ? this.sBridgeR + this.pol2.transmitted : this.sBridgeR;
   }
 
   /** Phase 2 of one sample: junctions, excitation, and the delay-line writes.
@@ -899,7 +937,7 @@ export class StringSim {
     const vF = tCoef * (this.sAFng + this.sBFng);
     const fngToB = vF - this.sBFng;
     // the flesh behind a firm stop soaks up part of what goes back to the nut
-    const flesh = (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
+    const flesh = fleshLoss(rf);
     const toNut = vF - this.sAFng;
     this.fleshDc += this.fleshDcCoeff * (toNut - this.fleshDc);
     const fngToA = toNut - flesh * (toNut - this.fleshDc);
@@ -1057,10 +1095,11 @@ export class StringSim {
     }
   }
 
-  /** The raw wave that arrived at the bridge this sample (the string's
-   * contribution to the total bridge force) — valid after tickBridgeRead(). */
+  /** The raw wave that arrived at the bridge this sample, plus the second
+   * polarisation's share while one is ringing: the string's contribution to
+   * the total bridge force. Valid after tickBridgeRead(). */
   get bridgeForce(): number {
-    return this.sAtBridge;
+    return this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge;
   }
 
   /** Signed transverse friction force injected at the bow last sample (2Z times
@@ -1096,7 +1135,7 @@ export class StringSim {
     for (let n = 0; n < out.length; n++) {
       this.tickBridgeRead();
       this.tickComplete(0);
-      out[n] = this.output.process(this.sAtBridge);
+      out[n] = this.output.process(this.bridgeForce);
     }
   }
 }
