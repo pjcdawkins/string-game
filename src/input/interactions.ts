@@ -28,6 +28,7 @@ import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
+import { keyBite, keyRamp } from "./keyAttack";
 import { snapFinger } from "./snap";
 import type { GrabState } from "../scene/visualString";
 
@@ -167,14 +168,7 @@ const KEY_BOW_SPEED = 0.32;
 const BOW_SPEED_DEFAULT = 0.22;
 const KEY_BOW_XRATE = 2.1;
 const KEY_CONTACT_RATE = 0.35;
-// Attack of a keyboard stroke: speed rises from rest over KEY_ATTACK_S while
-// an extra-heavy bite (KEY_BITE_AMP, vs 0.4 for pointer/auto-bow) holds the
-// force up. This pairing captures the Helmholtz fundamental ~99% of the time
-// across cold, ringing and finger-landing attacks; the measurements and the
-// alternatives (including the model upgrades that would allow real-violin
-// attack speeds) are written up in MODEL_NOTES.md.
-const KEY_ATTACK_S = 0.15;
-const KEY_BITE_AMP = 0.8;
+// The attack of a keyboard stroke (ramp and bite) lives in ./keyAttack.ts.
 
 // How long the implement's flick lingers after a keyboard pluck (seconds).
 const KEY_PLUCK_ANIM_S = 0.13;
@@ -733,14 +727,14 @@ export class Interactions {
         // linear attack: force held up (the bite) while speed rises gently
         // from zero reliably captures the Helmholtz fundamental instead of
         // a higher slip regime
-        const ramp = Math.min(1, this.keyStrokeTime / KEY_ATTACK_S);
+        const ramp = keyRamp(this.keyStrokeTime);
         // scale the tuned default speed by the shared bow-speed setting, so
         // , / . slow down / speed up the arrow-key strokes too, live
         const speed = KEY_BOW_SPEED * (state.autoBowSpeed / BOW_SPEED_DEFAULT);
         this.bowVel = this.keyBowDir * speed * ramp;
       }
       this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
-      const kbite = 1 + KEY_BITE_AMP * Math.max(0, 1 - this.biteTimer / 0.25);
+      const kbite = keyBite(this.biteTimer);
       engine.setBow(true, this.bowVel, force * kbite, this.bowPos);
     } else if (state.autoBow) {
       // the détaché's stroke length tracks its speed setting, so a faster

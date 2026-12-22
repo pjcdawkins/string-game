@@ -14,6 +14,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "attack-maps": "node scripts/attack-maps.mjs",
     "e2e": "vite build && node e2e/smoke.mjs"
   },
   "dependencies": {
