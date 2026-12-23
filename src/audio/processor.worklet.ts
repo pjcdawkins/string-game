@@ -12,7 +12,7 @@
  */
 import { ViolinSim } from "./dsp/ViolinSim";
 import { CONTROLS, TrackReader, controlDefaults } from "./track";
-import type { ControlValues } from "./track";
+import type { ControlValues, Pluck } from "./track";
 import { STRINGS } from "../instrument";
 
 /** Jumping within a piece: the old place fades out over FADE blocks, then the hands get
@@ -65,8 +65,7 @@ class StringProcessor extends AudioWorkletProcessor {
       switch (m.type) {
         case "pluck":
           // the bowPosition param only arrives with the next process() call
-          this.sim.bowPosition = m.position;
-          this.sim.pluck(m.force, m.contactWidth, m.angle);
+          this.pluckNow(m);
           break;
         case "selectString":
           // no reset: the string just left keeps ringing sympathetically
@@ -129,6 +128,17 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.bowShare = parameters.bowShare[0];
   }
 
+  private pluckNow({ position, force, contactWidth, angle }: Omit<Pluck, "time">): void {
+    this.sim.bowPosition = position;
+    this.sim.pluck(force, contactWidth, angle);
+  }
+
+  /** A pluck in a piece: the hands are where the piece has them now. */
+  private pluck = (p: Pluck): void => {
+    this.apply(this.piece!.controls);
+    this.pluckNow(p);
+  };
+
   private selectString = (index: number, second?: number): void => this.sim.selectString(index, second);
 
   process(
@@ -140,7 +150,7 @@ class StringProcessor extends AudioWorkletProcessor {
     const sim = this.sim;
     const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
     const settling = this.continueJump();
-    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString);
+    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString, this.pluck);
     if (this.piece) for (const { name } of CONTROLS) this.live[name][0] = live[name][0];
     this.apply(this.piece?.controls ?? live);
     if (settling) sim.bowOn = false;

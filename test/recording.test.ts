@@ -11,6 +11,7 @@ import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import correnteText from "../recording/scores/bwv1004-2-corrente.txt?raw";
 import gigaText from "../recording/scores/bwv1004-4-giga.txt?raw";
+import capriceText from "../recording/scores/paganini-op1-24.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
@@ -43,7 +44,7 @@ describe("score format", () => {
   });
 
   it("reports bad bars, low notes and loose slurs", () => {
-    expect(validateScore(tiny("1 | D4/4 D4/4 D4/4"))[0]).toMatch(/bar 1: 144 ticks/);
+    expect(validateScore(tiny("1 | D4/4 D4/4 D4/4"))[0]).toMatch(/bar 1: 3024 ticks/);
     expect(validateScore(tiny("1 | F3/1"))[0]).toMatch(/below G3/);
     expect(validateScore(tiny("1 | D4/2( E4/2"))[0]).toMatch(/never ends/);
     expect(() => tiny("1 | H4/1")).toThrow(/bad pitch/);
@@ -84,9 +85,19 @@ describe("MusicXML", () => {
     expect(() => chord("", sharp)).toThrow(/<accidental-mark>/);
   });
 
+  it("reads grace notes, staccato, accents, left-hand pizzicato and sevenths", () => {
+    const seventh = "<type>16th</type><time-modification><actual-notes>7</actual-notes><normal-notes>4</normal-notes></time-modification>";
+    const xml = `<score><measure><attributes><divisions>480</divisions></attributes>${note("C", 0, '<grace/><notations><slur type="start"/></notations>')}
+      ${note("D", 480, '<notations><slur type="stop"/><articulations><staccato/><accent/></articulations></notations>')}${note("E", 480, "<notations><technical><stopped/></technical></notations>")}
+      ${Array.from({ length: 7 }, () => note("F", 69, seventh)).join("")}</measure></score>`;
+    const written = formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 1) });
+    expect(written).toContain(`1  | {C4}D4/4'> E4/4+ ${Array(7).fill("F4/4:7").join(" ")}\n`);
+    expect(formatScore(parseScore(written))).toBe(written);
+  });
+
   it("refuses what it cannot represent", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
-    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<grace>/);
+    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/grace notes at the end/);
     expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><turn/></ornaments></notations>"), 0, 1)).toThrow(/<turn>/);
     for (const jump of ['<barline><ending number="3" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
       const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
@@ -95,7 +106,73 @@ describe("MusicXML", () => {
   });
 });
 
+describe("the Caprice", () => {
+  const caprice = parseScore(capriceText);
+  const { notes, actions, compromises } = planPerformance(caprice);
+  const inBars = (from: number, to: number): PlannedNote[] => notes.filter((n) => n.bar >= from && n.bar <= to);
+
+  it("is complete, valid and in named parts", () => {
+    expect(validateScore(caprice)).toEqual([]);
+    expect(formatScore(caprice)).toBe(capriceText.replace(/^#.*\n/, ""));
+    expect(caprice.sections.flatMap((s) => s.bars)).toHaveLength(158);
+    const parts = caprice.sections.map((s) => s.name).filter((n) => !n.endsWith("half"));
+    expect(parts).toEqual(["Tema", ...Array.from({ length: 11 }, (_, i) => `Var. ${i + 1}`), "Finale"]);
+  });
+
+  it("plays Var. 3 on G and D only, and holds the tenths of Var. 6", () => {
+    expect(new Set(inBars(37, 48).map((n) => n.string))).toEqual(new Set([0, 1]));
+    expect(inBars(73, 84).filter((n) => n.rolled)).toEqual([]);
+    expect(compromises.filter((c) => /^bar (7[3-9]|8[0-4]),/.test(c))).toEqual([]);
+  });
+
+  it("keeps the bow near enough the bridge, high up", () => {
+    let contact = 0;
+    for (const a of actions) {
+      contact = a.contact ?? contact;
+      const stop = Math.max(...notes.filter((n) => n.start <= a.time + 1e-6 && n.end > a.time + 1e-6).map((n) => n.stop), 0);
+      expect(1 - contact).toBeLessThan(0.29 * (1 - stop));
+    }
+    expect(actions[0].contact).toBe(0.88);
+  });
+
+  it("does not slur from a note to the open string an octave below it", () => {
+    const e6 = inBars(62, 62).findIndex((n) => n.name === "E6");
+    expect(inBars(62, 62)[e6 + 1]).toMatchObject({ name: "E5", string: 2 });
+  });
+});
+
 describe("planning", () => {
+  it("plays grace notes before the beat, slurred to their note, and on it at the start", () => {
+    const { notes } = planPerformance(tiny("1 | {C5}D5/4 A4/4 {G4 A4}B4/4 r/4\n2 | r/1"));
+    expect(notes.map((n) => [n.name, n.slurred, !!n.grace])).toEqual([
+      ["C5", false, true], ["D5", true, false], ["A4", false, false], ["G4", false, true], ["A4", true, true], ["B4", true, false],
+    ]);
+    expect(notes[0].start).toBe(0);
+    expect(notes[2].start).toBeCloseTo(1, 9);
+    expect(notes[3].start).toBeCloseTo(1.9, 2);
+    expect(notes[5].start).toBeCloseTo(2, 9);
+  });
+
+  it("gives each section its own tempo, moved alike by the option", () => {
+    const score = parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/1\nsection Var. 1, second half\ntempo: 120\n2 | D4/1\n3 | D4/1");
+    expect(formatScore(score)).toContain("section Var. 1, second half\ntempo: 120\n");
+    const starts = (tempo?: number): number[] => planPerformance(score, { tempo }).notes.map((n) => n.start);
+    expect(starts()).toEqual([0, 4, 6]);
+    expect(starts(120)).toEqual([0, 2, 3]);
+    expect(() => parseScore("section A\nkey: D minor\n1 | D4/1")).toThrow(/does not belong/);
+  });
+
+  it("starts each staccato note under a slur afresh, in the same bow", () => {
+    const { actions, notes } = planPerformance(tiny("1 | D4/8'( E4/8' F4/8') G4/8 r/2\n2 | r/1"));
+    expect(actions.flatMap((a) => (a.bow ? [a.bow] : []))).toEqual([1, 1, 1, -1]);
+    expect(notes.slice(0, 3).map((n) => n.end - n.start)).toEqual([0.3, 0.3, 0.3].map((t) => expect.closeTo(t, 9)));
+  });
+
+  it("reads sevenths and ninths of a quarter", () => {
+    const run = (n: number): string => Array.from({ length: n }, () => `D4/4:${n}`).join(" ");
+    expect(validateScore(tiny(`1 | ${run(7)} ${run(9)} D4/2`))).toEqual([]);
+  });
+
   it("tells the tuning which string and key a note has, and leaves open strings alone", () => {
     const bar = "1 | B3/4 B4/4 D5/4 E5/4"; // on G, A and A, then the open E
     const notes = (tuning: Tuning, key: string): number[] =>

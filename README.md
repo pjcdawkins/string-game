@@ -52,7 +52,7 @@ Open the URL printed by Vite.
 | `npm test` | Run unit tests, including pitch, harmonics and bow response |
 | `npm run build` | Type-check and build the app into `dist/` |
 | `npm run e2e` | Build and run the Chromium smoke test |
-| `npm run recording` | Play a Bach movement on the built app, to a WAV and a [report](recording/README.md) |
+| `npm run recording` | Play a piece on the built app, to a WAV and a [report](recording/README.md) |
 
 For the smoke test and the recording, run `npx playwright install chromium` first or set
 `CHROMIUM_PATH` to an existing Chromium executable.
@@ -98,7 +98,7 @@ Ballesteros (2026), licensed under
 was fitted to one of its bridge admittances, with output gains derived from its
 recordings.
 
-The Bach scores were transcribed by Quasi Cantando and published on
+The Bach and Paganini scores were transcribed by Quasi Cantando and published on
 [MuseScore](https://musescore.com/musemeister) under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
 [recording notes](recording/README.md#scores).

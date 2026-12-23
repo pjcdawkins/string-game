@@ -212,6 +212,14 @@ const CROSS_BRIDGE_DISTANCE = 0.16;
 const CROSS_SHIFT_HOLD_S = 0.1;
 const CROSS_SHIFT_EASE_S = 0.15;
 
+// Left-hand pizzicato: a finger pulls the string off sideways, close to the one
+// that stops it. Along the vibrating string the comb of a pluck is the same from
+// either end, and the model colours the string by its distance from the bridge, so
+// the pluck is made this far (of the vibrating length) from the bridge instead.
+const LEFT_PLUCK_AT = 0.12;
+const LEFT_CONTACT = 0.08; // a fingertip, but its corner, not its pad
+const LEFT_PLUCK_FORCE = [1, 1, 1, 1.5]; // by string: the E rings least
+
 // How long the implement's flick lingers after a keyboard pluck (seconds).
 const KEY_PLUCK_ANIM_S = 0.13;
 
@@ -612,6 +620,19 @@ export class Player {
     // show the plectrum/fingertip flicking off the string (mouse plucks show it
     // via `grabbed`; a key pluck is instantaneous, so animate the retract)
     this.pluckAnim = { p, dx, life: 1 };
+  }
+
+  /** Left-hand pizzicato: the string rings from the finger now on it (or open), while
+   * the right hand holds the bow off it. */
+  pluckLeftHand(): void {
+    const { state } = this;
+    this.bowDir = 0;
+    if (state.fingerOn) this.fingerPressure = LEFT_PRESSURE.press; // down before the pull
+    const from = state.fingerOn ? fingerStop(state.fingerPos) : 0;
+    const p = clamp(1 - LEFT_PLUCK_AT * (1 - from), this.implementMin(), BOW_MAX);
+    this.violin.setBow(false, 0, 0, p);
+    this.violin.pluck(p, LEFT_PLUCK_FORCE[state.stringIdx], LEFT_CONTACT, PIZZ_KEY_ANGLE);
+    this.events.plucked?.(p, MAX_BEND * 0.6, from);
   }
 
   /** Pluck force for a string pulled to `bend01` of the maximum, scaled by the

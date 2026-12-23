@@ -206,6 +206,7 @@ async function record() {
     const log = {
       params: track.controls.map(({ time, name, value }) => ({ block: block(time), name, value: Math.fround(value) })),
       messages: messages.map(({ time, data }) => ({ block: block(time), data })),
+      plucks: track.plucks.map(({ time, ...pluck }) => ({ block: block(time), ...pluck })),
     };
     const channels = [];
     const size = 3 * 2 ** 20;
@@ -217,7 +218,7 @@ async function record() {
       channels.push(new Float32Array(bytes.buffer, bytes.byteOffset, frames));
     }
     if (errors.length) throw new Error(`the page reported errors:\n${errors.join("\n")}`);
-    return { player, log, sent: { params: track.controls, messages }, channels, renderMs: ms };
+    return { player, log, sent: { params: track.controls, messages, plucks: track.plucks }, channels, renderMs: ms };
   } finally {
     await browser.close();
     await server.close();
@@ -293,7 +294,7 @@ const branch = git("rev-parse", "--abbrev-ref", "HEAD").replace(/[^\w.-]+/g, "-"
 const { player, log, sent, channels, renderMs } = await record();
 if (args.log) {
   const audio = channels.map((c) => createHash("sha256").update(c).digest("hex"));
-  const lines = [...sent.params, ...sent.messages, player, { audio }].map((x) => JSON.stringify(x));
+  const lines = [...sent.params, ...sent.messages, ...sent.plucks, player, { audio }].map((x) => JSON.stringify(x));
   await writeFile(path.resolve(args.log), lines.join("\n") + "\n");
 }
 const [left, right, dry] = channels;

@@ -6,6 +6,7 @@
  *   node scripts/import-score.mjs
  *
  * To add a piece, put its .mxl beside the others and add an entry to PIECES.
+ * `options` are musicxml.ts's ConvertOptions.
  * `changes` are lines to play otherwise than the source has them: [as imported, as played].
  */
 import { writeFile } from "node:fs/promises";
@@ -112,14 +113,42 @@ const PIECES = [
       tempo: "130",
     },
   },
+  {
+    file: "paganini-op1-24",
+    source: "paganini-op1-24.mxl",
+    from: 0,
+    count: 158,
+    meta: {
+      title: "Caprice No. 24 in A minor, Op. 1 No. 24",
+      composer: "N. Paganini",
+      source: "https://musescore.com/user/13502736/scores/5582243, transcribed by Quasi Cantando",
+      licence: "CC0 1.0 Universal",
+      key: "A minor",
+      stress: "light",
+      soft: "0.7",
+      time: "2/4",
+      tempo: "130", // the theme's; each variation has its own
+    },
+    options: {
+      parts: /^(Tema|Var\. \d+|Finale)$/,
+      partMeta: { "Var. 3": { strings: "G D" } }, // sempre sul G e D
+      struck: ["Var. 8"],
+      legato: [[125, 131]],
+    },
+    changes: [
+      // the last chord gets a bow of its own, after the trill
+      ["157 | A3/2tr", "157 | A3/2tr)"],
+      ["158 | [A3 E4 C#5 A5]/8) r/8 r/4", "158 | [A3 E4 C#5 A5]/8 r/8 r/4"],
+    ],
+  },
 ];
 
-for (const { file, source, from, count, meta, changes = [] } of PIECES) {
+for (const { file, source, from, count, meta, options, changes = [] } of PIECES) {
   const xml = execFileSync("unzip", ["-p", path.join(scores, source), "score.xml"], {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
   });
-  const score = { meta, sections: convertMusicXml(xml, from, count) };
+  const score = { meta, sections: convertMusicXml(xml, from, count, options) };
   let text = formatScore(score);
   for (const [imported, played] of changes) {
     if (text.split(`${imported}\n`).length !== 2) throw new Error(`${file}: not there exactly once: ${imported}`);

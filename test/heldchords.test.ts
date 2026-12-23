@@ -23,7 +23,7 @@ describe("scores in several voices", () => {
   });
 
   it("checks the length of every voice", () => {
-    expect(validateScore(parseScore("time: 4/4\nsection A\n1 | D5/1\n+ | D4/2"))[0]).toMatch(/voice has 96 ticks/);
+    expect(validateScore(parseScore("time: 4/4\nsection A\n1 | D5/1\n+ | D4/2"))[0]).toMatch(/voice has 2016 ticks/);
   });
 
   it("reads independent voices, ties and trills from MusicXML", () => {
