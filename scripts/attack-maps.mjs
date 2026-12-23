@@ -6,7 +6,7 @@
  *   npm run attack-maps                 # Guettler maps: force x acceleration
  *   npm run attack-maps -- beta         # same period vs same contact point
  *   npm run attack-maps -- envelope     # keyboard ramp x bite, per pitch
- *   npm run attack-maps -- compare      # shipped attack vs fixed and by-period
+ *   npm run attack-maps -- compare      # shipped attack vs scaled ones
  *
  * Options: --trials=N, --seed=N; and for envelope and compare, which play the
  * keyboard stroke, --force=F, --speed=V, --pos=P, --coupled (drive all four
@@ -201,8 +201,8 @@ async function envelope({ run, common }) {
 /** Candidate envelopes over every string, pitch and scenario. */
 async function compare({ H, run, common, harmonic }) {
   const candidates = {
-    shipped: (c) => H.shippedAttack({ ...c, ...common }),
-    "fixed 150 ms": () => H.FIXED_ATTACK,
+    shipped: () => H.KEY_ATTACK,
+    "beta, from rest": (c) => H.betaAttack({ ...c, ...common }),
     "40 periods": (c) => ({ rampS: 40 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
     "66 periods": (c) => ({ rampS: 66 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
   };

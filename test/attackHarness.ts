@@ -17,9 +17,10 @@
  * (hundreds of ms on the open G). `pitchOk` reports the looser classification
  * by autocorrelation of the settled bridge wave, as the older notes used.
  */
+export { KEY_ATTACK } from "../src/input/keyAttack";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { keyAttack, keyBite, keyRamp, KEY_BOW_SPEED } from "../src/input/keyAttack";
+import { KEY_ATTACK, keyBite, keyRamp } from "../src/input/keyAttack";
 import type { KeyAttack } from "../src/input/keyAttack";
 import { FINGER_RADIUS, STRINGS } from "../src/state";
 
@@ -90,20 +91,18 @@ export function pitchOf(string: number, semis: number): number {
   return STRINGS[string].spec.f0 * Math.pow(2, semis / 12);
 }
 
-/** The attack the app plays for this note. */
-export function shippedAttack(s: Setup): KeyAttack {
-  return keyAttack({
-    touch: s.harmonic !== undefined,
-    node: s.harmonic ? 1 / s.harmonic : 1 - Math.pow(2, -s.semis / 12),
-    bowPos: s.bowPos ?? 0.88,
-    speed: s.speed ?? KEY_BOW_SPEED,
-    force: s.force ?? 0.45,
-    reversal: s.scenario === "change" || s.scenario === "moved" || s.scenario === "cross",
-  });
+/**
+ * An attack tried and not adopted (MODEL_NOTES "Attack maps"): from rest, a
+ * ramp that shortens as beta, the bow-to-bridge distance over the speaking
+ * length, grows, with a heavier bite. A fast or light stroke gives some of the
+ * speed-up back. Bow changes and light touches keep the shipped attack.
+ */
+export function betaAttack(s: Setup): KeyAttack {
+  if (s.harmonic || ["change", "moved", "cross"].includes(s.scenario)) return KEY_ATTACK;
+  const beta = (1 - (s.bowPos ?? 0.88)) * Math.pow(2, s.semis / 12);
+  const strain = Math.max(1, ((s.speed ?? 0.32) / 0.32) * (0.45 / (s.force ?? 0.45)));
+  return { rampS: Math.min(0.15, Math.max(2 / 30, 0.15 * (0.12 / beta) ** 2 * strain)), bite: 1.2 };
 }
-
-/** The fixed attack every note used before the maps (150 ms, +80%). */
-export const FIXED_ATTACK: KeyAttack = { rampS: 0.15, bite: 0.8 };
 
 function soundingPitch(s: Setup): number {
   return s.harmonic ? pitchOf(s.string, 0) * s.harmonic : pitchOf(s.string, s.semis);
@@ -264,7 +263,7 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
       ctl.bowOn = false;
     };
 
-    const prep = keyDrive(FIXED_ATTACK); // fixed, so candidates compare like for like
+    const prep = keyDrive({ rampS: 0.15, bite: 0.8 }); // fixed, so candidates compare like for like
     if (scenario === "ring") {
       finger(semis > 0 ? Math.max(0, semis - 2) : 3, 1);
       run(0.35, bow(prep, -1));

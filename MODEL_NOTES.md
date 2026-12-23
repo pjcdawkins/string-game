@@ -698,7 +698,7 @@ over 0.25 s from stroke start):
 | 200 ms | +40%  | ~98% | 100% | 100% | first fix: reliable but légato-soft |
 | 80 ms  | +80%  | ~99% | ~93% | 100% | fast, occasional whistle |
 | 50 ms  | +80%  | 100% | ~88% | ~30% | too fast for a landing finger |
-| **150 ms** | **+80%** | **100%** | **~99%** | **100%** | keyboard tuning until the attack maps below |
+| **150 ms** | **+80%** | **100%** | **~99%** | **100%** | **current keyboard tuning** |
 
 The shape matters more than any single number: reliability depends on
 *coordinating* force with acceleration (heavier bite ⇒ a faster ramp works),
@@ -712,9 +712,9 @@ to the octave — that contact point is a third of the *speaking* length from
 the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
-Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes, and
-varies with the note (see "Attack maps" at the end); pointer gestures and
-auto-bow keep the original +40% bite.
+Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes; pointer
+gestures and auto-bow keep the original +40% bite. A later attempt to improve on
+it is under "Attack maps" at the end.
 
 ## Why the model is more capture-prone than a real violin
 
@@ -755,8 +755,9 @@ reliability:
   (~40) rather than milliseconds. High stops then attack in tens of
   milliseconds automatically, and the slowness concentrates on the low G
   where it is least audible. **Tried, and it is worse**: it breaks the open E.
-  What the ramp should follow is the bow's place in the speaking length, not
-  the period — see "Attack maps" below.
+  The wedge follows the bow's place in the speaking length more than the
+  period, and scaling by that did not earn its place either — see "Attack maps"
+  below.
 - **Regime assist**: the worklet knows the expected period and the slip
   cadence, so a wrong capture is detectable within a couple of periods; a
   brief force nudge then knocks the string back to the fundamental. An
@@ -829,10 +830,14 @@ widens the fast side (hence the bite). Two readings matter for the attack:
   E 4 → 32; G from below 1 to 16). An octave at the same β raises it far less
   on the low three strings (D 2 → 2, A 2 → 4), though 8× on the E.
 
-### Strokes from rest now follow β
+### An attack that follows β, not adopted
 
-`keyAttack()` in `src/input/keyAttack.ts`: for a stroke from rest (the bow was
-off the string, if only for a frame), ramp = 150 ms × (0.12/β)², between 67 and
+**The keyboard attack is unchanged**: 150 ms, +80%, for every note. What follows
+is the best alternative found (`betaAttack()` in `test/attackHarness.ts`), and
+why it stayed out: it helps only strokes that start from rest, does nothing for
+continuous playing, and is worse for some notes.
+
+For a stroke from rest (the bow was off the string, if only for a frame), ramp = 150 ms × (0.12/β)², between 67 and
 150 ms, with a bite of +120%. The open strings at the default contact keep
 their 150 ms; a whole tone up gets 119 ms, a fourth 84, a fifth and above 67. A
 fast or light stroke is a higher acceleration per unit force, so the ramp
@@ -843,16 +848,16 @@ All strings; open, +2, +4, +5, +7 and +12 semitones; 40 trials per cell on
 seeds not used for tuning. Clean % (worst cell) · median / p90 ms to clean,
 averaged over cells with failures counted as 800:
 
-|        | shipped | fixed 150 ms, +80% | 40 periods | 66 periods |
+|        | β, from rest | shipped (150 ms, +80%) | 40 periods | 66 periods |
 |--------|---------|--------------------|------------|------------|
 | cold   | 98 (73) · 66 / 201 | 95 (68) · 102 / 252 | 77 (8) · 276 / 520 | 92 (40) · 120 / 352 |
 | ring   | 98 (75) · 74 / 176 | 97 (73) · 113 / 229 | 93 (20) · 148 / 255 | 96 (73) · 105 / 293 |
 | land   | 99 (90) · 45 / 153 | 97 (83) · 101 / 271 | 81 (5) · 250 / 380 | 94 (68) · 122 / 308 |
 | repeat | 99 (95) · 61 / 180 | 98 (85) · 94 / 267 | 94 (70) · 92 / 356 | 96 (80) · 86 / 277 |
-| slur   | 99 (98) · 14 / 70 | 98 (73) · 23 / 96 | (as fixed) | (as fixed) |
-| change | (as fixed) | 97 (73) · 98 / 264 | 92 (50) · 142 / 354 | 95 (70) · 108 / 359 |
-| moved  | (as fixed) | 97 (80) · 98 / 274 | 92 (5) · 123 / 411 | 93 (63) · 126 / 383 |
-| cross  | (as fixed) | 97 (78) · 86 / 265 | 73 (5) · 297 / 589 | 87 (10) · 172 / 418 |
+| slur   | 99 (98) · 14 / 70 | 98 (73) · 23 / 96 | (as shipped) | (as shipped) |
+| change | (as shipped) | 97 (73) · 98 / 264 | 92 (50) · 142 / 354 | 95 (70) · 108 / 359 |
+| moved  | (as shipped) | 97 (80) · 98 / 274 | 92 (5) · 123 / 411 | 93 (63) · 126 / 383 |
+| cross  | (as shipped) | 97 (78) · 86 / 265 | 73 (5) · 297 / 589 | 87 (10) · 172 / 418 |
 
 (Period ramps used the +80% bite. New scenarios: *repeat* is the same note
 again after a brief lift; *slur* a finger change under a moving bow, which
@@ -872,7 +877,7 @@ slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
 73 → 81%, force 0.8: 96 → 97%, speed ×1.6: 77 → 84%, contact 0.80: 93 → 95%,
 contact 0.93: 40 → 50% — and at speed ×0.6 it is level at 98%.
 
-### Bow changes keep the original attack
+### Why not on bow changes
 
 The first version shortened the ramp on bow changes as well. The scenarios
 liked it: *change* went from 96.8 to 98.4% clean. A real piece did not. The
@@ -884,11 +889,11 @@ same instant. Notes settling on an octave or higher partial, per run, mean of
 
 | attack | wrong notes |
 |--------|-------------|
-| 150 ms, +80% throughout | 9.2 |
+| **150 ms, +80% throughout (shipped)** | **9.2** |
 | β ramp everywhere | 13.0 |
 | the same with the bite at +80% | 12.8 |
 | the same, bow changes no shorter than 100 ms | 13.2 |
-| **β ramp from rest only (shipped)** | **8.6** |
+| β ramp from rest only | 8.6 |
 
 So it is the ramp, not the bite. Part of it shows in *cross*, which was missing
 then: a short ramp with the light bite on a silent string takes a median of 138
@@ -897,8 +902,8 @@ not explain all of it, and most of the extra wrong notes come later under the
 slur, not on the new bow itself. Judge attack changes on the piece as well.
 
 A player often leaves a gap between two arrow keys, which makes every bow
-change a stroke from rest. With 40 ms gaps throughout the piece the shipped
-attack gives 7.3 wrong notes a run against 7.1 for the original (14 seeds; no
+change a stroke from rest. With 40 ms gaps throughout the piece the β attack
+gives 7.3 wrong notes a run against 7.1 for the shipped one (14 seeds; no
 measurable difference), and a typical note is at pitch in 20 ms instead of 25.
 Without gaps the piece is played as before: there is nothing to gain in
 continuous legato playing, only in strokes that start from rest.
@@ -911,8 +916,7 @@ continuous legato playing, only in strokes that start from rest.
   with +80%. A string already in Helmholtz motion wants less force, not more.
 - **Light-touch harmonics** (`--harmonic=N`, 60 trials per cell): the heavier
   bite helps the third harmonic (91 → 95% clean, 114 → 89 ms) but hurts the
-  octave one (97 → 94%, 74 → 105 ms), so Touch mode keeps the original 150 ms,
-  +80%. The fourth harmonic never meets the one-slip criterion with either
+  octave one (97 → 94%, 74 → 105 ms). The fourth harmonic never meets the one-slip criterion with either
   attack, though it sounds at the right pitch.
 - **No speed ÷ force correction** (measured at +80% bite): shorter ramps then fall out of the wedge at
   force 0.25 (72 → 60% clean) and speed ×1.6 (77 → 68%).
