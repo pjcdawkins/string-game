@@ -46,17 +46,17 @@ renames those needs the script updated.
 
 ## What was measured
 
-On main at 0cf8764, quarter = 60, noise seeds 1 to 3, 541 judged notes a run:
+On main at ed01600, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
+(`--seeds 20`) unless marked:
 
-- 8 to 10 notes a run settle in the wrong regime (an octave or higher partial).
-  25 of the 27 were under slurs, where the finger or string changes in mid-bow.
-- Tuning: typical error 2 cents, 95% of notes within about 6.
-- After the bow leaves a stopped string, that string rings on at its *open*
-  pitch: the model has no finger on unplayed strings. Against the bowed string
-  the open pitch has a median of -30 dB, and is above -20 dB at 40 of 142 such
-  crossings. The pitch it was stopped at is gone (-75 dB).
+- 9.1 notes a run (standard error 0.7, range 4 to 16) settle in the wrong regime,
+  an octave or a higher partial. 8.2 of them are under slurs, where the finger or
+  string changes in mid-bow. The D4 at bar 9 beat 2 fails every time.
 - About 1.7% of samples are within a tenth of the safety saturator's ceiling
   at the app's default bow speed and pressure.
+- No stopped string sounds its open pitch when the bow leaves it. Before #83 about
+  40 of 142 did.
+- Tuning (seed 1): typical error 2 cents, 95% of notes within about 6.
 
 The limits in `report.ts` only catch what is plainly wrong: a pitch more than a
 quarter tone out for most of a note, a note 25 dB below the typical one,
@@ -65,7 +65,7 @@ a left string sounding its open pitch above -20 dB against the bowed one.
 They are not set to make main pass. The saturator's ceiling is measured on each
 branch by overdriving the output stage.
 
-Two choices of the player affect the count, so are worth knowing. Moving the
+Two choices of the player affect the count, as measured before #83 on two seeds each. Moving the
 bow nearer the bridge on higher notes doubled the wrong notes, so it stays at
 the app's default contact point. Easing the bow at string crossings inside a
 slur removed about two thirds of them (measured with that earlier contact
