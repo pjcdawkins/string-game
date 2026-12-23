@@ -88,6 +88,12 @@ the wrong notes, so it stays at the app's default contact point. Easing the bow 
 string crossings inside a slur removed about two thirds of them (measured with
 that earlier contact point), but breaks the slur, so it is not done.
 
+The figures in this file predate the crossings that meet the string further from the
+bridge (MODEL_NOTES "Crossings: where the bow meets the string"). With those, as the pieces
+now play and over 20 seeds, failed notes a run are 2.6 in the Allemanda, 1.6 in the Allegro
+assai (2.5 +- 0.4 since it has light stress, which chance can explain), 0.7 in the Corrente and 3.1 in the Giga. Slurred ones went from 14.6 to 2.9 in all;
+new bows stayed at about 5.
+
 ### The Corrente and the Giga
 
 With the violin of main at 8114d32, held notes and 20 seeds unless marked:
@@ -165,10 +171,10 @@ accents by default.
 `beats:` says what each beat of the bar weighs, for dances that do not lean on the downbeat
 alone. The Sarabanda has `beats: strong strong weak`: the user wanted its third beat
 "particularly light compared to 1 and 2". Bow speed and pressure both halve there, and
-a note held into it from the second beat eases off within the stroke. As heard, the third beat is 4.9 dB below the mean of
+a note held into it from the second beat eases off within the stroke. As heard, the third beat is 4.4 dB below the mean of
 the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar: in bars
-2, 6, 14 and 15 it is about level. Wrong notes are no more frequent: 1.3 +- 0.2 a run
-over 20 seeds, from 1.2 +- 0.3.
+2, 6, 14 and 15 it is about level. Wrong notes were no more frequent for it
+(1.3 +- 0.2 a run, from 1.2 +- 0.3, before the crossing fix).
 
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
@@ -215,9 +221,9 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 1.3 +- 0.2 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 0.8 cents from the interval
-planned (95% within 2.2). Its four trills are played plain; two held notes are let go early.
+edition either. On the double-stops branch, 20 seeds: 0.4 +- 0.2 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 1.0 cents from the interval
+planned (95% within 4.0). Its four trills are played plain; two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 

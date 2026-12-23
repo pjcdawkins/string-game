@@ -113,7 +113,7 @@ export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f /
 export const SPEED = state.autoBowSpeed;
 export const FORCE = state.bowForce;
 /** The app's default contact point (Player.bowPos). */
-const CONTACT = 0.88;
+export const CONTACT = 0.88;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
  * the stroke starts, and for an up bow on a note that is not quick. Any but plain
  * also changes the pressure by the same share. `weak` is for a beat that a score

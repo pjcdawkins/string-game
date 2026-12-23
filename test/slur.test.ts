@@ -98,7 +98,46 @@ describe("slurs", () => {
         if (!soundsAt(p.play(10), STRINGS[to].spec.f0)) wrong++;
       }
     }
-    expect(wrong).toBeLessThanOrEqual(4); // of 18; it was 14 with the ordinary bite
+    expect(wrong).toBeLessThanOrEqual(1); // of 18; it was 14 with the ordinary bite
+  });
+
+  it("a moving bow crosses to a low stopped note and catches its fundamental", () => {
+    let wrong = 0;
+    for (const [from, to] of [[0, 1], [1, 2], [2, 3], [1, 0], [2, 1], [3, 2]]) {
+      for (const semis of [1, 2, 3]) {
+        const p = player();
+        p.string(from);
+        p.finger(5);
+        p.hands.bowDir = 1;
+        p.play(10);
+        p.string(to);
+        p.finger(semis);
+        if (!soundsAt(p.play(10), STRINGS[to].spec.f0 * 2 ** (semis / 12))) wrong++;
+      }
+    }
+    expect(wrong).toBeLessThanOrEqual(1); // of 18
+  });
+
+  it("meets a new string further from the bridge under a moving bow, then eases back", () => {
+    /** The contact point just after changing string, and 0.3 s later. */
+    const contact = (semis: number, dir: 1 | -1): [number, number] => {
+      state.stringIdx = 1;
+      const p = player();
+      p.hands.bowDir = 1;
+      for (let i = 0; i < 20; i++) p.hands.update(1 / 60);
+      p.string(2);
+      p.finger(semis);
+      p.hands.bowDir = dir;
+      p.hands.update(1 / 60);
+      const met = p.sim.bowPosition;
+      for (let i = 0; i < 18; i++) p.hands.update(1 / 60);
+      expect(p.hands.bowPos).toBe(0.88); // where the hand holds it never moves
+      return [met, p.sim.bowPosition];
+    };
+    expect(contact(0, 1)).toEqual([expect.closeTo(0.84, 5), 0.88]);
+    expect(contact(2, 1)).toEqual([expect.closeTo(1 - 0.16 * 2 ** (-2 / 12), 5), 0.88]);
+    expect(contact(7, 1)).toEqual([0.88, 0.88]); // far enough already
+    expect(contact(0, -1)).toEqual([0.88, 0.88]); // a new bow starts from rest
   });
 
   it("a landing finger is firm within two frames", () => {
@@ -181,5 +220,19 @@ describe("slurs", () => {
     expect(weight(0.22, 1)).toBeGreaterThan(2.7);
     expect(weight(0.05, 1)).toBeLessThan(1.8);
     expect(weight(0.22, -1)).toBeCloseTo(1.8, 5); // a new bow: the ordinary bite
+  });
+
+  it("leans in for the speed a stroke is heading for, but not for a bow out of hair", () => {
+    state.stringIdx = 2;
+    const p = player();
+    p.hands.bowDir = 1;
+    for (let i = 0; i < 4; i++) p.hands.update(1 / 60); // under half its speed
+    p.string(1);
+    p.hands.update(1 / 60);
+    expect(p.sim.bowForce / state.bowForce).toBeGreaterThan(2.7);
+    for (let i = 0; i < 400; i++) p.hands.update(1 / 60); // the bow has run out
+    p.string(2);
+    p.hands.update(1 / 60);
+    expect(p.sim.bowForce / state.bowForce).toBeLessThanOrEqual(1.8);
   });
 });

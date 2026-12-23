@@ -14,7 +14,7 @@
  *   notes cut short.
  * - Bowing follows the first voice. A note that enters under a held one does not
  *   change the bow. A chord of three or more is played down-bow, with a retake.
- * - The bow is slower and further from the bridge than for separate notes (HELD_*).
+ * - The bow is slower than for separate notes (HELD_SPEED).
  * - Tuning: two notes held together are pure with each other (tuneTogether).
  * - Stress works as in plan.ts, but only by lightening the weaker beats. Where the
  *   score names the beats' weights, a note held into a weak one eases off. Up bows are
@@ -24,20 +24,18 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together } from "./plan";
-import { COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
+import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
 
-/** Held music is played a little slower and further from the bridge than separate
- * notes: at 0.28 in the model's units and contact 0.84, not 0.32 and 0.88. There the
- * upper notes of a chord catch better, and the strings, which sharpen as they are
- * driven harder, agree within 3 cents instead of 10. The two go together: slower
- * still, new strokes at 0.84 start to fail. See MODEL_NOTES "Double stops". */
+/** Held music is played a little slower than separate notes: at 0.28 in the model's
+ * units, not 0.32. The strings sharpen as they are driven harder, not all alike, and
+ * two of them have to agree. See MODEL_NOTES "Double stops". */
 const HELD_SPEED = 0.875;
-const HELD_CONTACT = 0.84;
+
 /** The strongest beats' speed. Stress only lightens the others from there: any faster
  * and the strings would no longer be in tune with each other. Pressure follows speed. */
 const STRONGEST = 1.08;
@@ -307,7 +305,7 @@ export function planHeld(
       actions.push({ ...a, bow: 0 });
       return;
     }
-    if (i === 0) a.contact = HELD_CONTACT;
+    if (i === 0) a.contact = CONTACT;
     const same = now.length === hand.size && now.every((n) => hand.get(n.string) === n.stop);
     if (now.length === 2 && !same) {
       a.hold = now.map(({ string, stop }) => ({ string, stop }));

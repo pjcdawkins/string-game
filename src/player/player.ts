@@ -60,6 +60,7 @@ interface Bite {
   // finger changes after it cannot keep renewing it
   crossBite: number;
   crossTimer: number;
+  crossShift: number; // how far from bowPos the last crossing met the string
 }
 
 /** The other string of a double stop. The first is in PlayerState. */
@@ -202,6 +203,14 @@ const POINTER_BITE = 0.4;
 // needs less, and would choke the string: the bite scales with speed ÷ force
 // from this value at the default keyboard stroke, which is also its ceiling.
 const CROSS_BITE_AMP = 2;
+// The bow also meets the new string at least this share of the speaking length
+// from the bridge, then eases back to where it is held. Any nearer, a string met
+// at full speed slips several times a period, and can stay an octave or more high.
+// A string stopped high enough is there already: from a fourth up, at the default
+// contact point. See MODEL_NOTES "Crossings: where the bow meets the string".
+const CROSS_BRIDGE_DISTANCE = 0.16;
+const CROSS_SHIFT_HOLD_S = 0.1;
+const CROSS_SHIFT_EASE_S = 0.15;
 
 // How long the implement's flick lingers after a keyboard pluck (seconds).
 const KEY_PLUCK_ANIM_S = 0.13;
@@ -268,7 +277,7 @@ export class Player {
   // every stroke starts with a little extra bow weight (the "bite") which
   // reliably pulls the string into the fundamental Helmholtz regime instead
   // of the double-slip octave
-  private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0 };
+  private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 };
   private second: SecondString | null = null;
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
@@ -366,7 +375,7 @@ export class Player {
         fingerPos: 0,
         fingerPressure: 0,
         glideTarget: null,
-        bite: { biteTimer: 999, crossBite: 0, crossTimer: 0 },
+        bite: { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 },
         fresh: true,
       };
     }
@@ -577,6 +586,7 @@ export class Player {
     for (const b of this.bites()) {
       b.biteTimer = 0;
       b.crossBite = 0;
+      b.crossShift = 0;
     }
   }
 
@@ -592,17 +602,28 @@ export class Player {
     );
   }
 
+  /** Where the bow touches the string: at bowPos, but for a moment after a
+   * crossing further from the bridge. One bow has one contact point, so of two
+   * strings the one that needs more decides. */
+  private contactPoint(): number {
+    const shifts = this.bites().map((b) => {
+      const left = 1 - (b.crossTimer - CROSS_SHIFT_HOLD_S) / CROSS_SHIFT_EASE_S;
+      return b.crossShift * clamp(left, 0, 1);
+    });
+    return Math.max(this.implementMin(), this.bowPos - Math.max(...shifts));
+  }
+
   /** Move the bow at bowVel, with `force` and its bite on each string. Two strings
    * each take the weight they would alone, so the bow leans in with the sum and
    * tilts toward the one that needs more (MODEL_NOTES "Double stops"). */
   private draw(force: number, stroke: number, atLeast = 1): void {
     const weight = Math.max(this.bite(stroke), atLeast);
     if (!this.second) {
-      this.violin.setBow(true, this.bowVel, force * weight, this.bowPos);
+      this.violin.setBow(true, this.bowVel, force * weight, this.contactPoint());
       return;
     }
     const other = Math.max(this.bite(stroke, this.second.bite), atLeast);
-    this.violin.setBow(true, this.bowVel, force * (weight + other), this.bowPos, other / (weight + other));
+    this.violin.setBow(true, this.bowVel, force * (weight + other), this.contactPoint(), other / (weight + other));
   }
 
   // --- playing on
@@ -719,24 +740,26 @@ export class Player {
     if (this.bowEngaged && !this.holdsBow) this.endStroke();
 
     // a string crossing under a moving bow (a new stroke resets this below)
-    const cross = (b: Bite): void => {
+    const cross = (b: Bite, stoppedAt: number): void => {
       if (!this.bowing) return;
-      // A chord crosses while its stroke is still gathering speed. Weight for the
-      // speed at that instant is soon too little, and the string goes to its third
-      // harmonic; a double stop leans in for the speed it is heading for.
-      const speed = this.second && this.steadyBowing ? this.steadySpeed : Math.abs(this.bowVel);
+      // in a steady stroke still gathering speed, as in a rolled chord, lean in for the
+      // speed it is heading for: weight for the speed so far is soon too little
+      const ramp = this.steadyBowing ? Math.max(0.01, keyRamp(this.strokeTime)) : 1;
+      const speed = Math.abs(this.bowVel) / ramp;
       const need = (speed / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
       b.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+      b.crossShift = Math.max(0, this.bowPos - (1 - CROSS_BRIDGE_DISTANCE * (1 - stoppedAt)));
       b.crossTimer = 0;
       b.biteTimer = 0;
     };
     if (state.stringIdx !== this.bowedString) {
       this.bowedString = state.stringIdx;
-      cross(this.mainBite);
+      cross(this.mainBite, state.fingerOn ? fingerStop(state.fingerPos) : 0);
     }
     if (this.second?.fresh) {
-      this.second.fresh = false;
-      cross(this.second.bite);
+      const s = this.second;
+      s.fresh = false;
+      cross(s.bite, s.fingerOn ? fingerStop(s.fingerPos) : 0);
     }
     for (const b of this.bites()) {
       b.biteTimer += dt;
@@ -769,11 +792,6 @@ export class Player {
     this.draw(force, POINTER_BITE);
   }
 
-  /** Full speed of a steady stroke, at the current bow-speed setting. */
-  private get steadySpeed(): number {
-    return KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
-  }
-
   private steadyStroke(dt: number, force: number): void {
     if (this.bowDir !== this.prevBowDir) {
       // a fresh stroke or a bow change gets the starting "bite"
@@ -795,7 +813,8 @@ export class Player {
       const ramp = keyRamp(this.strokeTime);
       // scale the tuned default speed by the shared bow-speed setting, so
       // , / . slow down / speed up the arrow-key strokes too, live
-      this.bowVel = this.bowDir * this.steadySpeed * ramp;
+      const speed = KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
+      this.bowVel = this.bowDir * speed * ramp;
     }
     this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
     this.draw(force, KEY_ATTACK.bite);

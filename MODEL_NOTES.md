@@ -890,13 +890,13 @@ found, which is why stopped-to-stopped slurs are safe.
   full speed instead of over the 6 ms smoothing (58%).
 - *A 150 ms speed ramp on crossings*: 0% at the default stroke, but it is a new
   attack in the middle of a slur, and fails 33% at contact 0.92.
-- *A brief move of the contact point toward the fingerboard* helps, but less
-  evenly, and players do not do it on every note.
+- *A brief move of the contact point toward the fingerboard* helped, but less
+  evenly. Tied to the speaking length it works, and is now done (next section).
 - *Heavier crossings.* x4 cures most of those B flats (whole piece 4.0 -> 2.4 a
   run) but is not better in general: crossings fail 17% against 26% at force
   0.25, but 5% against 2% at force 0.8, and 6% against 1% with auto-bow.
 
-**Still weak.** About one slurred crossing in fourteen still fails, most often
+**Still weak** (before the next section). About one slurred crossing in fourteen still fails, most often
 from a string stopped a fourth up. The ringing neighbour is not to blame:
 switching the bridge coupling off changes nothing. Light (force 0.25) or fast
 (speed x1.6) crossings fail 20-26% of the time.
@@ -974,18 +974,109 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
 double stops it would be heard as beating.
 
-**What the recording uses** for held music is therefore speed 0.28 and contact 0.84. The whole
-Sarabanda, 265 judged notes, seeds 1 to 20, in fixed places:
+**What the recording uses** for held music is speed 0.28 at the default contact point. The whole
+Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error:
 
-| speed, contact | wrong notes a run | on a new bow | slurred | interval error, typical / 95% |
+| speed, contact | wrong notes | on a new bow | slurred | interval, typical / 95% |
 |---|---|---|---|---|
 | 0.24, 0.88 | 2.8 +- 0.4 | 0.3 | 2.5 | 0.9 / 4.0 cents |
 | 0.24, 0.84 | 2.1 +- 0.3 | 1.4 | 0.8 | 0.6 / 1.9 |
 | 0.28, 0.84 | 0.8 +- 0.2 | 0.6 | 0.3 | 0.7 / 2.1 |
+| *with light stress and a weak third beat, and crossings that meet the string further from the bridge* | | | | |
+| 0.28, 0.84 | 1.3 +- 0.2 | 0.7 | 0.7 | 0.8 / 2.2 |
+| 0.28, 0.86 | 1.0 +- 0.3 | 0.3 | 0.7 | 0.8 / 3.7 |
+| 0.28, 0.88 | 0.4 +- 0.2 | 0.2 | 0.2 | 1.0 / 4.0 |
 
-(The interval errors are from seed 1.) At 0.24, moving away from the bridge helps chords but
-costs new strokes on some stops: 1 to 3% of double stops from rest at 0.86 to 0.83, none at
-0.88 or 0.87. At 0.28 they fail 0.5% at most between 0.88 and 0.84.
+Chords wanted the bow at 0.84 and new strokes from rest at 0.88. Moving it at crossings only
+(see "Crossings: where the bow meets the string") gives both. At 0.84 that move is always zero.
+Each string keeps its own shift, and as one bow has one contact point, the larger one counts.
+
+## Crossings: where the bow meets the string (added later than the notes below)
+
+After the fixes above, crossings were still the main source of wrong notes: 5-8% of
+slurred ones, against under 1% for slurs on one string.
+
+**Why.** A string at rest that meets a bow at full speed does not start with one slip a
+period but with about four: each slip sends a wave to the bridge, and its echo
+shakes the string loose again. The extra slips have to merge into one. Counted at the
+bow (open and +2, crossing up, 36 trials a row, keyboard stroke):
+
+| contact | slips a period at first | down to one after (median) | clean by 0.28 s |
+|---|---|---|---|
+| 0.92 | 4.8 | not in 0.28 s | 0% |
+| 0.90 | 4.3 | not in 0.28 s | 0% |
+| 0.88 (default) | 3.9 | not in 0.28 s | 17% |
+| 0.87 | 3.8 | 261 ms | 28% |
+| 0.86 | 3.8 | 181 ms | 67% |
+| 0.84 | 3.7 | 106 ms | 81% |
+| 0.80 | 3.3 | 119 ms | 67% |
+
+Near the bridge the merging stalls at two. Two uneven slips still give the right pitch,
+which is why most crossings passed; when they even out, the note is an octave up. (A
+stall at three is the whistle.) This is the bow being too light for where it plays: the
+least force that sustains one slip grows with speed and with 1 / (distance from the
+bridge)^2. So the note mattered only through the distance as a share of the
+speaking length: failures sit below about 0.145 of it, whichever string, stop or contact point
+gives that. The default contact point is 0.12 for an open string, 0.135 a tone
+up and 0.16 from a fourth up, where crossings hardly fail.
+
+**The fix** is in the Player, in two parts. Under a moving bow, the new string is met at least 0.16 of the
+speaking length from the bridge (`CROSS_BRIDGE_DISTANCE`). The bow stays there 0.1 s and
+eases back over 0.15 s, as long as the extra weight lasts. At the default contact point
+that is 0.04 of the string (13 mm) for an open string and nothing from a fourth up. The
+bow's speed is untouched. A new bow starts from rest and is played as before.
+
+The second part is for crossings while a steady stroke is still gathering speed (its first
+0.15 s; in fast slurs, the second note). The extra weight was set for the speed at
+that instant, which is soon too little. It is now set for the speed the stroke is heading
+for. On 27 bars with such notes (12 seeds) slurred failures went 44, 24 with the first part
+alone, 9 with both. The auto-bow, whose profile differs, still leans in for its speed so far.
+
+Notes failed a run, slurred / new bow, 20 seeds not used for tuning:
+
+| | before | after |
+|---|---|---|
+| Allemanda | 2.8 / 1.0 | 0.8 / 1.1 |
+| Allegro assai | 8.9 / 1.3 | 1.0 / 1.0 |
+| Corrente | 2.8 / 0.3 | 0.5 / 0.2 |
+| Giga | 2.9 / 1.2 | 1.0 / 1.6 |
+| all four | 17.3 / 3.8 | 3.2 / 3.8 |
+
+That was with every score held and plain. With the baroque style, lifts and stress they have
+since been given (20 more seeds), all four go from 14.6 / 5.2 to 2.9 / 5.1.
+
+Isolated crossings, all neighbouring strings, onto 0-5 and 7 semitones, 0.25-0.4 s into
+an arrow-key stroke unless marked, 252 a row:
+
+| | before | after |
+|---|---|---|
+| arrow keys, 60 fps | 1.6% | 0% |
+| auto-bow, default speed / 0.4 | 3.6 / 4.8% | 0 / 2.8% |
+| pointer, unhurried / fast | 3.6 / 15.9% | 0 / 6.3% |
+| force 0.25 / 0.8 | 12.3 / 5.6% | 8.3 / 0.4% |
+| speed x0.45 / x1.6 | 1.6 / 12.7% | 0 / 6.0% |
+| contact 0.92 / 0.80 | 8.3 / 6.0% | 0.8 / 6.0% |
+| 0.06-0.14 s into the stroke, 30 / 60 fps (378 each) | 5.8 / 2.6% | 0 / 0% |
+| finger 0.03 / 0.07 / 0.14 s after the string key (378 each) | 3.4 / 4.5 / 4.5% | 1.9 / 0.5 / 0.3% |
+
+Crossings onto a light-touch harmonic are unchanged (1 of 144 fails).
+There is no accent: 0.15-0.28 s after a crossing the level is the same (-6.5 dB) whether it
+came 0.1 or 0.35 s into the stroke. It was 2-6 dB weaker before, and less even.
+
+**Tried** (contact point only; whole pieces, 5-6 seeds, slurred failures a run against 3.5
+for the one kept):
+
+- 0.15 or 0.17 instead of 0.16: the same (3.8, 3.3). In isolation 0.14 does nothing.
+- Staying there until the next bow: no better (5.7).
+- x4 weight as well: no better (4.0). x2.5 or less: some failures return in isolation.
+- Weight alone, held longer or heavier without moving the bow: 2-7% in isolation, against 0.
+- Limiting the move to 0.04, to keep a bow near the bridge near it: at contact 0.95,
+  7.5% fail against 0.4% without the limit, and 5.2% with no move at all.
+
+**Not shown.** The drawn bow stays where the hand holds it.
+
+**Still weak.** A light or fast bow. Bowing at 0.80, where the bow is already further
+out than the crossing asks for.
 
 ## Smoother bow changes: a trial, not in the player
 
