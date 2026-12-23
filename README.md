@@ -42,8 +42,9 @@ Open the URL printed by Vite.
 | `npm test` | Run unit tests, including pitch, harmonics and bow response |
 | `npm run build` | Type-check and build the app into `dist/` |
 | `npm run e2e` | Build and run the Chromium smoke test |
+| `npm run recording` | Play a Bach movement on the built app, to a WAV and a [report](recording/README.md) |
 
-For the smoke test, run `npx playwright install chromium` first or set
+For the smoke test and the recording, run `npx playwright install chromium` first or set
 `CHROMIUM_PATH` to an existing Chromium executable.
 
 ## How it works
