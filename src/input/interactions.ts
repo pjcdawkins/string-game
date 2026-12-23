@@ -31,6 +31,7 @@ import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import { readPull } from "./pluck";
 import { snapFinger } from "./snap";
+import { EDGE_S, strokeSpeed } from "./strokeProfile";
 import type { GrabState } from "../scene/visualString";
 
 /** Bow and plucks alike may reach well over the fingerboard (sul tasto). */
@@ -239,9 +240,10 @@ export class Interactions {
   private pointerForce = -1; // pen/touch pressure if meaningful
   private autoBowDir = 1;
   private autoBowPhase = 0; // fraction of the way through the current stroke
+  private autoBowSpan = 1; // the share of the full hair the current stroke uses
   // whether the auto-bow actually drove the bow last frame (false while a
   // pointer stroke or held arrow overrides it, even though state.autoBow is
-  // still on) — resuming resyncs the stroke phase to the bow's real position
+  // still on) — resuming starts a new stroke from the bow's real position
   private autoBowActive = false;
   private keyPluckDir: -1 | 1 = 1; // alternates the snap of successive key plucks
   // every stroke starts with a little extra bow weight (the "bite") which
@@ -779,36 +781,43 @@ export class Interactions {
       // the détaché's stroke length tracks its speed setting, so a faster
       // auto-bow visibly sweeps faster (and a slow one lingers), landing in the
       // same fast→slow band as the manual strokes rather than a fixed tempo.
-      const STROKE = clamp(0.57 / Math.max(0.02, state.autoBowSpeed), 0.6, 40);
-      if (!this.autoBowActive) {
-        // taking over (a fresh Space, or resuming after a pointer/arrow
-        // override): re-articulate and pick the bow up from wherever it
-        // actually rests — stroking toward the far end, with the phase matched
-        // to the current bowX so the bow never jumps along its hair
-        this.startStroke();
-        this.autoBowDir = this.bowX > 0 ? -1 : 1;
-        this.autoBowPhase =
-          Math.asin(clamp(this.bowX / (this.autoBowDir * BOW_END), -1, 1)) / Math.PI + 0.5;
-      }
-      this.autoBowPhase += dt / STROKE;
-      if (this.autoBowPhase >= 1) {
-        // out of hair: a bow change, back the other way
+      const fullStroke = clamp(0.57 / Math.max(0.02, state.autoBowSpeed), 0.6, 40);
+      if (!this.autoBowActive || this.autoBowPhase >= 1) {
+        // a new stroke. Taking over (a fresh Space, or resuming after a
+        // pointer/arrow override) it heads for the far end of the hair;
+        // otherwise the last one is out of hair and this is the bow change.
+        // Either way it starts from rest, wherever the bow actually is, and is
+        // as long as the hair it has left — so the bow never jumps, and never
+        // hits the string already at speed.
+        this.autoBowDir = this.autoBowActive ? -this.autoBowDir : this.bowX > 0 ? -1 : 1;
+        this.autoBowSpan = Math.abs(this.autoBowDir * BOW_END - this.bowX) / (2 * BOW_END);
         this.autoBowPhase = 0;
-        this.autoBowDir = -this.autoBowDir;
         this.startStroke();
       }
-      // at a bow change the velocity passes through zero (like a real
-      // détaché) — keeping the force up while speed ramps avoids kicking
-      // the string into the double-slip (octave) regime
-      const edge = Math.min(this.autoBowPhase, 1 - this.autoBowPhase) * STROKE;
-      const ramp = Math.min(1, edge / 0.09);
-      this.bowVel = this.autoBowDir * state.autoBowSpeed * ramp;
-      // sinusoidal travel easing, moving WITH the bow velocity: positive
-      // bowVel sweeps frog -> tip, just as it does for pointer/arrow strokes
-      // (the sweep used to run the other way, so the drawn bow slid opposite
-      // to the string's driven swing)
-      this.bowX = Math.sin((this.autoBowPhase - 0.5) * Math.PI) * this.autoBowDir * BOW_END;
-      engine.setBow(true, this.bowVel, state.bowForce * biteOf(0.4), this.bowPos);
+      const stroke = fullStroke * this.autoBowSpan;
+      this.autoBowPhase = Math.min(1, this.autoBowPhase + dt / stroke);
+      // speed follows a player's profile through the stroke, starting and
+      // ending at rest: keeping the force up while speed gathers avoids kicking
+      // the string into the double-slip (octave) regime. The profile averages
+      // 1, so it moves bow about within the stroke without using more of it.
+      const shape = strokeSpeed(this.autoBowPhase, stroke);
+      this.bowVel = this.autoBowDir * state.autoBowSpeed * (1 - EDGE_S / stroke) * shape;
+      // the drawn bow travels at the speed that is sounding (positive bowVel
+      // sweeps frog -> tip, as for pointer/arrow strokes)
+      this.bowX = clamp(
+        this.bowX + this.autoBowDir * ((2 * BOW_END) / fullStroke) * shape * dt,
+        -BOW_END,
+        BOW_END
+      );
+      // lean in as the bow runs faster than its average, keeping the force
+      // the string can take in step with the speed (measurably steadier into
+      // the bow change); never ease off below the setting, which would thin
+      // out the attack
+      const lean = Math.max(1, shape);
+      // Starting from rest wants the keyboard strokes' heavier bite. The two
+      // don't multiply: a string crossing's bite already allows for the speed.
+      const weight = Math.max(biteOf(KEY_ATTACK.bite), lean);
+      engine.setBow(true, this.bowVel, state.bowForce * weight, this.bowPos);
     }
     // releasing the last stroke key or switching auto-bow off ends the stroke
     const bowingNow = this.bowEngaged || this.keyBowing || state.autoBow;

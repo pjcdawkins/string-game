@@ -168,7 +168,20 @@ describe("slurs", () => {
     p.input.keyBowDir = 0;
     state.autoBow = true;
     p.input.update(1 / 60);
-    expect(p.sim.bowForce / state.bowForce).toBeCloseTo(1.4, 5);
+    expect(p.sim.bowForce / state.bowForce).toBeCloseTo(1.8, 1); // the crossing's would be 3
+  });
+
+  it("a crossing's bite does not multiply the auto-bow's own lean into the surge", () => {
+    state.stringIdx = 2;
+    const p = player();
+    state.autoBow = true;
+    // well into the surge: the stroke averages 0.22
+    for (let i = 0; i < 300 && Math.abs(p.input.bowVel) < 0.3; i++) p.input.update(1 / 60);
+    expect(Math.abs(p.input.bowVel)).toBeGreaterThan(0.3);
+    p.string(1);
+    p.input.update(1 / 240);
+    expect(p.sim.bowForce / state.bowForce).toBeGreaterThan(2.5);
+    expect(p.sim.bowForce / state.bowForce).toBeLessThanOrEqual(3);
   });
 
   it("leans on the new string only when the bow is already moving, and less for a slow one", () => {
