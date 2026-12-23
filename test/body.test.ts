@@ -4,7 +4,7 @@ import { BRIDGE_ADMITTANCE, CLASSIC_BODY, MEASURED_BODY } from "../src/audio/dsp
 import type { BodyModel } from "../src/audio/dsp/bodyModes";
 import { BiquadBP } from "../src/audio/dsp/filters";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { STRINGS } from "../src/state";
+import { STRINGS } from "../src/instrument";
 
 const FS = 48000;
 const SPECS = STRINGS.map((s) => s.spec);

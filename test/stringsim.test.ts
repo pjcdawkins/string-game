@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
-import { FINGER_RADIUS, STRINGS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
 

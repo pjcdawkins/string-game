@@ -22,7 +22,7 @@ import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { KEY_ATTACK, keyBite, keyRamp } from "../src/input/keyAttack";
 import type { KeyAttack } from "../src/input/keyAttack";
-import { FINGER_RADIUS, STRINGS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
 const BLOCK = 128; // AudioWorklet quantum: parameters are read once per block

@@ -9,7 +9,8 @@ import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { engine } from "../src/audio/engine";
 import { Interactions } from "../src/input/interactions";
 import type { SceneView } from "../src/scene/scene";
-import { fingerStop, state, STRINGS } from "../src/state";
+import { fingerStop, STRINGS } from "../src/instrument";
+import { state } from "../src/state";
 
 export const FS = 48000;
 export const FRAME_S = 1 / 30;

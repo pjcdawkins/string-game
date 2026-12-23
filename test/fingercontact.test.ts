@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { FINGER_RADIUS, LEFT_PRESSURE, STRINGS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
+import { LEFT_PRESSURE } from "../src/state";
 
 const FS = 48000;
 const { press: PRESS, half: HALF, touch: TOUCH } = LEFT_PRESSURE;

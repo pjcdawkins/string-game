@@ -1,13 +1,14 @@
 import { SceneView, STRING_LEN } from "./scene/scene";
 import { setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
-import { Interactions, BOW_MAX, BOW_END, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
+import { Interactions, BOW_END, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
 import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
-import { state, fingerStop, FINGER_RADIUS, LEFT_PRESSURE, STOP_PRESSURE } from "./state";
+import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
+import { state, LEFT_PRESSURE } from "./state";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";

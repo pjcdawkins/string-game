@@ -7,7 +7,7 @@ import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./ana
 import type { LeftString, NoteResult, Verdict } from "./analyse";
 import { OPEN_FREQ, STRING_NAMES } from "./plan";
 import type { Plan, PlannedNote } from "./plan";
-import { FINGER_RADIUS } from "../src/state";
+import { FINGER_RADIUS } from "../src/instrument";
 
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];

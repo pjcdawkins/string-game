@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { FINGER_RADIUS, state, STRINGS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
+import { state } from "../src/state";
 import type { SceneView } from "../src/scene/scene";
 
 /**

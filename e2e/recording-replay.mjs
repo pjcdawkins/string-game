@@ -28,7 +28,7 @@ export const seededRandom = (s) => () => {
  */
 export async function replay(log, seed, frames) {
   const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
-  const { STRINGS } = await load("src/state.ts");
+  const { STRINGS } = await load("src/instrument.ts");
   const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
   const events = [
     ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index) })),

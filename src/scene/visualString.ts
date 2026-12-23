@@ -23,7 +23,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import * as THREE from "three";
 import { WaveString } from "./waveString";
-import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../state";
+import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
 import { laneX, LANE_LINEWIDTH } from "./lanes";
 import type { SceneTheme } from "./theme";
 

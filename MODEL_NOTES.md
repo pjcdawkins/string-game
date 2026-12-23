@@ -31,7 +31,7 @@ Implements the top item under "Why the model is more capture-prone" below: a
 simplified lossy torsional impedance at the bow junction. It lives in the
 bow's stick–slip solver in `src/audio/dsp/StringSim.ts` (`tickComplete`), with a
 per-string `torsional` amount in `StringSpec` (default 0 = off) set in
-`state.ts`.
+`instrument.ts`.
 
 **The physics, and the one design choice that matters.** The bow rides on the
 string *surface*, which twists as well as translates. During a slip the sudden
@@ -72,7 +72,7 @@ many stochastic strokes):
 - *Cost.* A slight rounding of the Helmholtz corner sul tasto (a real
   Cremer-style effect), and steady level a hair lower — both small.
 
-**Chosen amounts** (`state.ts`): G3 0.55, D4 0.5, A4 0.45, E5 0.4 — more on the
+**Chosen amounts** (`instrument.ts`): G3 0.55, D4 0.5, A4 0.45, E5 0.4 — more on the
 thicker, wound low strings, which twist more freely relative to their transverse
 impedance. All sit at the top of the useful range found above.
 
@@ -162,7 +162,7 @@ Implements the second item under "Why the model is more capture-prone" below:
 the friction coefficients are modulated by a lumped contact temperature instead
 of held constant. It lives in the same bow stick–slip solver
 (`src/audio/dsp/StringSim.ts`, `tickComplete`), with a per-string `thermal`
-amount in `StringSpec` (default 0 = off) set in `state.ts`.
+amount in `StringSpec` (default 0 = off) set in `instrument.ts`.
 
 **The physics, and the one design choice that matters.** Real rosin friction is
 set by contact *temperature*, not sliding speed (Smith & Woodhouse 2000): the
@@ -220,7 +220,7 @@ stochastic strokes):
   extreme-tasto subharmonic survives intact. Ponticello brightness on the high
   strings is unchanged (measured).
 
-**Chosen amounts** (`state.ts`): G3 0.4, D4 0.35, A4 0.3, E5 0.25 — graded down
+**Chosen amounts** (`instrument.ts`): G3 0.4, D4 0.35, A4 0.3, E5 0.25 — graded down
 like the torsional shunt. The win concentrates on the low strings, where the
 hardest attacks (and the flat-hair whistle) live; the high strings are already
 reliable on ordinary attacks and carry a smaller amount that leaves their tone
@@ -890,7 +890,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   1/(1−ρ) ≈ 130–160, so the unison halo lands ~13% of the played note
   (−17.5 dB) — and the coupled loop-gain penalty, (N−1)·γ, keeps the system
   comfortably passive.
-- **Pure-fifth tuning** (state.ts): open strings at exact 3:2 fifths from
+- **Pure-fifth tuning** (instrument.ts): open strings at exact 3:2 fifths from
   A440. In 12-EDO every cross-string coincidence is ~2 cents off — outside
   the receiving mode's half-power bandwidth (≈1/Q ≈ 7–10 cents), so
   coincidences beat instead of blooming. Pure fifths make them exact.
@@ -906,7 +906,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   below every string's ordinary level — so every bowed note carried detune: a
   few cents to ~+9c sharp of nominal, worst on the low strings (an open A tuned
   to 440 sounded ~441 under an ordinary bow). The reference is now PER STRING
-  (`StringSpec.nlAmp2Ref` in state.ts, each set to its measured ordinario amp²:
+  (`StringSpec.nlAmp2Ref` in instrument.ts, each set to its measured ordinario amp²:
   G 0.21, D 0.25, A 0.23, E 0.23; span NL_AMP2_SPAN 0.2, gain NL_AMP2_GAIN 0.165
   — same window width/scale as before, just re-anchored). So an ordinary bow
   reads exactly f0 and only louder-than-ordinario amplitude sharpens — a hard
@@ -924,7 +924,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   is unrelated to this amplitude-referencing; it is consistent across strings so
   the pure-fifth partial coincidences stay aligned.)
 - **Relative string tension** (`StringSpec.tension`, one global `STRING_TENSION`
-  in state.ts). The geometric drift coefficient is ~EA/T₀ (axial stiffness over
+  in instrument.ts). The geometric drift coefficient is ~EA/T₀ (axial stiffness over
   rest tension), so a tighter string drifts less: the effective nonlinearity is
   `nonlinearity / tension`, and since the cents of drift are ~linear in that
   coefficient, tension scales the whole drift as 1/tension (tension = 2 halves
@@ -1145,7 +1145,7 @@ A string moves two ways: along the bow, and toward the instrument. The bridge
 rocks easily the first way (that is how it drives the body) and hardly yields
 the second, so the two die at different rates, and a pluck at an angle sounds
 as a prompt note plus a quieter, longer aftersound. `SecondPolarisation.ts` adds
-the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
+the second direction; `PLUCK_POLARISATION` in instrument.ts sets the amount (ships at
 1; 0 restores the single-direction string exactly).
 
 - **What was missing.** Each partial used to have one rate: open-G fundamental

@@ -21,7 +21,8 @@
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
 import { KEY_ATTACK } from "../src/input/keyAttack";
-import { STRINGS, state } from "../src/state";
+import { STRINGS } from "../src/instrument";
+import { state } from "../src/state";
 
 export type Tuning = "pythagorean" | "equal";
 

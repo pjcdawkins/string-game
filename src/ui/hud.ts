@@ -1,5 +1,6 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
-import { state, notify, subscribe, STRINGS, freqToNote, fingerStop, BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
+import { STRINGS, fingerStop } from "../instrument";
+import { state, notify, subscribe, freqToNote, BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */

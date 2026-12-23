@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { FRAME_S, headlessInput, playAutoBow, regimeAt } from "./autoBowDriver";
 import { BOW_END } from "../src/input/interactions";
 import { EDGE_S } from "../src/input/strokeProfile";
-import { state, STRINGS } from "../src/state";
+import { STRINGS } from "../src/instrument";
+import { state } from "../src/state";
 
 describe("automatic détaché", () => {
   it("uses the same bow per stroke as a level stroke at the speed setting", () => {

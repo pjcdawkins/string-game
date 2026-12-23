@@ -11,7 +11,8 @@
  * 12-EDO, where meantone's split into unequal semitones would just fight the
  * tuner readout.
  */
-import { FINGER_RADIUS, FINGERBOARD_END, MAX_STOP_NODE, GuideMode } from "./state";
+import { FINGER_RADIUS, FINGERBOARD_END, MAX_STOP_NODE } from "./instrument";
+import { GuideMode } from "./state";
 
 /** Quarter-comma meantone fifth: four of them stack to a pure 5/4 double
  * octave, so one fifth is 5^(1/4), i.e. (1200/4)·log2(5) cents ≈ 696.58. */
@@ -36,7 +37,7 @@ export function scaleCents(mode: Exclude<GuideMode, "off">): number[] {
 /** Fingertip-centre position (fraction from the nut) sounding `cents` above
  * the open string: the acoustic stop sits one FINGER_RADIUS bridge-ward of the
  * centre for a firm press and proportionally less for a lighter one (see
- * fingerStop in state.ts), so aim the centre that much short. */
+ * fingerStop in instrument.ts), so aim the centre that much short. */
 function centsToCenter(cents: number, pressure: number): number {
   return 1 - Math.pow(2, -cents / 1200) - FINGER_RADIUS * pressure;
 }

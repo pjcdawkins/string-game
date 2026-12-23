@@ -22,7 +22,8 @@
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
 import { engine } from "../audio/engine";
-import { state, notify, STRINGS, FINGER_RADIUS, LEFT_PRESSURE } from "../state";
+import { STRINGS, FINGER_RADIUS } from "../instrument";
+import { state, notify, LEFT_PRESSURE } from "../state";
 import type { Interactions } from "./interactions";
 
 /** Semitones above the open string contributed by each held finger key. */
