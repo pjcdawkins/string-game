@@ -9,6 +9,7 @@ npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
+npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -92,10 +93,25 @@ Project's from the 1879 Bach-Gesellschaft edition: all 32 bars are the same.
 The slurs differ in nine bars (7, 9, 10, 12, 18, 19, 20, 22 and 26); the ones
 here are the MuseScore file's.
 
+`scores/bwv1004-2-corrente.txt` and `scores/bwv1004-4-giga.txt` come from the same
+file. Against the Mutopia Project's encodings (also from the 1879 edition), every
+rhythm, tie and trill is the same and four pitches differ. Nobody has looked these up
+in the autograph; the MuseScore file's are kept:
+
+| | here | Mutopia |
+|---|---|---|
+| Corrente bar 41, beat 3, first note | Bb4 | B4 |
+| Giga bar 22, last two notes | C5 Bb4 | C#5 B4 |
+| Giga bar 23, beat 3, third note of the slur | F#4 | F4 |
+
+Mutopia joins the Corrente's slurs differently in about half its bars, mostly taking
+in the first note of a run; in the Giga only bars 17, 21 and 38 differ. The
+Corrente's dotted notes are played as written, not softened to match the triplets.
+
 `scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
 under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
 --score bwv1005-4-allegro-assai`. It has not been compared with another edition. The
-other movements need ties, trills and independent voices, which the importer refuses.
+other movements need independent voices, which the importer refuses.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`.
