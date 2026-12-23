@@ -46,13 +46,14 @@ renames those needs the script updated.
 
 ## What was measured
 
-On main at ed01600, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
+On main at 7538f78, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
 (`--seeds 20`) unless marked:
 
-- 9.1 notes a run (standard error 0.7, range 4 to 16) settle in the wrong regime,
-  an octave or a higher partial. 8.2 of them are under slurs, where the finger or
-  string changes in mid-bow. The D4 at bar 9 beat 2 fails every time.
-- About 1.7% of samples are within a tenth of the safety saturator's ceiling
+- 4.1 notes a run (standard error 0.4, range 1 to 8) settle in the wrong regime,
+  an octave or a higher partial. 3.6 of them are under slurs, where the finger or
+  string changes in mid-bow. Before #85 it was 9.1. The Bb4 at bar 30 beat 1.5
+  fails most often, 13 times in 20.
+- About 2.1% of samples are within a tenth of the safety saturator's ceiling
   at the app's default bow speed and pressure.
 - No stopped string sounds its open pitch when the bow leaves it. Before #83 about
   40 of 142 did.
@@ -65,11 +66,11 @@ a left string sounding its open pitch above -20 dB against the bowed one.
 They are not set to make main pass. The saturator's ceiling is measured on each
 branch by overdriving the output stage.
 
-Two choices of the player affect the count, as measured before #83 on two seeds each. Moving the
-bow nearer the bridge on higher notes doubled the wrong notes, so it stays at
-the app's default contact point. Easing the bow at string crossings inside a
-slur removed about two thirds of them (measured with that earlier contact
-point), but breaks the slur, so it is not done.
+Two choices of the player affected the count when they were tried, on two seeds
+each before #83 and #85. Moving the bow nearer the bridge on higher notes doubled
+the wrong notes, so it stays at the app's default contact point. Easing the bow at
+string crossings inside a slur removed about two thirds of them (measured with
+that earlier contact point), but breaks the slur, so it is not done.
 
 ## Scores
 
