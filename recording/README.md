@@ -11,8 +11,8 @@ npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 ```
 
 `CHROMIUM_PATH` picks a browser, as for `npm run e2e`. Output goes to
-`recordings/<score>-<branch>.wav`, with per-note results in a `.json` beside it,
-so runs on different branches sit side by side. The exit code is 1 if there is
+`recordings/<score>-<options>-<branch>.wav`, with per-note results in a `.json`
+beside it, so runs on different branches or with other options sit side by side. The exit code is 1 if there is
 any fault.
 
 ## How it works
@@ -52,8 +52,9 @@ On main at 0cf8764, quarter = 60, noise seeds 1 to 3, 541 judged notes a run:
   at the app's default bow speed and pressure.
 
 The limits in `report.ts` only catch what is plainly wrong: a pitch more than a
-quarter tone out for most of a note, a note 25 dB below the typical one, or
-over 0.1% of samples heavily saturated, or a heard peak within 1 dB of clipping.
+quarter tone out for most of a note, a note 25 dB below the typical one,
+over 0.1% of samples heavily saturated, a heard peak within 1 dB of clipping, or
+a left string sounding its open pitch above -20 dB against the bowed one.
 They are not set to make main pass. The saturator's ceiling is measured on each
 branch by overdriving the output stage.
 

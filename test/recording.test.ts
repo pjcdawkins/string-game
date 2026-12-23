@@ -79,6 +79,15 @@ describe("planning", () => {
     expect(planPerformance(allemanda).actions.filter((a) => a.bow)[0].bow).toBe(-1);
   });
 
+  it("starts a chosen bar with a down bow and does not carry a cut slur over", () => {
+    const first = (bars: [number, number]): number | undefined => planPerformance(allemanda, { bars }).actions[0].bow;
+    expect(first([5, 5])).toBe(1);
+    expect(first([17, 17])).toBe(-1); // with its upbeat
+    const cut = parseScore("time: 4/4\nsection A repeat\n1 | D4/2 E4/2(\n2 | F4/1)");
+    const notes = planPerformance(cut, { bars: [1, 1], repeats: true }).notes;
+    expect(notes.map((n) => n.slurred)).toEqual([false, false, false, false]);
+  });
+
   it("places every note in time, in tune and on the string", () => {
     const plan = planPerformance(allemanda, { tempo: 60 });
     expect(plan.notes[1].start).toBeCloseTo(0.25, 9); // bar 1 after the upbeat

@@ -8,7 +8,7 @@
  * - Strings: the easiest first-position fingering, avoiding string crossings
  *   inside a slur (see COST). Open strings are used freely.
  * - Bowing: a slur is one bow, any other note gets its own, and strokes
- *   alternate. Each section's upbeat is an up bow, so bar 1 starts down.
+ *   alternate. Each section or bar range starts afresh: an upbeat up, a bar down.
  * - Lengths: every note is held until the next; a rest lifts the bow.
  * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
  * - Contact: the bow stays at the app's default contact point.
@@ -20,6 +20,7 @@
  */
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
+import { STRINGS, state } from "../src/state";
 
 export type Tuning = "pythagorean" | "equal";
 
@@ -67,13 +68,13 @@ export interface Plan {
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
-/** Open strings in semitones above C-1, and exact: pure fifths from A440. */
-const OPEN_MIDI = [55, 62, 69, 76];
-export const OPEN_FREQ = [440 * (4 / 9), 440 * (2 / 3), 440, 440 * (3 / 2)];
+/** The app's open strings (pure fifths from A440), and their nearest notes. */
+export const OPEN_FREQ = STRINGS.map((s) => s.spec.f0);
+const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
-/** The app's default bow speed and pressure settings (src/state.ts). */
-export const SPEED = 0.22;
-export const FORCE = 0.45;
+/** The app's default bow speed and pressure settings. */
+const SPEED = state.autoBowSpeed;
+const FORCE = state.bowForce;
 /** The app's default contact point (Interactions.bowPos). */
 const CONTACT = 0.88;
 const DOWNBEAT_SPEED = 1.08;
@@ -145,7 +146,7 @@ interface Event {
   beat: number;
   tick: number; // position in the whole performance
   item: Item;
-  sectionStart: boolean;
+  start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
 }
 
 /** Bars in playing order, with repeats and the bar range applied. */
@@ -163,7 +164,7 @@ function unfold(score: Score, opts: PlanOptions): Event[] {
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
         for (const item of b.items) {
-          events.push({ bar: b.number, beat: 1 + (at * 4) / WHOLE, tick, item, sectionStart: first });
+          events.push({ bar: b.number, beat: 1 + (at * 4) / WHOLE, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined });
           first = false;
           at += item.length;
           tick += item.length;
@@ -252,8 +253,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (pitches.length > 1) {
       compromises.push(`${where}: chord ${names.join(" ")} broken upward, ${last(names)} held`);
     }
-    // a bar range can cut a slur open; its remainder just starts a new bow
-    const joined = inSlur && voices.length > 0 && !event.sectionStart;
+    // a bar range can cut a slur open: what is left of it ends there
+    if (event.start) inSlur = false;
+    const joined = inSlur;
     pitches.sort((a, b) => midi(a) - midi(b));
     pitches.forEach((pitch, i) => {
       voices.push({
@@ -289,7 +291,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       stop: semis === 0 ? 0 : 1 - OPEN_FREQ[strings[i]] / freq,
       start,
       end: v.rolled ? start + ROLL_S : seconds(v.event.tick + v.event.item.length),
-      slurred: v.slurred && !!voices[i - 1],
+      slurred: v.slurred,
       rolled: v.rolled,
     };
   });
@@ -307,7 +309,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (!prev || prev.string !== n.string) a.string = n.string;
     if (!prev || prev.string !== n.string || prev.stop !== n.stop) a.stop = n.stop;
     if (!n.slurred) {
-      dir = e.sectionStart ? (score.sections[0].bars[0].upbeat ? -1 : 1) : dir === 1 ? -1 : 1;
+      dir = e.start ? (e.start === "upbeat" ? -1 : 1) : dir === 1 ? -1 : 1;
       let final = i;
       while (notes[final + 1]?.slurred) final++;
       const accent = e.beat === 1 ? DOWNBEAT_SPEED : e.beat === 3 ? HALF_BAR_SPEED : 1;

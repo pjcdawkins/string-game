@@ -56,8 +56,8 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       pythagorean (default: pure fifths, like the open strings) or equal
   --seed 1            bow-noise seed; the same seed gives the same recording
-  --score NAME        a file in recording/scores (default: ${"bwv1004-1-allemanda"})
-  --out FILE          output .wav (default: recordings/<score>-<branch>.wav)`);
+  --score NAME        a file in recording/scores (default: bwv1004-1-allemanda)
+  --out FILE          output .wav (default: recordings/<score>-<options>-<branch>.wav)`);
   process.exit(0);
 }
 const number = (name, text) => {
@@ -394,7 +394,18 @@ const inNode = await replay(log);
 let mismatch = 0;
 for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] - inNode.out[i]));
 
-const name = args.score + (args.bars ? `-bars${args.bars}` : "") + `-${branch}`;
+// options that differ from a plain run go in the name, so runs do not overwrite
+const name = [
+  args.score,
+  args.bars && `bars${args.bars}`,
+  args.repeats && "repeats",
+  args.tempo && `tempo${args.tempo}`,
+  args.tuning !== "pythagorean" && args.tuning,
+  seed !== 1 && `seed${seed}`,
+  branch,
+]
+  .filter(Boolean)
+  .join("-");
 const out = path.resolve(args.out ?? path.join(root, "recordings", `${name}.wav`));
 await mkdir(path.dirname(out), { recursive: true });
 await writeFile(out, wav([left, right], RATE));

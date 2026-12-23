@@ -51,6 +51,9 @@ const LIMITS = {
   quietDb: 25,
   /** A lifted bow must leave the sound at least this far down after RING_S. */
   ringDb: -20,
+  /** A stopped string the bow has left must not break out at its open pitch
+   * this loud against the bowed string. Clearly audible as a stray note. */
+  strayOpenDb: -20,
   /** Browser and Node may differ by rounding, not by timing. */
   mismatch: 1e-3,
 };
@@ -142,6 +145,9 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
     const drop = ringAfter(rec.dry, rec.rate, n, RING_S);
     if (drop > LIMITS.ringDb) violin(`${noteAt(n)}: still ringing at ${fixed(drop)} dB ${RING_S} s after the bow left`);
   }
+  const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, OPEN_FREQ);
+  const stray = left.filter((l) => l.open > LIMITS.strayOpenDb).length;
+  if (stray) violin(`${stray} of ${left.length} stopped strings sound their open pitch when the bow leaves them (above ${LIMITS.strayOpenDb} dB)`);
   const noteFaults = judgeNotes(results);
   faults.push(...noteFaults.map(({ whose, text }) => ({ whose, text })));
 
@@ -172,12 +178,11 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   say(`Time to speak, slurred: ${onsets(slurred)}`);
   const over = judged.filter((r) => r.ringing > 0);
   say(`Strings left ringing: median ${fixed(median(judged.map((r) => r.ringing)))} dB against the bowed string; louder than it for ${over.length} notes`);
-  const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, OPEN_FREQ);
   if (left.length) {
     const open = left.map((l) => l.open).filter(Number.isFinite);
     const stopped = left.map((l) => l.stopped).filter(Number.isFinite);
     say(`  a stopped string after the bow leaves it (${left.length} times), against the bowed string:`);
-    say(`    at its open pitch: median ${fixed(median(open))} dB, above -20 dB ${open.filter((x) => x > -20).length} times`);
+    say(`    at its open pitch: median ${fixed(median(open))} dB, above ${LIMITS.strayOpenDb} dB ${stray} times`);
     say(`    at the pitch it was stopped at: median ${fixed(median(stopped))} dB`);
   }
   const kinds = new Map<Verdict, number>();
