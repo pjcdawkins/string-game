@@ -60,7 +60,9 @@ On main at 7538f78, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
   40 of 142 did.
 - Tuning (seed 1): typical error 2 cents, 95% of notes within about 6.
 
-The notes are in Pythagorean tuning unless `--tuning` says otherwise. The
+These were all in Pythagorean tuning (`--tuning pythagorean`), the default until the
+user chose anchored-key by ear. It places the notes by the score's `key:` line; a
+score without one is still played in Pythagorean. The
 tunings are defined in `src/intonation.ts` and compared in `MODEL_NOTES.md`,
 "Intonation".
 

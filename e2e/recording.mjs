@@ -44,7 +44,7 @@ const { values: args } = parseArgs({
     tempo: { type: "string" },
     bars: { type: "string" },
     repeats: { type: "boolean", default: false },
-    tuning: { type: "string", default: "pythagorean" },
+    tuning: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -58,7 +58,7 @@ if (args.help) {
   --bars 5 | 1-4      only these bars
   --tempo 60          quarter notes a minute (default: the score's)
   --repeats           play the repeats
-  --tuning NAME       how stopped notes are tuned (default: pythagorean):
+  --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
@@ -74,7 +74,7 @@ const number = (name, text) => {
   if (!(n > 0)) throw new Error(`--${name} needs a positive number, not "${text}"`);
   return n;
 };
-if (!isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
+if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
 let bars;
 if (args.bars) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
@@ -384,7 +384,7 @@ const name = [
   args.bars && `bars${args.bars}`,
   args.repeats && "repeats",
   args.tempo && `tempo${args.tempo}`,
-  args.tuning !== "pythagorean" && args.tuning,
+  args.tuning,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

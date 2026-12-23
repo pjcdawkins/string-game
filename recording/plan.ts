@@ -29,7 +29,7 @@ export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
   repeats?: boolean;
   bars?: [number, number]; // inclusive
-  tuning?: Tuning;
+  tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
 }
 
 export interface PlannedNote {
@@ -202,10 +202,9 @@ export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: 
 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
-  const tuning = opts.tuning ?? "pythagorean";
-  // "D minor" -> "D"; only needed, and only checked, by a tuning that uses the key
-  const [tonic, named] = (score.meta.key ?? "").split(" ");
+  const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
+  const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
   const events = unfold(score, opts);
   const compromises: string[] = [];
 

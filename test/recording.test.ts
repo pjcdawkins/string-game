@@ -74,6 +74,8 @@ describe("planning", () => {
     }
     expect(notes("key-meantone", "D minor")[2]).toBeCloseTo(2 * OPEN_FREQ[1], 9);
     expect(notes("key-meantone", "G major")[2]).not.toBeCloseTo(2 * OPEN_FREQ[1], 1);
+    // the default leans by key, so a score that names none falls back
+    expect(planPerformance(allemanda).tuning).toBe("anchored-key");
     expect(planPerformance(tiny("1 | D4/1")).tuning).toBe("pythagorean");
   });
 

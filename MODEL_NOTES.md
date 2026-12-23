@@ -1345,8 +1345,9 @@ engine themselves.
 `src/intonation.ts` maps a spelled note, the string it is on and the key to a
 frequency. It needs only `instrument.ts`. The recording uses it (`--tuning`); the
 app does not yet, apart from sharing the size of the meantone fifth with
-`guides.ts`. The default, Pythagorean, gives the same controls and audio as before,
-byte for byte.
+`guides.ts`. The recording's default is anchored-key, which the user chose by
+ear. Pythagorean, the default before, still gives the same controls and audio, byte for
+byte.
 
 Cents from Pythagorean (pure fifths, like the open strings), in D minor:
 
@@ -1474,11 +1475,11 @@ of reach (publisher browser checks, and a refusal from tau.ac.il).
 - Tartini: nothing found on where he put sharps and flats, only that his third tone
   is in tune when a double-stopped third is pure.
 
-So modern and baroque practice point opposite ways. C# to D is 90 cents in the
-present default and 106 to 117 in the meantone and anchored tunings. Mozart's comma
+So modern and baroque practice point opposite ways. C# to D is 90 cents in
+Pythagorean and 106 to 117 in the meantone and anchored tunings. Mozart's comma
 is 21.8 cents. The anchored tunings put flats 25 and 20 cents above their sharps,
 close to it; quarter-comma meantone puts them 41 above; Pythagorean 23 below. Which
-way to go is a matter of taste and is left open, so the default has not changed.
+way to go is a matter of taste: the user chose the low leading notes of anchored-key.
 
 ### Later
 
