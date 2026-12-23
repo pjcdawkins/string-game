@@ -5,30 +5,25 @@
  * sympathetically).
  * Continuous controls arrive as k-rate AudioParams (smoothed further inside
  * the sim); discrete events (plucks, string selection) arrive via the port.
+ * A piece arrives whole, as a track, and is then played from here in place of the
+ * live controls until it is released (see track.ts).
  * The processor periodically posts state (rms / slip / freq) back for the
  * visualisation.
  */
 import { ViolinSim } from "./dsp/ViolinSim";
+import { CONTROLS, TrackReader, controlDefaults } from "./track";
+import type { ControlValues } from "./track";
 import { STRINGS } from "../instrument";
+
+/** Jumping within a piece: the old place fades out over FADE blocks, then the hands get
+ * SETTLE silent blocks in the new place, so that no control is still moving when the
+ * bow starts, on strings at rest. At 48 kHz, 21 and 43 ms. */
+const FADE = 8;
+const SETTLE = 16;
 
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return [
-      { name: "bowOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowVelocity", defaultValue: 0, minValue: -1, maxValue: 1, automationRate: "k-rate" },
-      // room for the hardest string crossing, on two strings: full pressure, fastest bow (3.65 each)
-      { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 8, automationRate: "k-rate" },
-      { name: "bowPosition", defaultValue: 0.88, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowHairWidth", defaultValue: 0, minValue: 0, maxValue: 0.2, automationRate: "k-rate" },
-      { name: "fingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "fingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
-      { name: "fingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      // a double stop's other string: its finger, and its part of the bow's weight
-      { name: "secondFingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "secondFingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
-      { name: "secondFingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowShare", defaultValue: 0.5, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-    ] as const;
+    return CONTROLS;
   }
 
   // played index 2 = the A string, matching the app's initial selection
@@ -39,11 +34,34 @@ class StringProcessor extends AudioWorkletProcessor {
     2
   );
   private framesSinceState = 0;
+  private piece: TrackReader | null = null;
+  private live = controlDefaults(); // the live controls as they last were, during a piece too
+  private pieceMoving = false; // false while paused, and once it is over
+  /** Under way to another place in a piece, or back to the live controls (null). */
+  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean } | null = null;
 
   constructor() {
     super();
     this.port.onmessage = (e: MessageEvent) => {
       const m = e.data;
+      switch (m.type) {
+        case "play":
+          this.play(new TrackReader(m.track, m.from, sampleRate / 128), m.id, m.jump);
+          return;
+        case "pause":
+          if (this.jump) this.jump.paused = true;
+          this.piece?.liftBow();
+          this.pieceMoving = false;
+          return;
+        case "release":
+          this.piece = null;
+          // a pluck may follow before the next block, and needs the user's own finger
+          this.apply(this.live);
+          // a fade has to finish before the strings are heard again
+          if (this.jump) this.jump = this.jump.age < FADE ? { ...this.jump, to: null } : null;
+          return;
+      }
+      if (this.piece) return; // the violin is in other hands
       switch (m.type) {
         case "pluck":
           // the bowPosition param only arrives with the next process() call
@@ -61,13 +79,42 @@ class StringProcessor extends AudioWorkletProcessor {
     };
   }
 
-  process(
-    _inputs: Float32Array[][],
-    outputs: Float32Array[][],
-    parameters: Record<string, Float32Array>
-  ): boolean {
-    const out = outputs[0][0];
-    const sim = this.sim;
+  private play(to: TrackReader, id: number, jump: boolean): void {
+    if (jump || this.jump) {
+      this.jump = { to, id, age: Math.min(this.jump?.age ?? 0, FADE), paused: false };
+      return;
+    }
+    this.piece = to;
+    this.pieceMoving = true;
+    this.port.postMessage({ type: "playing", id, time: currentTime });
+  }
+
+  /** One block of a jump. Returns true while the bow has to wait. */
+  private continueJump(): boolean {
+    const { jump, sim } = this;
+    if (!jump) return false;
+    if (jump.age === FADE) {
+      sim.reset();
+      if (!jump.to) {
+        this.jump = null;
+        return false;
+      }
+      this.piece = jump.to;
+      this.pieceMoving = false;
+      jump.to.prepare(this.selectString);
+    }
+    if (jump.age === FADE + SETTLE) {
+      sim.reset(); // the old stroke's weight took a moment to leave the string
+      this.jump = null;
+      if (jump.paused) jump.to!.liftBow();
+      else this.play(jump.to!, jump.id, false);
+      return false;
+    }
+    return jump.age++ >= FADE;
+  }
+
+  private apply(parameters: ControlValues): void {
+    const { sim } = this;
     sim.bowOn = parameters.bowOn[0] > 0.5;
     sim.bowVelocity = parameters.bowVelocity[0];
     sim.bowForce = parameters.bowForce[0];
@@ -80,7 +127,28 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.secondFingerPosition = parameters.secondFingerPosition[0];
     sim.secondFingerPressure = parameters.secondFingerPressure[0];
     sim.bowShare = parameters.bowShare[0];
+  }
+
+  private selectString = (index: number, second?: number): void => this.sim.selectString(index, second);
+
+  process(
+    _inputs: Float32Array[][],
+    outputs: Float32Array[][],
+    live: ControlValues
+  ): boolean {
+    const out = outputs[0][0];
+    const sim = this.sim;
+    const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
+    const settling = this.continueJump();
+    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString);
+    if (this.piece) for (const { name } of CONTROLS) this.live[name][0] = live[name][0];
+    this.apply(this.piece?.controls ?? live);
+    if (settling) sim.bowOn = false;
     sim.process(out);
+    if (settling) out.fill(0);
+    if (fading >= 0) {
+      for (let i = 0; i < out.length; i++) out[i] *= 1 - (fading + (i + 1) / out.length) / FADE;
+    }
 
     this.framesSinceState += out.length;
     if (this.framesSinceState >= 512) {

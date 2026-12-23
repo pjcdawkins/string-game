@@ -322,7 +322,7 @@ export function planHeld(
     const n = trilled.get(p);
     if (!n?.trill) return [p];
     const { pitch, until } = n.trill;
-    const trill = { notes: trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque), name: pitchName(pitch), freq: frequency(pitch, p.string).freq };
+    const trill = { notes: trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque && n.event.descends), name: pitchName(pitch), freq: frequency(pitch, p.string).freq };
     compromises.push(`${where(n.event)}: ${trillText(p.name, trill.notes)}`);
     return playTrill(p, trill);
   });

@@ -1,0 +1,325 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONTROLS, TrackReader, packTrack } from "../src/audio/track";
+import type { Track } from "../src/audio/track";
+import { FINGER_RADIUS } from "../src/instrument";
+import { Keyboard, isPlayingKey } from "../src/input/keyboard";
+import type { Interactions } from "../src/input/interactions";
+import { LEAD_S, TAIL_S } from "../src/pieces/perform";
+import { PiecePlayer } from "../src/pieces/piecePlayer";
+import type { TrackEngine } from "../src/pieces/piecePlayer";
+import { pieceLength, pieces, preparePiece, readPiece } from "../src/pieces/catalog";
+import { Player } from "../src/player/player";
+import { planPerformance } from "../recording/plan";
+import { state } from "../src/state";
+
+vi.mock("../src/audio/engine", () => ({ engine: { ensureStarted: () => Promise.resolve() } }));
+afterEach(() => vi.unstubAllGlobals());
+
+const corrente = pieces.find((p) => p.title === "Corrente")!;
+const sarabanda = pieces.find((p) => p.title === "Sarabanda")!;
+const RATE = 48000 / 128;
+
+describe("the catalog", () => {
+  it("lists the scores by their headers, without the test sheet", () => {
+    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai"]);
+    expect(corrente).toMatchObject({
+      work: "Partita No. 2 in D minor, BWV 1004",
+      composer: "J. S. Bach",
+      source: "transcribed by Quasi Cantando",
+      sourceUrl: "https://musescore.com/musemeister/bach_1004",
+      licence: "CC0 1.0 Universal",
+    });
+  });
+
+  it("copes with a score that says little about itself", () => {
+    const piece = readPiece("title: Tune\ntime: 4/4\nsection A\n1 | D4/1");
+    expect(piece).toMatchObject({ work: "Tune", title: "Tune", source: undefined, sourceUrl: undefined });
+    expect(preparePiece(piece).whole.strokes).toEqual([LEAD_S]);
+  });
+});
+
+describe("the performer", () => {
+  it("puts every planned note on the violin at its time", () => {
+    for (const piece of [corrente, sarabanda]) {
+      const { track, maxDrift, outOfBow } = preparePiece(piece).whole;
+      const reader = new TrackReader(packTrack(track), 0, RATE);
+      let strings: number[] = [];
+      let block = -1;
+      const goTo = (time: number): void => {
+        while (block < Math.round(time * RATE)) {
+          reader.advance((index, second) => (strings = second === undefined ? [index] : [index, second]));
+          block++;
+        }
+      };
+      const { controls } = reader;
+      for (const n of planPerformance(piece.score).notes) {
+        goTo(n.start + LEAD_S);
+        expect(strings).toContain(n.string);
+        const [on, at] = strings[0] === n.string ? [controls.fingerOn, controls.fingerPosition] : [controls.secondFingerOn, controls.secondFingerPosition];
+        expect(on[0]).toBe(n.stop ? 1 : 0);
+        if (n.stop) expect(at[0]).toBeCloseTo(n.stop - FINGER_RADIUS, 5);
+        expect(controls.bowOn[0]).toBe(1);
+      }
+      goTo(track.end - 1);
+      expect(controls.bowOn[0]).toBe(0);
+      expect(maxDrift).toBeLessThan(0.02);
+      expect(outOfBow).toBe(0);
+    }
+  });
+
+  it("can start afresh on any note, even under a slur, and plays on as planned", () => {
+    for (const piece of [corrente, sarabanda]) {
+      const { whole, starts, startingAt } = preparePiece(piece);
+      const slurred = starts.filter((t) => !whole.strokes.includes(t));
+      expect(slurred.length).toBeGreaterThan(20);
+      expect(startingAt(whole.strokes[5])).toBe(whole);
+      const at = slurred[10];
+      const again = startingAt(at);
+      expect(again.strokes.filter((t) => !whole.strokes.includes(t))).toEqual([at]);
+      const speed = (track: Track, time: number): number => Math.abs(track.controls.filter((c) => c.name === "bowVelocity" && c.time <= time).pop()!.value);
+      expect(speed(again.track, at + 0.001)).toBeLessThan(speed(whole.track, at + 0.001) / 4);
+      // from the next stroke on it is the same performance
+      const next = whole.strokes.find((t) => t > at)! + 1;
+      const rest = ({ track }: typeof whole) => track.controls.filter((c) => c.time > next && c.name !== "bowHairWidth");
+      expect(rest(again)).toEqual(rest(whole));
+    }
+  });
+
+  it("neither follows nor touches the user's settings", () => {
+    const plain = JSON.stringify(preparePiece(corrente));
+    const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHairWidth: 0.05, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
+    const original = { ...state };
+    Object.assign(state, mine);
+    const again = JSON.stringify(preparePiece(corrente));
+    expect(state).toMatchObject(mine);
+    Object.assign(state, original);
+    expect(again).toBe(plain);
+  });
+});
+
+describe("a track in the worklet", () => {
+  const live0 = (name: string): number => Math.fround(CONTROLS.find((c) => c.name === name)!.defaultValue);
+
+  it("can be joined anywhere, with the controls and string of that moment", () => {
+    const { track, strokes } = preparePiece(sarabanda).whole;
+    const packed = packTrack(track);
+    const from = strokes[Math.floor(strokes.length / 2)];
+    const read = (start: number): [TrackReader, unknown[]] => {
+      const reader = new TrackReader(packed, start, RATE);
+      let strings: unknown[] = [];
+      for (let b = Math.round(start * RATE); b <= Math.round(from * RATE); b++) reader.advance((...s) => (strings = s));
+      return [reader, strings];
+    };
+    const [through, strings] = read(0);
+    const [joined, joinedStrings] = read(from);
+    expect(joined.controls).toEqual(through.controls);
+    expect(joinedStrings).toEqual(strings);
+  });
+
+  /** The worklet's processor, with the live controls and a way to run it. */
+  const worklet = async () => {
+    type Processor = { port: { onmessage(e: unknown): void }; process(i: unknown, o: Float32Array[][], p: unknown): boolean; sim: Record<string, unknown> };
+    let Made!: new () => Processor;
+    const posted: { type: string; id?: number }[] = [];
+    vi.resetModules();
+    vi.stubGlobal("sampleRate", 48000);
+    vi.stubGlobal("currentTime", 7);
+    vi.stubGlobal("AudioWorkletProcessor", class { port = { postMessage: (m: { type: string }) => posted.push(m) }; });
+    vi.stubGlobal("registerProcessor", (_: string, ctor: typeof Made) => (Made = ctor));
+    await import("../src/audio/processor.worklet");
+    const p = new Made();
+    const send = (data: unknown): void => p.port.onmessage({ data });
+    const live = Object.fromEntries(CONTROLS.map((c) => [c.name, Float32Array.of(c.defaultValue)]));
+    const block = (): Float32Array => {
+      const out = new Float32Array(128);
+      p.process([], [[out]], live);
+      return out;
+    };
+    return { p, posted, send, live, block };
+  };
+
+  it("jumps by fading out, a silence, and a fresh start in the new place", async () => {
+    const { p, posted, send, block } = await worklet();
+    const { track, strokes } = preparePiece(sarabanda).whole;
+    const run = (n: number): number[] => Array.from({ length: n }, () => Math.max(...block().map(Math.abs)));
+    const play = (id: number, from: number, jump = true): void => send({ type: "play", id, track: packTrack(track), from, jump });
+    play(1, strokes[10], false);
+    const before = run(200).pop()!;
+    expect(before).toBeGreaterThan(0.01);
+    play(2, strokes[40]);
+    play(3, strokes[60]); // changed its mind
+    const levels = run(24);
+    expect(levels[0]).toBeGreaterThan(before / 10);
+    expect(levels[7]).toBeLessThan(before / 3);
+    expect(levels.slice(8)).toEqual(Array(16).fill(0));
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1]);
+    run(200);
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1, 3]);
+    const reader = new TrackReader(packTrack(track), strokes[60], RATE);
+    let strings: (number | undefined)[] = [];
+    for (let i = 0; i < 200; i++) reader.advance((...s) => (strings = s));
+    expect([p.sim.playedIndex, p.sim.secondIndex]).toEqual([strings[0], strings[1] ?? -1]);
+    expect(p.sim.fingerPosition).toBe(reader.controls.fingerPosition[0]);
+
+    // paused on the way: it gets there, and stays silent
+    play(4, strokes[80]);
+    run(3);
+    send({ type: "pause" });
+    expect(run(100).slice(5)).toEqual(Array(95).fill(0));
+    expect(p.sim.bowOn).toBe(false);
+    // stopped on the way: the user's own controls, once it has faded
+    play(5, strokes[10]);
+    run(3);
+    send({ type: "release" });
+    send({ type: "selectString", index: 3 });
+    run(30);
+    expect([p.sim.playedIndex, p.sim.secondIndex, p.sim.fingerPosition]).toEqual([3, -1, live0("fingerPosition")]);
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1, 3]);
+  });
+
+  it("plays in place of the live controls, and gives them back", async () => {
+    const { p, posted, send, live, block } = await worklet();
+    live.bowForce[0] = 0.75;
+    const track: Track = {
+      controls: [
+        { time: 0, name: "bowForce", value: 0.5 },
+        { time: 0, name: "bowOn", value: 1 },
+        { time: 2 / RATE, name: "bowForce", value: 0.25 },
+      ],
+      strings: [{ time: 1 / RATE, index: 0, second: 1 }],
+      end: 4 / RATE,
+    };
+    send({ type: "selectString", index: 3 });
+    block();
+    expect(p.sim.bowForce).toBe(0.75);
+    send({ type: "play", id: 1, track: packTrack(track), from: 0 });
+    expect(posted.find((m) => m.type === "playing")).toEqual({ type: "playing", id: 1, time: 7 });
+    const forces: unknown[] = [];
+    for (let i = 0; i < 3; i++) {
+      block();
+      forces.push([p.sim.bowForce, p.sim.playedIndex, p.sim.secondIndex]);
+      send({ type: "selectString", index: 2 }); // not now
+    }
+    expect(forces).toEqual([[0.5, 3, -1], [0.5, 0, 1], [0.25, 0, 1]]);
+    send({ type: "pause" });
+    block();
+    expect([p.sim.bowOn, p.sim.bowForce]).toEqual([false, 0.25]);
+    live.fingerPosition[0] = 0.25;
+    block();
+    send({ type: "release" });
+    // before the next block, as a pluck right after would need it
+    expect([p.sim.bowForce, p.sim.fingerPosition]).toEqual([0.75, 0.25]);
+    send({ type: "selectString", index: 3 });
+    block();
+    expect([p.sim.bowForce, p.sim.playedIndex, p.sim.secondIndex]).toEqual([0.75, 3, -1]);
+  });
+});
+
+describe("playing a piece", () => {
+  const setUp = (): { engine: TrackEngine & { trackTime: number }; calls: unknown[][]; player: PiecePlayer; heard: string[] } => {
+    const calls: unknown[][] = [];
+    const engine = {
+      trackTime: 0,
+      ensureStarted: () => Promise.resolve(),
+      playTrack: (_: Track, from: number, jump = false) => {
+        calls.push(["play", from, jump]);
+        engine.trackTime = from;
+      },
+      pauseTrack: () => void calls.push(["pause"]),
+      releaseTrack: (string: number) => void calls.push(["release", string]),
+    };
+    const heard: string[] = [];
+    return { engine, calls, heard, player: new PiecePlayer(engine, () => 3, (s) => heard.push(s)) };
+  };
+  const prepared = preparePiece(corrente);
+  const performance = prepared.whole;
+
+  it("shows the hands of the moment, and hands back at the end", async () => {
+    const { engine, calls, heard, player } = setUp();
+    expect(player.update()).toBeNull();
+    await player.play(prepared);
+    expect(player.total).toBeCloseTo(pieceLength(corrente), 9);
+    const { frames } = performance;
+    for (const i of [500, 1500, 1000]) {
+      engine.trackTime = frames[i].time;
+      expect(player.update()?.state).toEqual(frames.filter((f) => f.time <= frames[i].time).pop()!.state);
+      expect(player.elapsed).toBeCloseTo(frames[i].time - LEAD_S, 9);
+    }
+    engine.trackTime = performance.track.end - TAIL_S / 2;
+    expect(player.elapsed).toBe(player.total);
+    engine.trackTime = performance.track.end;
+    expect(player.update()).toBeNull();
+    expect(calls).toEqual([["play", 0, false], ["release", 3]]);
+    expect(heard).toEqual(["playing", "stopped"]);
+  });
+
+  it("goes on after a pause from the start of the note", async () => {
+    const { engine, calls, player } = setUp();
+    await player.play(prepared);
+    const [note, next] = prepared.starts.slice(20);
+    engine.trackTime = (note + next) / 2;
+    player.pause();
+    expect(player.update()?.player.bowing).toBe(false);
+    await player.resume();
+    expect(calls).toEqual([["play", 0, false], ["pause"], ["play", note, true]]);
+  });
+
+  it("jumps to the note at the time asked for, playing or paused", async () => {
+    const { engine, calls, player } = setUp();
+    player.seek(10); // nothing to seek in
+    await player.play(prepared);
+    const { starts } = prepared;
+    const i = starts.findIndex((t, k) => k > 50 && !performance.strokes.includes(t)); // under a slur
+    player.seek((starts[i] + starts[i + 1]) / 2 - LEAD_S);
+    expect(player.elapsed).toBeCloseTo(starts[i] - LEAD_S, 9);
+    player.pause();
+    player.seek(0);
+    expect([player.status, player.elapsed]).toEqual(["paused", 0]);
+    expect(player.update()?.state).toEqual(performance.frames.filter((f) => f.time <= starts[0]).pop()!.state);
+    player.seek(player.total + 100);
+    await player.resume();
+    const last = starts[starts.length - 1];
+    expect(calls).toEqual([["play", 0, false], ["play", starts[i], true], ["pause"], ["play", last, true]]);
+    engine.trackTime = performance.track.end;
+    expect(player.update()).toBeNull();
+    player.seek(5);
+    expect(player.status).toBe("stopped");
+  });
+
+  it("does not start if it was stopped while the audio was loading", async () => {
+    const { calls, player } = setUp();
+    const started = player.play(prepared);
+    expect([player.active, player.status]).toEqual([true, "stopped"]);
+    player.stop();
+    expect(player.active).toBe(false);
+    await started;
+    expect(player.status).toBe("stopped");
+    expect(calls).toEqual([["release", 3]]);
+  });
+
+  it("knows the playing keys: those the keyboard acts on", () => {
+    let press!: (e: unknown) => void;
+    vi.stubGlobal("window", { addEventListener: (type: string, fn: typeof press) => type === "keydown" && (press = fn) });
+    vi.stubGlobal("HTMLElement", class {});
+    const violin = new Proxy({}, { get: () => () => {} });
+    new Keyboard(new Player({ ...state }, violin as never), { liftFinger: () => {} } as Interactions);
+    const original = { ...state };
+    const keys: [string, string][] = [
+      ..."1234567890".split("").map((k): [string, string] => [`Digit${k}`, k]),
+      ..."abcdefghijklmnopqrstuvwxyz".split("").map((k): [string, string] => [`Key${k.toUpperCase()}`, k]),
+      ...["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "PageUp", "PageDown", "Tab", "Enter", "F5"].map((k): [string, string] => [k, k]),
+      ["Space", " "], ["Comma", ","], ["Period", "."], ["BracketLeft", "["], ["BracketRight", "]"], ["Semicolon", ";"], ["Quote", "'"],
+      ["Backslash", "\\"], ["IntlBackslash", "\\"], ["Slash", "?"], ["Minus", "-"],
+    ];
+    for (const [code, key] of keys) {
+      for (const ctrlKey of [false, true]) {
+        let acted = false;
+        const event = { code, key, ctrlKey, target: null, preventDefault: () => (acted = true) };
+        press(event);
+        expect([code, ctrlKey, isPlayingKey(event as unknown as KeyboardEvent)]).toEqual([code, ctrlKey, acted]);
+      }
+    }
+    expect(isPlayingKey({ code: "Escape", key: "Escape", target: null } as unknown as KeyboardEvent)).toBe(true);
+    Object.assign(state, original);
+  });
+});

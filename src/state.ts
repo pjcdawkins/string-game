@@ -32,7 +32,8 @@ export interface AppState extends PlayerState {
   detectedFreq: number;
 }
 
-export const state: AppState = {
+/** How the app starts, and how a piece is played whatever the controls now say. */
+export const PLAYER_DEFAULTS: Readonly<PlayerState> = {
   tool: "bow",
   stringIdx: 2, // A string
   leftMode: "press",
@@ -43,6 +44,10 @@ export const state: AppState = {
   fingerOn: false,
   fingerPos: 0.3,
   fingerPressure: 0,
+};
+
+export const state: AppState = {
+  ...PLAYER_DEFAULTS,
   markers: "touch", // node markers show in Touch mode, hidden while pressing
   guides: "chromatic", // subtle semitone guides out of the box; Off in the ☰ menu
   snap: true, // and a pressed finger gently settles onto them

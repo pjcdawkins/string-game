@@ -8,6 +8,8 @@ import { roomImpulse } from "./reverb";
 import { STRINGS } from "../instrument";
 import type { AudioMeter } from "../state";
 import { peakCatcher } from "./peakCatcher";
+import { controlSetters, packTrack } from "./track";
+import type { ControlName, Track } from "./track";
 
 /** Wet mix level; kept low so the reverb stays an ambience, not an effect. The
  * convolver normalises by the response's own energy and length, so re-measure
@@ -31,6 +33,19 @@ function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
   const buffer = ctx.createBuffer(2, channels[0].length, ctx.sampleRate);
   channels.forEach((data, ch) => buffer.copyToChannel(data, ch));
   return buffer;
+}
+
+/** The context time of the sound being heard now. It lags currentTime by the
+ * output's latency, which on a phone or a wireless speaker can be seen. */
+function heardTime(ctx: AudioContext): number {
+  const now = ctx.currentTime;
+  const stamp = ctx.getOutputTimestamp?.();
+  if (stamp?.contextTime && stamp.performanceTime) {
+    const heard = stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000;
+    // some browsers report nonsense at first, or while suspended
+    if (heard <= now && heard > now - 1) return heard;
+  }
+  return now - (ctx.outputLatency || 0);
 }
 
 export class Engine {
@@ -185,7 +200,9 @@ export class Engine {
       intoShaper.connect(shaper);
       shaper.connect(ctx.destination);
       node.port.onmessage = (e: MessageEvent) => {
-        if (e.data?.type === "state") {
+        if (e.data?.type === "playing" && e.data.id === this.pieceId && this.piece) {
+          this.piece.startedAt = e.data.time;
+        } else if (e.data?.type === "state") {
           this.meter = {
             rms: e.data.rms,
             slipRatio: e.data.slipRatio,
@@ -217,26 +234,20 @@ export class Engine {
     }
   }
 
-  private param(name: string): AudioParam | null {
-    return this.node?.parameters.get(name) ?? null;
-  }
+  private controls = controlSetters((name, value) => this.setParam(name, value));
 
-  private setParam(name: string, v: number): void {
-    const p = this.param(name);
+  private setParam(name: ControlName, v: number): void {
+    const p = this.node?.parameters.get(name);
     if (p) p.value = v;
   }
 
   /** `share` is a double stop's: the part of the force on its second string. */
   setBow(on: boolean, velocity: number, force: number, position: number, share?: number): void {
-    this.setParam("bowOn", on ? 1 : 0);
-    this.setParam("bowVelocity", velocity);
-    this.setParam("bowForce", force);
-    this.setParam("bowPosition", position);
-    if (share !== undefined) this.setParam("bowShare", share);
+    this.controls.setBow(on, velocity, force, position, share);
   }
 
   setBowOn(on: boolean): void {
-    this.setParam("bowOn", on ? 1 : 0);
+    this.controls.setBowOn(on);
   }
 
   /** Bow-hair ribbon width (a fraction of the open-string length): the bow's
@@ -245,20 +256,16 @@ export class Engine {
    * frame (like the other bow params) so dragging the Hair slider takes effect
    * mid-stroke; the RibbonAverager absorbs the window-length steps click-free. */
   setBowHairWidth(width: number): void {
-    this.setParam("bowHairWidth", width);
+    this.controls.setBowHairWidth(width);
   }
 
   setFinger(on: boolean, pos: number, pressure: number): void {
-    this.setParam("fingerOn", on ? 1 : 0);
-    this.setParam("fingerPosition", pos);
-    this.setParam("fingerPressure", pressure);
+    this.controls.setFinger(on, pos, pressure);
   }
 
   /** The finger on a double stop's other string. */
   setSecondFinger(on: boolean, pos: number, pressure: number): void {
-    this.setParam("secondFingerOn", on ? 1 : 0);
-    this.setParam("secondFingerPosition", pos);
-    this.setParam("secondFingerPressure", pressure);
+    this.controls.setSecondFinger(on, pos, pressure);
   }
 
   /** `angle` (radians out of the bowing plane): see StringSim.pluck. */
@@ -279,6 +286,44 @@ export class Engine {
 
   mute(): void {
     this.node?.port.postMessage({ type: "mute" });
+  }
+
+  // --- pieces: a track plays in place of the live controls (see track.ts)
+
+  private pieceId = 0;
+  private piece: { from: number; end: number; startedAt: number | null } | null = null;
+
+  /** Play a track from `from` seconds into it. The live controls are ignored,
+   * but kept, until releaseTrack(). With `jump`, whatever sounds is faded out first. */
+  playTrack(track: Track, from: number, jump = false): void {
+    if (!this.node) return;
+    const packed = packTrack(track);
+    this.piece = { from, end: track.end, startedAt: null };
+    this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from, jump }, [
+      packed.times.buffer,
+      packed.names.buffer,
+      packed.values.buffer,
+    ]);
+  }
+
+  /** Lift the bow and stop there. The fingers stay down, so the string rings on. */
+  pauseTrack(): void {
+    this.node?.port.postMessage({ type: "pause" });
+  }
+
+  /** Give the violin back to the live controls, on string `index`. */
+  releaseTrack(index: number): void {
+    this.piece = null;
+    this.node?.port.postMessage({ type: "release" });
+    this.selectString(index);
+  }
+
+  /** How far into the track the sound now leaving the speaker is, in seconds. */
+  get trackTime(): number {
+    const { ctx, piece } = this;
+    if (!ctx || !piece) return 0;
+    if (piece.startedAt === null) return piece.from;
+    return Math.min(piece.end, piece.from + Math.max(0, heardTime(ctx) - piece.startedAt));
   }
 }
 

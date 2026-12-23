@@ -1,6 +1,7 @@
 # Recording a real piece
 
-`npm run recording` builds the app, plays a score on it, and writes a WAV and a
+The scores and the planner here serve two purposes: the app's **Listen** list plays them
+live, and `npm run recording` builds the app, plays a score on it, and writes a WAV and a
 report. It is run by hand; CI and `npm test` only cover the score, planning and
 listening code (`test/recording.test.ts`).
 
@@ -37,21 +38,31 @@ the limiter, and what the limiter takes off the loudest notes.
    header lists what that adds. Two held notes are tuned to each other, unless
    `--together fixed`. Trills are played over a held note. Articulation, p and f, and
    the lighter up bows of `stress:` are not played there yet.
-3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
-   `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
-   30 fps clock with an extra frame on every note. So the attacks, bow bite and
+3. `src/pieces/perform.ts`, the performer the app itself uses, has the app's `Player`
+   (`src/player/player.ts`) play the plan on a virtual 30 fps clock with an extra frame
+   on every note. The result is a track: every control sent to the violin, with its time.
+4. `e2e/recording.mjs` loads the built page unchanged, swaps in an `OfflineAudioContext`
+   and has the app's worklet play the track, as it does live. So the attacks, bow bite and
    finger landing are the app's, as are the worklet, limiter and reverb.
-4. The same control log is replayed through `ViolinSim` in Node. The two agree
+5. The same track is replayed through `ViolinSim` in Node. The two agree
    to about 1e-7, so each control change landed on its intended block.
    The replay also taps the bowed string on its own, which is where pitch is
    measured: strings that were left ring on, and confuse a pitch detector.
-5. `report.ts` first checks from the control log that the player asked for the
+6. `report.ts` first checks from the control log that the player asked for the
    right thing. What is left is the violin.
 
-Not covered: real-time scheduling, the mouse, touch and key events themselves,
-and the drawn scene.
+Not covered: the mouse, touch and key events themselves, and the drawn scene.
 
-It uses `window.__debug`, the methods and public fields of `Player`, and the
+Live, the same track was compared with the violin model over the first 12 s of the Giga:
+all 61 bow strokes started on their planned block, also with the page's CPU slowed six
+times. Setting off the notes from the frame loop would have made them up to 20 ms late,
+and up to 58 ms on the slowed CPU.
+
+Moving to another place starts on the note there, with a new bow stroke if it was under
+a slur. In 560 random jumps (80 in each piece, 240 in the Sarabanda), 4 of the notes
+started on settled an octave high, which is about as rare as when playing through.
+
+It uses `window.__debug`, `playTrack` in `src/audio/engine.ts`, and the
 `bridgeForce`, `playedIndex` and `output` members of `ViolinSim`. A branch that
 renames those needs the script updated.
 
@@ -154,7 +165,8 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   when the line moves by step and either note is quick (0.2 s or less), so the Giga's
   opening eighths are all lifted and its running sixteenths are not. A third is joined
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
-- Trills start from the note above. (With `chords: held` this is the only rule here that
+- Trills start from the note above if the melody comes down to them, and otherwise on the
+  note itself, as the user asked. All those in the scores here are come down to. (With `chords: held` this is the only rule here that
   applies, as strokes are not lifted there.)
 
 Two more choices are made per score, each with an option to override it. The user
@@ -231,4 +243,6 @@ ending, bar 25a, heard only with `--repeats`. Two held notes are let go early.
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
-write the text format by hand; it is described at the top of `score.ts`.
+write the text format by hand; it is described at the top of `score.ts`. It then appears
+in the app too. The list shows `title:` (split at its last `: ` into the work and the
+movement), `composer:`, `source:` (an address, then who made it) and `licence:`.

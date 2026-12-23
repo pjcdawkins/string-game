@@ -64,6 +64,25 @@ const BOW_SPEED_STEP = 0.03;
 const BOW_SPEED_MIN = 0.02;
 const BOW_SPEED_MAX = 0.6;
 
+/** The letters for the left hand's modes and for pizz, besides the strings' names. */
+const MODE_LETTERS = new Set(["S", "H", "B", "P"]);
+const PLAYING_CODES = new Set([
+  ...Object.keys(FINGER_KEYS),
+  ...BOW_KEYS,
+  "Digit0", "Escape", "PageUp", "PageDown", "Comma", "Period", "Space",
+  "BracketLeft", "BracketRight", "Semicolon", "Quote",
+]);
+
+/** Would this key do something to the violin? */
+export function isPlayingKey(e: KeyboardEvent): boolean {
+  if (isEditable(e.target)) return false;
+  if (PLAYING_CODES.has(e.code)) return true;
+  if (e.ctrlKey || e.metaKey) return false;
+  if (e.key === "\\") return true;
+  const letter = e.key.toUpperCase();
+  return !e.altKey && (letter in STRING_BY_LETTER || MODE_LETTERS.has(letter));
+}
+
 export class Keyboard {
   /** Finger keys currently held; their semitone values add up. */
   private heldFingers = new Set<string>();

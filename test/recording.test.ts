@@ -160,9 +160,25 @@ describe("planning", () => {
     expect(new Set(force("stress: plain\n")).size).toBe(1);
   });
 
+  it("starts a baroque trill from above only when the line comes down to it", () => {
+    const first = (bars: string, opts = {}): string => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\nstyle: baroque\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], ...opts });
+      return notes.find((n) => n.end - n.start < 0.1)!.name;
+    };
+    for (const chords of ["broken", "held"]) {
+      expect(first("1 | E5/2 C5/2tr", { chords })).toBe("D5");
+      expect(first("1 | E5/4 r/4 C5/2tr", { chords })).toBe("D5"); // across a rest
+      expect(first("1 | A4/2 C5/2tr", { chords })).toBe("C5");
+      expect(first("1 | C5/2 C5/2tr", { chords })).toBe("C5");
+      expect(first("1 | C5/1tr", { chords })).toBe("C5"); // nothing before it
+      expect(first("1 | E5/1\n2 | C5/1tr", { chords, bars: [2, 2] })).toBe("D5"); // as in the whole piece
+    }
+    expect(first("1 | A4/2 C5/2\n+ | F4/2 E4/2tr", { chords: "held" })).toBe("F4"); // its own voice counts
+  });
+
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
-    expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["Bb4", 0.5, true]]);
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."));
+    expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["D5", 0.5, true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
     expect(trill.map((n) => n.name).slice(0, 4)).toEqual(["D5", "C5", "D5", "C5"]);
@@ -232,10 +248,10 @@ describe("planning", () => {
 
   it("keeps Baroque conventions to scores that ask for them", () => {
     const plan = (style: string): ReturnType<typeof planPerformance> =>
-      planPerformance(parseScore(`time: 4/4\n${style}key: D minor\ntempo: 120\narticulation: lifted\nsection A\n1 | F4/16 E4/16 D4/8 C5/4tr r/2`));
+      planPerformance(parseScore(`time: 4/4\n${style}key: D minor\ntempo: 120\narticulation: lifted\nsection A\n1 | F4/16 E4/16 D4/8 C4/4tr r/2`));
     const joined = (p: ReturnType<typeof plan>): boolean => p.notes[1].start - p.notes[0].end < 1e-6;
-    expect([plan("style: baroque\n"), plan("")].map((p) => [joined(p), p.notes[3].name])).toEqual([[true, "D5"], [false, "C5"]]);
-    for (const p of [plan("style: baroque\n"), plan("")]) expect(p.notes[p.notes.length - 1].name).toBe("C5");
+    expect([plan("style: baroque\n"), plan("")].map((p) => [joined(p), p.notes[3].name])).toEqual([[true, "D4"], [false, "C4"]]);
+    for (const p of [plan("style: baroque\n"), plan("")]) expect(p.notes[p.notes.length - 1].name).toBe("C4");
     expect(() => plan("style: brahms\n")).toThrow(/unknown style/);
   });
 

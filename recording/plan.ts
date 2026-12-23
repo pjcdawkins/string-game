@@ -25,7 +25,7 @@
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
- *   of steps. Trills start from the note above.
+ *   of steps. Trills start from the note above if the line comes down to them.
  * - Chords: broken upward from the beat, one string at a time, with the top note
  *   held. A unison is played once. Both are listed in `compromises`. With
  *   `chords: held` they are played as double stops instead: see doublestops.ts,
@@ -36,7 +36,7 @@ import type { Item, Pitch, Score } from "./score";
 import { KEY_ATTACK } from "../src/player/keyAttack";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { state } from "../src/state";
+import { PLAYER_DEFAULTS } from "../src/state";
 import { planHeld } from "./doublestops";
 
 export interface PlanOptions {
@@ -110,8 +110,8 @@ export const STRING_NAMES = ["G", "D", "A", "E"];
 export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
-export const SPEED = state.autoBowSpeed;
-export const FORCE = state.bowForce;
+export const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
+export const FORCE = PLAYER_DEFAULTS.bowForce;
 /** The app's default contact point (Player.bowPos). */
 export const CONTACT = 0.88;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
@@ -278,6 +278,7 @@ export interface Event {
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
   soft: boolean; // under a p
+  descends: boolean; // its top note is lower than that of the note before in its voice
 }
 
 /** Bars in playing order, with repeats and the bar range applied: the first
@@ -289,6 +290,10 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   const extra: Event[] = [];
   let tick = 0;
   let soft = false;
+  // the last note of the first voice, across rests, and in bars left out
+  let before: number | undefined;
+  const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
+  const below = (item: Item, from: number | undefined): boolean => (topOf(item) ?? Infinity) < (from ?? -Infinity);
   for (const s of score.sections) {
     const passes = opts.repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
@@ -297,22 +302,28 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
         if (b.firstEnding && pass === passes - 1) continue;
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
         if (n < from || n > to) {
-          for (const { dynamic } of b.items) if (dynamic) soft = dynamic === "p";
+          for (const item of b.items) {
+            if (item.dynamic) soft = item.dynamic === "p";
+            before = topOf(item) ?? before;
+          }
           continue;
         }
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
         for (const voice of b.voices ?? []) {
           let into = 0;
+          let last: number | undefined; // these voices come and go with the bar
           for (const item of voice) {
-            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft });
+            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, descends: below(item, last) });
+            last = topOf(item) ?? last;
             into += item.length;
           }
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
-          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft });
+          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, descends: below(item, before) });
           first = false;
+          before = topOf(item) ?? before;
           at += item.length;
           tick += item.length;
         }
@@ -342,10 +353,10 @@ function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined
 }
 
 /** The notes of a trill that has `time` seconds, evenly spaced and ending on the
- * written one. It starts there too, or from the note above in a baroque score. */
-export function trillNotes(time: number, baroque: boolean): { above: boolean[]; lasts: number } {
+ * written one. It starts there too, or `fromAbove`. */
+export function trillNotes(time: number, fromAbove: boolean): { above: boolean[]; lasts: number } {
   const pairs = Math.max(1, Math.round(time / (2 * TRILL_S)));
-  const count = baroque ? 2 * pairs : 2 * pairs + 1;
+  const count = fromAbove ? 2 * pairs : 2 * pairs + 1;
   return { above: Array.from({ length: count }, (_, i) => (count - i) % 2 === 0), lasts: time / count };
 }
 
@@ -479,7 +490,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.trill) {
       voices.pop();
       const time = written - top.offset;
-      const trill = trillNotes(time, baroque);
+      const trill = trillNotes(time, baroque && event.descends);
       const { above, lasts } = trill;
       above.forEach((up, i) => {
         const pitch = up ? noteAbove(top.pitch, tonic, mode) : top.pitch;

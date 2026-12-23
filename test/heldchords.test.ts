@@ -130,12 +130,12 @@ describe("holding two strings", () => {
     expect(plan.notes.filter((n) => n.name === "A4").map((n) => n.end - n.start)).toEqual([2]);
   });
 
-  it("trills on one string while the other is held, from the note above only if baroque", () => {
+  it("trills on one string while the other is held, from the note above if baroque", () => {
     const trill = (style = "", chords = "held"): Plan["notes"] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nchords: ${chords}\n${style}section A\n1 | r/4 F#4/4.tr G4/8 r/4${chords === "held" ? "\n+ | r/4 A3/2 r/4" : ""}\nsection End\n9 | D4/1`), { bars: [1, 8] }).notes;
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nchords: ${chords}\n${style}section A\n1 | A4/4 F#4/4.tr G4/8 r/4${chords === "held" ? "\n+ | r/4 A3/2 r/4" : ""}\nsection End\n9 | D4/1`), { bars: [1, 8] }).notes;
     for (const [style, first] of [["", "F#4"], ["style: baroque\n", "G4"]]) {
       const notes = trill(style);
-      const run = notes.filter((n) => n.string === 1 && n.start < 2.5 - 1e-6);
+      const run = notes.filter((n) => n.string === 1 && n.start > 1 - 1e-6 && n.start < 2.5 - 1e-6);
       expect(run[0].name).toBe(first);
       expect(run[run.length - 1].name).toBe("F#4");
       expect(run.map((n) => n.slurred)).toEqual(run.map((_, i) => i > 0));

@@ -46,5 +46,5 @@ it("the violin model does not know its player, and the worklet carries neither U
   const model = compile(files.filter((f) => f.startsWith("src/audio/dsp/")));
   expect(reached(model).filter((f) => !/^src\/audio\/dsp\/|^src\/instrument\.ts$/.test(f))).toEqual([]);
   const worklet = reached(compile(["src/audio/processor.worklet.ts"]));
-  expect(worklet.filter((f) => !/^src\/audio\/(dsp\/|processor)|^src\/instrument\.ts$/.test(f))).toEqual([]);
+  expect(worklet.filter((f) => !/^src\/audio\/(dsp\/|processor|track)|^src\/instrument\.ts$/.test(f))).toEqual([]);
 });
