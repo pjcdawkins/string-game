@@ -192,13 +192,21 @@ export function makeBow(): THREE.Group {
     eye.position.set(1.355, 0.038, z);
     g.add(eye);
   }
-  // Silver rings flank the ebony core, with a small bevel on the end cap.
+  // A regular hexagon seen side-on shows three faces in a 1:2:1 ratio.
+  // Double the colour stops at the ridges for crisp edges across both rings.
+  function facets(lower: number, middle: number, upper: number): [number, number][] {
+    return [[0, lower], [0.25, lower], [0.25, middle], [0.75, middle],
+      [0.75, upper], [1, upper]];
+  }
+  const ring = facets(0x77777d, 0xfff7df, 0xbabcc2);
+  const core = facets(0x101119, 0x242632, 0x444752);
   const button = 0.0008;
-  shaft([section(1.45), section(1.452, button), section(1.463, button)], silver);
-  shaft([section(1.463, button), section(1.485, button)],
-    [[0, ebony], [0.65, 0x373842], [1, ebony]]);
-  shaft([section(1.485, button), section(1.494, button), section(1.497, -0.0006),
-    section(1.499, -0.003), section(1.5, -0.007)], silver);
+  shaft([section(1.45, button), section(1.463, button)], ring);
+  shaft([section(1.463, button), section(1.485, button)], core);
+  shaft([section(1.485, button), section(1.497, button)], ring);
+  // A narrow planar chamfer leaves a broad, flat end.
+  shaft([section(1.497, button), section(1.5, -0.0022)],
+    facets(0x56575d, 0xc3bfb1, 0x92949e));
 
   const flex: BowFlex = {
     strips: sticks.map(mesh => ({
