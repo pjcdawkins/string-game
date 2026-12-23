@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { convertMusicXml } from "../recording/musicxml";
 import { planPerformance } from "../recording/plan";
 import type { Plan } from "../recording/plan";
+import { STRESSES } from "../recording/bowing";
 import { formatScore, parseScore, validateScore } from "../recording/score";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
@@ -192,6 +193,35 @@ describe("holding two strings", () => {
   });
 });
 
+describe("the bow on two strings", () => {
+  const both = (header: string, bars: string): Plan[] =>
+    ["broken", "held"].map((chords) => planPerformance(parseScore(`time: 4/4\ntempo: 120\nkey: D minor\n${header}chords: ${chords}\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] }));
+  const strokes = (p: Plan): [number, number | undefined][] => p.actions.filter((a) => a.bow !== undefined).map((a) => [+a.time.toFixed(6), a.bow]);
+
+  it("goes the same way, and lifts at the same places, as on one", () => {
+    // five strokes, so the second downbeat needs two down bows running
+    const line = "1 | D4/4 E4/4( F4/8 G4/8) A4/4\n2 | D4/4( E4/4) A4/4 G4/8 F4/8";
+    for (const header of ["", "articulation: lifted\n", "style: baroque\narticulation: lifted\n"]) {
+      const [broken, held] = both(header, line);
+      expect(strokes(held)).toEqual(strokes(broken));
+    }
+  });
+
+  it("plays p and f, also under a slur", () => {
+    const [broken, held] = both("", "1 | D4/4( p E4/4) F4/4 f G4/4");
+    const relative = (p: Plan): number[] => p.actions.flatMap((a) => (a.force ? [a.force / p.actions[0].force!] : []));
+    expect(relative(held)).toHaveLength(4);
+    relative(held).forEach((f, i) => expect(f).toBeCloseTo(relative(broken)[i], 9));
+  });
+
+  it("is not lifted while a note sounds on through the change of bow", () => {
+    const lifts = (below: string): number[] =>
+      held(`1 | D5/4 C5/4 r/2\n+ | ${below} r/2`, "4/4\narticulation: lifted").actions.flatMap((a) => (a.bow === 0 && a.time < 1.5 ? [a.time] : []));
+    expect(lifts("F4/2")).toEqual([]);
+    expect(lifts("F4/4 E4/4")).toEqual([1 - 0.14]);
+  });
+});
+
 describe("a bar with its own beats", () => {
   const plan = (bars: string, beats = "\nbeats: strong strong weak"): Plan =>
     planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor\nchords: held${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8] });
@@ -201,7 +231,7 @@ describe("a bar with its own beats", () => {
     const { actions } = plan("1 | [D4 A4]/4 [D4 A4]/4 [D4 A4]/4");
     const [one, two, three] = actions.filter((a) => a.bow);
     expect(three.force! / one.force!).toBeCloseTo(0.5);
-    expect(two.force).toBe(one.force);
+    expect(two.force! / one.force!).toBeCloseTo(STRESSES.light.up); // only for being an up bow
     // the sharing out of the bow moves the speeds by up to an eighth
     expect(three.speed! / one.speed!).toBeLessThan(0.65);
     expect(two.speed! / one.speed!).toBeGreaterThan(0.85);

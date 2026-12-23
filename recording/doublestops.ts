@@ -12,13 +12,11 @@
  * - Strings: the cheapest fingering over the whole piece, counting what each note
  *   costs alone (COST in plan.ts), the reach between the two fingers, and held
  *   notes cut short.
- * - Bowing follows the first voice. A note that enters under a held one does not
- *   change the bow. A chord of three or more is played down-bow, with a retake.
+ * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
+ *   not change the bow, and one held through a change of bow keeps it on the string.
  * - The bow is slower than for separate notes (HELD_SPEED).
  * - Tuning: two notes held together are pure with each other (tuneTogether).
- * - Stress works as in plan.ts, but only by lightening the weaker beats. Where the
- *   score names the beats' weights, a note held into a weak one eases off. Up bows are
- *   not lightened, nor are articulation, p and f played.
+ * - Stress only lightens the weaker beats here (STRONGEST).
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
  *   written note is tuned as if it were held, and so is the note above where the trill
  *   leans on it. Elsewhere the note above keeps its own place.
@@ -26,7 +24,9 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
-import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow, trillLean, trillNotes, trillText } from "./plan";
+import { CONTACT, COST, MAX_STOP, OPEN_MIDI, trillLean, trillNotes, trillText } from "./plan";
+import { STRESSES, drawBow, liftAfter, lineStrokes } from "./bowing";
+import type { BowStyle, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
@@ -41,10 +41,6 @@ const HELD_SPEED = 0.875;
 /** The strongest beats' speed. Stress only lightens the others from there: any faster
  * and the strings would no longer be in tune with each other. Pressure follows speed. */
 const STRONGEST = 1.08;
-/** A stroke held into a weaker beat eases off to that beat's weight over this time. */
-const EASE_S = 0.3;
-const EASE_STEPS = 6;
-
 const DOUBLE_COST = {
   reach: 4, // two fingers six semitones apart along the strings...
   tooFar: 100, // ...and more
@@ -172,21 +168,18 @@ export interface HeldPlan {
 export function planHeld(
   events: Event[],
   extra: Event[],
-  seconds: (tick: number) => number,
   frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
-  /** `at`: how strong a beat of the bar is, 1 the strongest; `beat` in ticks.
-   * `ease`: held notes give way on weaker beats too, as the score names their weights. */
-  weights: { at: (beat: number) => number; beat: number; beats: number; ease: boolean },
+  style: BowStyle,
   trills: { above: (p: Pitch) => Pitch; baroque: boolean },
   together: Together = "pure"
 ): HeldPlan {
+  const { seconds } = style;
   const compromises: string[] = [];
   const where = (e: Event): string => `bar ${e.bar}, beat ${+e.beat.toFixed(2)}`;
 
   // --- what sounds from when to when, ties joined, and where the bow changes
   const notes: Sounding[] = [];
   const strokes = new Set<number>(); // ticks
-  const starts = new Map<number, "upbeat" | "bar">();
   const slurredFrom = new Set<number>();
   // in time order through all the voices: a tie can lead into a chord of another voice
   const main = new Set(events);
@@ -195,10 +188,7 @@ export function planHeld(
   for (const event of [...events, ...extra].sort((a, b) => a.tick - b.tick)) {
     const { item } = event;
     const end = event.tick + item.length;
-    if (event.start) {
-      inSlur = false;
-      starts.set(event.tick, event.start);
-    }
+    if (event.start) inSlur = false;
     let carried = 0;
     for (const pitch of item.pitches) {
       const before = tied.findIndex((n) => n.end === event.tick && n.midi === midi(pitch));
@@ -275,6 +265,7 @@ export function planHeld(
   // --- when each note really sounds
   let planned: PlannedNote[] = [];
   const trilled = new Map<PlannedNote, Sounding>();
+  const origin = new Map<PlannedNote, Sounding>();
   const ready = new Set<number>(); // times the bow arrives on a later pair of a chord
   const sounding = new Map<number, PlannedNote>(); // under the bow now, by note
   path.forEach((choice, i) => {
@@ -316,6 +307,7 @@ export function planHeld(
       };
       if (first > 0) ready.add(p.start);
       planned.push(p);
+      origin.set(p, n);
       if (n.trill) trilled.set(p, n);
       if (!rolled) sounding.set(h.note, p);
     }
@@ -331,80 +323,67 @@ export function planHeld(
     compromises.push(`${where(n.event)}: ${trillText(p.name, trill)}`);
     const above = frequency(pitch, p.string).freq;
     const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
-    return playTrill(p, trill, pitchName(pitch), above, other ? pureWith(above, other.freq) : above);
+    const short = playTrill(p, trill, pitchName(pitch), above, other ? pureWith(above, other.freq) : above);
+    short.forEach((s, i) => origin.set(s, { ...n, midi: trill[i].above ? n.trill!.midi : n.midi }));
+    return short;
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
-  // --- hands: at every start and end, what is held and what the bow does
+  // --- the bow follows the first voice, and another where that one rests
+  const atOnce = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+  const line: LineNote[] = [];
+  for (let i = 0; i < planned.length; ) {
+    const { start } = planned[i];
+    const fresh = planned.slice(i).filter((n) => atOnce(n.start, start));
+    i += fresh.length;
+    const leads = fresh.filter((n) => main.has(origin.get(n)!.event));
+    if (!leads.length && fresh[0].slurred) continue; // it enters under a held note
+    const top = (leads.length ? leads : fresh).reduce((a, b) => (origin.get(b)!.midi > origin.get(a)!.midi ? b : a));
+    const { midi, event } = origin.get(top)!;
+    // a lower voice is as soft as the first is then
+    const soft = [...events].reverse().find((e) => e.tick <= event.tick)?.soft ?? event.soft;
+    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), event: soft === event.soft ? event : { ...event, soft } });
+  }
+  const bow = lineStrokes(line, style);
+  const ends = bow.map(({ apart }, k) => {
+    const next = bow[k + 1]?.notes[0].start ?? Infinity;
+    const before = planned.filter((n) => n.start < next - 1e-6);
+    // a note that sounds on through the change of bow keeps the bow on the string
+    if (before.some((n) => n.end > next + 1e-6)) return next;
+    const end = Math.max(...before.map((n) => n.end));
+    if (!apart) return end;
+    const final = before.filter((n) => atOnce(n.end, end));
+    const lifted = end - liftAfter(Math.min(...final.map((n) => n.end - n.start)), style.articulation);
+    for (const n of final) n.end = lifted;
+    return lifted;
+  });
+
+  // --- hands: at every start and end, what is held
   const actions: Action[] = [];
   const times = [...new Set(planned.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 1e-6);
   const at = (t: number): PlannedNote[] => planned.filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6);
-  const bowChange = new Map([...strokes].map((t) => [seconds(t), t]));
-  const changes = [...bowChange.keys()].sort((a, b) => a - b);
-  // `times` keeps one of two that differ only by rounding, which may not be the one asked for
-  const near = (all: Iterable<number>, t: number): number | undefined => [...all].find((s) => Math.abs(s - t) < 1e-6);
-  let dir: -1 | 1 = 1;
-  let bowX = 0;
-  let retakes = 0;
   let hand = new Map<number, number>(); // stops under the bow, by string
   times.forEach((t, i) => {
     const now = at(t);
     if (now.length > 2) throw new Error(`three strings at once at ${t} s`);
     const a: Action = { time: t };
+    actions.push(a);
     if (!now.length) {
-      actions.push({ ...a, bow: 0 });
+      a.bow = 0;
       return;
     }
     if (i === 0) a.contact = CONTACT;
     const same = now.length === hand.size && now.every((n) => hand.get(n.string) === n.stop);
     if (now.length === 2 && !same) {
       a.hold = now.map(({ string, stop }) => ({ string, stop }));
-      if (near(ready, t) !== undefined) a.ready = true;
+      if ([...ready].some((r) => atOnce(r, t))) a.ready = true;
     } else if (!same) {
       const [n] = now;
       if (hand.size !== 1 || !hand.has(n.string)) a.string = n.string;
       if (hand.get(n.string) !== n.stop) a.stop = n.stop;
     }
     hand = new Map(now.map((n) => [n.string, n.stop]));
-
-    const tick = bowChange.get(near(changes, t) ?? NaN);
-    if (tick !== undefined) {
-      const event = notes[groups.get(tick)![0]].event;
-      const start = starts.get(tick);
-      const chord = groups.get(tick)!.length > 2;
-      dir = start ? (start === "upbeat" ? -1 : 1) : chord ? 1 : dir === 1 ? -1 : 1;
-      const lift = times.find((s) => s > t && !at(s).length) ?? t;
-      const end = Math.min(changes.find((s) => s > t + 1e-6) ?? Infinity, lift);
-      // the weight it starts with, and what weaker beats it is held into take off
-      const own = weights.at(event.beat);
-      const eased: { time: number; weight: number }[] = [];
-      const barAt = tick - (event.beat - 1) * weights.beat;
-      let weight = own;
-      for (let b = Math.floor(event.beat) + 1; weights.ease && b <= weights.beats; b++) {
-        const onBeat = seconds(barAt + (b - 1) * weights.beat);
-        if (onBeat >= end - 0.05) break;
-        const to = Math.min(weight, weights.at(b));
-        const over = Math.min(EASE_S, (onBeat - t) / 2);
-        for (let k = 1; k <= EASE_STEPS && to < weight; k++) {
-          eased.push({ time: onBeat - over + (over * k) / EASE_STEPS, weight: weight + ((to - weight) * k) / EASE_STEPS });
-        }
-        weight = to;
-      }
-      // the bow this takes, as seconds at the opening speed
-      let taken = end - t;
-      eased.forEach((e, k) => (taken += (e.weight / own - 1) * ((eased[k + 1]?.time ?? end) - e.time)));
-      const share = shareBow(bowX, dir, taken, SPEED * HELD_SPEED * STRONGEST * own);
-      a.bow = dir;
-      a.retake = share.from !== bowX;
-      if (a.retake) retakes++;
-      a.speed = share.speed;
-      a.force = FORCE * own;
-      a.bowX = share.from;
-      bowX = share.to;
-      for (const e of eased) actions.push({ time: e.time, speed: (share.speed * e.weight) / own, force: FORCE * e.weight });
-    }
-    actions.push(a);
   });
-  actions.sort((a, b) => a.time - b.time);
+  const retakes = drawBow(actions, bow, ends, style, { weight: 1 / STRESSES[style.stress].downbeat, speed: HELD_SPEED * STRONGEST });
   return { notes: planned, actions, compromises, retakes };
 }

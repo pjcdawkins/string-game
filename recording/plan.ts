@@ -29,15 +29,16 @@
  *   of steps. Trills start from the note above if the line comes down to them.
  * - Chords: broken upward from the beat, one string at a time, with the top note
  *   held. A unison is played once. Both are listed in `compromises`. With
- *   `chords: held` they are played as double stops instead: see doublestops.ts,
- *   which also bows them its own way.
+ *   `chords: held` they are played as double stops instead: see doublestops.ts.
+ *
+ * What concerns the bow alone is in bowing.ts, which both ways of playing share.
  */
 import { WHOLE, last, metre, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
-import { KEY_ATTACK } from "../src/player/keyAttack";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { PLAYER_DEFAULTS } from "../src/state";
+import { drawBow, isArticulation, isStress, liftAfter, lineStrokes, readBeats } from "./bowing";
+import type { Articulation, BowStyle, LineNote, Stress } from "./bowing";
 import { planHeld } from "./doublestops";
 
 export interface PlanOptions {
@@ -55,16 +56,6 @@ export interface PlanOptions {
 export type Chords = "broken" | "held";
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
-
-/** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
- * which the bow is off the string, and the most that may be. */
-export const ARTICULATIONS = {
-  held: { share: 0, max: 0, what: "every note held until the next" },
-  light: { share: 0.2, max: 0.06, what: "a small lift after each stroke (in a baroque score, not where a quick line moves by step)" },
-  lifted: { share: 0.35, max: 0.14, what: "the same with a clear lift, longest on long notes" },
-} as const;
-export type Articulation = keyof typeof ARTICULATIONS;
-export const isArticulation = (name: string): name is Articulation => Object.prototype.hasOwnProperty.call(ARTICULATIONS, name);
 
 export interface PlannedNote {
   bar: number;
@@ -110,48 +101,8 @@ export const STRING_NAMES = ["G", "D", "A", "E"];
 /** The notes nearest the open strings. */
 export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
-/** The app's default bow speed and pressure settings. */
-export const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
-export const FORCE = PLAYER_DEFAULTS.bowForce;
 /** The app's default contact point (Player.bowPos). */
 export const CONTACT = 0.88;
-/** How much stronger the good notes are than the bad: bow speed by where in the bar
- * the stroke starts, and for an up bow on a note that is not quick. Any but plain
- * also changes the pressure by the same share. `weak` is for a beat that a score
- * marks as such (see BEATS). */
-export const STRESSES = {
-  plain: { downbeat: 1.08, halfBar: 1.04, beat: 1, off: 1, up: 1, weak: 0.9, what: "a slightly faster bow on the downbeat and the half bar" },
-  light: { downbeat: 1.2, halfBar: 1.12, beat: 1.04, off: 0.9, up: 0.92, weak: 0.6, what: "beats stronger than what lies between, slow up bows lighter" },
-  strong: { downbeat: 1.35, halfBar: 1.2, beat: 1.06, off: 0.78, up: 0.85, weak: 0.5, what: "the same, more so" },
-} as const;
-export type Stress = keyof typeof STRESSES;
-export const isStress = (name: string): name is Stress => Object.prototype.hasOwnProperty.call(STRESSES, name);
-/** A score can say what each beat of its bar weighs, as `beats: strong strong weak`
- * for a sarabande. Without that the downbeat and the half bar lead. */
-const BEATS = { strong: "downbeat", medium: "halfBar", weak: "weak" } as const;
-export type BeatPattern = (keyof typeof BEATS)[];
-
-function readBeats(line: string | undefined, beats: number): BeatPattern | undefined {
-  if (!line) return undefined;
-  const words = line.split(/\s+/);
-  const known = (w: string): w is keyof typeof BEATS => Object.prototype.hasOwnProperty.call(BEATS, w);
-  if (words.length !== beats || !words.every(known)) throw new Error(`beats: needs ${beats} of ${Object.keys(BEATS).join(", ")}, not "${line}"`);
-  return words;
-}
-
-/** Bow speed for a stroke that starts at `beat` (1-based), as a share of the usual. */
-export function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPattern): number {
-  const weigh = STRESSES[stress];
-  const whole = Number.isInteger(beat);
-  if (pattern) {
-    const own = weigh[BEATS[pattern[Math.floor(beat) - 1]]];
-    return whole ? own : Math.min(own, weigh.off);
-  }
-  return weigh[beat === 1 ? "downbeat" : beat === 1 + beats / 2 ? "halfBar" : whole ? "beat" : "off"];
-}
-
-/** Where the score says p: bow speed and pressure, as a share of the usual. */
-const SOFT = { speed: 0.5, force: 0.5 };
 /** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
  * starts there, for a share of its time; the beats begin slower than they end; and it
  * stops on the written note for the last share. */
@@ -181,106 +132,6 @@ export const COST = {
 export const MAX_STOP = 15;
 /** An open string this far from where the tuning puts the note is avoided. */
 const FALSE_OPEN_CENTS = 15;
-
-/** Bowing costs. An up bow costs the strength of the beat it falls on. */
-const BOWING = {
-  downbeat: 1,
-  halfBar: 0.6,
-  beat: 0.2,
-  chord: 3, // more, for a chord on an up bow
-  secondUp: 1.3, // two up bows running: a stop on the string...
-  secondDown: 1.6, // ...or two down bows: the arm has to go back
-  hurried: 3, // more, straight after a note too short to do that in
-};
-const HURRIED_S = 0.15;
-/** The widest step, in semitones; anything more is a leap. */
-const STEP = 2;
-/** Notes no longer than this (seconds) are quick, and run together by step. In a
- * passage of them where most of the intervals within
- * PASSAGE of this one are steps, a leap up to a third belongs to the line. */
-const QUICK_S = 0.2;
-const THIRD = 4;
-const PASSAGE = 3;
-
-/** Baroque: does the line run on from note `i` to the next, or is there a leap? */
-export function runsOn(line: { midi: number; seconds: number }[], i: number): boolean {
-  const interval = (k: number): number => Math.abs(line[k + 1].midi - line[k].midi);
-  const isStep = (k: number): boolean => interval(k) > 0 && interval(k) <= STEP;
-  if (isStep(i)) return Math.min(line[i].seconds, line[i + 1].seconds) <= QUICK_S;
-  if (interval(i) === 0 || interval(i) > THIRD) return false;
-  const quick = (k: number): boolean => line[k]?.seconds <= QUICK_S && line[k + 1]?.seconds <= QUICK_S;
-  if (!quick(i)) return false;
-  const around = Array.from({ length: 2 * PASSAGE + 1 }, (_, k) => i - PASSAGE + k).filter((k) => k !== i);
-  return around.filter((k) => quick(k) && isStep(k)).length > PASSAGE;
-}
-
-/** Where the bow may go, in the app's units (its hair runs out at 1.2). */
-const BOW_LIMIT = 1.1;
-
-/** How far the app's arrow-key stroke moves the bow: 0.32 and 2.1 are
- * KEY_BOW_SPEED and KEY_BOW_XRATE in src/player/player.ts, which are not
- * exported. The player checks this against the real thing at every stroke. */
-const strokeTravel = (seconds: number, speed: number): number => {
-  const { rampS } = KEY_ATTACK;
-  // a stroke shorter than the ramp never gets up to speed
-  return (speed / SPEED) * 0.32 * 2.1 * (seconds < rampS ? seconds ** 2 / (2 * rampS) : seconds - rampS / 2);
-};
-
-/**
- * Share out the bow. A stroke heading for the end of the hair is slowed a
- * little and one heading back is sped up a little. If it would still run out,
- * the bow is set down again further back, as a player's retake, and slowed
- * for a slur too long for the whole bow.
- */
-export function shareBow(
-  bowX: number,
-  dir: number,
-  seconds: number,
-  planned: number
-): { speed: number; from: number; to: number } {
-  const outward = Math.max(-1, Math.min(1, bowX * dir));
-  const speed = planned * (1 - 0.12 * outward);
-  const to = bowX + dir * strokeTravel(seconds, speed);
-  if (Math.abs(to) <= BOW_LIMIT) return { speed, from: bowX, to };
-  // a slur longer than the whole bow has to be played with a slower one
-  const slower = Math.min(1, (2 * BOW_LIMIT) / strokeTravel(seconds, planned));
-  const travel = strokeTravel(seconds, planned * slower);
-  const from = (-dir * travel) / 2;
-  return { speed: planned * slower, from, to: from + dir * travel };
-}
-
-export interface Stroke {
-  strength: number; // of the beat it starts on, 0 between beats
-  chord: boolean;
-  after: number; // seconds: the last note before it
-  start?: "upbeat" | "bar"; // the direction is given, whatever came before
-}
-
-/** Down (1) or up (-1) for every stroke: the cheapest by BOWING. */
-export function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
-  const DIRS = [1, -1] as const;
-  const best: { cost: number; from: number }[][] = [];
-  strokes.forEach((s, i) => {
-    best.push(
-      DIRS.map((dir, d) => {
-        if (s.start && (s.start === "bar") !== (dir === 1)) return { cost: Infinity, from: -1 };
-        const own = dir === 1 ? 0 : s.strength + (s.chord ? BOWING.chord : 0);
-        if (i === 0) return { cost: own, from: -1 };
-        const again = (dir === 1 ? BOWING.secondDown : BOWING.secondUp) + (s.after < HURRIED_S ? BOWING.hurried : 0);
-        const costs = best[i - 1].map((p, from) => p.cost + own + (from === d && !s.start ? again : 0));
-        const from = costs[1 - d] <= costs[d] ? 1 - d : d;
-        return { cost: costs[from], from };
-      })
-    );
-  });
-  const out: (1 | -1)[] = [];
-  let d = strokes.length && last(best)![1].cost < last(best)![0].cost ? 1 : 0;
-  for (let i = strokes.length - 1; i >= 0; i--) {
-    out.unshift(DIRS[d]);
-    d = best[i][d].from;
-  }
-  return out;
-}
 
 export interface Event {
   bar: number;
@@ -442,9 +293,8 @@ export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: 
 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
-  const { style } = score.meta;
-  if (style && style !== "baroque") throw new Error(`unknown style "${style}" (baroque, or none)`);
-  const baroque = style === "baroque";
+  if (score.meta.style && score.meta.style !== "baroque") throw new Error(`unknown style "${score.meta.style}" (baroque, or none)`);
+  const baroque = score.meta.style === "baroque";
   const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
@@ -480,18 +330,14 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const stress = opts.stress ?? score.meta.stress ?? "light";
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
-  const pattern = readBeats(score.meta.beats, beats);
+  const articulation = opts.articulation ?? score.meta.articulation ?? "held";
+  if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
+  const style: BowStyle = { stress, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds };
 
   if (chords === "held") {
     const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
-    const weights = { at: (b: number): number => weightAt(b, beats, stress, pattern) / STRESSES[stress].downbeat, beat, beats, ease: !!pattern };
     const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-    const held = planHeld(events, extra, seconds, frequency, weights, trills, opts.together);
-    const ignored = [
-      events.some((e) => e.soft) && "p and f",
-      (opts.articulation ?? score.meta.articulation ?? "held") !== "held" && "articulation",
-    ].filter(Boolean);
-    if (ignored.length) held.compromises.unshift(`not played yet with chords held: ${ignored.join(", ")}`);
+    const held = planHeld(events, extra, frequency, style, trills, opts.together);
     return { ...held, duration: seconds(total), tuning, tempo, chords };
   }
 
@@ -581,70 +427,29 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     };
   });
 
-  // --- strokes: which way they go, and the bow's lift at their ends
-  const strength = (b: number): number =>
-    b === 1 ? BOWING.downbeat : b === 1 + beats / 2 ? BOWING.halfBar : Number.isInteger(b) ? BOWING.beat : 0;
-  const first = notes.flatMap((n, i) => (n.slurred ? [] : [i]));
-  const bowing = chooseBowing(
-    first.map((i) => ({
-      strength: strength(notes[i].beat),
-      chord: notes[i].rolled,
-      after: i ? notes[i - 1].end - notes[i - 1].start : 0,
-      start: voices[i].event.start,
-    }))
-  );
-  const articulation = opts.articulation ?? score.meta.articulation ?? "held";
-  if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
-  const { share: liftShare, max: liftMax } = ARTICULATIONS[articulation];
-  const line = notes.map((n, i) => ({ midi: midi(voices[i].pitch), seconds: n.end - n.start }));
-  for (const [k, i] of first.entries()) {
-    if (k === 0) continue;
-    const n = notes[i - 1];
-    // written alone under its bow (a chord or a trill is one note), and in a line
-    const alone = voices[first[k - 1]].event === voices[i - 1].event;
-    if (baroque && alone && runsOn(line, i - 1)) continue;
-    n.end -= Math.min(liftMax, liftShare * (n.end - n.start));
-  }
+  // --- the bow: its strokes, and its lift at their ends
+  const line = notes.map((n, i): LineNote => ({ midi: midi(voices[i].pitch), start: n.start, end: n.end, slurred: n.slurred, chord: n.rolled, event: voices[i].event }));
+  const strokes = lineStrokes(line, style);
+  let done = 0;
+  const ends = strokes.map((stroke) => {
+    const n = notes[(done += stroke.notes.length) - 1];
+    if (stroke.apart) n.end -= liftAfter(n.end - n.start, style.articulation);
+    return n.end;
+  });
 
   // --- hands
   const actions: Action[] = [];
-  let bowX = 0;
-  let stroke = 0;
-  let loud = { speed: 0, force: 0 }; // the current stroke's settings, before any p
-  let retakes = 0;
   notes.forEach((n, i) => {
     const prev = notes[i - 1];
-    const e = voices[i].event;
     const a: Action = { time: n.start };
     if (!prev) a.contact = CONTACT;
     if (!prev || prev.string !== n.string) a.string = n.string;
     if (!prev || prev.string !== n.string || prev.stop !== n.stop) a.stop = n.stop;
-    if (!n.slurred) {
-      const dir = bowing[stroke++];
-      let final = i;
-      while (notes[final + 1]?.slurred) final++;
-      const accent = weightAt(e.beat, beats, stress, pattern) * (dir === -1 && line[i].seconds > QUICK_S ? STRESSES[stress].up : 1);
-      a.bow = dir;
-      // a p or f during the stroke changes how much bow the rest of it takes
-      const relative = (k: number): number => (voices[k].event.soft === e.soft ? 1 : e.soft ? 1 / SOFT.speed : SOFT.speed);
-      let taken = notes[final].end - n.start;
-      for (let k = i + 1; k <= final; k++) taken += (relative(k) - 1) * (notes[k].end - notes[k].start);
-      const share = shareBow(bowX, dir, taken, SPEED * accent * (e.soft ? SOFT.speed : 1));
-      a.retake = share.from !== bowX;
-      if (a.retake) retakes++;
-      a.speed = share.speed;
-      a.force = FORCE * (e.soft ? SOFT.force : 1) * (stress === "plain" ? 1 : accent);
-      loud = { speed: a.speed / (e.soft ? SOFT.speed : 1), force: a.force / (e.soft ? SOFT.force : 1) };
-      a.bowX = share.from;
-      bowX = share.to;
-    } else if (e.soft !== voices[i - 1].event.soft) {
-      a.speed = loud.speed * (e.soft ? SOFT.speed : 1);
-      a.force = loud.force * (e.soft ? SOFT.force : 1);
-    }
     actions.push(a);
     const next = notes[i + 1];
     if (!next || next.start - n.end > 1e-6) actions.push({ time: n.end, bow: 0 });
   });
+  const retakes = drawBow(actions, strokes, ends, style);
 
   return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes, chords };
 }

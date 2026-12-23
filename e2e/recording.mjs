@@ -50,7 +50,8 @@ const { values: args } = parseArgs({
 });
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
 const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
-const { ARTICULATIONS, STRESSES, isArticulation, isStress, planPerformance } = await load("recording/plan.ts");
+const { planPerformance } = await load("recording/plan.ts");
+const { ARTICULATIONS, STRESSES, isArticulation, isStress } = await load("recording/bowing.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars

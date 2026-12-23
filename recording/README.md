@@ -36,8 +36,9 @@ the limiter, and what the limiter takes off the loudest notes.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
    header lists what that adds. Two held notes are tuned to each other, unless
-   `--together fixed`. Trills are played over a held note. Articulation, p and f, and
-   the lighter up bows of `stress:` are not played there yet.
+   `--together fixed`. Trills are played over a held note. Both share `bowing.ts`, so
+   strokes, articulation, stress, and p and f work the same way. A note held through
+   a change of bow keeps the bow on the string, whatever the articulation.
 3. `src/pieces/perform.ts`, the performer the app itself uses, has the app's `Player`
    (`src/player/player.ts`) play the plan on a virtual 30 fps clock with an extra frame
    on every note. The result is a track: every control sent to the violin, with its time.
@@ -166,8 +167,7 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   opening eighths are all lifted and its running sixteenths are not. A third is joined
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
 - Trills start from the note above if the melody comes down to them, and otherwise on the
-  note itself, as the user asked. All those in the scores here are come down to. (With `chords: held` this is the only rule here that
-  applies, as strokes are not lifted there.)
+  note itself, as the user asked. All those in the scores here are come down to.
 
 ### Trills
 
@@ -215,8 +215,9 @@ the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
 
-The Allemanda has `chords: held` since then, for the unisons that open its halves: 1.8 +- 0.3
-failed notes of 545 over 6 seeds, against 3.2 +- 1.0 of 541 with them broken.
+The Allemanda has `chords: held` since then, for the unisons that open its halves. With that, and
+held chords bowed like the rest (`bowing.ts`), 12 seeds: Allemanda 2.5 +- 0.4 of 545, Sarabanda
+0.8 +- 0.4 of 299.
 
 Left for later:
 

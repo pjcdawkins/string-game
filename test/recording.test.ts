@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { chooseStrings, planPerformance, trillNotes, shareBow } from "../recording/plan";
+import { chooseStrings, planPerformance, trillNotes } from "../recording/plan";
+import { shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
