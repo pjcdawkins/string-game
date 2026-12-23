@@ -31,6 +31,7 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       style: "baroque",
+      stress: "light",
       time: "4/4",
       tempo: "60",
     },
@@ -47,6 +48,7 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       style: "baroque",
+      stress: "light",
       time: "3/4",
       tempo: "120",
       articulation: "lifted",
@@ -64,6 +66,7 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       style: "baroque",
+      stress: "strong",
       time: "12/8",
       tempo: "126", // dotted quarter = 84
       articulation: "lifted",

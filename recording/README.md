@@ -141,9 +141,28 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
 - Trills start from the note above.
 
-`--stress light` or `strong` leans on the beats and lightens up bows on slower notes
-(the "good" and "bad" notes). It is an option while the user decides; a score can name
-it too.
+Two more choices are made per score, each with an option to override it. The user
+picked these by ear:
+
+| | `articulation:` | `stress:` |
+|---|---|---|
+| Allemanda | held | light |
+| Corrente | lifted | light |
+| Giga | lifted | strong |
+
+`stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
+notes). A score that names neither is held and plain.
+
+As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
+of 426, Giga 4.7 +- 0.4 of 908.
+
+Left for later:
+
+- *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
+  needs. Nothing here looks further than the notes next door.
+- *Interpretation on import*: these choices depend on the piece, so importing scores
+  automatically would need something that reads the music and decides them, perhaps a
+  language model. The lines above are what it would write.
 
 ## Scores
 
