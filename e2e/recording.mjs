@@ -26,6 +26,7 @@ import { preview } from "vite";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
 import { availableParallelism } from "node:os";
@@ -47,6 +48,7 @@ const { values: args } = parseArgs({
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
+    log: { type: "string" },
     help: { type: "boolean", default: false },
   },
 });
@@ -60,7 +62,9 @@ if (args.help) {
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
   --score NAME        a file in recording/scores (default: bwv1004-1-allemanda)
-  --out FILE          output .wav (default: recordings/<score>-<options>-<branch>.wav)`);
+  --out FILE          output .wav (default: recordings/<score>-<options>-<branch>.wav)
+  --log FILE          also save every control sent to the worklet and a hash of the audio:
+                      a change that leaves the playing alone gives an identical file`);
   process.exit(0);
 }
 const number = (name, text) => {
@@ -288,7 +292,8 @@ async function record() {
       channels.push(new Float32Array(bytes.buffer, bytes.byteOffset, frames));
     }
     if (errors.length) throw new Error(`the page reported errors:\n${errors.join("\n")}`);
-    return { player, log, channels, renderMs: ms };
+    const sent = await page.evaluate(() => ({ params: window.__rec.params, messages: window.__rec.messages }));
+    return { player, log, sent, channels, renderMs: ms };
   } finally {
     await browser.close();
     await server.close();
@@ -361,7 +366,12 @@ const git = (...a) => {
 };
 const branch = git("rev-parse", "--abbrev-ref", "HEAD").replace(/[^\w.-]+/g, "-") || "local";
 
-const { player, log, channels, renderMs } = await record();
+const { player, log, sent, channels, renderMs } = await record();
+if (args.log) {
+  const audio = channels.map((c) => createHash("sha256").update(c).digest("hex"));
+  const lines = [...sent.params, ...sent.messages, player, { audio }].map((x) => JSON.stringify(x));
+  await writeFile(path.resolve(args.log), lines.join("\n") + "\n");
+}
 const [left, right, dry] = channels;
 const inNode = await replay(log, seed, frames);
 let mismatch = 0;
