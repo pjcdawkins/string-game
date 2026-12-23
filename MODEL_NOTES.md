@@ -916,6 +916,39 @@ the failures are nearly all octaves.
   far too weak for one string to pull the other.
 - CPU: no measurable difference. All four strings were always running.
 
+**The player** (`Player.doubleStop`) works out the weight each string wants, its own plus
+its own bite, and gives the bow the sum and the share. So a note held on one string is left
+alone while the other changes. The app has no gesture or key for it yet; the recording uses it.
+Changes under the bow, over every pair (`node scripts/double-stops.mjs moves`, 240 of each,
+random stops, 0.4 s a note at the default stroke), wrong notes:
+
+| | slurred | new bow |
+|---|---|---|
+| one string: the finger moves / to the next string | 0 / 0% | 0 / 0.4% |
+| a string is added / dropped | 0.6 / 0.4% | 0.2 / 0% |
+| one finger of two moves / both | 0 / 0% | 0.2 / 0.2% |
+| to the next pair | 1.5% | 0.4% |
+
+*Chords* are rolled: the lower pair first, then the upper pair with its fingers already down.
+The upper strings are met while the stroke is still gathering speed. The bite of a crossing,
+scaled to the speed at that instant as for single notes, was soon too light, and 13% of the
+upper notes of four-note chords went to an octave or the third harmonic. A double stop
+now leans in for the speed it is heading for: 3%. What helps further is the contact point, not more weight.
+At three quarters of the default speed, with 0.12 s on the lower pair:
+
+| contact point | 0.88 (default) | 0.86 | 0.84 |
+|---|---|---|---|
+| 3 / 4-note chords, upper notes wrong | 1.9 / 2.5% | 1.0 / 1.3% | 0.8 / 0.6% |
+
+Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes never speak.
+
+**In tune.** A string in a double stop has the pitch it has alone, within 0.1 cents once settled.
+But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp on the G string,
+6 on the D, 2 on the A and -1 on the E. The amplitude at which a string is in tune
+(`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
+double stops it would be heard as beating. The recording plays held music at 0.24, where the
+strings agree within about 2 cents.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

@@ -15,9 +15,9 @@
  * - Contact: the bow stays at the app's default contact point.
  * - Phrasing: a slightly faster bow on beats 1 and 3, and a small slowing over
  *   the last bar of the piece.
- * - Chords: one bowed string and one finger cannot hold a chord, so it is
- *   broken upward from the beat and the top note is held. A unison is played
- *   once. Both are listed in `compromises`.
+ * - Chords: broken upward from the beat, one string at a time, with the top note
+ *   held. A unison is played once. Both are listed in `compromises`. With
+ *   `chords: held` they are played as double stops instead: see doublestops.ts.
  */
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
@@ -25,13 +25,18 @@ import { KEY_ATTACK } from "../src/player/keyAttack";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import { state } from "../src/state";
+import { planHeld } from "./doublestops";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
   repeats?: boolean;
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
+  /** broken: one string at a time. held: as double stops. Default from the score's
+   * `chords:` line, or broken. */
+  chords?: Chords;
 }
+export type Chords = "broken" | "held";
 
 export interface PlannedNote {
   bar: number;
@@ -50,6 +55,9 @@ export interface Action {
   time: number;
   string?: number;
   stop?: number; // 0 lifts the finger
+  /** Hold two strings, instead of `string` and `stop`. */
+  hold?: { string: number; stop: number }[];
+  ready?: boolean; // the fingers of `hold` are down before the bow comes
   contact?: number;
   /** Start a stroke (direction ±1), or lift the bow (0). */
   bow?: -1 | 0 | 1;
@@ -67,26 +75,27 @@ export interface Plan {
   tempo: number;
   compromises: string[];
   retakes: number; // strokes where the bow was set down elsewhere on its hair
+  chords: Chords;
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
 /** The notes nearest the open strings. */
-const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
+export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
-const SPEED = state.autoBowSpeed;
-const FORCE = state.bowForce;
+export const SPEED = state.autoBowSpeed;
+export const FORCE = state.bowForce;
 /** The app's default contact point (Player.bowPos). */
 const CONTACT = 0.88;
-const DOWNBEAT_SPEED = 1.08;
-const HALF_BAR_SPEED = 1.04;
+/** A slightly faster bow on these beats. */
+export const ACCENT: Record<number, number> = { 1: 1.08, 3: 1.04 };
 /** Time given to each lower note of a broken chord, if the chord is long enough. */
 const ROLL_S = 0.09;
 /** Extra length of the last bar's four quarters. */
 const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
 /** Fingering costs; the total over the piece is minimised. */
-const COST = {
+export const COST = {
   fourthFinger: 1, // a fifth above the open string
   shift: 4, // anything higher leaves first position...
   shiftStep: 1, // ...more so per semitone
@@ -94,7 +103,7 @@ const COST = {
   slurredCrossing: 3, // per string moved inside a slur
   falseOpen: 20, // an open string the tuning wants elsewhere: only if there is no other way
 };
-const MAX_STOP = 15;
+export const MAX_STOP = 15;
 /** An open string this far from where the tuning puts the note is avoided. */
 const FALSE_OPEN_CENTS = 15;
 
@@ -130,7 +139,7 @@ export function shareBow(
   return { speed: planned * slower, from, to: from + dir * travel };
 }
 
-interface Event {
+export interface Event {
   bar: number;
   beat: number;
   tick: number; // position in the whole performance
@@ -138,20 +147,30 @@ interface Event {
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
 }
 
-/** Bars in playing order, with repeats and the bar range applied. */
-function unfold(score: Score, opts: PlanOptions): Event[] {
+/** Bars in playing order, with repeats and the bar range applied: the first
+ * voice, and the notes of the others. */
+function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[] } {
   const full = barLength(score);
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
+  const extra: Event[] = [];
   let tick = 0;
   for (const s of score.sections) {
-    for (let pass = 0; pass < (opts.repeats && s.repeat ? 2 : 1); pass++) {
+    const passes = opts.repeats && s.repeat ? 2 : 1;
+    for (let pass = 0; pass < passes; pass++) {
       let first = true;
       for (const b of s.bars) {
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
-        if (n < from || n > to) continue;
+        if (n < from || n > to || (b.firstEnding && pass === passes - 1)) continue;
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
+        for (const voice of b.voices ?? []) {
+          let into = 0;
+          for (const item of voice) {
+            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + ((at + into) * 4) / WHOLE, tick: tick + into, item });
+            into += item.length;
+          }
+        }
         for (const item of b.items) {
           events.push({ bar: b.number, beat: 1 + (at * 4) / WHOLE, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined });
           first = false;
@@ -162,7 +181,7 @@ function unfold(score: Score, opts: PlanOptions): Event[] {
     }
   }
   if (!events.length) throw new Error("no bars in that range");
-  return events;
+  return { events, extra };
 }
 
 interface Voice {
@@ -209,7 +228,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
-  const events = unfold(score, opts);
+  const chords = opts.chords ?? (score.meta.chords === "held" ? "held" : "broken");
+  const { events, extra } = unfold(score, opts);
+  if (chords === "broken" && (extra.length || events.some((e) => e.item.tied))) {
+    throw new Error("this score has voices or ties that need its chords held");
+  }
   const compromises: string[] = [];
 
   // --- time: constant, but for the last bar of the piece
@@ -230,6 +253,16 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     }
     return (quarters * 60) / tempo;
   };
+
+  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
+  /** Is the open string too far from where the tuning puts this note? */
+  const avoidOpen = (p: Pitch, open: number): boolean =>
+    Math.abs(1200 * Math.log2(target(p, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS;
+
+  if (chords === "held") {
+    const held = planHeld(events, extra, seconds, (p, string) => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) }));
+    return { ...held, duration: seconds(total), tuning, tempo, chords };
+  }
 
   // --- which notes sound, with chords broken and slurs resolved
   const voices: Voice[] = [];
@@ -266,7 +299,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.slurStart) inSlur = true;
   }
 
-  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
   const strings = chooseStrings(
     voices.map((v, i) => {
       const open = OPEN_MIDI.indexOf(midi(v.pitch));
@@ -274,7 +306,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
         midi: midi(v.pitch),
         slurred: v.slurred,
         chordUp: i > 0 && voices[i - 1].event === v.event,
-        avoidOpen: open >= 0 && Math.abs(1200 * Math.log2(target(v.pitch, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS,
+        avoidOpen: open >= 0 && avoidOpen(v.pitch, open),
       };
     })
   );
@@ -314,7 +346,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       dir = e.start ? (e.start === "upbeat" ? -1 : 1) : dir === 1 ? -1 : 1;
       let final = i;
       while (notes[final + 1]?.slurred) final++;
-      const accent = e.beat === 1 ? DOWNBEAT_SPEED : e.beat === 3 ? HALF_BAR_SPEED : 1;
+      const accent = ACCENT[e.beat] ?? 1;
       a.bow = dir;
       const share = shareBow(bowX, dir, notes[final].end - n.start, SPEED * accent);
       a.retake = share.from !== bowX;
@@ -329,5 +361,5 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (!next || next.start - n.end > 1e-6) actions.push({ time: n.end, bow: 0 });
   });
 
-  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes };
+  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes, chords };
 }

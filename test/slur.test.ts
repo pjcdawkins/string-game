@@ -3,6 +3,7 @@ import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 import { state } from "../src/state";
 import { Player } from "../src/player/player";
+import { simViolin } from "./simViolin";
 
 /**
  * Slurs: the finger or the string changes while the bow keeps moving. The real
@@ -18,16 +19,7 @@ const initial = { ...state };
 
 function player() {
   const sim = new ViolinSim(FS, STRINGS.map((s) => s.spec), state.stringIdx);
-  const hands = new Player(state, {
-    setBow: (bowOn, bowVelocity, bowForce, bowPosition) =>
-      Object.assign(sim, { bowOn, bowVelocity, bowForce, bowPosition }),
-    setBowOn: (bowOn) => Object.assign(sim, { bowOn }),
-    setBowHairWidth: (bowHairWidth) => Object.assign(sim, { bowHairWidth }),
-    setFinger: (fingerOn, fingerPosition, fingerPressure) =>
-      Object.assign(sim, { fingerOn, fingerPosition, fingerPressure }),
-    pluck: () => {},
-    selectString: (idx) => sim.selectString(idx),
-  });
+  const hands = new Player(state, simViolin(sim));
   return {
     sim,
     hands,

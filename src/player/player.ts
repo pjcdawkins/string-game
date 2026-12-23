@@ -34,13 +34,42 @@ export const BOW_HAIR_UI_MAX = 0.08;
 
 /** What the player plays: the controls of the violin model. */
 export interface Violin {
-  setBow(on: boolean, velocity: number, force: number, position: number): void;
+  /** `share` is the part of the force on the second string, when there is one. */
+  setBow(on: boolean, velocity: number, force: number, position: number, share?: number): void;
   setBowOn(on: boolean): void;
   setBowHairWidth(width: number): void;
   setFinger(on: boolean, position: number, pressure: number): void;
   /** `angle` is out of the bowing plane, in radians: see StringSim.pluck. */
   pluck(position: number, force: number, contactWidth: number, angle: number): void;
-  selectString(index: number): void;
+  /** Put the bow and finger on this string, or the bow on two neighbours. */
+  selectString(index: number, second?: number): void;
+  /** The finger on the second string. */
+  setSecondFinger(on: boolean, position: number, pressure: number): void;
+}
+
+/** Where one string is held: the finger's centre, or null for the open string. */
+export interface Stop {
+  string: number;
+  position: number | null;
+}
+
+/** The extra weight one bowed string is getting, and since when (seconds). */
+interface Bite {
+  biteTimer: number;
+  // the heavier bite of a string crossing fades on its own clock, so that quick
+  // finger changes after it cannot keep renewing it
+  crossBite: number;
+  crossTimer: number;
+}
+
+/** The other string of a double stop. The first is in PlayerState. */
+interface SecondString {
+  string: number;
+  fingerOn: boolean;
+  fingerPos: number;
+  fingerPressure: number;
+  bite: Bite;
+  fresh: boolean; // not yet met by the bow
 }
 
 /** How the player is asked to play, and where its left hand is. The app's
@@ -238,11 +267,8 @@ export class Player {
   // every stroke starts with a little extra bow weight (the "bite") which
   // reliably pulls the string into the fundamental Helmholtz regime instead
   // of the double-slip octave
-  private biteTimer = 999;
-  // the heavier bite of a string crossing fades on its own clock, so that quick
-  // finger changes after it cannot keep renewing it
-  private crossBite = 0;
-  private crossTimer = 0;
+  private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0 };
+  private second: SecondString | null = null;
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
   private prevBowDir: Direction = 0;
@@ -297,16 +323,93 @@ export class Player {
    * stopped finger — the nut-side portion of the string is not modelled. */
   implementMin(): number {
     const { fingerOn, fingerPos } = this.state;
-    return fingerOn ? Math.max(BOW_MIN, fingerPos + BOW_CLEARANCE) : BOW_MIN;
+    const min = fingerOn ? Math.max(BOW_MIN, fingerPos + BOW_CLEARANCE) : BOW_MIN;
+    return this.second?.fingerOn ? Math.max(min, this.second.fingerPos + BOW_CLEARANCE) : min;
+  }
+
+  /** The other string of a double stop, for the scene to draw. */
+  get secondString(): Readonly<Pick<SecondString, "string" | "fingerOn" | "fingerPos" | "fingerPressure">> | null {
+    return this.second;
   }
 
   // --- the left hand
 
-  /** Switch the sounding string: the finger and the bow go to it together. */
+  /** Switch the sounding string: the finger and the bow go to it together. From
+   * a double stop, one of its strings plays on just as it is. */
   selectString(idx: number): void {
+    if (this.second?.string === idx) this.swapStrings();
+    this.second = null;
     this.state.stringIdx = idx;
     this.violin.selectString(idx);
     this.events.changed?.();
+  }
+
+  /**
+   * Hold two neighbouring strings under one bow. A string already sounding stays
+   * as it is unless its finger moves, and only what changes gets a new bite. With
+   * `ready` the fingers are down before the bow arrives, as for the upper notes of
+   * a chord, instead of landing now. stopFinger or liftFinger then act on the
+   * first string (state.stringIdx), and selectString goes back to one.
+   */
+  doubleStop(a: Stop, b: Stop, ready = false): void {
+    const { state } = this;
+    // keep a string that plays on where it is, or make it the first
+    if (this.second && ![a.string, b.string].includes(state.stringIdx) && [a.string, b.string].includes(this.second.string)) {
+      this.swapStrings();
+    }
+    const [first, other] = b.string === state.stringIdx ? [b, a] : [a, b];
+    if (this.second?.string !== other.string) {
+      this.second = {
+        string: other.string,
+        fingerOn: false,
+        fingerPos: 0,
+        fingerPressure: 0,
+        bite: { biteTimer: 999, crossBite: 0, crossTimer: 0 },
+        fresh: true,
+      };
+    }
+    const moved = first.string !== state.stringIdx;
+    state.stringIdx = first.string;
+    this.violin.selectString(first.string, other.string);
+
+    const target = LEFT_PRESSURE[state.leftMode];
+    if (first.position === null) {
+      if (state.fingerOn) this.liftFinger();
+    } else {
+      const p = clamp(first.position, FINGER_MIN, FINGER_DRAG_MAX);
+      if (moved || !state.fingerOn || state.fingerPos !== p) this.stopFinger(p);
+      if (ready) this.fingerPressure = target;
+    }
+    const s = this.second;
+    const p = other.position === null ? s.fingerPos : clamp(other.position, FINGER_MIN, FINGER_DRAG_MAX);
+    const on = other.position !== null;
+    if (on !== s.fingerOn || p !== s.fingerPos) s.bite.biteTimer = 0;
+    s.fingerOn = on;
+    s.fingerPos = p;
+    if (ready && on) s.fingerPressure = target;
+    this.events.changed?.();
+  }
+
+  /** The two strings of a double stop change places: nothing is heard. */
+  private swapStrings(): void {
+    const { state, second: s } = this;
+    if (!s) return;
+    this.second = {
+      string: state.stringIdx,
+      fingerOn: state.fingerOn,
+      fingerPos: this.fingerGlideTarget ?? state.fingerPos,
+      fingerPressure: this.fingerPressure,
+      bite: this.mainBite,
+      fresh: this.bowedString !== state.stringIdx,
+    };
+    state.stringIdx = s.string;
+    state.fingerOn = s.fingerOn;
+    state.fingerPos = s.fingerPos;
+    this.fingerPressure = s.fingerPressure;
+    this.pressureTarget = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
+    this.fingerGlideTarget = null;
+    this.mainBite = s.bite;
+    if (!s.fresh) this.bowedString = s.string; // already under the bow: no crossing
   }
 
   /** Put the finger down with its centre at `position`, or move it there. With
@@ -462,21 +565,40 @@ export class Player {
    * "bite" (as a player re-articulates with a touch of extra weight), so the
    * new string length recaptures Helmholtz instead of choking to a whisper. */
   private rearticulate(): void {
-    if (this.bowing) this.biteTimer = 0;
+    if (this.bowing) this.mainBite.biteTimer = 0;
   }
 
   /** A new stroke takes its own bite, whatever was left of a crossing's. */
   private newBite(): void {
-    this.biteTimer = 0;
-    this.crossBite = 0;
+    for (const b of this.bites()) {
+      b.biteTimer = 0;
+      b.crossBite = 0;
+    }
   }
 
-  /** Force multiplier now, for a stroke whose own bite is `stroke`. */
-  private bite(stroke: number): number {
+  private bites(): Bite[] {
+    return this.second ? [this.mainBite, this.second.bite] : [this.mainBite];
+  }
+
+  /** Force multiplier now on one string, for a stroke whose own bite is `stroke`. */
+  private bite(stroke: number, on = this.mainBite): number {
     return Math.max(
-      keyBite(this.biteTimer, { ...KEY_ATTACK, bite: stroke }),
-      keyBite(this.crossTimer, { ...KEY_ATTACK, bite: this.crossBite })
+      keyBite(on.biteTimer, { ...KEY_ATTACK, bite: stroke }),
+      keyBite(on.crossTimer, { ...KEY_ATTACK, bite: on.crossBite })
     );
+  }
+
+  /** Move the bow at bowVel, with `force` and its bite on each string. Two strings
+   * each take the weight they would alone, so the bow leans in with the sum and
+   * tilts toward the one that needs more (MODEL_NOTES "Double stops"). */
+  private draw(force: number, stroke: number, atLeast = 1): void {
+    const weight = Math.max(this.bite(stroke), atLeast);
+    if (!this.second) {
+      this.violin.setBow(true, this.bowVel, force * weight, this.bowPos);
+      return;
+    }
+    const other = Math.max(this.bite(stroke, this.second.bite), atLeast);
+    this.violin.setBow(true, this.bowVel, force * (weight + other), this.bowPos, other / (weight + other));
   }
 
   // --- playing on
@@ -528,6 +650,13 @@ export class Player {
     if (state.fingerOn) this.pressureTarget = LEFT_PRESSURE[state.leftMode];
     state.fingerPressure = this.fingerPressure;
     this.violin.setFinger(state.fingerOn, state.fingerPos, this.fingerPressure);
+
+    const s = this.second;
+    if (s) {
+      const target = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
+      s.fingerPressure += (target - s.fingerPressure) * Math.min(1, dt * (target > s.fingerPressure ? 30 : 22));
+      this.violin.setSecondFinger(s.fingerOn, s.fingerPos, s.fingerPressure);
+    }
   }
 
   /** The contact point, pressure and hair width, as their keys are held. */
@@ -575,17 +704,29 @@ export class Player {
     if (this.bowEngaged && !this.holdsBow) this.endStroke();
 
     // a string crossing under a moving bow (a new stroke resets this below)
+    const cross = (b: Bite): void => {
+      if (!this.bowing) return;
+      // A chord crosses while its stroke is still gathering speed. Weight for the
+      // speed at that instant is soon too little, and the string goes to its third
+      // harmonic; a double stop leans in for the speed it is heading for.
+      const speed = this.second && this.steadyBowing ? this.steadySpeed : Math.abs(this.bowVel);
+      const need = (speed / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
+      b.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+      b.crossTimer = 0;
+      b.biteTimer = 0;
+    };
     if (state.stringIdx !== this.bowedString) {
       this.bowedString = state.stringIdx;
-      if (this.bowing) {
-        const need = (Math.abs(this.bowVel) / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
-        this.crossBite = CROSS_BITE_AMP * Math.min(1, need);
-        this.crossTimer = 0;
-        this.biteTimer = 0;
-      }
+      cross(this.mainBite);
     }
-    this.biteTimer += dt;
-    this.crossTimer += dt;
+    if (this.second?.fresh) {
+      this.second.fresh = false;
+      cross(this.second.bite);
+    }
+    for (const b of this.bites()) {
+      b.biteTimer += dt;
+      b.crossTimer += dt;
+    }
 
     if (this.bowEngaged) this.pointerStroke(dt, force);
     else if (this.steadyBowing) this.steadyStroke(dt, force);
@@ -610,7 +751,12 @@ export class Player {
     this.bowX = clamp(this.bowX + (dxWorld * gain) / this.worldPerTravel, -BOW_END, BOW_END);
     const target = clamp(raw * gain * 0.06, -0.75, 0.75);
     this.bowVel += (target - this.bowVel) * Math.min(1, dt * 12);
-    this.violin.setBow(true, this.bowVel, force * this.bite(POINTER_BITE), this.bowPos);
+    this.draw(force, POINTER_BITE);
+  }
+
+  /** Full speed of a steady stroke, at the current bow-speed setting. */
+  private get steadySpeed(): number {
+    return KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
   }
 
   private steadyStroke(dt: number, force: number): void {
@@ -634,11 +780,10 @@ export class Player {
       const ramp = keyRamp(this.strokeTime);
       // scale the tuned default speed by the shared bow-speed setting, so
       // , / . slow down / speed up the arrow-key strokes too, live
-      const speed = KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
-      this.bowVel = this.bowDir * speed * ramp;
+      this.bowVel = this.bowDir * this.steadySpeed * ramp;
     }
     this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
-    this.violin.setBow(true, this.bowVel, force * this.bite(KEY_ATTACK.bite), this.bowPos);
+    this.draw(force, KEY_ATTACK.bite);
   }
 
   private autoStroke(dt: number): void {
@@ -681,8 +826,7 @@ export class Player {
     const lean = Math.max(1, shape);
     // Starting from rest wants the keyboard strokes' heavier bite. The two
     // don't multiply: a string crossing's bite already allows for the speed.
-    const weight = Math.max(this.bite(KEY_ATTACK.bite), lean);
-    this.violin.setBow(true, this.bowVel, bowForce * weight, this.bowPos);
+    this.draw(bowForce, KEY_ATTACK.bite, lean);
   }
 }
 

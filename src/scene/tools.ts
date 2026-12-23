@@ -298,6 +298,8 @@ export interface ToolSet {
   pick: THREE.Group;
   rightFinger: THREE.Group;
   leftFinger: THREE.Group;
+  /** On the other string of a double stop; made when there first is one. */
+  secondFinger?: THREE.Group;
 }
 
 export function makeTools(parent: THREE.Group): ToolSet {

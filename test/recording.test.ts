@@ -61,9 +61,9 @@ describe("MusicXML", () => {
   });
 
   it("refuses what it cannot represent", () => {
-    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<tie/>")}</measure></score>`;
-    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<tie>/);
-    for (const jump of ['<barline><ending number="1" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
+    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
+    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<grace>/);
+    for (const jump of ['<barline><ending number="3" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
       const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
       expect(() => convertMusicXml(bars, 0, 1)).toThrow(/ending|dacapo/);
     }
@@ -180,7 +180,7 @@ describe("listening", () => {
   };
   const listen = (ratios: number[]): ReturnType<typeof analyseNotes> => {
     const x = play(ratios);
-    return analyseNotes({ dry: x, bowed: x, ringing: new Float32Array(x.length) }, rate, notes);
+    return analyseNotes({ dry: x, bowed: x, ringing: new Float32Array(x.length), strings: [] }, rate, notes);
   };
 
   it("measures tuning in cents", () => {

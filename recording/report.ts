@@ -12,7 +12,7 @@ import { OPEN_FREQ } from "../src/intonation";
 
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];
-  messages: { block: number; data: { type: string; index?: number } }[];
+  messages: { block: number; data: { type: string; index?: number; second?: number } }[];
 }
 
 export interface Recording {
@@ -67,23 +67,27 @@ const noteAt = (n: PlannedNote): string =>
 export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "rate" | "quantum">): Fault[] {
   const faults: Fault[] = [];
   const add = (text: string): void => void faults.push({ whose: "player", text });
-  const now: Record<string, number> = { string: 2 };
+  const now: Record<string, number> = { string: 2, second: -1 };
   const events = [
     ...rec.log.params.map((p) => ({ block: p.block, name: p.name, value: p.value })),
     ...rec.log.messages.flatMap((m) =>
-      m.data.type === "selectString" ? [{ block: m.block, name: "string", value: m.data.index! }] : []
+      m.data.type === "selectString"
+        ? [{ block: m.block, name: "string", value: m.data.index! }, { block: m.block, name: "second", value: m.data.second ?? -1 }]
+        : []
     ),
   ].sort((a, b) => a.block - b.block);
   let next = 0;
-  for (const n of rec.plan.notes) {
+  const late = (n: PlannedNote): number => n.start + 0.9 * (n.end - n.start);
+  for (const n of [...rec.plan.notes].sort((a, b) => late(a) - late(b))) {
     // late in the note, when the finger is down and the bow up to speed
-    const block = ((n.start + 0.9 * (n.end - n.start)) * rec.rate) / rec.quantum;
+    const block = (late(n) * rec.rate) / rec.quantum;
     while (events[next]?.block <= block) now[events[next].name] = events[next++].value;
-    if (now.string !== n.string) {
+    if (now.string !== n.string && now.second !== n.string) {
       add(`${noteAt(n)}: string ${STRING_NAMES[now.string]} was selected`);
       continue;
     }
-    const stop = now.fingerOn > 0.5 ? now.fingerPosition + FINGER_RADIUS : 0;
+    const [on, position] = now.string === n.string ? [now.fingerOn, now.fingerPosition] : [now.secondFingerOn, now.secondFingerPosition];
+    const stop = on > 0.5 ? position + FINGER_RADIUS : 0;
     if (Math.abs(1200 * Math.log2((1 - stop) / (1 - n.stop))) > 1) add(`${noteAt(n)}: the finger was in the wrong place`);
     if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n)}: the bow was not moving`);
   }
@@ -111,6 +115,17 @@ export function judgeNotes(results: NoteResult[]): (Fault & { result: NoteResult
       r.level < typical - LIMITS.quietDb ? FAULT_TEXT.silent : r.verdict === "ok" ? undefined : FAULT_TEXT[r.verdict];
     return what ? [{ result: r, whose: "violin" as const, text: `${noteAt(r.note)}: ${what}, ${r.note.slurred ? "slurred" : "new bow"}` }] : [];
   });
+}
+
+/** Every two notes held together, and how far their interval is from the plan. */
+function doubleStops(results: NoteResult[]): { ok: boolean; error: number }[] {
+  return results.flatMap((a, i) =>
+    results.slice(i + 1).flatMap((b) =>
+      Math.min(a.note.end, b.note.end) - Math.max(a.note.start, b.note.start) > 1e-3 && !a.note.rolled && !b.note.rolled
+        ? [{ ok: a.verdict === "ok" && b.verdict === "ok", error: a.cents - b.cents }]
+        : []
+    )
+  );
 }
 
 const fixed = (x: number, digits = 0): string => (Number.isFinite(x) ? x.toFixed(digits) : "-");
@@ -198,10 +213,9 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   else if (mix.peak > LIMITS.heardPeak) violin(`the heard peak is ${mix.peak.toFixed(2)}, less than 1 dB below clipping`);
   if (dry.saturated > LIMITS.saturatedShare) violin(`${fixed(dry.saturated * 100, 2)}% of samples are heavily saturated`);
 
-  const rests = plan.notes.filter((n, i) => {
-    const next = plan.notes[i + 1];
-    return !next || next.start - n.end >= RING_S;
-  });
+  const rests = plan.notes.filter(
+    (n, i) => !plan.notes.some((o, k) => k !== i && o.start < n.end + RING_S && (o.end > n.end || (o.end === n.end && k > i)))
+  );
   for (const n of rests) {
     const drop = ringAfter(rec.dry, rec.rate, n, RING_S);
     if (drop > LIMITS.ringDb) violin(`${noteAt(n)}: still ringing at ${fixed(drop)} dB ${RING_S} s after the bow left`);
@@ -245,6 +259,11 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
     say(`  a stopped string after the bow leaves it (${left.length} times), against the bowed string:`);
     say(`    at its open pitch: median ${fixed(median(open))} dB, above ${LIMITS.strayOpenDb} dB ${stray} times`);
     say(`    at the pitch it was stopped at: median ${fixed(median(stopped))} dB`);
+  }
+  const pairs = doubleStops(results);
+  if (pairs.length) {
+    const errors = pairs.map((p) => Math.abs(p.error)).filter(Number.isFinite);
+    say(`Double stops: ${pairs.length} pairs; both notes right in ${pairs.filter((p) => p.ok).length}; the interval is typically ${fixed(median(errors), 1)} cents from the one planned, 95% within ${fixed(percentile(errors, 0.95), 1)}`);
   }
   const kinds = new Map<Verdict, number>();
   for (const r of judged) kinds.set(r.verdict, (kinds.get(r.verdict) ?? 0) + 1);

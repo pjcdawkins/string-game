@@ -45,6 +45,7 @@ const { values: args } = parseArgs({
     bars: { type: "string" },
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
+    chords: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -60,6 +61,8 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --chords held       double stops, two strings at a time; or broken, one string
+                      at a time (default: the score's chords: line, or broken)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -75,6 +78,7 @@ const number = (name, text) => {
   return n;
 };
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
+if (args.chords && !["held", "broken"].includes(args.chords)) throw new Error("--chords is held or broken");
 let bars;
 if (args.bars) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
@@ -97,6 +101,7 @@ const plan = planPerformance(score, {
   tempo: args.tempo ? number("tempo", args.tempo) : undefined,
   repeats: args.repeats,
   tuning: args.tuning,
+  chords: args.chords,
   bars,
 });
 for (const n of plan.notes) {
@@ -188,6 +193,11 @@ async function perform({ actions, end }) {
     if (a.string !== undefined) {
       player.selectString(a.string);
       await engine.ensureStarted(); // which its message waits for: log it at this time
+    }
+    if (a.hold) {
+      const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
+      player.doubleStop(low, high, a.ready);
+      await engine.ensureStarted();
     }
     if (a.bow !== undefined) {
       if (a.bow === player.bowDir) {
@@ -385,6 +395,7 @@ const name = [
   args.repeats && "repeats",
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
+  args.chords,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

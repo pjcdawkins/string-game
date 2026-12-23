@@ -3,6 +3,9 @@ import { framePitch } from "../recording/analyse";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 import { keyBite, keyRamp } from "../src/player/keyAttack";
+import { Player } from "../src/player/player";
+import { state } from "../src/state";
+import { simViolin } from "./simViolin";
 
 /** One bow on two strings. See MODEL_NOTES "Double stops"; the wide sweeps are in
  * scripts/double-stops.mjs. */
@@ -20,7 +23,11 @@ beforeEach(() => {
     return s / 2147483647;
   });
 });
-afterEach(() => void vi.restoreAllMocks());
+const initial = { ...state };
+afterEach(() => {
+  vi.restoreAllMocks();
+  Object.assign(state, initial);
+});
 
 const violin = (): ViolinSim => new ViolinSim(FS, STRINGS.map((s) => s.spec), 0);
 
@@ -115,5 +122,118 @@ describe("double stops", () => {
       bow(sim, 4, 0);
       expect(Math.max(...sim.stringAmplitudes())).toBeLessThan(0.02);
     }
+  });
+});
+
+describe("the player's double stops", () => {
+  const semis = (string: number, n: number) => ({ string, position: n ? place(n) : null });
+
+  function player() {
+    const sim = new ViolinSim(FS, STRINGS.map((s) => s.spec), state.stringIdx);
+    const hands = new Player(state, simViolin(sim));
+    const DT = (12 * BLOCK) / FS;
+    return {
+      sim,
+      hands,
+      /** Play on for a while; each string's own signal at the bridge. */
+      play(seconds: number): Float32Array[] {
+        const n = Math.round(seconds / DT) * 12 * BLOCK;
+        const taps = sim.strings.map(() => new Float32Array(n));
+        const out = new Float32Array(1);
+        for (let i = 0; i < n; i++) {
+          if (i % (12 * BLOCK) === 0) hands.update(DT);
+          sim.process(out);
+          sim.strings.forEach((s, k) => (taps[k][i] = s.bridgeForce));
+        }
+        return taps;
+      },
+    };
+  }
+  const pitch = (string: number, n: number): number => STRINGS[string].spec.f0 * 2 ** (n / 12);
+  /** How hard the bow leans on each string, against the pressure setting. */
+  const weights = (sim: ViolinSim): number[] => {
+    const [a, b] = [sim.playedIndex, sim.secondIndex];
+    const w = sim.strings.map(() => 0);
+    w[a] = (sim.bowForce * (b < 0 ? 1 : 1 - sim.bowShare)) / state.bowForce;
+    if (b >= 0) w[b] = (sim.bowForce * sim.bowShare) / state.bowForce;
+    return w;
+  };
+
+  it("moves between one string and two, keeping what is held", () => {
+    const p = player();
+    p.hands.bowDir = 1;
+    p.hands.selectString(1);
+    p.hands.stopFinger(place(2));
+    p.play(0.4);
+    // add the A string above; then drop the D below it
+    p.hands.doubleStop(semis(1, 2), semis(2, 3));
+    let taps = p.play(0.4);
+    expect(Math.abs(cents(taps[1], pitch(1, 2)))).toBeLessThan(15);
+    expect(Math.abs(cents(taps[2], pitch(2, 3)))).toBeLessThan(15);
+    p.hands.selectString(2);
+    expect([state.stringIdx, state.fingerOn, p.sim.playedIndex, p.sim.secondIndex]).toEqual([2, true, 2, -1]);
+    expect(state.fingerPos).toBeCloseTo(place(3));
+    taps = p.play(0.4);
+    expect(Math.abs(cents(taps[2], pitch(2, 3)))).toBeLessThan(15);
+    expect(p.hands.secondString).toBeNull();
+  });
+
+  it("gives each string its own weight: only what changes gets a bite", () => {
+    const p = player();
+    p.hands.bowDir = 1;
+    p.hands.selectString(1);
+    p.play(0.5);
+    p.hands.doubleStop(semis(1, 0), semis(2, 3)); // the A string is new under a moving bow
+    p.hands.update(1 / 240);
+    expect(weights(p.sim)[1]).toBeCloseTo(1);
+    expect(weights(p.sim)[2]).toBeGreaterThan(2.7);
+    p.play(0.5);
+    expect(weights(p.sim)).toEqual([0, expect.closeTo(1), expect.closeTo(1), 0]);
+    p.hands.doubleStop(semis(1, 0), semis(2, 5)); // its finger moves
+    p.hands.update(1 / 240);
+    expect(weights(p.sim)[1]).toBeCloseTo(1);
+    expect(weights(p.sim)[2]).toBeGreaterThan(1.7);
+    expect(weights(p.sim)[2]).toBeLessThan(1.81);
+    p.hands.bowDir = -1; // a new stroke: both
+    p.hands.update(1 / 240);
+    expect(weights(p.sim)[1]).toBeGreaterThan(1.7);
+    p.play(0.5);
+    p.hands.selectString(2); // back to one: it plays on
+    p.hands.update(1 / 240);
+    expect(weights(p.sim)[2]).toBeCloseTo(1);
+  });
+
+  it("a string common to two double stops plays on, whichever place it had", () => {
+    const p = player();
+    p.hands.bowDir = 1;
+    p.hands.doubleStop(semis(0, 2), semis(1, 4));
+    p.play(0.5);
+    p.hands.doubleStop(semis(1, 4), semis(2, 1), true);
+    p.hands.update(1 / 240);
+    expect(weights(p.sim)[1]).toBeCloseTo(1);
+    expect(weights(p.sim)[2]).toBeGreaterThan(2.7);
+    p.sim.process(new Float32Array(BLOCK));
+    // `ready`: that finger was down before the bow came, and the held one never moved
+    expect(p.sim.strings[2].fingerPressure).toBe(1);
+    expect(p.sim.strings[1].fingerPressure).toBeCloseTo(1, 3);
+  });
+
+  it("rolls a four-note chord from the lower pair onto the upper", () => {
+    // G3 D4 Bb4 G5
+    const p = player();
+    p.hands.bowDir = 1;
+    p.hands.doubleStop(semis(0, 0), semis(1, 0));
+    p.play(0.13);
+    p.hands.doubleStop(semis(2, 1), semis(3, 3), true);
+    const taps = p.play(0.45);
+    expect(Math.abs(cents(taps[2], pitch(2, 1)))).toBeLessThan(15);
+    expect(Math.abs(cents(taps[3], pitch(3, 3)))).toBeLessThan(15);
+    expect(p.sim.strings.map((s) => s.bowOn)).toEqual([false, false, true, true]);
+  });
+
+  it("keeps the bow clear of both fingers", () => {
+    const p = player();
+    p.hands.doubleStop({ string: 1, position: 0.2 }, { string: 2, position: 0.6 });
+    expect(p.hands.implementMin()).toBeCloseTo(0.66);
   });
 });

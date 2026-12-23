@@ -35,6 +35,22 @@ const PIECES = [
     },
   },
   {
+    file: "bwv1004-3-sarabanda",
+    source: "bwv1004.mxl",
+    from: 90,
+    count: 30, // 28 bars and the two of a first ending
+    meta: {
+      title: "Partita No. 2 in D minor, BWV 1004: Sarabanda",
+      composer: "J. S. Bach",
+      source: "https://musescore.com/musemeister/bach_1004, transcribed by Quasi Cantando",
+      licence: "CC0 1.0 Universal",
+      key: "D minor",
+      time: "3/4",
+      tempo: "46",
+      chords: "held",
+    },
+  },
+  {
     file: "bwv1005-4-allegro-assai",
     source: "bwv1005.mxl",
     from: 423,

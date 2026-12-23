@@ -9,6 +9,8 @@ npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
+npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
+npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -27,6 +29,9 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 
 1. `score.ts` reads a small text score from `scores/`.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
+   Chords are broken, one string at a time, unless the score says `chords: held` (or
+   `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
+   header lists what that adds.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -94,8 +99,16 @@ here are the MuseScore file's.
 
 `scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
 under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
---score bwv1005-4-allegro-assai`. It has not been compared with another edition. The
-other movements need ties, trills and independent voices, which the importer refuses.
+--score bwv1005-4-allegro-assai`. It has not been compared with another edition.
+
+`scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
+independent voices, ties and first ending. It has not been compared with another
+edition either. On the double-stops branch, 20 seeds: 2.1 +- 0.3 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 0.6 cents from the interval
+planned (95% within 1.9). Its four trills are played plain; two held notes are let go early.
+
+`scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
+The importer still refuses grace notes and ornaments other than trills.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`.

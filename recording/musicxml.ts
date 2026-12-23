@@ -1,8 +1,9 @@
 /**
  * Reads the small part of MusicXML that a solo-violin movement needs: pitches,
- * lengths, slurs, rests, repeats, and extra voices that only add notes to the
- * first. Anything else that carries sound is an error, so nothing is dropped
- * silently. There is no DOM in Node, so tags are matched as text; that is safe
+ * lengths, slurs, ties, trills, rests, repeats with a first ending, and extra
+ * voices. A note of another voice that starts and ends with one of the first joins
+ * it as a chord; the rest stay voices of their own. Anything else that carries
+ * sound is an error, so nothing is dropped silently. There is no DOM in Node, so tags are matched as text; that is safe
  * for the elements used here, which never nest inside themselves.
  */
 import { WHOLE, isWritable, last, midi } from "./score";
@@ -18,8 +19,21 @@ interface Timed {
   item: Item;
 }
 
-/** One bar: the first voice's notes and rests, with other voices merged in. */
-function readMeasure(xml: string, divisions: number, where: string): Item[] {
+/** Rests filling `ticks`, longest first. */
+function rests(ticks: number): Item[] {
+  const out: Item[] = [];
+  while (ticks > 0) {
+    const length = [WHOLE, WHOLE / 2, WHOLE / 4, WHOLE / 8, WHOLE / 16, WHOLE / 32].find((n) => n <= ticks);
+    if (!length) throw new Error(`cannot write a rest of ${ticks} ticks`);
+    out.push({ pitches: [], length, slurStart: false, slurEnd: false });
+    ticks -= length;
+  }
+  return out;
+}
+
+/** One bar: the first voice's notes and rests with what joins them, and what is
+ * left of the other voices, each as long as the bar. */
+function readMeasure(xml: string, divisions: number, where: string): Pick<Bar, "items" | "voices"> {
   const ticks = (el: string): number => (Number(text(el, "duration")) * WHOLE) / (4 * divisions);
   const main: Timed[] = [];
   const extra: Timed[] = [];
@@ -30,9 +44,9 @@ function readMeasure(xml: string, divisions: number, where: string): Item[] {
       time += tag === "backup" ? -ticks(el) : ticks(el);
       continue;
     }
-    for (const bad of ["grace", "tie", "ornaments"]) {
-      if (new RegExp(`<${bad}[\\s/>]`).test(el)) throw new Error(`${where}: <${bad}> is not supported`);
-    }
+    const ornament = /<ornaments>([\s\S]*?)<\/ornaments>/.exec(el)?.[1].replace(/<trill-mark[^>]*>/g, "");
+    const bad = /<(grace)[\s/>]/.exec(el) ?? /<([\w-]+)/.exec(ornament ?? "");
+    if (bad) throw new Error(`${where}: <${bad[1]}> is not supported`);
     const chord = el.includes("<chord/>");
     const start = chord ? chordStart : time;
     const length = ticks(el);
@@ -45,19 +59,42 @@ function readMeasure(xml: string, divisions: number, where: string): Item[] {
       length,
       slurStart: /<slur[^>]*type="start"/.test(el),
       slurEnd: /<slur[^>]*type="stop"/.test(el),
+      ...(/<trill-mark[\s/>]/.test(el) && { trill: true }),
+      ...(/<tie[^>]*type="start"/.test(el) && { tied: true }),
     };
     const first = (text(el, "voice") ?? "1") === "1" && !chord;
     if (first || !rest) (first ? main : extra).push({ start, item });
     chordStart = start;
     if (!chord) time += length;
   }
-  for (const { start, item } of extra) {
-    const host = main.find((n) => n.start === start && n.item.length === item.length);
-    if (!host) throw new Error(`${where}: a second voice does not line up with the first`);
-    host.item.pitches.push(...item.pitches);
-    host.item.pitches.sort((a, b) => midi(a) - midi(b));
+  const lanes: Timed[][] = [];
+  const end = (n: Timed): number => n.start + n.item.length;
+  for (const note of extra.sort((a, b) => a.start - b.start)) {
+    const { start, item } = note;
+    const joins = (n: Timed): boolean =>
+      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tied === !item.tied;
+    const host = [main, ...lanes].flat().find(joins);
+    if (host) {
+      if (item.trill) throw new Error(`${where}: a trill inside a chord is not supported`);
+      host.item.pitches.push(...item.pitches);
+      host.item.pitches.sort((a, b) => midi(a) - midi(b));
+      continue;
+    }
+    const free = lanes.find((lane) => end(last(lane)!) <= start);
+    if (free) free.push(note);
+    else lanes.push([note]);
   }
-  return main.map((n) => n.item);
+  const total = end(last(main)!);
+  const voices = lanes.map((lane) => {
+    let at = 0;
+    const items = lane.flatMap((n) => {
+      const gap = rests(n.start - at);
+      at = end(n);
+      return [...gap, n.item];
+    });
+    return [...items, ...rests(total - at)];
+  });
+  return { items: main.map((n) => n.item), ...(voices.length && { voices }) };
 }
 
 /** Convert `count` measures starting at index `from` (movements share a file). */
@@ -66,19 +103,23 @@ export function convertMusicXml(xml: string, from: number, count: number): Secti
   const measures = elements(xml, "measure").slice(from, from + count);
   measures.forEach((m, i) => {
     // bars played in another order than written; a tempo in <sound> is ignored
-    const jump = /<(ending|segno|coda)[\s/>]|<sound[^>]*\b(segno|coda|dacapo|dalsegno|tocoda|fine)=/.exec(m);
-    if (jump) throw new Error(`measure ${from + i + 1}: <${jump[1] ?? jump[2]}> is not supported`);
+    const jump = /<(segno|coda)[\s/>]|<ending[^>]*number="(?![12]")|<sound[^>]*\b(segno|coda|dacapo|dalsegno|tocoda|fine)=/.exec(m);
+    if (jump) throw new Error(`measure ${from + i + 1}: <${jump[1] ?? jump[2] ?? "ending"}> is not supported`);
   });
   const sections: Section[] = [];
   let number = 0;
   let open = false;
+  let ending = 0; // bars so far of a first ending: played, but not counted on
   measures.forEach((m, i) => {
-    const upbeat = /^<measure[^>]*implicit="yes"/.test(m) && !/<repeat direction="backward"/.test(m);
-    if (!open) sections.push({ name: String.fromCharCode(65 + sections.length), repeat: false, bars: [] });
+    if (/<ending[^>]*number="1"[^>]*type="start"/.test(m)) ending = 1;
+    const upbeat = !ending && /^<measure[^>]*implicit="yes"/.test(m) && !/<repeat direction="backward"/.test(m);
+    // a repeat can also start in mid-piece
+    if (!open || /<repeat direction="forward"/.test(m)) sections.push({ name: String.fromCharCode(65 + sections.length), repeat: false, bars: [] });
     open = true;
-    if (!upbeat) number++;
-    const bar: Bar = { number, upbeat, items: readMeasure(m, divisions, `measure ${from + i + 1}`) };
-    last(sections)!.bars.push(bar);
+    if (!upbeat && !ending) number++;
+    const music = readMeasure(m, divisions, `measure ${from + i + 1}`);
+    last(sections)!.bars.push({ number: number + ending, upbeat, ...(ending && { firstEnding: true }), ...music });
+    if (ending) ending = /<ending[^>]*type="(stop|discontinue)"/.test(m) ? 0 : ending + 1;
     if (/<repeat direction="backward"/.test(m)) {
       last(sections)!.repeat = true;
       open = false;

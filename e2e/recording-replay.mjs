@@ -24,14 +24,14 @@ export const seededRandom = (s) => () => {
 /**
  * The same control log through ViolinSim directly, block for block. Besides
  * the output it taps each string at the bridge, which the browser cannot give:
- * `bowed` is the string under the bow alone, `ringing` all the others.
+ * `bowed` is what is under the bow alone, one string or two, `ringing` all the others.
  */
 export async function replay(log, seed, frames) {
   const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
   const { STRINGS } = await load("src/instrument.ts");
   const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
   const events = [
-    ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index) })),
+    ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index, m.data.second) })),
     ...log.params.map((p) => ({
       block: p.block,
       run: () => (sim[p.name] = typeof sim[p.name] === "boolean" ? p.value > 0.5 : p.value),
@@ -47,6 +47,7 @@ export async function replay(log, seed, frames) {
   body.process = (force) => {
     strings.forEach((s, k) => (s[at] = sim.strings[k].bridgeForce));
     bowed[at] = strings[sim.playedIndex][at];
+    if (sim.secondIndex >= 0) bowed[at] += strings[sim.secondIndex][at];
     ringing[at] = force - bowed[at];
     at++;
     return process(force);

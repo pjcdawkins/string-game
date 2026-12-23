@@ -1,5 +1,5 @@
 import { SceneView, STRING_LEN } from "./scene/scene";
-import { setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
+import { makeFinger, setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
 import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
@@ -217,6 +217,17 @@ function updateTools(dt: number): void {
   } else {
     lf.visible = false;
     view.showFingerContact(0, 0);
+  }
+
+  // the finger on the other string of a double stop
+  const second = player.secondString;
+  if (t.secondFinger) t.secondFinger.visible = false;
+  if (second?.fingerOn) {
+    if (!t.secondFinger) t.leftFinger.parent!.add((t.secondFinger = makeFinger()));
+    t.secondFinger.visible = true;
+    const depth = Math.min(0.085, 0.1 * second.fingerPressure);
+    t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.1 - depth);
+    setToolOpacity(t.secondFinger, 1);
   }
 }
 

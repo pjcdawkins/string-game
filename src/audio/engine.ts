@@ -212,11 +212,13 @@ export class Engine {
     if (p) p.value = v;
   }
 
-  setBow(on: boolean, velocity: number, force: number, position: number): void {
+  /** `share` is a double stop's: the part of the force on its second string. */
+  setBow(on: boolean, velocity: number, force: number, position: number, share?: number): void {
     this.setParam("bowOn", on ? 1 : 0);
     this.setParam("bowVelocity", velocity);
     this.setParam("bowForce", force);
     this.setParam("bowPosition", position);
+    if (share !== undefined) this.setParam("bowShare", share);
   }
 
   setBowOn(on: boolean): void {
@@ -238,13 +240,11 @@ export class Engine {
     this.setParam("fingerPressure", pressure);
   }
 
-  /** The finger on a double stop's other string, and that string's part of the
-   * bow's weight (0..1). */
-  setSecond(on: boolean, pos: number, pressure: number, bowShare: number): void {
+  /** The finger on a double stop's other string. */
+  setSecondFinger(on: boolean, pos: number, pressure: number): void {
     this.setParam("secondFingerOn", on ? 1 : 0);
     this.setParam("secondFingerPosition", pos);
     this.setParam("secondFingerPressure", pressure);
-    this.setParam("bowShare", bowShare);
   }
 
   /** `angle` (radians out of the bowing plane): see StringSim.pluck. */
@@ -257,7 +257,7 @@ export class Engine {
   /** Move the bow/finger to another string. The strings all keep sounding —
    * the one just left rings on and decays naturally in the worklet's coupled
    * four-string model — so this is a selection, not a preset swap. With a
-   * neighbouring `second` string the bow sounds both (see setSecond). */
+   * neighbouring `second` string the bow sounds both (see setSecondFinger). */
   selectString(index: number, second?: number): void {
     this.node?.port.postMessage({ type: "selectString", index, ...(second !== undefined && { second }) });
     this.meter.freq = STRINGS[index].spec.f0;

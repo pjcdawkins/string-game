@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import { convertMusicXml } from "../recording/musicxml";
+import { planPerformance } from "../recording/plan";
+import type { Plan } from "../recording/plan";
+import { formatScore, parseScore, validateScore } from "../recording/score";
+import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
+import plainText from "../recording/scores/double-stops.txt?raw";
+
+/** Scores in several voices, played as double stops (recording/doublestops.ts). */
+const sarabanda = parseScore(text);
+const held = (bars: string, time = "4/4"): Plan =>
+  planPerformance(parseScore(`time: ${time}\ntempo: 60\nkey: D minor\nchords: held\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
+const sounding = (plan: Plan, t: number): string[] => plan.notes.filter((n) => n.start <= t && n.end > t).map((n) => n.name);
+
+describe("scores in several voices", () => {
+  it("round-trips the Sarabanda, with its voices, ties, trills and first ending", () => {
+    expect(formatScore(sarabanda)).toBe(text.replace(/^#.*\n/, ""));
+    expect(validateScore(sarabanda)).toEqual([]);
+    expect(validateScore(parseScore(plainText))).toEqual([]);
+    expect(sarabanda.sections.map((s) => [s.bars.length, s.repeat])).toEqual([[8, true], [1, false], [16, true], [5, false]]);
+  });
+
+  it("checks the length of every voice", () => {
+    expect(validateScore(parseScore("time: 4/4\nsection A\n1 | D5/1\n+ | D4/2"))[0]).toMatch(/voice has 96 ticks/);
+  });
+
+  it("reads independent voices, ties and trills from MusicXML", () => {
+    const note = (step: string, octave: number, duration: number, voice: number, more = ""): string =>
+      `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>${duration}</duration>${more}<voice>${voice}</voice></note>`;
+    const xml = `<score><measure number="1"><attributes><divisions>2</divisions></attributes>
+      ${note("A", 4, 1, 1)}${note("B", 4, 1, 1)}${note("C", 5, 2, 1, '<tie type="start"/>')}
+      <backup><duration>4</duration></backup>${note("D", 4, 2, 2)}</measure>
+      <measure number="2">${note("C", 5, 4, 1, '<tie type="stop"/><notations><ornaments><trill-mark/></ornaments></notations>')}</measure></score>`;
+    const sections = convertMusicXml(xml, 0, 2);
+    expect(formatScore({ meta: {}, sections }).trim()).toBe("section A\n1  | A4/8 B4/8 C5/4~\n+  | D4/4 r/4\n2  | C5/2tr");
+    expect(() => convertMusicXml(xml.replace("trill-mark", "mordent"), 0, 2)).toThrow(/mordent/);
+  });
+
+  it("plays a first ending only before going back", () => {
+    const bars = (repeats: boolean): number => new Set(planPerformance(sarabanda, { repeats }).notes.map((n) => n.start)).size;
+    const once = planPerformance(sarabanda);
+    // bar 24 is the second ending's; the first's has a trill on C#5 in its second bar
+    expect(once.notes.filter((n) => n.bar === 24).every((n) => n.name !== "C#4")).toBe(true);
+    expect(bars(true)).toBeGreaterThan(1.8 * bars(false));
+  });
+});
+
+describe("holding two strings", () => {
+  it("never asks for more than two neighbouring strings, or an impossible hand", () => {
+    for (const score of [sarabanda, parseScore(plainText)]) {
+      const { notes, actions } = planPerformance(score, { repeats: true });
+      for (const { hold } of actions) {
+        if (!hold) continue;
+        expect(hold.length).toBe(2);
+        expect(Math.abs(hold[0].string - hold[1].string)).toBe(1);
+      }
+      notes.forEach((n, i) => {
+        expect(n.end).toBeGreaterThan(n.start);
+        const together = notes.filter((o, k) => k !== i && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
+        for (const o of together) {
+          expect(Math.abs(o.string - n.string)).toBe(1);
+          if (o.stop && n.stop) expect(Math.abs(12 * Math.log2((1 - o.stop) / (1 - n.stop)))).toBeLessThan(6.5);
+        }
+      });
+    }
+  });
+
+  it("holds a note under a moving voice, which keeps its own bowing", () => {
+    const plan = held("1 | F4/4( G4/4 A4/4 F4/4)\n+ | A3/1");
+    expect(plan.compromises).toEqual([]);
+    for (const t of [0.5, 1.5, 2.5, 3.5]) expect(sounding(plan, t)).toContain("A3");
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(1);
+    // the finger that stays is named in every double stop, unmoved
+    expect(new Set(plan.actions.flatMap((a) => a.hold ?? []).filter((h) => h.string === 0).map((h) => h.stop)).size).toBe(1);
+  });
+
+  it("changes nothing in the hand when only the bow changes, and nothing in the bow under a held first voice", () => {
+    const again = held("1 | [D4 A4]/2 [D4 A4]/2");
+    expect(again.actions[1]).toMatchObject({ bow: -1 });
+    expect(again.actions[1].hold).toBeUndefined();
+    const below = held("1 | E5/1\n+ | D5/2 C#5/2");
+    expect(below.actions.filter((a) => a.bow)).toHaveLength(1);
+  });
+
+  it("goes back to one string that is already sounding without touching it", () => {
+    const plan = held("1 | A4/1\n+ | D4/2 r/2");
+    expect(plan.actions[1]).toEqual({ time: 2, string: 2 });
+  });
+
+  it("rolls chords from the lower pair onto the upper, fingers ready", () => {
+    const four = held("1 | [G3 D4 Bb4 G5]/1");
+    expect(four.notes.map((n) => [n.name, n.string, n.rolled])).toEqual([["G3", 0, true], ["D4", 1, true], ["Bb4", 2, false], ["G5", 3, false]]);
+    expect(four.actions[1]).toMatchObject({ time: 0.12, ready: true });
+    const three = held("1 | [G3 D4 Bb4]/1");
+    expect(sounding(three, 0.05)).toEqual(["G3", "D4"]);
+    expect(sounding(three, 0.5)).toEqual(["D4", "Bb4"]);
+  });
+
+  it("lets a held note go when its string is needed, and says so", () => {
+    const plan = held("1 | D4/4 C4/4 r/2\n+ | G3/2 r/2");
+    expect(plan.compromises.join()).toMatch(/G3 let go after 1.00 of its 2.00 beats/);
+  });
+
+  it("joins tied notes into one, without a new bow", () => {
+    const plan = held("1 | A4/2~ A4/4 B4/4");
+    expect(plan.notes.map((n) => [n.name, n.end - n.start])).toEqual([["A4", 3], ["B4", 1]]);
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(2);
+  });
+
+  it("needs its chords held", () => {
+    expect(() => planPerformance(sarabanda, { chords: "broken" })).toThrow(/chords held/);
+  });
+});

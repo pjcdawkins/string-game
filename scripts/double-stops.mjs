@@ -7,6 +7,8 @@
  *   node scripts/double-stops.mjs share    # how the weight is split
  *   node scripts/double-stops.mjs speed    # bow speed against pressure
  *   node scripts/double-stops.mjs level    # how loud each string is
+ *   node scripts/double-stops.mjs moves    # changes under the bow, and rolled chords,
+ *                                          # played by the real player
  *
  * Findings are in MODEL_NOTES.md ("Double stops"). Each takes under a minute.
  */
@@ -88,6 +90,88 @@ async function trials(jobs) {
   });
 }
 
+/**
+ * The real player going through `steps`: at each, the strings held (index to
+ * semitones), the bow direction, and whether the fingers were ready. Judges the
+ * last step from 0.12 s after it, and says whether each earlier one spoke.
+ */
+async function moves(jobs) {
+  const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
+  const { STRINGS, FINGER_RADIUS } = await load("src/instrument.ts");
+  const { Player } = await load("src/player/player.ts");
+  const { state } = await load("src/state.ts");
+  const { simViolin } = await load("test/simViolin.ts");
+  const { framePitch } = await load("recording/analyse.ts");
+  const initial = { ...state };
+  const specs = STRINGS.map((s) => s.spec);
+  const freq = (s, semis) => specs[s].f0 * 2 ** (semis / 12);
+  const hold = (s, semis) => ({ string: s, position: semis ? 1 - 2 ** (-semis / 12) - FINGER_RADIUS : null });
+  return jobs.map(({ steps, seed }) => {
+    Math.random = seededRandom(seed);
+    Object.assign(state, initial);
+    const sim = new ViolinSim(FS, specs, 2);
+    const player = new Player(state, simViolin(sim));
+    const total = steps.reduce((sum, st) => sum + st.seconds, 0);
+    const n = Math.ceil((total * FS) / BLOCK) * BLOCK;
+    const taps = specs.map(() => new Float32Array(n));
+    const process = sim.output.process.bind(sim.output);
+    let at = 0;
+    sim.output.process = (force) => {
+      taps.forEach((x, k) => (x[at] = sim.strings[k].bridgeForce));
+      at++;
+      return process(force);
+    };
+    const out = new Float32Array(BLOCK);
+    const render = (until) => {
+      while (at < until) sim.process(out);
+    };
+    let start = 0;
+    const judged = steps.map((step, i) => {
+      const held = Object.entries(step.hold).map(([k, v]) => [Number(k), v]);
+      if (held.length === 2) player.doubleStop(hold(...held[0]), hold(...held[1]), step.ready);
+      else {
+        const [[s, semis]] = held;
+        const { stringIdx, fingerPos, fingerOn } = state;
+        const kept = player.secondString?.string === s ? player.secondString : { fingerPos, fingerOn: fingerOn && stringIdx === s };
+        if (stringIdx !== s || player.secondString) player.selectString(s);
+        const to = hold(s, semis).position;
+        if (to === null) {
+          if (state.fingerOn) player.liftFinger();
+        } else if (!kept.fingerOn || kept.fingerPos !== to) player.stopFinger(to);
+      }
+      player.bowDir = step.bow;
+      // about 30 frames a second, with one on every change, as in the recording
+      const frames = Math.max(1, Math.ceil(step.seconds * 30));
+      for (let f = 0; f < frames; f++) {
+        player.update(step.seconds / frames);
+        render((start + ((f + 1) * step.seconds) / frames) * FS);
+      }
+      const from = start;
+      start += step.seconds;
+      return held.map(([s, semis]) => ({ s, f: freq(s, semis), from, to: start, last: i === steps.length - 1 }));
+    });
+    return judged.map((held) =>
+      held.map(({ s, f, from, to, last }) => {
+        let good = 0;
+        let all = 0;
+        let octave = 0;
+        let onset = NaN;
+        for (let t = from + 0.01; t < to - 0.01; t += 0.01) {
+          const got = framePitch(taps[s], t * FS, FS, f);
+          const off = 1200 * Math.log2(got / f);
+          const ok = got > 0 && Math.abs(off) <= 50;
+          if (ok && Number.isNaN(onset)) onset = t - from;
+          if (t - from < (last ? 0.12 : 0)) continue;
+          all++;
+          if (ok) good++;
+          else if (Math.abs(off - 1200) <= 50) octave++;
+        }
+        return { ok: last ? good > all / 2 : good > 0, octave: octave > all / 2, onset };
+      })
+    );
+  });
+}
+
 /** Every pair and stop, `seeds` times over. */
 const everything = (options, seeds = 2, step = 1) => {
   const jobs = [];
@@ -142,7 +226,8 @@ async function sweep(variants) {
 }
 
 if (!isMainThread && workerData?.doubleStops) {
-  parentPort.postMessage(await trials(workerData.doubleStops));
+  const jobs = workerData.doubleStops;
+  parentPort.postMessage(await (jobs[0].steps ? moves(jobs) : trials(jobs)));
 } else if (isMainThread) {
   const what = process.argv[2];
   if (what === "weight") {
@@ -168,5 +253,73 @@ if (!isMainThread && workerData?.doubleStops) {
         console.log(`${single ? "alone" : "both "} string ${lower}: ${mean(0).toFixed(1)} dB${single ? "" : `, string ${lower + 1}: ${mean(1).toFixed(1)} dB`}`);
       }
     }
-  } else console.log("node scripts/double-stops.mjs weight | share | speed | level");
+  } else if (what === "moves") {
+    const N = 240;
+    const random = seededRandom(7);
+    const pick = (n) => Math.floor(random() * n);
+    const other = (x) => (x + 1 + pick(7)) % 8;
+    const kinds = {
+      "one string: finger moves": () => {
+        const [s, a] = [pick(4), pick(8)];
+        return [{ [s]: a }, { [s]: other(a) }];
+      },
+      "one string to its neighbour": () => {
+        const s = pick(3);
+        const [x, y] = random() < 0.5 ? [s, s + 1] : [s + 1, s];
+        return [{ [x]: pick(8) }, { [y]: pick(8) }];
+      },
+      "a string is added": () => {
+        const [s, a, b] = [pick(3), pick(8), pick(8)];
+        return [random() < 0.5 ? { [s]: a } : { [s + 1]: b }, { [s]: a, [s + 1]: b }];
+      },
+      "a string is dropped": () => {
+        const [s, a, b] = [pick(3), pick(8), pick(8)];
+        return [{ [s]: a, [s + 1]: b }, random() < 0.5 ? { [s]: a } : { [s + 1]: b }];
+      },
+      "one finger of two moves": () => {
+        const [s, a, b] = [pick(3), pick(8), pick(8)];
+        return [{ [s]: a, [s + 1]: b }, random() < 0.5 ? { [s]: other(a), [s + 1]: b } : { [s]: a, [s + 1]: other(b) }];
+      },
+      "both fingers move": () => {
+        const [s, a, b] = [pick(3), pick(8), pick(8)];
+        return [{ [s]: a, [s + 1]: b }, { [s]: other(a), [s + 1]: other(b) }];
+      },
+      "to the next pair": () => {
+        const [s, m] = [pick(2), pick(8)];
+        const pairs = [{ [s]: pick(8), [s + 1]: m }, { [s + 1]: m, [s + 2]: pick(8) }];
+        return random() < 0.5 ? pairs : pairs.reverse();
+      },
+    };
+    const jobs = [];
+    for (const [label, make] of Object.entries(kinds)) {
+      for (const bow of [1, -1]) {
+        for (let i = 0; i < N; i++) {
+          const [from, to] = make();
+          jobs.push({ label: `${label}, ${bow > 0 ? "slurred" : "new bow"}`, seed: jobs.length, steps: [{ hold: from, bow: 1, seconds: 0.4 }, { hold: to, bow, seconds: 0.4 }] });
+        }
+      }
+    }
+    for (const seconds of [0.06, 0.09, 0.12, 0.16]) {
+      for (const notes of [3, 4]) {
+        for (let i = 0; i < N; i++) {
+          const [a, b, c, d] = [pick(8), pick(8), pick(8), pick(8)];
+          const s = pick(2);
+          const [low, high] = notes === 4 ? [{ 0: a, 1: b }, { 2: c, 3: d }] : [{ [s]: a, [s + 1]: b }, { [s + 1]: b, [s + 2]: c }];
+          jobs.push({ label: `${notes}-note chord, lower pair ${seconds * 1000} ms`, seed: jobs.length, steps: [{ hold: low, bow: 1, seconds }, { hold: high, bow: 1, seconds: 0.45, ready: true }] });
+        }
+      }
+    }
+    const results = await run(jobs);
+    for (const label of new Set(jobs.map((j) => j.label))) {
+      const mine = results.filter((r) => r.job.label === label).map((r) => r.strings);
+      const notes = mine.flatMap(([, end]) => end);
+      const wrong = notes.filter((n) => !n.ok);
+      const start = mine.flatMap(([begin]) => begin);
+      const onsets = notes.map((n) => n.onset).filter((x) => x > 0).sort((a, b) => a - b);
+      console.log(
+        `${label.padEnd(40)} notes wrong ${percent(wrong.length, notes.length)} (${wrong.filter((n) => n.octave).length} octave of ${wrong.length}/${notes.length}), 90% speak within ${(onsets[Math.floor(0.9 * onsets.length)] * 1000).toFixed(0)} ms` +
+          (label.includes("chord") ? `; lower notes that spoke ${percent(start.filter((n) => n.ok).length, start.length)}` : "")
+      );
+    }
+  } else console.log("node scripts/double-stops.mjs weight | share | speed | level | moves");
 }
