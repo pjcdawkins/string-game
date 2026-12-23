@@ -602,7 +602,7 @@ The ceiling is now 2.88 with the same gain, and the limiter behind the worklet
 holds the level. The limiter takes 2 ms to act, so attacks overshoot it: a single
 hard pluck reached 1.06 of full scale and four at once 1.32, at 44.1 and 48 kHz
 alike. `peakCatcher.ts` therefore sits last: linear to 0.8, never above 0.89, with
-1 dB of gain that makes up for what the tanh used to add. Heard signal, median and
+1 dB of gain that makes up for what the tanh used to add (since removed, see below). Heard signal, median and
 worst distortion over 12 notes:
 
 | stroke | old tanh | now | loudness, old body and tanh → now |
@@ -613,6 +613,32 @@ worst distortion over 12 notes:
 
 The before/after table above is measured before the limiter, so it no longer hides
 level differences behind the tanh.
+
+**The limiter was flattening the dynamics (later fix).** With its threshold at -9 dB
+and the violin's peaks at 1 to 2, the limiter above worked all the time: it turned
+quiet notes up 5 dB (1 dB of ours and the 4 that browsers add by themselves) and
+loud ones down by as much. Now the signal is lowered 5 dB first, the limiter starts
+at -2 dB with a hard knee, and the browser's make-up gain is taken out, so everything
+below a dry peak of 1.4 passes unchanged. Chromium's own nodes, 48 kHz, LUFS;
+speed and pressure scaled together from half the default to 2.2 times (pressure at most 1.2):
+
+| | dry | before | now |
+|---|---|---|---|
+| A string, soft / default / hardest | -9.8 / -3.9 / 1.8 | -5.1 / -2.8 / -2.5 | -14.6 / -8.8 / -3.8 |
+| D string | -11.7 / -5.9 / 0.1 | -7.8 / -6.3 / -5.2 | -16.7 / -10.8 / -6.6 |
+| keyboard pizz, open G / D / A / E | -16.5 / -19.0 / -13.9 / -25.7 | -11.8 / -14.2 / -9.8 / -21.4 | -21.4 / -23.9 / -18.9 / -31.2 |
+| whole Allemanda | -1.7 | -4.5 | -7.7 |
+| Allemanda, spread of 0.4 s levels (10-90%) | 9.3 dB | 3.5 dB | 7.9 dB |
+| Giga, bar 10 (f) to bar 11 (p) | 6.4 dB | 2.3 dB | 6.4 dB |
+
+The waveform error against a plain gain, worst 5% of 20 ms windows, fell from -23 to
+-34 dB in the Allemanda. The cost is level: 3 dB on a whole piece, 5 to 6 on a single
+default note, 9 to 10 on a pizz. Plucks lose most because the old limiter turned them
+up; they now sit where the model puts them, 3 to 5 dB further below the bow than
+before. If that is too quiet, change the pluck, not the limiter. An `OUTPUT_LEVEL`
+of 0.5 loses 0.6 LU more on the Allemanda and gains 0.5 dB of range at the loud end.
+Double stops (`claude/double-stops`) peak no higher than single notes, and the
+limiter takes at most 1.8 dB off all but the loudest 5% of them.
 
 **The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
 body, so the output nearly repeats twice per period and the pitch detector's fixed

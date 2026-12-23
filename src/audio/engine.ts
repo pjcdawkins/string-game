@@ -14,6 +14,17 @@ import { peakCatcher } from "./peakCatcher";
  * the wet level whenever `roomImpulse` changes. */
 const REVERB_WET = 0.11;
 
+/** Level into the limiter (-5 dB): most strokes at the default speed and pressure
+ * just fit under it, so soft and loud are heard as played and only louder peaks
+ * are held. Higher flattens the dynamics, lower is quieter: see MODEL_NOTES.md,
+ * "The limiter was flattening the dynamics". */
+const OUTPUT_LEVEL = 0.56;
+const LIMIT_DB = -2;
+const LIMIT_RATIO = 20;
+/** Gain every browser's DynamicsCompressor adds by itself (Web Audio spec, for a
+ * hard knee). It is taken out again, so quiet notes are not turned up. */
+const LIMITER_MAKEUP = 10 ** ((0.6 * -LIMIT_DB * (1 - 1 / LIMIT_RATIO)) / 20);
+
 /** The room's response, with independent noise per channel for stereo width. */
 function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
   const channels = [roomImpulse(ctx.sampleRate), roomImpulse(ctx.sampleRate)];
@@ -145,9 +156,9 @@ export class Engine {
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
       const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.value = -9;
-      limiter.knee.value = 6;
-      limiter.ratio.value = 12;
+      limiter.threshold.value = LIMIT_DB;
+      limiter.knee.value = 0;
+      limiter.ratio.value = LIMIT_RATIO;
       limiter.attack.value = 0.002;
       limiter.release.value = 0.1;
       // Light room reverb, mixed in parallel with the dry signal. The
@@ -156,15 +167,18 @@ export class Engine {
       convolver.buffer = makeImpulseResponse(ctx);
       const wetGain = ctx.createGain();
       wetGain.gain.value = REVERB_WET;
+      const level = ctx.createGain();
+      level.gain.value = OUTPUT_LEVEL;
+      level.connect(limiter);
       node.connect(analyser);
-      analyser.connect(limiter);
+      analyser.connect(level);
       analyser.connect(convolver);
       convolver.connect(wetGain);
-      wetGain.connect(limiter);
+      wetGain.connect(level);
       // Overshoots the limiter is too slow for: see peakCatcher.ts.
       const catcher = peakCatcher();
       const intoShaper = ctx.createGain();
-      intoShaper.gain.value = catcher.inputGain;
+      intoShaper.gain.value = catcher.inputGain / LIMITER_MAKEUP;
       const shaper = ctx.createWaveShaper();
       shaper.curve = catcher.curve;
       limiter.connect(intoShaper);
