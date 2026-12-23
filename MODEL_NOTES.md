@@ -1,5 +1,30 @@
 # Model notes: bow-attack reliability, and where to take the model next
 
+## Silence is exactly zero
+
+Every recursive state here decays geometrically, so left alone it does not reach
+0: it sinks into denormal numbers and, with rounding, can stay there for good
+(`DCBlocker` parked at -4.9e-322). CPUs compute those several times more slowly,
+so an instrument that had fallen silent cost *more* than one being played.
+Measured after a single pluck, as a share of real time: ~2% for the first 80 s,
+then 8–11% and staying there. **Browsers are affected**: Chromium's AudioWorklet
+thread does not flush denormals (checked in an actual worklet, version 159; same
+jump as in Node). Firefox and Safari were not measured.
+
+- *Contributors.* The output chain is most of the cost (DC blocker plus eight
+  biquads). The delay lines get stuck too, at float32's much higher limit
+  (~1e-38), and feed everything after them. The contact temperature, the
+  torsional reduction and the bow smoothers go denormal within seconds of a bow
+  lift, while the strings still ring; they cost little.
+- *The fix.* State below 1e-30 (-600 dB) is set to 0 (`flushed` in
+  `filters.ts`), at the existing 512-sample metering ticks, so nothing is added
+  per sample and the block size does not matter. A string's waves are cleared
+  all together, and only once all six lines are below the limit: a sounding
+  string is never touched. 32 s of mixed bowing, stopping, plucking and
+  ringing on came out bit-identical to the old code, with the hair at 0 and 0.05.
+- *Adding a state?* Flush it in `StringSim.flush` or `BodyOutput.process`.
+  `test/denormals.test.ts` walks all state and fails on any denormal.
+
 ## Torsional loss at the bow (added later than the notes below)
 
 Implements the top item under "Why the model is more capture-prone" below: a

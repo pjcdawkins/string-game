@@ -38,6 +38,7 @@ import {
   OnePoleLP,
   RibbonAverager,
   Smoother,
+  flushed,
 } from "./filters";
 import { SecondPolarisation } from "./SecondPolarisation";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
@@ -367,6 +368,8 @@ export class BodyOutput {
       this.rmsVal = Math.sqrt(this.rmsAcc / this.rmsCount);
       this.rmsAcc = 0;
       this.rmsCount = 0;
+      this.dc.flush();
+      for (const b of this.body) b.flush();
     }
     return y;
   }
@@ -428,6 +431,7 @@ export class StringSim {
   private bL: DelayLine;
   private cR: DelayLine;
   private cL: DelayLine;
+  private lines: DelayLine[];
 
   private dA: Smoother;
   private dB: Smoother;
@@ -529,6 +533,7 @@ export class StringSim {
     this.bL = new DelayLine(maxDelay);
     this.cR = new DelayLine(maxDelay);
     this.cL = new DelayLine(maxDelay);
+    this.lines = [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL];
 
     this.pol2 = new SecondPolarisation(sampleRate, maxDelay);
 
@@ -733,20 +738,38 @@ export class StringSim {
 
   /** Instantly silence the string. */
   reset(): void {
-    this.fleshDc = 0;
-    for (const d of [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL]) d.clear();
-    this.bridgeLP.clear();
-    this.disp1.clear();
-    this.disp2.clear();
-    this.pol2.clear();
+    this.clearWaves();
     this.output.clear();
-    this.amp2 = 0;
-    this.ampMean = 0;
     this.temp = 0;
     this.fricLast = 0;
     this.slipVelLast = 0;
-    this.ribbon.clear();
     this.torsRed = 0;
+  }
+
+  /** Bring the string itself to rest: its waves and everything fed by them. */
+  private clearWaves(): void {
+    for (const d of this.lines) d.clear();
+    this.bridgeLP.clear();
+    this.disp1.clear();
+    this.disp2.clear();
+    this.ribbon.clear();
+    this.pol2.clear();
+    this.fleshDc = 0;
+    this.amp2 = 0;
+    this.ampMean = 0;
+  }
+
+  /** Zero whatever has decayed to nothing, before it goes denormal (see
+   * NEGLIGIBLE in filters.ts). The bow's own states die within a second of a
+   * lift; the waves go all together, and only once the whole string is silent
+   * (the second polarisation puts itself to sleep, far above this level). */
+  private flush(): void {
+    this.rfSm.flush();
+    this.bowVelSm.flush();
+    this.bowForceSm.flush();
+    this.temp = flushed(this.temp);
+    this.torsRed = flushed(this.torsRed);
+    if (!this.pol2.active && this.lines.every((d) => d.isSilent())) this.clearWaves();
   }
 
   getState(): SimState {
@@ -1124,6 +1147,7 @@ export class StringSim {
       this.slipVal = this.slipAcc / this.slipCount;
       this.slipAcc = 0;
       this.slipCount = 0;
+      this.flush();
     }
   }
 
