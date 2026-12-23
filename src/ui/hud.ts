@@ -1,5 +1,5 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
-import { state, notify, subscribe, STRINGS, freqToNote, fingerStop, BOW_HAIR_UI_MAX, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
+import { state, notify, subscribe, STRINGS, freqToNote, fingerStop, BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */
@@ -44,6 +44,7 @@ export class Hud {
       <div class="row seg-group" id="leftmode">
         <span class="lbl">Finger</span>
         <button class="seg lm" data-lm="press">Press</button>
+        <button class="seg lm" data-lm="half" title="Half-pressed: too weak to stop the string cleanly, so it buzzes">Half</button>
         <button class="seg lm" data-lm="touch">Touch<span class="hide-narrow">&nbsp;(harm.)</span></button>
         <button class="seg" id="lift">Lift ⌫</button>
       </div>
@@ -116,6 +117,7 @@ export class Hud {
         <p>Hold a note with one finger and bow or pluck with another.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
+        <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
         <p>For a harmonic, choose <b>Touch</b>, tap a dot and bow.
         Open ☰ to adjust the guides, dots and snapping.</p>
         <div class="desktop-only">
@@ -125,7 +127,7 @@ export class Hud {
           <p><kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Select string · <kbd>Page Up</kbd> <kbd>Page Down</kbd> Step between strings</p>
           <p><kbd>1</kbd>–<kbd>9</kbd> Add semitones. Hold keys together for higher notes (9 + 3 = octave).<br>
           Hold <kbd>Shift</kbd> to slide. Press <kbd>0</kbd> to lift.</p>
-          <p><kbd>S</kbd> Press · <kbd>H</kbd> Touch · <kbd>P</kbd> Pizz · <kbd>&#92;</kbd> Pick · Repeat P or &#92; to bow.</p>
+          <p><kbd>S</kbd> Press · <kbd>B</kbd> Half · <kbd>H</kbd> Touch · <kbd>P</kbd> Pizz · <kbd>&#92;</kbd> Pick · Repeat P or &#92; to bow.</p>
           <p><kbd>↑</kbd> <kbd>↓</kbd> Move along the string ·
           <kbd>[</kbd> <kbd>]</kbd> Less or more pressure<br>
           <kbd>,</kbd> <kbd>.</kbd> Slower or faster bow ·
@@ -445,7 +447,7 @@ export class Hud {
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
     const at = (center: number) =>
-      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center);
+      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
     const f0 = STRINGS[state.stringIdx].spec.f0;
     if (state.fingerOn) {
       const n = freqToNote(f0 / (1 - at(state.fingerPos)));

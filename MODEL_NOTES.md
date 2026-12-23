@@ -350,6 +350,153 @@ interesting part — see the trade below.
   focused/bright, flat = round) that a player dials in, not something the model
   relies on.
 
+## Half-pressed finger: dry friction, not a damper (added later than the notes below)
+
+Pressing half-way should buzz: open-string partials under a light finger, a
+noisy band at intermediate force, then the stopped note (the target figure is in
+https://www.virtu.is/p/simulated-violin, whose fingertip is two contact points
+8 mm apart). The finger here was one linear damper, and a linear junction cannot
+buzz at any setting: it only sets how much each partial leaks. The fix is in
+`src/audio/dsp/StringSim.ts` (`fingerVelocity`, `updateHalfPress`, `HALF_*`).
+
+**The physics.** The modelled motion runs *along* the board, across the
+fingertip, so what holds a stopped string is dry friction. Pinched too weakly,
+it sticks until the tangential force beats the grip, then slides against that
+constant force. With `vh` the free velocity at the finger: below the grip, the
+firm-stop damper; above it, `v = sign(vh)(|vh| − grip)`. The grip is exponential
+in pressure. The force on the finger is `2(vh − v)`, so any `v` between 0 and
+`vh` only removes energy; both branches stay there whatever the state, so it is
+stable without tuning. It is memoryless apart from the grip draw.
+
+**The two choices that matter.**
+
+- *The grip is random, per re-grip.* With a constant grip the slips phase-lock
+  to the bow and the result is a clean periodic tone, slightly brighter. Drawing
+  it log-uniformly over 10^±1 at each re-grip gives the noise. It must also be
+  re-drawn while it *holds* (every 3 ms, flesh creep): otherwise one strong draw
+  that a soft bow cannot break holds for good and the buzz dies into a clean stop.
+- *Only a held half-press buzzes.* The contact fades out while the pressure runs
+  ahead of its own 40 ms average. The app's landing took ~50 ms to cross the
+  zone when this was measured (it is now about twice as fast, see "Slurs that lock
+  onto a harmonic"), and without this gate the attacks on it suffered: a 50 ms bow ramp on a
+  finger landing at ⅓ of the E fell from 100% capture to 73% (30% with the final,
+  wider zone). Gated, landings, lifts and Press/Touch changes are bit-identical to
+  the linear model at 30, 60 and 120 fps on all four strings.
+
+- *Only on the string being played.* The finger a crossing leaves behind relaxes
+  from 0.6 to 0.1 over 0.35 s (see "The finger left behind by a crossing"), slowly
+  enough to pass the gate above. Its job is to soak up the old note, so an unplayed
+  string (`contact` false) keeps the linear damper.
+
+**What it does, measured** (keyboard-style stroke, speed 0.32, force 0.45;
+"aperiodic" = 1 − best normalised autocorrelation, mean over nodes 0.206, 0.28
+and 0.41; the linear finger reads ≤ 0.005 throughout):
+
+| pressure | 0.25 | 0.3 | 0.35 | 0.4 | 0.45 | 0.5 | 0.55 | 0.6 | 0.65 | 0.7 |
+|----------|------|-----|------|-----|------|-----|------|-----|------|-----|
+| G3 | 0.01 | 0.03 | 0.09 | 0.16 | 0.16 | 0.17 | 0.17 | 0.14 | 0.12 | 0.00 |
+| D4 | 0.03 | 0.05 | 0.10 | 0.23 | 0.18 | 0.21 | 0.21 | 0.17 | 0.14 | 0.00 |
+| A4 | 0.02 | 0.10 | 0.15 | 0.27 | 0.33 | 0.27 | 0.22 | 0.18 | 0.17 | 0.00 |
+| E5 | 0.02 | 0.05 | 0.13 | 0.15 | 0.29 | 0.20 | 0.19 | 0.17 | 0.13 | 0.00 |
+
+(Measured with the flesh loss of "Firm stops on open-string nodes" below in
+place. It is only 3% per bounce at pressure 0.45 and takes a little off the
+buzz from about 0.6 up.)
+
+- *Firm stops and harmonic touches are untouched*: outside pressure 0.18–0.8 the
+  contact is off and the junction is the old one, bit for bit.
+- *It speaks within ~0.2 s of the finger starting to land*, once the pressure settles.
+- *The grip follows the bow.* A player leans on a half-pressed finger as they
+  lean on the bow. With a fixed grip, Pressure at its maximum (force 1.2, speed
+  0.22) pulled the string free: 0 of 8 trials per string kept the stopped note,
+  the rest sounding the open string or a harmonic at 0.05–0.11 aperiodic. The grip
+  now scales as (force / 0.45)^1.2 while the bow is on. At force 0.8–2.1 and speed
+  0.22 every string keeps its note in 12 of 12 trials, at 0.29–0.42. Exponent 1
+  still let some fast strokes escape; 1.4 buzzed less. The scale stops falling
+  below 0.6 of the default force, because a looser grip let light strokes slip
+  free too. Fast, light strokes (force ≤ 0.45, speed 0.4) still barely buzz.
+- *Slow and heavy is crunchy, not reliably subharmonic.* At force 1.2, contact
+  0.94 and speed 0.07, Half reads 0.33–0.41 aperiodic where Press is a clean note
+  (≤ 0.01). At contact 0.8 a pitch well below the note (under 0.62 of it) appears in
+  3–5 of 12 trials, but Press does that more often there (4–9 of 12) and more
+  purely: the rattle breaks up the regularity a subharmonic needs. On the E at
+  contact 0.88, speed 0.02–0.04, it is mostly crunch (0.76–0.82).
+- *On a low harmonic's node (¼, ⅓, ½) there is no buzz* (≤ 0.02): the harmonic
+  leaves the string still under the finger, so there is nothing to slip. The
+  article's figure does buzz near ⅓; ours does not.
+- *A half-pressed pluck* rattles a little and dies between a stop and the old
+  dull thud (−20 to −33 dB over 0.2 s; firm −6 to −24, linear −41 to −85).
+- *Glissandi at half pressure* have no larger sample-to-sample kinks than the
+  buzz held still (within ~40%); firm ones are the old code path.
+- *Cost*: none measurable. The four-string instrument runs at ~2–3% of realtime in
+  Node with or without it, run-to-run scatter being larger than the difference.
+  Unfingered strings only pay for a smoother tick and a branch.
+
+**Dead ends.**
+
+- *A second contact point 8 mm nut-ward* (prototyped as its own short segment,
+  removed). Alone, with linear dampers, it adds no buzz: ≤ 0.004 aperiodic from
+  0.3 pressure up. With dry friction at both points the band only shifts, peaking
+  higher on the D and lower on the A and E (at 0.4 pressure, one point vs two:
+  G 0.11/0.15, D 0.14/0.20, A 0.27/0.16, E 0.18/0.14). It also hurts: a
+  harmonic touch is on its node at one point only, so the G's octave flageolet
+  decays 21 dB over ~0.35 s instead of 7. And 8 mm is 3.0 / 2.0 / 1.3 / 0.9
+  samples at 48 kHz (G/D/A/E): under the one-sample minimum on the E, and a
+  linear-interpolated read, i.e. an extra lowpass, on the A.
+- *A one-sided board* (string pinned until the force beats a preload, then in
+  flight against it until it lands): stable, and brighter, but it locked to the
+  bow (≤ 0.01 aperiodic). With random preload it reached 0.06–0.08, about half
+  of what dry friction gave in the same scan, for one more state. It is the right
+  model for motion *towards* the board, i.e. for the second direction (below).
+- *Keeping the old pressure-dependent damper as the hold* (instead of the firm
+  one): less buzz at ordinary bow speed (A 0.15 vs 0.31).
+
+- *Scaling the harmonic touch with the bow as well*: tried for the same reason,
+  not adopted. A firmer touch turns into a stop. At force 0.8–2.1 the G's ¼
+  flageolet went from 4 of 4 captures to 0 of 4 with 2.4× the damping, the A
+  gained some ½ flageolets only by losing ⅓, and the E gained ½ only in the slowest,
+  heaviest strokes. At speed 0.3 the present
+  touch holds ½, ⅓ and ¼ on every string up to force 1.2; it is slow strokes at that
+  force that break up, on the A and E most.
+
+**Slurs.** Press and Touch notes are bit-identical to the model without a half-press
+through every landing, lift and mode change, so the slur figures below still hold.
+Lifting a *Half* finger to the open string under a moving bow is less reliable:
+from a fifth up the open note spoke in 50 of 96 trials (4 strings, 30 and 60 fps),
+from a fourth in 77 of 96. Before the quicker landing and lift it was 33 and 68.
+On those nodes a half-pressed string is already sounding the open string's
+harmonic, which carries on, as after a flageolet. Letting the contact fade at the
+lift rate (`FINGER_LIFT_TAU_S`), as it now does, made no clear difference (53 and
+69 without).
+
+**Heard through the measured body.** That body (see "Measured body") left the
+string's own motion bit-identical, but not what is heard of it. It has a strong
+resonance at 439 Hz, and the rattle feeds it: on the A stopped at 0.28 at force 1.2
+and speed 0.22, the stopped note is 3.5 times the open A at the bridge, 2.2 times
+through the old body, and 0.55 times through this one. Over nodes 0.206, 0.28 and
+0.41 the open A is the stronger of the two in 4 of 12 trials there, and 9 of 12 at
+speed 0.06; on the G, D and E the stopped note comes through at least as often as
+before. How much of the sound is aperiodic moves by 0.1 or less either way (the
+table above was measured through the old body). So `test/fingercontact.test.ts`
+listens at the bridge.
+
+**The second direction keeps its linear damper.** `SecondPolarisation` has a
+finger junction of its own, and a half-press does not grip and slip there. Only a
+pluck starts that line and a bow damps it, while the buzz is mostly a bowed sound;
+and the damper alone quiets it fast. After a half-pressed pluck at 45° its share of
+the bridge force is 9–41 dB below the main direction's within 0.1–0.2 s and 26–40 dB
+below by 0.2–0.3 s. What it should do there is hit the board, not rub along it, which
+would be the one-sided contact above rather than this friction.
+
+**Reaching it from the UI.** The *Half* finger mode (`B` on the keyboard) holds
+pressure 0.45 (`LEFT_PRESSURE` in state.ts); Press and Touch still settle at 1
+and 0.13. A half-pressed finger flattens less, so its node lies
+nearer the centre. The guide lines, snapping and digit keys allow for that (0.55 of a
+FINGER_RADIUS bridge-ward of the Press positions; without it Half read 14 cents flat
+near the nut and ~28 at the octave), and switching between Press and Half under a held
+finger rolls it by the same amount so the note stays put. Everything that asks "is the string stopped?" outside the audio model uses
+`STOP_PRESSURE` (0.3), close to where the model itself starts treating it so.
+
 ## Measured body (added later than the notes below)
 
 The output filter used to be eight hand-picked bandpasses (Q 6–11) plus a 49%

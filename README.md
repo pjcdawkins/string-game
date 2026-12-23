@@ -22,6 +22,8 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
   for a softer one. To bow over the fingerboard, start your stroke beside it.
 - **Play a harmonic.** Choose **Touch**, tap the dot halfway along the string and bow.
   Listen for the octave above the open string.
+- **Make it buzz.** Choose **Half**, tap a note and bow. The finger is too light to
+  hold the string still. Raise **Pressure** and bow slowly for a crunch.
 - **Practise a scale.** Choose **☰ → Guides → Major** or **Minor**. Tap along the lines
   to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 

@@ -11,7 +11,9 @@
  *   the string. Rf = 0 is a transparent (open string) junction; small Rf is a
  *   light harmonic touch (it absorbs every mode that does not have a node at
  *   the touch point, leaving the natural harmonic); large Rf approaches a
- *   rigid stop, which shortens the speaking length to finger->bridge.
+ *   rigid stop, which shortens the speaking length to finger->bridge. Held
+ *   part-way between, the contact is dry friction instead: it grips and slips,
+ *   and the string buzzes (see HALF_* and fingerVelocity).
  * - The BOW junction applies the classic stick-slip friction model
  *   (McIntyre/Schumacher/Woodhouse): a hyperbolic kinetic friction curve,
  *   solved in closed form (quadratic) each sample, optionally with the friction
@@ -232,6 +234,46 @@ const between = (e: number, full: number): number =>
 const NUT_OPEN = 0.015;
 const NUT_FADE = 0.03;
 
+// Half-pressed finger: dry friction instead of a damper (see fingerVelocity and
+// MODEL_NOTES "Half-pressed finger"). Pressed part-way, the fingertip pinches
+// the string against the board too weakly to hold it: the string sticks until
+// the tangential force beats the grip, then slides, and every re-grip catches
+// the flesh a little differently — a buzz. The zone is a window of pressure
+// between the harmonic touch (0.13) and the firm stop (1), both of which keep
+// the plain linear damper untouched.
+const HALF_IN0 = 0.18; // fades in over IN0..IN1 (clear of the harmonic touch)
+const HALF_IN1 = 0.3;
+const HALF_OUT0 = 0.65; // and back out over OUT0..OUT1 into the firm stop
+const HALF_OUT1 = 0.8;
+// Grip: the free string velocity at the finger (peaks ~0.7 under an ordinary
+// bow) that breaks the hold. Exponential in pressure, as finger force is.
+const HALF_GRIP = 0.02; // at pressure 0.3
+const HALF_GRIP_SLOPE = 1.7; // decades per unit pressure
+// A player leans on a half-pressed finger as they lean on the bow. A fixed grip
+// is overpowered by a heavy bow (the string escapes to the open note or a
+// harmonic) and stops cleanly under a light one, so the grip follows the bow
+// force, as (force / REF)^EXP. HALF_GRIP is the value at the default force.
+const HALF_BOW_REF = 0.45;
+const HALF_BOW_EXP = 1.2;
+const HALF_BOW_MIN = 0.6; // of REF: any looser and a light bow slips free too
+// Each re-grip scales it log-uniformly by 10^±this. Without the scatter the
+// slips phase-lock to the bow and the "buzz" is a clean, periodic tone.
+const HALF_GRIP_SCATTER = 1;
+// The flesh creeps while it holds, so the grip is re-drawn this often even
+// without a slip — else one strong draw that a soft bow cannot break would
+// hold for good, and the buzz would fall silent into a clean stop.
+const HALF_REGRIP_S = 0.003;
+// Only a HELD half-press buzzes: the contact fades out as the pressure runs
+// ahead of its own ~40 ms average by LAG0..LAG1. A finger landing or lifting
+// crosses the zone far too fast to qualify, so note changes and the attacks on
+// them stay exactly as they were.
+const HALF_HOLD_S = 0.04;
+const HALF_LAG0 = 0.03;
+const HALF_LAG1 = 0.08;
+/** Damper resistance of a finger at pressure `q` (0..1). */
+const fingerRf = (q: number): number => 200 * q * q * q + 8 * q;
+const RF_FIRM = fingerRf(1); // while it grips, a half-press holds like a firm stop
+
 // Tension-modulation reference amplitude (see delayTargets and
 // StringSpec.nlAmp2Ref). The geometric (stretching) nonlinearity raises pitch
 // with vibration amplitude — but a real string is ALWAYS vibrating when its
@@ -386,6 +428,11 @@ export class BodyOutput {
   }
 }
 
+/** 0 below `lo`, 1 above `hi`, linear between. */
+function ramp(x: number, lo: number, hi: number): number {
+  return Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
+}
+
 export class StringSim {
   readonly fs: number;
 
@@ -439,6 +486,13 @@ export class StringSim {
   private dB: Smoother;
   private dC: Smoother;
   private rfSm: Smoother;
+  // half-pressed finger (see HALF_* and fingerVelocity)
+  private halfSm: Smoother; // 0 = linear damper, 1 = dry friction
+  private gripSm: Smoother;
+  private pressSlow: Smoother;
+  private gripRand = 1;
+  private gripAge = 0; // samples since the grip was last drawn
+  private gripped = true;
   private fleshDc = 0; // steady part of the wave sent to the nut (FLESH_DC_HZ)
   private fleshDcCoeff: number;
   private bowVelSm: Smoother;
@@ -513,6 +567,9 @@ export class StringSim {
   private tgtB = 0;
   private tgtC = 0;
   private tgtRf = 0;
+  private tgtPress = 0;
+  private tgtHalf = 0;
+  private tgtGrip = 0;
   private tgtVel = 0;
   private tgtForce = 0;
   private vcKnee = 0.015;
@@ -544,6 +601,9 @@ export class StringSim {
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
     this.rfSm = new Smoother(0, sampleRate * FINGER_TAU_S);
+    this.halfSm = new Smoother(0, sampleRate * FINGER_TAU_S);
+    this.gripSm = new Smoother(0, sampleRate * FINGER_TAU_S);
+    this.pressSlow = new Smoother(0, sampleRate * HALF_HOLD_S);
     this.fleshDcCoeff = 1 - Math.exp((-2 * Math.PI * FLESH_DC_HZ) / sampleRate);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
@@ -746,6 +806,10 @@ export class StringSim {
     this.fricLast = 0;
     this.slipVelLast = 0;
     this.torsRed = 0;
+    this.halfSm.jump(0);
+    this.gripRand = 1;
+    this.gripAge = 0;
+    this.gripped = true;
   }
 
   /** Bring the string itself to rest: its waves and everything fed by them. */
@@ -767,6 +831,7 @@ export class StringSim {
    * (the second polarisation puts itself to sleep, far above this level). */
   private flush(): void {
     this.rfSm.flush();
+    this.pressSlow.flush();
     this.bowVelSm.flush();
     this.bowForceSm.flush();
     this.temp = flushed(this.temp);
@@ -793,15 +858,65 @@ export class StringSim {
     // near-rigid termination (kept finite so a trace of nut-side coupling
     // and finger damping remains, as on a real fingerboard)
     const q = Math.min(1, this.fingerPressure);
-    const rf = 200 * q * q * q + 8 * q;
+    const rf = fingerRf(q);
     // As the terminating node (see fingerNode) reaches the nut, fade the
     // damping out so the full string length speaks (the true open pitch)
     // instead of terminating a hair short and sounding slightly sharp — the
     // min-segment clamp in delayTargets() would otherwise hold the junction
     // ~2 samples off the nut. This also releases the stop smoothly into the
     // open string as the finger slides up, like a glissando from the open note.
-    const nutFade = Math.min(1, Math.max(0, (this.fingerNode() - NUT_OPEN) / NUT_FADE));
-    return rf * nutFade;
+    return rf * this.nutFade();
+  }
+
+  private nutFade(): number {
+    return ramp(this.fingerNode(), NUT_OPEN, NUT_OPEN + NUT_FADE);
+  }
+
+  /** Targets for the half-pressed contact (see HALF_*). */
+  private updateHalfPress(): void {
+    const q = this.fingerOn ? Math.min(1, Math.max(0, this.fingerPressure)) : 0;
+    this.tgtPress = q;
+    this.tgtHalf = 0;
+    // not on a string the hand has left: the finger ViolinSim relaxes there
+    // crosses the zone slowly, and is meant to damp the string, not rattle it
+    if (!this.contact || q <= HALF_IN0 || q >= HALF_OUT1) return;
+    const lag = Math.abs(q - this.pressSlow.value);
+    this.tgtHalf =
+      ramp(q, HALF_IN0, HALF_IN1) *
+      (1 - ramp(q, HALF_OUT0, HALF_OUT1)) *
+      (1 - ramp(lag, HALF_LAG0, HALF_LAG1)) *
+      this.nutFade();
+    const lean = this.bowOn
+      ? Math.pow(Math.min(6, Math.max(HALF_BOW_MIN, this.bowForce / HALF_BOW_REF)), HALF_BOW_EXP)
+      : 1;
+    this.tgtGrip = HALF_GRIP * lean * Math.pow(10, HALF_GRIP_SLOPE * (q - 0.3));
+  }
+
+  /** String velocity under the finger, given the free velocity `vh` (the sum
+   * of the two incoming waves) and the linear damper `rf`. The force on the
+   * finger is 2(vh − v), so ANY v between 0 and vh only takes energy out;
+   * both the damper and the dry contact stay in that range whatever their
+   * state, which is what makes the switching unconditionally stable. */
+  private fingerVelocity(vh: number, rf: number): number {
+    if (this.tgtHalf === 0 && this.halfSm.value < 1e-4) {
+      this.halfSm.jump(0);
+      this.gripSm.jump(this.tgtGrip);
+      return (2 / (2 + rf)) * vh;
+    }
+    const w = this.halfSm.tick(this.tgtHalf);
+    const grip = w * this.gripSm.tick(this.tgtGrip) * this.gripRand;
+    const a = Math.abs(vh);
+    if (a > grip) {
+      // sliding: friction takes `grip` off the motion, the damper fades away
+      this.gripped = false;
+      return (2 / (2 + rf * (1 - w))) * Math.sign(vh) * (a - grip);
+    }
+    if (!this.gripped || ++this.gripAge > HALF_REGRIP_S * this.fs) {
+      this.gripped = true;
+      this.gripAge = 0;
+      this.gripRand = Math.pow(10, HALF_GRIP_SCATTER * (2 * Math.random() - 1));
+    }
+    return (2 / (2 + rf + w * (RF_FIRM - rf))) * vh;
   }
 
   /** Where the finger acts on the string (unclamped; fraction from the nut).
@@ -898,7 +1013,10 @@ export class StringSim {
     this.tgtB = tB;
     this.tgtC = tC;
     this.tgtRf = this.effectiveRf();
-    this.rfSm.setTimeConstant(this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S));
+    this.updateHalfPress();
+    const fingerTau = this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S);
+    this.rfSm.setTimeConstant(fingerTau);
+    this.halfSm.setTimeConstant(fingerTau); // a half-press must not linger either
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
@@ -960,9 +1078,10 @@ export class StringSim {
     // --- bridge reflection (loss + stiffness) plus cross-string transmission
     const bridgeOut = -this.sBridgeR + bridgeIn;
 
-    // --- finger junction (damper of resistance rf, Z = 1 both sides)
-    const tCoef = 2 / (2 + rf);
-    const vF = tCoef * (this.sAFng + this.sBFng);
+    // --- finger junction (damper of resistance rf, Z = 1 both sides; dry
+    // friction instead while a half-press is held)
+    this.pressSlow.tick(this.tgtPress);
+    const vF = this.fingerVelocity(this.sAFng + this.sBFng, rf);
     const fngToB = vF - this.sBFng;
     // the flesh behind a firm stop soaks up part of what goes back to the nut
     const flesh = fleshLoss(rf);

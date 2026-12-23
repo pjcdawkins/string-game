@@ -23,7 +23,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import * as THREE from "three";
 import { WaveString } from "./waveString";
-import { FINGER_RADIUS, MAX_STOP_NODE } from "../state";
+import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../state";
 import { laneX, LANE_LINEWIDTH } from "./lanes";
 import type { SceneTheme } from "./theme";
 
@@ -224,7 +224,7 @@ export class VisualString {
   }
 
   update(dt: number, inp: VisualInputs): void {
-    const firmStop = inp.fingerOn && inp.fingerPressure > 0.55;
+    const firmStop = inp.fingerOn && inp.fingerPressure > STOP_PRESSURE;
     // The finger acts on the string up to a radius past its centre
     // (fingerPos), the offset scaling with pressure — a firm press
     // terminates the string at the bridge-side edge of the flattened fleshy
@@ -239,7 +239,7 @@ export class VisualString {
     );
     const L0 = firmStop ? node : 0;
     const harmonicAt =
-      inp.fingerOn && inp.fingerPressure > 0.02 && inp.fingerPressure <= 0.55
+      inp.fingerOn && inp.fingerPressure > 0.02 && inp.fingerPressure <= STOP_PRESSURE
         ? node
         : 0;
 

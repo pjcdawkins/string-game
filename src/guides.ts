@@ -35,18 +35,21 @@ export function scaleCents(mode: Exclude<GuideMode, "off">): number[] {
 
 /** Fingertip-centre position (fraction from the nut) sounding `cents` above
  * the open string: the acoustic stop sits one FINGER_RADIUS bridge-ward of the
- * centre (see fingerStop in state.ts), so aim the centre a radius short. */
-function centsToCenter(cents: number): number {
-  return 1 - Math.pow(2, -cents / 1200) - FINGER_RADIUS;
+ * centre for a firm press and proportionally less for a lighter one (see
+ * fingerStop in state.ts), so aim the centre that much short. */
+function centsToCenter(cents: number, pressure: number): number {
+  return 1 - Math.pow(2, -cents / 1200) - FINGER_RADIUS * pressure;
 }
 
-const scaleTargetCache = new Map<GuideMode, number[]>();
+const scaleTargetCache = new Map<string, number[]>();
 
 /** All snap targets (fingertip centres, sorted ascending) for a guide scale,
  * repeated up the octaves as far as the string can be stopped. Includes the
- * unison — a finger drifting close to the nut is pulled onto the open string. */
-export function scaleTargets(mode: Exclude<GuideMode, "off">): number[] {
-  let t = scaleTargetCache.get(mode);
+ * unison — a finger drifting close to the nut is pulled onto the open string.
+ * `pressure` is the finger's (LEFT_PRESSURE), so a Half finger is in tune too. */
+export function scaleTargets(mode: Exclude<GuideMode, "off">, pressure = 1): number[] {
+  const key = `${mode} ${pressure}`;
+  let t = scaleTargetCache.get(key);
   if (t) return t;
   const degrees = scaleCents(mode);
   t = [];
@@ -59,23 +62,23 @@ export function scaleTargets(mode: Exclude<GuideMode, "off">): number[] {
         clipped = true;
         break;
       }
-      t.push(centsToCenter(base + c));
+      t.push(centsToCenter(base + c, pressure));
     }
     if (clipped) break;
   }
-  scaleTargetCache.set(mode, t);
+  scaleTargetCache.set(key, t);
   return t;
 }
 
 /** Positions (fractions from the nut, ascending) of the guide lines drawn
  * across the fingerboard: one line per scale degree, like a learner's finger
  * tapes. A violinist centres the fingertip on the tape, so each line marks
- * where the *middle of the finger* goes — one FINGER_RADIUS nut-ward of the
- * degree's acoustic stop (the patch's bridge-side edge, where the note
+ * where the *middle of the finger* goes — one FINGER_RADIUS (less for a
+ * lighter press) nut-ward of the degree's acoustic stop (the patch's bridge-side edge, where the note
  * speaks). That is exactly the snap targets, so a snapped finger sits
  * dead-centre on its line: the guides ARE the on-board targets, with the
  * unison dropped (the nut itself marks the open string) and — unlike the
  * snap, which carries on to MAX_STOP_NODE — clipped at the board's end. */
-export function guidePositions(mode: Exclude<GuideMode, "off">): number[] {
-  return scaleTargets(mode).filter((t) => t > 0 && t <= FINGERBOARD_END);
+export function guidePositions(mode: Exclude<GuideMode, "off">, pressure = 1): number[] {
+  return scaleTargets(mode, pressure).filter((t) => t > 0 && t <= FINGERBOARD_END);
 }

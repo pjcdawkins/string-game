@@ -510,6 +510,38 @@ else ok("\\ switched to the pick");
 await pressBackslash();
 if ((await tool()) !== "bow") fail("second \\ did not return to arco");
 else ok("\\ toggled back to arco");
+// B = the Half press: a stopped finger settles in the buzzing zone and stays
+await page.keyboard.press("b");
+await page.keyboard.press("4");
+await page.waitForTimeout(700);
+const half = await page.evaluate(() => ({
+  p: window.__debug.state.fingerPressure,
+  lit: document.querySelector('[data-lm="half"]').classList.contains("on"),
+}));
+if (Math.abs(half.p - 0.45) > 0.02 || !half.lit)
+  fail(`Half mode did not hold half pressure (pressure=${half.p}, lit=${half.lit})`);
+else ok(`Half mode holds pressure ${half.p.toFixed(2)}`);
+// ...in tune with the guides, and still in tune after switching to Press
+const stopNote = () => page.evaluate(() => document.querySelector("#posnote").textContent);
+const halfNote = await stopNote();
+await page.keyboard.press("s");
+await page.waitForTimeout(900);
+const pressNote = await stopNote();
+// a mode change and a new finger inside one frame must not shift it twice
+const sameFrame = await page.evaluate(async () => {
+  const { state, input } = window.__debug;
+  state.leftMode = "half";
+  input.placeFingerAt(state.fingerPos);
+  const placed = state.fingerPos;
+  await new Promise((r) => setTimeout(r, 600));
+  return Math.abs(state.fingerPos - placed);
+});
+if (sameFrame > 1e-6) fail(`finger moved ${sameFrame} after a same-frame mode change`);
+else ok("a finger placed right after a mode change stays put");
+await page.keyboard.press("s");
+if (!/[+-][01]¢$/.test(halfNote) || !/[+-][01]¢$/.test(pressNote))
+  fail(`Half/Press notes are out of tune (half "${halfNote}", press "${pressNote}")`);
+else ok(`Half and Press agree on the note (${halfNote} / ${pressNote})`);
 // Esc resets tool and left-hand mode even from a non-default state
 await page.keyboard.press("p");
 await page.evaluate(() => { window.__debug.state.leftMode = "touch"; });

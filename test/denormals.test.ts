@@ -65,11 +65,13 @@ describe("decay to silence", () => {
     const run = (seconds: number): void => {
       for (let i = 0; i < (seconds * FS) / 128; i++) v.process(block);
     };
-    // engage every state: bow with torsion and heat, finger, hair ribbon,
+    // engage every state: bow with torsion and heat, half and firm finger, hair ribbon,
     // string crossing, pluck
     v.bowHairWidth = 0.05;
     v.bowOn = v.fingerOn = true;
     v.bowVelocity = 0.2;
+    v.fingerPressure = 0.45; // half-pressed: the finger grips and slips
+    run(0.3);
     v.fingerPressure = 1;
     run(0.5);
     v.selectString(1); // the finger left behind relaxes, then lifts

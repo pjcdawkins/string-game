@@ -177,6 +177,7 @@ export class SceneView {
   private guideLinesBlack = guideLineSegments(GUIDE_OPACITY_BLACK);
   private guideMode: GuideMode | null = null;
   private guideStringIdx = -1;
+  private guidePressure = 1;
   private fingerContact: THREE.Mesh;
   private fatLineMats: LineMaterial[] = [];
   // the four strings at rest, one per lane; the selected lane's idle line is
@@ -578,8 +579,14 @@ export class SceneView {
    * length, whatever the open pitch) and stay rooted on the nut regardless of
    * any stop — but which degrees are "black" notes depends on the open string,
    * so the geometry rebuilds when the mode or the string changes. */
-  setGuides(mode: GuideMode, stringIdx: number): void {
-    if (mode === this.guideMode && stringIdx === this.guideStringIdx) return;
+  setGuides(mode: GuideMode, stringIdx: number, pressure = 1): void {
+    if (
+      mode === this.guideMode &&
+      stringIdx === this.guideStringIdx &&
+      pressure === this.guidePressure
+    )
+      return;
+    this.guidePressure = pressure;
     this.guideMode = mode;
     this.guideStringIdx = stringIdx;
     const on = mode !== "off";
@@ -590,13 +597,13 @@ export class SceneView {
     const openPc = pitchClass(STRINGS[stringIdx].spec.f0);
     const white: number[] = [];
     const black: number[] = [];
-    for (const p of guidePositions(mode)) {
+    for (const p of guidePositions(mode, pressure)) {
       const y = this.sToY(p);
       // full width of the tapering board at this height
       const hw =
         BOARD_HALF_W_TOP +
         ((BOARD_HALF_W_END - BOARD_HALF_W_TOP) * (BOARD_TOP_Y - y)) / (BOARD_TOP_Y - boardEndY);
-      (isBlackDegree(p, openPc) ? black : white).push(-hw, y, 0, hw, y, 0);
+      (isBlackDegree(p, openPc, pressure) ? black : white).push(-hw, y, 0, hw, y, 0);
     }
     setLineSegPositions(this.guideLinesWhite, white);
     setLineSegPositions(this.guideLinesBlack, black);
@@ -947,8 +954,8 @@ function pitchClass(freq: number): number {
  * note that would be a black key on a piano, given the open string's pitch
  * class. The note it speaks is one FINGER_RADIUS bridge-ward of the centre
  * (see fingerStop / centsToCenter), rounded to the nearest semitone. */
-function isBlackDegree(centerPos: number, openPc: number): boolean {
-  const stop = centerPos + FINGER_RADIUS;
+function isBlackDegree(centerPos: number, openPc: number, pressure: number): boolean {
+  const stop = centerPos + FINGER_RADIUS * pressure;
   const semis = Math.round((-1200 * Math.log2(1 - stop)) / 100);
   return BLACK_PITCH_CLASSES.has(((openPc + semis) % 12 + 12) % 12);
 }

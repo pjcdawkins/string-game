@@ -17,12 +17,12 @@
  * mid-stroke. The string is chosen with Page Up/Page Down (one string at a
  * time, no looping) or by its letter name (G/D/A/E); , and . nudge the bow
  * speed down/up (manual and auto alike, even mid-stroke); S sets the firm
- * Press stop and H the light Touch (harmonics). P toggles pizzicato and \
+ * Press stop, H the light Touch (harmonics) and B the Half press (buzz). P toggles pizzicato and \
  * toggles the pick, each dropping back to the bow when pressed a second time.
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
 import { engine } from "../audio/engine";
-import { state, notify, STRINGS, FINGER_RADIUS } from "../state";
+import { state, notify, STRINGS, FINGER_RADIUS, LEFT_PRESSURE } from "../state";
 import type { Interactions } from "./interactions";
 
 /** Semitones above the open string contributed by each held finger key. */
@@ -154,6 +154,14 @@ export class Keyboard {
         e.preventDefault();
         if (e.repeat) return;
         state.leftMode = "touch";
+        notify();
+        return;
+      }
+      // B = "buzz": the Half press (as in the HUD)
+      if (letter === "B") {
+        e.preventDefault();
+        if (e.repeat) return;
+        state.leftMode = "half";
         notify();
         return;
       }
@@ -300,7 +308,7 @@ export class Keyboard {
     // so aim it dead on (9+3 then touches the octave's ½-node flageolet).
     const stop = 1 - Math.pow(2, -semis / 12);
     this.input.placeFingerAt(
-      state.leftMode === "touch" ? stop : stop - FINGER_RADIUS,
+      state.leftMode === "touch" ? stop : stop - FINGER_RADIUS * LEFT_PRESSURE[state.leftMode],
       this.shiftHeld
     );
   }

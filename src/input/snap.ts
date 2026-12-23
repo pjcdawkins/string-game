@@ -13,7 +13,7 @@
  * guides, though: they stop at the fingerboard's end, while the snap targets
  * carry on as far as the string can be stopped.
  */
-import { state } from "../state";
+import { LEFT_PRESSURE, state } from "../state";
 import { scaleTargets } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
 
@@ -91,6 +91,6 @@ export function snapFinger(p: number, gliss = false): number {
     return state.snapNodes ? snapPosition(p, nodeTargets(), window, ease) : p;
   }
   return state.snap && state.guides !== "off"
-    ? snapPosition(p, scaleTargets(state.guides), window, ease)
+    ? snapPosition(p, scaleTargets(state.guides, LEFT_PRESSURE[state.leftMode]), window, ease)
     : p;
 }

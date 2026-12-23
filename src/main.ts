@@ -7,7 +7,7 @@ import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
-import { state, fingerStop, FINGER_RADIUS } from "./state";
+import { state, fingerStop, FINGER_RADIUS, LEFT_PRESSURE, STOP_PRESSURE } from "./state";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";
@@ -82,7 +82,7 @@ function frame(now: number): void {
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
   // otherwise. Guides depend on the string too (black-note lines are lighter).
-  view.setGuides(state.leftMode === "touch" ? "off" : state.guides, state.stringIdx);
+  view.setGuides(state.leftMode === "touch" ? "off" : state.guides, state.stringIdx, LEFT_PRESSURE[state.leftMode]);
   // node markers: off, only in Touch mode, or always (see MarkersMode)
   view.setNodeMarkersVisible(
     state.markers === "always" || (state.markers === "touch" && state.leftMode === "touch")
@@ -90,7 +90,9 @@ function frame(now: number): void {
   // node markers follow a firm stop: harmonics of the vibrating portion, which
   // begins at the fingertip's bridge-side edge (the terminating node)
   view.updateNodeMarkers(
-    state.fingerOn && input.fingerPressure > 0.55 ? fingerStop(state.fingerPos) : 0
+    state.fingerOn && input.fingerPressure > STOP_PRESSURE
+      ? fingerStop(state.fingerPos, input.fingerPressure)
+      : 0
   );
   view.updateMapping();
   view.render();
