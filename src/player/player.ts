@@ -262,12 +262,22 @@ export class Player {
 
   /** True while `bowDir` is driving a stroke (a pointer stroke always wins). */
   get steadyBowing(): boolean {
-    return this.bowDir !== 0 && !this.bowEngaged;
+    return this.holdsBow && this.bowDir !== 0 && !this.bowEngaged;
+  }
+
+  /** Auto-bow is on, and there is a bow to do it with. */
+  private get autoBowing(): boolean {
+    return this.holdsBow && this.state.autoBow;
+  }
+
+  /** The right hand has the bow, not the pick or a plucking finger. */
+  private get holdsBow(): boolean {
+    return this.state.tool === "bow";
   }
 
   /** True while the bow is on the string, whatever moves it. */
   get bowing(): boolean {
-    return this.bowEngaged || this.steadyBowing || this.state.autoBow;
+    return this.bowEngaged || this.steadyBowing || this.autoBowing;
   }
 
   /** Bow weight actually applied to the string: the shared Pressure setting,
@@ -366,7 +376,7 @@ export class Player {
 
   endStroke(): void {
     this.bowEngaged = false;
-    if (!this.state.autoBow) this.violin.setBowOn(false);
+    if (!this.autoBowing) this.violin.setBowOn(false);
   }
 
   // --- plucks
@@ -383,6 +393,12 @@ export class Player {
     const pull = readPull(dx, along, MAX_BEND);
     this.grabbed.dx = pull.dx;
     this.grabbed.along = pull.along;
+  }
+
+  /** Let go of the grabbed string without plucking it: the gesture was taken
+   * away (a cancelled touch), not finished. */
+  cancelGrab(): void {
+    this.grabbed = null;
   }
 
   /** Let the grabbed string go. */
@@ -555,6 +571,9 @@ export class Player {
     const { state } = this;
     const force = this.effectiveForce();
 
+    // the bow was put down mid-stroke, for the pick or to pluck
+    if (this.bowEngaged && !this.holdsBow) this.endStroke();
+
     // a string crossing under a moving bow (a new stroke resets this below)
     if (state.stringIdx !== this.bowedString) {
       this.bowedString = state.stringIdx;
@@ -570,14 +589,15 @@ export class Player {
 
     if (this.bowEngaged) this.pointerStroke(dt, force);
     else if (this.steadyBowing) this.steadyStroke(dt, force);
-    else if (state.autoBow) this.autoStroke(dt);
+    else if (this.autoBowing) this.autoStroke(dt);
 
-    // letting go of a steady stroke or switching auto-bow off lifts the bow
+    // letting go of a steady stroke or switching auto-bow off lifts the
+    // bow, and so does changing to a pluck tool while either plays
     if (!this.bowing && (this.wasSteadyBowing || this.wasAutoBow)) this.violin.setBowOn(false);
     this.wasSteadyBowing = this.steadyBowing;
     this.prevBowDir = this.steadyBowing ? this.bowDir : 0;
-    this.wasAutoBow = state.autoBow;
-    this.autoBowActive = !this.bowEngaged && !this.steadyBowing && state.autoBow;
+    this.wasAutoBow = this.autoBowing;
+    this.autoBowActive = !this.bowEngaged && !this.steadyBowing && this.autoBowing;
   }
 
   private pointerStroke(dt: number, force: number): void {

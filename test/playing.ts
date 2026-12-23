@@ -138,6 +138,9 @@ export class Rig {
   move = (id: number, s: number, x: number, t: Touch = {}): Promise<void> => this.pointer("pointermove", id, s, x, t);
   up = (id: number, s = 0, x = 0): Promise<void> => this.pointer("pointerup", id, s, x, {});
 
+  /** The system takes the pointer away. */
+  cancel = (id: number): Promise<void> => this.pointer("pointercancel", id, 0, 0, {});
+
   /** Move a held pointer steadily, with two events a frame. */
   async drag(id: number, from: [number, number], to: [number, number], seconds: number, t: Touch = {}): Promise<void> {
     const steps = Math.max(1, Math.round(seconds * this.fps));

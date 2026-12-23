@@ -20,7 +20,10 @@ const canvas = document.getElementById("c") as HTMLCanvasElement;
 const uiRoot = document.getElementById("ui") as HTMLElement;
 
 const view = new SceneView(canvas);
-const hud = new Hud(uiRoot);
+const hud = new Hud(uiRoot, {
+  liftFinger: () => input.liftFinger(),
+  selectString: (idx) => player.selectString(idx),
+});
 const player = new Player(state, engineViolin, {
   changed: notify,
   plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),
