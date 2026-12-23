@@ -313,6 +313,15 @@ const FLESH_DC_HZ = 20;
 const fleshLoss = (rf: number): number =>
   (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
 
+// How fast the finger's damping follows its pressure (seconds). A lift must be
+// much quicker than a landing: while the damping fades, the finger is a light
+// touch, and one lingering at a simple ratio of the string plays that harmonic
+// (a fifth lifted to the open string locked onto the 3rd). See MODEL_NOTES
+// "Slurs that lock onto a harmonic". A string the bow has just left keeps the
+// slower release, which stops it ringing on loudly at its open pitch.
+const FINGER_TAU_S = 0.003;
+const FINGER_LIFT_TAU_S = 0.0005;
+
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
   [275, 9, 1.5], // "breathing" A0 mode
@@ -535,7 +544,7 @@ export class StringSim {
     this.dA = new Smoother(10, slew);
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
-    this.rfSm = new Smoother(0, sampleRate * 0.003);
+    this.rfSm = new Smoother(0, sampleRate * FINGER_TAU_S);
     this.fleshDcCoeff = 1 - Math.exp((-2 * Math.PI * FLESH_DC_HZ) / sampleRate);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
@@ -872,6 +881,8 @@ export class StringSim {
     this.tgtB = tB;
     this.tgtC = tC;
     this.tgtRf = this.effectiveRf();
+    const lifting = this.contact && !this.fingerOn;
+    this.rfSm.setTimeConstant(this.fs * (lifting ? FINGER_LIFT_TAU_S : FINGER_TAU_S));
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
