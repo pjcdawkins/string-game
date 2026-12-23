@@ -15,7 +15,9 @@
  * right hand plucks instead: → and ← each pluck (as does Space), ↑/↓ still
  * place where the pluck lands, and [ / ] set how hard. All of it combines
  * mid-stroke. The string is chosen with Page Up/Page Down (one string at a
- * time, no looping) or by its letter name (G/D/A/E); , and . nudge the bow
+ * time, no looping) or by its letter name (G/D/A/E). Shift + a letter adds that
+ * string to its neighbour, open, for a double stop: the digits (and 0) then
+ * finger the string named last, and a plain letter goes back to one. , and . nudge the bow
  * speed down/up (manual and auto alike, even mid-stroke); S sets the firm
  * Press stop, H the light Touch (harmonics) and B the Half press (buzz). P toggles pizzicato and \
  * toggles the pick, each dropping back to the bow when pressed a second time.
@@ -70,6 +72,9 @@ export class Keyboard {
   /** Pending "peel the released digit off the chord" from a finger keyup;
    * cancelled if the rest of the chord releases within the grace period. */
   private peelTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Finger keys still down from another string of a double stop: they stay out
+   * of the sum on this one. */
+  private leftBehind = new Set<string>();
   private heldArrows = new Set<string>();
   private heldBrackets = new Set<string>();
   private heldHair = new Set<string>();
@@ -105,7 +110,9 @@ export class Keyboard {
       e.preventDefault();
       this.cancelPeel();
       this.heldFingers.clear();
-      this.input.liftFinger();
+      // of a double stop, 0 opens the string being fingered
+      if (this.player.secondString) this.player.liftFinger(this.player.handString);
+      else this.input.liftFinger();
       return;
     }
     // Esc resets to the default hand: Interactions' own Esc listener lifts the
@@ -145,7 +152,7 @@ export class Keyboard {
       if (letter in STRING_BY_LETTER) {
         e.preventDefault();
         if (e.repeat) return;
-        this.selectString(STRING_BY_LETTER[letter]);
+        if (!e.shiftKey || !this.addString(STRING_BY_LETTER[letter])) this.selectString(STRING_BY_LETTER[letter]);
         return;
       }
       // S = "stop" with the left hand: the firm Press mode (as in the HUD)
@@ -248,6 +255,7 @@ export class Keyboard {
       return;
     }
     if (e.code in FINGER_KEYS) {
+      if (this.leftBehind.delete(e.code)) return;
       this.heldFingers.delete(e.code);
       // While other digits are still down the interval peels off; releasing
       // the last one leaves the finger latched where it is (like a mouse
@@ -287,6 +295,7 @@ export class Keyboard {
     this.cancelPeel();
     if (this.heldFingers.size) this.input.liftFinger();
     this.heldFingers.clear();
+    this.leftBehind.clear();
     this.heldArrows.clear();
     this.heldBrackets.clear();
     this.heldHair.clear();
@@ -315,7 +324,7 @@ export class Keyboard {
     // so aim it dead on (9+3 then touches the octave's ½-node flageolet).
     const stop = 1 - Math.pow(2, -semis / 12);
     const centre = state.leftMode === "touch" ? stop : stop - FINGER_RADIUS * LEFT_PRESSURE[state.leftMode];
-    this.player.stopFinger(snapFinger(centre), this.shiftHeld);
+    this.player.stopFinger(snapFinger(centre), this.shiftHeld, this.player.handString);
   }
 
   private syncArrows(): void {
@@ -346,10 +355,24 @@ export class Keyboard {
     this.player.pluck(dir);
   }
 
+  /** Play string `idx` too, open, or if it is one of the two already, finger it
+   * next. False if it has no neighbour to join. */
+  private addString(idx: number): boolean {
+    if (state.tool !== "bow") return false;
+    const { secondString } = this.player;
+    if (secondString && (idx === state.stringIdx || idx === secondString.string)) this.player.fingerNext(idx);
+    else if (!this.player.addString(idx, null)) return false;
+    void engine.ensureStarted();
+    this.cancelPeel();
+    for (const code of this.heldFingers) this.leftBehind.add(code);
+    this.heldFingers.clear();
+    return true;
+  }
+
   /** Switch to string `idx`, clamped to the ends (no wrap-around). */
   private selectString(idx: number): void {
     const next = Math.max(0, Math.min(STRINGS.length - 1, idx));
-    if (next !== state.stringIdx) this.player.selectString(next);
+    if (next !== state.stringIdx || this.player.secondString) this.player.selectString(next);
   }
 }
 

@@ -22,7 +22,7 @@ const uiRoot = document.getElementById("ui") as HTMLElement;
 const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
-  selectString: (idx) => player.selectString(idx),
+  openString: (idx, add) => input.openString(idx, add),
 });
 const player = new Player(state, engineViolin, {
   changed: notify,
@@ -48,6 +48,11 @@ idle(() => engine.prewarm());
 // geometry rebuild — meaningful headroom on weaker devices (e.g. older iPads).
 // Audio runs in the worklet thread and is unaffected by this cap.
 const FRAME_MS = 1000 / 30;
+// The second string of a double stop is drawn a little faster than the first: two
+// strings at different pitches never move in step.
+const SECOND_SLOW_MO = 1.2;
+// Two neighbours both at full swing would run into each other.
+const DOUBLE_SWING = 0.55;
 let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -60,7 +65,7 @@ function frame(now: number): void {
 
   if (engine.started && !stringInitialised) {
     stringInitialised = true;
-    engine.selectString(state.stringIdx);
+    engine.selectString(state.stringIdx, player.secondString?.string);
   }
 
   view.setActiveString(state.stringIdx);
@@ -70,8 +75,13 @@ function frame(now: number): void {
     state.detectedFreq = detectPitch(engine.analyser, engine.analyser.context.sampleRate);
   }
 
-  // --- visual string
-  view.visual.update(dt, {
+  // --- visual string, or two: each swings by its share of the sound
+  const second = player.secondString;
+  const secondVisual = view.setSecondString(second?.string ?? null);
+  const levels = state.meter.stringLevels;
+  const loudest = second ? Math.max(levels[state.stringIdx], levels[second.string]) : 0;
+  const share = (string: number): number => (loudest > 0 ? levels[string] / loudest : 1);
+  const motion = {
     grabbed: player.grabbed,
     fingerOn: state.fingerOn,
     fingerPos: state.fingerPos,
@@ -79,10 +89,22 @@ function frame(now: number): void {
     bowing: state.meter.bowing,
     bowEngaged: player.bowing,
     bowVelSign: player.bowVel >= 0 ? 1 : -1,
-    rms: state.meter.rms,
+    rms: state.meter.rms * share(state.stringIdx),
     slipRatio: state.meter.slipRatio,
     slowMoHz: state.slowMo,
-  });
+    swing: second ? DOUBLE_SWING : 1,
+  };
+  view.visual.update(dt, motion);
+  if (second) {
+    secondVisual?.update(dt, {
+      ...motion,
+      fingerOn: second.fingerOn,
+      fingerPos: second.fingerPos,
+      fingerPressure: second.fingerPressure,
+      rms: state.meter.rms * share(second.string),
+      slowMoHz: state.slowMo * SECOND_SLOW_MO,
+    });
+  }
 
   // idle strings shimmer with their live amplitude (sympathetic resonance,
   // and the ring-down of a string the player just left)
@@ -107,6 +129,7 @@ function frame(now: number): void {
   view.updateMapping();
   view.render();
 
+  hud.setSecondString(second);
   hud.updateMeters();
 }
 

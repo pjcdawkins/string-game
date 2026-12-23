@@ -18,7 +18,15 @@ const GITHUB_ICON = `<svg class="gh-icon" viewBox="0 0 16 16" width="16" height=
 /** What the HUD's buttons ask of the hands. */
 export interface HudActions {
   liftFinger(): void;
-  selectString(idx: number): void;
+  /** Play this string open, or with `add` as well as the neighbour held. */
+  openString(idx: number, add: boolean): void;
+}
+
+/** One finger, or none, on a string. */
+interface Held {
+  string: number;
+  fingerOn: boolean;
+  fingerPos: number;
 }
 
 export class Hud {
@@ -31,6 +39,7 @@ export class Hud {
   private posNoteEl!: HTMLElement;
   private soundHintEl!: HTMLElement;
   private soundHintText = "";
+  private second: Held | null = null; // the other string of a double stop
 
   constructor(
     parent: HTMLElement,
@@ -131,6 +140,9 @@ export class Hud {
         Pull the string sideways and let go.</p>
         <h3>Try next</h3>
         <p>Hold a note with one finger and bow or pluck with another.</p>
+        <p>To play two strings at once, hold a note and put a second finger to its left or right.
+        For an open string, tap its button instead.
+        <span class="desktop-only">With a mouse, hold <kbd>Shift</kbd> and click the next string or its button.</span></p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
         <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
@@ -141,6 +153,7 @@ export class Hud {
           <p>Hold <kbd>Space</kbd> to keep bowing, or use <kbd>←</kbd> <kbd>→</kbd> for single strokes.
           In Pizz or Pick, each press plucks once.</p>
           <p><kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Select string · <kbd>Page Up</kbd> <kbd>Page Down</kbd> Step between strings</p>
+          <p><kbd>Shift</kbd> + <kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Add the next string. Number keys then move its finger.</p>
           <p><kbd>1</kbd>–<kbd>9</kbd> Add semitones. Hold keys together for higher notes (9 + 3 = octave).<br>
           Hold <kbd>Shift</kbd> to slide. Press <kbd>0</kbd> to lift.</p>
           <p><kbd>S</kbd> Press · <kbd>B</kbd> Half · <kbd>H</kbd> Touch · <kbd>P</kbd> Pizz · <kbd>&#92;</kbd> Pick · Repeat P or &#92; to bow.</p>
@@ -211,14 +224,16 @@ export class Hud {
       })
     );
     this.root.querySelectorAll<HTMLButtonElement>(".str").forEach((b) =>
-      tap(b, () => {
-        // the picker names the *open* strings, so it plays one: any latched
-        // finger lifts (a left-hand touch on another lane keeps the stop
-        // instead — that's the way to change string with the finger down)
-        if (state.fingerOn) this.actions.liftFinger();
-        this.actions.selectString(Number(b.dataset.str));
+      tap(b, (e) => {
+        const idx = Number(b.dataset.str);
+        // two buttons held together, or Shift, make a double stop
+        this.actions.openString(idx, e.shiftKey || this.heldStrings.size > 0);
+        if (e.type === "pointerdown") this.heldStrings.add((e as PointerEvent).pointerId);
       })
     );
+    for (const type of ["pointerup", "pointercancel"] as const) {
+      window.addEventListener(type, (e) => this.heldStrings.delete(e.pointerId), true);
+    }
     tap($("#lift"), () => this.actions.liftFinger());
 
     const force = $<HTMLInputElement>("#force");
@@ -373,6 +388,21 @@ export class Hud {
     this.hoverLane = lane;
   }
 
+  /** Pointers holding down a string button. */
+  private heldStrings = new Set<number>();
+
+  /** The other string of a double stop, or null: read each frame. */
+  setSecondString(second: Held | null): void {
+    const changed = second?.string !== this.second?.string;
+    this.second = second;
+    if (changed) this.sync();
+  }
+
+  /** The name and pitch of the note a string is held at. */
+  private stoppedNote(h: Held): { name: string; cents: number } | null {
+    return freqToNote(STRINGS[h.string].spec.f0 / (1 - (h.fingerOn ? stopAt(h.fingerPos) : 0)));
+  }
+
   /** Reflect state into the controls. */
   private sync(): void {
     this.root.querySelectorAll<HTMLButtonElement>(".tool").forEach((b) =>
@@ -382,7 +412,7 @@ export class Hud {
       b.classList.toggle("on", b.dataset.lm === state.leftMode)
     );
     this.root.querySelectorAll<HTMLButtonElement>(".str").forEach((b) =>
-      b.classList.toggle("on", Number(b.dataset.str) === state.stringIdx)
+      b.classList.toggle("on", [state.stringIdx, this.second?.string].includes(Number(b.dataset.str)))
     );
     (this.root.querySelector("#force") as HTMLInputElement).value = String(state.bowForce);
     // Hair (bow tilt) only applies to the bow, so grey it out in the pluck tools
@@ -426,7 +456,21 @@ export class Hud {
       this.soundHintEl.classList.toggle("off", hint === "");
     }
     const f = state.detectedFreq;
-    if (f > 0 && state.meter.rms > 0.001) {
+    // Two notes have no one pitch to detect (a third reads as the note two
+    // octaves below), so name the ones that are held, lower string first
+    const pair = this.second
+      ? [{ string: state.stringIdx, fingerOn: state.fingerOn, fingerPos: state.fingerPos }, this.second]
+          .sort((a, b) => a.string - b.string)
+          .map((h) => this.stoppedNote(h)?.name)
+          .join(" + ")
+      : null;
+    this.noteEl.classList.toggle("pair", pair !== null);
+    this.centsNeedle.classList.toggle("off", pair !== null);
+    if (pair !== null) {
+      this.noteEl.textContent = pair;
+      this.centsEl.textContent = "";
+      this.freqEl.textContent = "";
+    } else if (f > 0 && state.meter.rms > 0.001) {
       const n = freqToNote(f);
       if (n) {
         this.noteEl.textContent = n.name;
@@ -457,21 +501,26 @@ export class Hud {
     // note under the finger, or a guide for the hovered position. The finger
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
-    const at = (center: number) =>
-      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
     const f0 = STRINGS[state.stringIdx].spec.f0;
-    if (state.fingerOn) {
-      const n = freqToNote(f0 / (1 - at(state.fingerPos)));
+    if (this.second) {
+      this.posNoteEl.innerHTML = "&nbsp;";
+    } else if (state.fingerOn) {
+      const n = freqToNote(f0 / (1 - stopAt(state.fingerPos)));
       if (n) this.posNoteEl.textContent = `stop: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else if (this.hoverS !== null && this.hoverS > 0.01) {
       // guide on the *hovered* lane: a touch there would catch that string
       const hf0 = STRINGS[this.hoverLane].spec.f0;
-      const n = freqToNote(hf0 / (1 - at(this.hoverS)));
+      const n = freqToNote(hf0 / (1 - stopAt(this.hoverS)));
       if (n) this.posNoteEl.textContent = `here: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else {
       this.posNoteEl.innerHTML = "&nbsp;";
     }
   }
+}
+
+/** Where a finger centred here stops the string, in the current finger mode. */
+function stopAt(center: number): number {
+  return state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
 }
 
 /**
@@ -484,16 +533,16 @@ export class Hud {
  * gesture, which iOS requires to unlock audio. Keyboard activation still
  * arrives as a `click` with detail 0 and no preceding pointerdown.
  */
-function tap(el: HTMLElement, fn: () => void): void {
+function tap(el: HTMLElement, fn: (e: MouseEvent) => void): void {
   el.addEventListener("pointerdown", (e) => {
     // Only the main button: right/middle clicks must not activate. Every
     // touch contact reports button 0, so this keeps non-primary fingers
     // working — an isPrimary check here would re-break mid-stroke taps.
     if (e.button !== 0) return;
     e.preventDefault(); // keep focus where it is; no compat mouse events
-    fn();
+    fn(e);
   });
   el.addEventListener("click", (e) => {
-    if (e.detail === 0) fn(); // keyboard (Enter/Space) only
+    if (e.detail === 0) fn(e); // keyboard (Enter/Space) only
   });
 }

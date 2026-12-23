@@ -96,6 +96,8 @@ export interface VisualInputs {
   rms: number;
   slipRatio: number;
   slowMoHz: number;
+  /** Narrows the bowed swing, not its glow: 1 is the full width. */
+  swing: number;
 }
 
 export class VisualString {
@@ -173,6 +175,12 @@ export class VisualString {
     this.lane = idx;
     this.yLen = this.yTop - yBottom;
     this.lineMat.linewidth = LANE_LINEWIDTH[idx];
+  }
+
+  /** At rest, as if never played. */
+  reset(): void {
+    this.wave.clear();
+    this.vibAmp = this.glowAmp = 0;
   }
 
   setTheme(t: SceneTheme): void {
@@ -273,12 +281,12 @@ export class VisualString {
       this.harmPhase += dt * inp.slowMoHz * Math.max(1, harmN);
       if (harmN > 0) {
         const swing =
-          this.vibAmp * BOW_HARMONIC_AMP_SCALE * Math.cos(2 * Math.PI * this.harmPhase);
+          this.vibAmp * inp.swing * BOW_HARMONIC_AMP_SCALE * Math.cos(2 * Math.PI * this.harmPhase);
         this.wave.seedProfile((i) =>
           swing * Math.sin(harmN * Math.PI * ((i - nutIndex) / segLen)),
         );
       } else {
-        this.seedCorner(inp.bowVelSign, nutIndex, segLen, raucous);
+        this.seedCorner(inp.bowVelSign, nutIndex, segLen, raucous, this.vibAmp * inp.swing);
       }
     } else {
       // free vibration: the string rings down on its own (a touched node keeps
@@ -350,6 +358,7 @@ export class VisualString {
     nutIndex: number,
     segLen: number,
     raucous: boolean,
+    amp: number,
   ): void {
     const phi = this.helmPhase;
     let cornerPos: number;
@@ -363,8 +372,8 @@ export class VisualString {
     }
     if (bowVelSign < 0) cornerSign = -cornerSign;
     const cp = Math.min(0.985, Math.max(0.015, cornerPos));
-    const cornerH = cornerSign * 4 * cp * (1 - cp) * this.vibAmp;
-    const grit = raucous ? this.vibAmp * 0.5 : 0;
+    const cornerH = cornerSign * 4 * cp * (1 - cp) * amp;
+    const grit = raucous ? amp * 0.5 : 0;
     this.wave.seedProfile((i) => {
       const sigma = (i - nutIndex) / segLen;
       const h = sigma <= cp ? (cornerH * sigma) / cp : (cornerH * (1 - sigma)) / (1 - cp);

@@ -192,6 +192,10 @@ export class SceneView {
   private resonantColor = new THREE.Color();
   private afterLength!: Line2; // the selected string below the bridge
   private activeString = -1;
+  // the other string of a double stop, drawn like the selected one; made when
+  // there first is one
+  private second: { index: number; visual: VisualString; afterLength: Line2 } | null = null;
+  private secondOn = false;
 
   // cached affine mapping screen px -> (s along string, x lateral world units)
   private mapOrigin = new THREE.Vector2();
@@ -248,6 +252,10 @@ export class SceneView {
       m.opacity = t.idleStringOpacity;
     }
     (this.afterLength.material as LineMaterial).color.set(t.string);
+    if (this.second) {
+      this.second.visual.setTheme(t);
+      (this.second.afterLength.material as LineMaterial).color.set(t.string);
+    }
     const fc = this.fingerContact.material as THREE.MeshBasicMaterial;
     fc.blending = THREE.AdditiveBlending;
     fc.needsUpdate = true;
@@ -334,15 +342,60 @@ export class SceneView {
   setActiveString(idx: number): void {
     if (idx === this.activeString) return;
     this.activeString = idx;
-    this.idleStrings.forEach((l, i) => (l.visible = i !== idx));
+    this.hideIdleStrings();
+    this.seat(this.visual, this.afterLength, idx);
+    this.nodeBase = -1; // re-seat the harmonic markers onto the new lane
+  }
+
+  /** Put a live string and its afterlength on lane `idx`. */
+  private seat(visual: VisualString, afterLength: Line2, idx: number): void {
     const xBridge = laneX(idx, 1);
-    this.visual.setLane(idx, bridgeBreakY(xBridge));
-    this.afterLength.geometry.setPositions([
+    visual.setLane(idx, bridgeBreakY(xBridge));
+    afterLength.geometry.setPositions([
       xBridge, bridgeBreakY(xBridge), -0.005,
       tailX(idx), TAIL_Y, -0.005,
     ]);
-    (this.afterLength.material as LineMaterial).linewidth = LANE_LINEWIDTH[idx];
-    this.nodeBase = -1; // re-seat the harmonic markers onto the new lane
+    (afterLength.material as LineMaterial).linewidth = LANE_LINEWIDTH[idx];
+  }
+
+  /** A live string takes the place of its idle line. */
+  private hideIdleStrings(): void {
+    const second = this.secondOn ? this.second?.index : -1;
+    this.idleStrings.forEach((l, i) => (l.visible = i !== this.activeString && i !== second));
+  }
+
+  /** The other string of a double stop, live like the selected one, or null.
+   * Returns it, for its motion to be updated. */
+  setSecondString(idx: number | null): VisualString | null {
+    if (idx === null) {
+      if (this.secondOn) {
+        this.secondOn = false;
+        this.second!.visual.group.visible = this.second!.afterLength.visible = false;
+        this.hideIdleStrings();
+      }
+      return null;
+    }
+    if (!this.second) {
+      const visual = new VisualString(STRING_TOP, STRING_BOT);
+      const mat = new LineMaterial({ color: this.theme.string, linewidth: 2.6, worldUnits: false });
+      const afterLength = new Line2(new LineGeometry(), mat);
+      visual.setTheme(this.theme);
+      visual.setResolution(window.innerWidth, window.innerHeight);
+      mat.resolution.set(window.innerWidth, window.innerHeight);
+      this.fatLineMats.push(mat);
+      this.instrument.add(visual.group, afterLength);
+      this.second = { index: -1, visual, afterLength };
+    }
+    const s = this.second;
+    if (!this.secondOn || s.index !== idx) {
+      if (!this.secondOn) s.visual.reset();
+      this.secondOn = true;
+      s.index = idx;
+      s.visual.group.visible = s.afterLength.visible = true;
+      this.seat(s.visual, s.afterLength, idx);
+    }
+    this.hideIdleStrings();
+    return s.visual;
   }
 
   /** Lateral world-x of the active string at position `s` along it. */
@@ -624,6 +677,7 @@ export class SceneView {
     this.camera.aspect = w / h;
     this.applyZoom();
     this.visual.setResolution(w, h);
+    this.second?.visual.setResolution(w, h);
     for (const m of this.fatLineMats) m.resolution.set(w, h);
     this.updateMapping();
   }

@@ -279,6 +279,7 @@ export class Player {
   // of the double-slip octave
   private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 };
   private second: SecondString | null = null;
+  private latest = -1; // the string last chosen, added or fingered: see handString
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
   private prevBowDir: Direction = 0;
@@ -342,6 +343,12 @@ export class Player {
     return this.second;
   }
 
+  /** The string that a finger moves on when none is named (the number keys):
+   * of a double stop, the one chosen, added or fingered last. */
+  get handString(): number {
+    return this.second?.string === this.latest ? this.latest : this.state.stringIdx;
+  }
+
   // --- the left hand
 
   /** Switch the sounding string: the finger and the bow go to it together. From
@@ -349,6 +356,7 @@ export class Player {
   selectString(idx: number): void {
     if (this.second?.string === idx) this.swapStrings();
     this.second = null;
+    this.latest = idx;
     this.state.stringIdx = idx;
     this.violin.selectString(idx);
     this.events.changed?.();
@@ -402,6 +410,45 @@ export class Player {
     this.events.changed?.();
   }
 
+  /**
+   * Bow this string as well, open (null) or with a finger at `position`, along with
+   * the neighbour already held. If it is held already, only its finger moves. False,
+   * with nothing done, when no neighbour of it is held.
+   */
+  addString(idx: number, position: number | null): boolean {
+    const { state, second } = this;
+    if (state.stringIdx !== idx && Math.abs(state.stringIdx - idx) === 1 && second?.string !== idx) {
+      this.doubleStop({ string: state.stringIdx, position: state.fingerOn ? state.fingerPos : null }, { string: idx, position });
+    } else if (second && state.stringIdx !== idx && second.string !== idx && Math.abs(second.string - idx) === 1) {
+      const at = second.glideTarget ?? second.fingerPos;
+      this.doubleStop({ string: second.string, position: second.fingerOn ? at : null }, { string: idx, position });
+    } else if (second && (state.stringIdx === idx || second.string === idx)) {
+      if (position === null) this.liftFinger(idx);
+      else this.stopFinger(position, false, idx);
+    } else return false;
+    this.latest = idx;
+    return true;
+  }
+
+  /** Of a double stop, the string that the next finger is for (see handString). */
+  fingerNext(idx: number): void {
+    this.latest = idx;
+  }
+
+  /** The second string's part of a finger landing, moving or lifting. */
+  private moveSecond(s: SecondString, on: boolean, position: number, glide: boolean): void {
+    const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    if (glide && s.fingerOn) s.glideTarget = p;
+    else {
+      s.fingerPos = p;
+      s.glideTarget = null;
+      if (this.bowing) s.bite.biteTimer = 0;
+    }
+    s.fingerOn = on;
+    this.latest = s.string;
+    this.events.changed?.();
+  }
+
   /** The two strings of a double stop change places: nothing is heard. */
   private swapStrings(): void {
     const { state, second: s } = this;
@@ -426,9 +473,12 @@ export class Player {
   }
 
   /** Put the finger down with its centre at `position`, or move it there. With
-   * `glide`, a finger already down slides there (portamento) instead of jumping. */
-  stopFinger(position: number, glide = false): void {
+   * `glide`, a finger already down slides there (portamento) instead of jumping.
+   * `string` is either string of a double stop. */
+  stopFinger(position: number, glide = false, string = this.state.stringIdx): void {
     const { state } = this;
+    if (this.second?.string === string) return this.moveSecond(this.second, true, position, glide);
+    this.latest = state.stringIdx;
     const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
     this.prevLeftMode = state.leftMode; // placed for this mode: nothing to roll
     if (glide && state.fingerOn) {
@@ -444,14 +494,22 @@ export class Player {
   }
 
   /** Carry the finger along the string by hand: a glissando, with no new attack. */
-  slideFinger(position: number): void {
+  slideFinger(position: number, string = this.state.stringIdx): void {
+    this.latest = string;
+    if (this.second?.string === string) {
+      this.second.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+      this.second.glideTarget = null;
+      this.events.changed?.();
+      return;
+    }
     this.state.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
     this.prevLeftMode = this.state.leftMode;
     this.fingerGlideTarget = null; // the hand takes over from any glide
     this.events.changed?.();
   }
 
-  liftFinger(): void {
+  liftFinger(string = this.state.stringIdx): void {
+    if (this.second?.string === string) return this.moveSecond(this.second, false, this.second.fingerPos, false);
     this.state.fingerOn = false;
     this.pressureTarget = 0;
     this.fingerGlideTarget = null;
@@ -635,6 +693,8 @@ export class Player {
       this.pluckAnim.life -= dt / KEY_PLUCK_ANIM_S;
       if (this.pluckAnim.life <= 0) this.pluckAnim = null;
     }
+    // only a bow sounds two strings: a pluck is of one
+    if (this.second && !this.holdsBow) this.selectString(this.handString);
     this.updateFinger(dt);
     // bow-hair width / tilt: a bow property, pushed continuously so a slider
     // move takes effect whether or not a stroke is in progress
