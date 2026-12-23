@@ -382,6 +382,103 @@ offset by about half. That is inaudible (the output blocks DC), and
 `amplitude()` now ignores it too (see the coupled-bridge section), so the loss
 simply leaves it alone.
 
+## Slurs that lock onto a harmonic (added later than the notes below)
+
+When the finger or string changed under a moving bow, the new note sometimes
+settled on its octave or a higher partial. Playing Bach's D minor Allemanda
+(541 judged notes, 24 noise seeds), 9.2 notes a run failed, 7.8 of them slurred.
+There were three causes, with one fix each.
+
+**Method.** `Interactions` drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
+one note, the change, 0.4 s on the next, with the pitch judged from 0.12 s on.
+Default stroke unless stated. `test/slur.test.ts` is the small version kept in
+the suite. The same method replays the whole piece and matches the browser.
+
+| change under the bow | failed before | cause |
+|----------------------|---------------|-------|
+| fifth -> open string | 100% on D, A, E; 10% on G | slow finger release |
+| other stop -> open | 3%, and 14% late to speak | the same |
+| open -> stopped | 8-15% on E, ~1% elsewhere | slow finger landing |
+| stopped -> stopped | under 1% | - |
+| to another string | 9-19% | a still string met at full bow speed |
+
+- **Lifting.** The finger's damping died away over 3 ms, so for some 15 ms the
+  finger was a light touch. A third of the way along the string, that is how a
+  player sounds the 3rd harmonic, which the stopped fifth already contained. The
+  release is now 0.5 ms (`FINGER_LIFT_TAU_S`). Lifts from the fifth fail 0% up
+  to 1 ms, 33% at 1.5 ms, 67% at 2 ms and 100% at 3 ms.
+- **Landing.** Finger pressure took about five frames to become firm, with the
+  same effect. The rate is now 30 per second instead of 14: firm in one frame at
+  30 fps, two or three at 60. Landings on the E went from 15% to 0%.
+- **Crossing.** The new string gets no speed ramp, so it is outside the attack
+  wedge. The player now leans in: three times the bow weight, fading over 0.25 s
+  (`CROSS_BITE_AMP`). It scales with speed / force and never drops below the
+  ordinary bite. Unscaled, it choked a slow heavy bow (speed 0.07, force 0.8:
+  69% of crossings late to speak, against 2%). Crossing by letter key, with no
+  finger event, used to get no bite at all.
+
+Failures, before -> after (112-144 trials a row):
+
+| | before | after |
+|---|---|---|
+| same string, 30 / 60 fps | 11 / 16% | 0 / 0% |
+| crossing, 30 / 60 fps | 19 / 17% | 6 / 4% |
+| crossing by letter key | 28% | 3% |
+| auto-bow, same string / crossing | 9 / 13% | 0 / 3% |
+| new bow; glides | 0% | 0% |
+| light-touch harmonics, slurred (560 trials) | 35% | 35% |
+| whole piece, slurred notes a run | 7.8 | 3.0 |
+| whole piece, new-bow notes a run | 1.3 | 1.3 |
+
+(The harmonic failures are lifts from a flageolet to the open string, where the
+flageolet carries on.) New bows at force 0.25, speed x1.6 and contact 0.92 also
+improve, because the finger lands sooner.
+
+These figures predate the finger that relaxes after a crossing. With it, over 24
+seeds, slurred failures go from 8.1 to 3.4 a run and new-bow ones from 0.9 to 0.6.
+Most of what is left is a B flat on the A string after a G stopped on the D. Two
+of those, bars 18 and 29, fail more than before the fix: 11 and 13 of 24 seeds,
+from 5 and 1. The attack maps below were measured with the old finger-landing
+rate; `test/attackHarness.ts` now uses the new one.
+
+**What else changes.** Slurs that already worked used to sag after a lift (by
+4-5 dB) or a crossing (about 3 dB). The first dip is gone, the second about
+halved. There is no accent
+and no added click. After a pluck, hammer-ons and pull-offs ring on longer: 7-8
+dB more on the G and 7-13 dB on the D, 0.2-0.3 s after the finger moves (pull-offs
+from the fifth gain less).
+
+**The player's share.** The default contact point, 0.88, is at the edge of what
+an open or low-stopped string accepts at full speed. At 0.82-0.84 same-string
+slurs nearly all work without any fix, and crossings to an open string fail less often. Nearer the bridge is worse (landings on the E: 31% at 0.90). What
+matters is the distance as a share of the speaking length, as the attack maps
+found, which is why stopped-to-stopped slurs are safe.
+
+**Dead ends.**
+
+- *The quick release on a string the bow has left.* It then rings on 6 dB louder
+  at its open pitch. No longer an issue: the finger left behind by a crossing
+  now stays on and relaxes (see "The finger left behind by a crossing").
+- *Faster or slower gliding of the segment lengths* (1 or 15 ms): no effect on
+  the fifth.
+- *No bite, or +120%, for all slurs*: no cure for the lift (100%, 81%), and
+  crossings to an open string stay at 15-28%.
+- *Force easing in at full bow speed*, as when the bow rolls onto a string: worse
+  (crossing to open 39%). So is letting the new string see the bow already at
+  full speed instead of over the 6 ms smoothing (58%).
+- *A 150 ms speed ramp on crossings*: 0% at the default stroke, but it is a new
+  attack in the middle of a slur, and fails 33% at contact 0.92.
+- *A brief move of the contact point toward the fingerboard* helps, but less
+  evenly, and players do not do it on every note.
+- *Heavier crossings.* x4 cures most of those B flats (whole piece 4.0 -> 2.4 a
+  run) but is not better in general: crossings fail 17% against 26% at force
+  0.25, but 5% against 2% at force 0.8, and 6% against 1% with auto-bow.
+
+**Still weak.** About one slurred crossing in fourteen still fails, most often
+from a string stopped a fourth up. The ringing neighbour is not to blame:
+switching the bridge coupling off changes nothing. Light (force 0.25) or fast
+(speed x1.6) crossings fail 20-26% of the time.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

@@ -38,7 +38,7 @@ const LATEST_S = 0.8; // clean later than this counts as a failure
 const PITCH_FROM_S = 0.6; // where the settled pitch is classified
 
 /** Finger pressure approach rate in interactions.ts (a landing finger). */
-const FINGER_LAND_RATE = 14;
+const FINGER_LAND_RATE = 30;
 const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
 
 /**

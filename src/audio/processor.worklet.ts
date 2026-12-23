@@ -15,7 +15,8 @@ class StringProcessor extends AudioWorkletProcessor {
     return [
       { name: "bowOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "bowVelocity", defaultValue: 0, minValue: -1, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 2, automationRate: "k-rate" },
+      // room for the hardest string crossing: full pressure, fastest bow (3.65)
+      { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 4, automationRate: "k-rate" },
       { name: "bowPosition", defaultValue: 0.88, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "bowHairWidth", defaultValue: 0, minValue: 0, maxValue: 0.2, automationRate: "k-rate" },
       { name: "fingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
