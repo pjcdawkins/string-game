@@ -1,7 +1,5 @@
 import type { BodyMode } from "./bodyModes";
-
-/** Below this a mode is inaudible by hundreds of dB; see flush(). */
-const FLUSH = 1e-30;
+import { flushed } from "./filters";
 
 /**
  * Many resonances in parallel, driven by one input: the sum of BiquadBP
@@ -47,10 +45,7 @@ export class ModalBank {
     this.direct = direct;
   }
 
-  process(input: number): number {
-    // a decaying source (the DC blocker, for one) sits on the smallest denormal
-    // for good: cut it off here, or it would keep the whole bank there with it
-    const x = input < FLUSH && input > -FLUSH ? 0 : input;
+  process(x: number): number {
     const { n, b, a1, a2, y1, y2 } = this;
     const d = x - this.x2;
     this.x2 = this.x1;
@@ -75,16 +70,16 @@ export class ModalBank {
     return sum;
   }
 
-  /** Zero modes that have died away. A ringing filter fed silence decays into
-   * denormal numbers, which are many times slower to compute on some CPUs. Call
-   * now and then (once a metering block), not per sample. */
+  /** Zero modes that have died away, before they go denormal (see NEGLIGIBLE in
+   * filters.ts). Call now and then (once a metering block), not per sample, and
+   * flush whatever feeds the bank too. */
   flush(): void {
     const { n, y1, y2 } = this;
     for (let i = 0; i < n; i++) {
-      if (Math.abs(y1[i]) < FLUSH && Math.abs(y2[i]) < FLUSH) y1[i] = y2[i] = 0;
+      if (flushed(y1[i]) === 0 && flushed(y2[i]) === 0) y1[i] = y2[i] = 0;
     }
-    if (Math.abs(this.x1) < FLUSH) this.x1 = 0;
-    if (Math.abs(this.x2) < FLUSH) this.x2 = 0;
+    this.x1 = flushed(this.x1);
+    this.x2 = flushed(this.x2);
   }
 
   clear(): void {
