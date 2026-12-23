@@ -1340,6 +1340,152 @@ and after. Two steps were left out because they would change it:
 The HUD still sets the shared `state` directly, and its string buttons call the
 engine themselves.
 
+## Intonation
+
+`src/intonation.ts` maps a spelled note, the string it is on and the key to a
+frequency. It needs only `instrument.ts`. The recording uses it (`--tuning`); the
+app does not yet, apart from sharing the size of the meantone fifth with
+`guides.ts`. The default, Pythagorean, gives the same controls and audio as before,
+byte for byte.
+
+Cents from Pythagorean (pure fifths, like the open strings), in D minor:
+
+| tuning | G D A E | F# on D | C# on A | B on A | F on D | Bb on A | C#5 to D5 |
+|---|---|---|---|---|---|---|---|
+| pythagorean | 0 | 0 | 0 | 0 | 0 | 0 | 90 |
+| equal | -2 to +4 | -6 | -8 | -4 | +8 | +10 | 100 |
+| string-meantone | -11 to +16 | -22 | -22 | -11 | +16 | +27 | 117 |
+| key-meantone | -11 to +5 | -22 | -27 | -16 | +16 | +22 | 117 |
+| anchored-meantone | 0 | -11 | -16 | -5 | +11 | +16 | 106 |
+| anchored-pure | 0 | -22 | -22 | -22 | +22 | +22 | 112 |
+
+(G D A E are stopped notes; open strings always sound as tuned.)
+
+- *string-meantone* is the app's guide scales taken literally, as a reference. They
+  disagree with the open strings: the A on the D string is 5.4 cents flat of the open
+  A, the G on it 5.4 sharp of the open G's octave, and B is 10.8 cents higher on the
+  A string than on the G string.
+- *The anchored rules.* G, D, A and E match the open strings in every octave. The
+  notes sharpwards of E (B F# C# G#) come down and those flatwards of G (C F Bb Eb)
+  go up. In *anchored-pure* it is by one comma, 21.5 cents, which makes each a pure
+  major third from exactly one open string; that settles ambiguous notes. In
+  *anchored-meantone* it is a quarter comma per fifth, so B and C stay close to the
+  fifth that ties them to E and G, and G# and Eb reach the pure third. No B
+  suits both neighbours: a pure sixth above D and a pure fourth below E are a comma
+  apart. anchored-pure takes the first, anchored-meantone is 5.4 cents from the second.
+
+### Measured
+
+`node scripts/intonation.mjs ring` bows long notes (1.4 s, last 0.8 s measured) and
+compares the other three strings with the bowed one. In dB, by cents from the
+Pythagorean pitch:
+
+| note | -22 | -11 | -5 | 0 | +5 | +11 | +22 |
+|---|---|---|---|---|---|---|---|
+| D5 on A | -40 | -35 | -31 | -22 | -26 | -32 | -39 |
+| G4 on D | -41 | -36 | -31 | -20 | -28 | -35 | -40 |
+| A4 on D | -36 | -31 | -27 | -19 | -21 | -28 | -35 |
+| B4 on A | -34 | -47 | -45 | -44 | -48 | -51 | -53 |
+| F#5 on E | -38 | -48 | -50 | -52 | -53 | -53 | -53 |
+| C4 on G | -52 | -50 | -50 | -50 | -49 | -46 | -36 |
+| C5 on A | -52 | -52 | -50 | -42 | -50 | -52 | -52 |
+| C#5 on A | -50 | -51 | -50 | -50 | -50 | -49 | -49 |
+
+- Anchoring is real on held notes. Stopped G, D and A ring the others at -19 to -26 dB;
+  the best any other letter but E manages is -34, and most sit near -50. 5 cents flat
+  costs 8 to 12 dB, 5 cents sharp 2 to 8: the played string sounds a cent or two flat.
+  E4 on the D string is the exception, ringing best (-24 dB) about 5 cents flat.
+- For the other notes resonance hardly decides. B4 and F#5 have a peak at the
+  pure third and C4 at the pure third below E, C5 at the pure fourth above G, but these
+  are weaker and only a few cents wide. C#, Bb, F and Eb have next to none.
+- It takes time. For the first half second the D string answers a D5 within 1 dB
+  whether it is exact or 5 cents sharp, and then they part by 4 dB. 5 cents flat
+  is 3 dB down in the first quarter second, 8 in the second, 9 to 11 after.
+
+The Allemanda, 541 notes, seeds 1 to 20 (`--seeds 20`, then `scripts/intonation.mjs
+compare`):
+
+| tuning | wrong notes a run | typical error | 95% within | ringing against Pythagorean |
+|---|---|---|---|---|
+| pythagorean | 4.1 +- 0.4 | 2.0 | 5.9 | |
+| equal | 4.1 +- 0.6 | 1.8 | 4.7 | -0.2 dB |
+| string-meantone | 4.2 +- 0.4 | 1.7 | 4.4 | -0.8 dB |
+| key-meantone | 4.5 +- 0.5 | 1.8 | 4.3 | -0.7 dB |
+| anchored-meantone | 5.1 +- 0.4 | 1.9 | 4.4 | -0.3 dB |
+| anchored-pure | 4.3 +- 0.5 | 1.9 | 4.5 | -0.2 dB |
+
+- Wrong notes do not depend on the tuning, as far as this can tell. anchored-meantone's
+  extra one was chance: over 40 more seeds it had 4.7 +- 0.3 against Pythagorean's
+  5.0 +- 0.4.
+- Differences are played as asked. The error belongs to the note, not to chance: 0.3
+  cents from seed to seed. Between two tunings the difference achieved is within
+  about 1.7 cents (one standard deviation) of the one aimed at, so 5 cents is
+  reproduced even on single notes. Whether it is heard on a quarter-second note is
+  another matter.
+- Ringing differs by under 1 dB. Most of these notes last a quarter of a second, too
+  short for the other strings to answer, and what rings is mostly left over from the
+  notes before (median -24 dB). The tunings that miss the open strings do ring least.
+- None of this says what sounds better. The measurements only rule things out:
+  no tuning is unplayable here, and none is favoured by the violin except in
+  matching G, D, A and E.
+
+### What is known
+
+Read as search extracts of abstracts only, except where marked; the papers were out
+of reach (publisher browser checks, and a refusal from tau.ac.il).
+
+- Greene 1937, violin soloists: minor thirds 296 cents on average (289 to 301), major
+  thirds 406 (400 to 417), fifths 708 (692 to 731), as reported on a
+  [lecture slide](https://uw.physics.wisc.edu/~haeberli/371/03-14/tsld008.htm) (read).
+  Pythagorean is 294, 408 and 702.
+- [Loosen 1993](https://doi.org/10.1121/1.405632), eight professionals playing slow
+  C major scales: Pythagorean and equal describe them equally well, just intonation
+  significantly less well.
+- [Geringer 2018](https://journals.sagepub.com/doi/10.1177/1948499218769657), two
+  unaccompanied Bach pieces (D minor and E major) recorded by Heifetz, Grumiaux,
+  Milstein, Perlman, Hahn, Midori, Barton Pine and Shaham: nobody keeps to one system.
+  Thirds and sixths lean Pythagorean, less so in the minor.
+- [Ornoy](https://www.tau.ac.il/arts/music/hebrew/Publications/download/Ornoy.pdf),
+  recordings of Bach's Sarabandes: no match with two published rule sets for
+  expressive intonation ("melodic charge" and "melodic intonation").
+- Leopold Mozart 1756, pp. 67-68 note b: by the correct ratios flats are "a comma
+  higher" than the sharps beside them, so Db is above C#, and the ear must judge; he
+  also has the strings tuned to the keyboard (read in a
+  [mailing-list translation](https://yahootuninggroupsultimatebackup.github.io/tuning/topicId_20165.html),
+  not the original).
+- [Duffin](https://casfaculty.case.edu/ross-duffin/baroque-ensemble-tuning/) (read)
+  puts that with Quantz and Tosi (five commas in a major semitone, four in a minor):
+  55 commas to the octave, or sixth-comma meantone. "Sharp notes are always low and
+  flat notes are always high", which he calls counter-intuitive for modern string
+  players, taught high leading notes. That is his argument, not a consensus.
+- Tartini: nothing found on where he put sharps and flats, only that his third tone
+  is in tune when a double-stopped third is pure.
+
+So modern and baroque practice point opposite ways. C# to D is 90 cents in the
+present default and 106 to 117 in the meantone and anchored tunings. Mozart's comma
+is 21.8 cents. The anchored tunings put flats 25 and 20 cents above their sharps,
+close to it; quarter-comma meantone puts them 41 above; Pythagorean 23 below. Which
+way to go is a matter of taste and is left open, so the default has not changed.
+
+### Later
+
+- *Context.* Each note is now placed on its own. A C# leading to D could go high in a
+  melody and low in a chord, and a single line implies harmony: a B over an implied G
+  wants the third, beside a ringing E the fourth. This needs an analysis of the
+  harmony, or at least of which notes are still sounding and where the line goes.
+- *Chords* are broken here, so nothing has to agree. Real double stops would show
+  beats, and the case for pure thirds is strongest there.
+- *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
+  slide to it. It needs the half second measured above, so only for longer notes.
+- *Human error and vibrato.* The hand is exact now. A few cents of scatter per
+  landing, and vibrato, would blur the smaller differences between tunings.
+- *Other scores.* Any piece in the text format works. key-meantone takes the tonic
+  from its `key:` line, and does not follow modulations.
+- *The app's guides and snapping.* The measurements support matching G, D, A and E to
+  the open strings: a guide 5 cents flat of the neighbour costs 8 dB or more of ring on
+  a held note. The guides then depend on the string, not only on the scale. Which
+  colour the other notes get depends on listening.
+
 ## Stroke speed profiles (the automatic détaché)
 
 Held `Space` used to draw every stroke at a level speed with 90 ms ramps. It now

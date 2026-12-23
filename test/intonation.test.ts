@@ -98,9 +98,10 @@ describe("intonation", () => {
     const step = (tuning: Tuning): number => cents(freq("Db5", tuning), freq("C#5", tuning));
     expect(step("pythagorean")).toBeCloseTo(23.46, 1);
     expect(step("equal")).toBeCloseTo(0, 9);
-    for (const t of ["string-meantone", "key-meantone", "anchored-meantone", "anchored-pure"] as const) {
-      expect(step(t)).toBeLessThan(-15);
-    }
+    // Leopold Mozart's "a comma" is a 55th of an octave, 21.8 cents
+    expect(step("anchored-meantone")).toBeCloseTo(-24.9, 0);
+    expect(step("anchored-pure")).toBeCloseTo(-19.6, 0);
+    for (const t of ["string-meantone", "key-meantone"] as const) expect(step(t)).toBeCloseTo(-41.1, 0);
   });
 
   it("roots key-meantone on the tonic, and says so when it has none", () => {

@@ -11,10 +11,12 @@
  *   npm run recording -- --tuning NAME --seeds 20 --out NAME.wav
  */
 import { readFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import path from "node:path";
+import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { load, seededRandom } from "../e2e/recording-replay.mjs";
 
-const { TUNINGS, OPEN_FREQ, noteFrequency, midi } = await load("src/intonation.ts");
+const { TUNINGS, OPEN_FREQ, noteFrequency } = await load("src/intonation.ts");
 const NAMES = Object.keys(TUNINGS);
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -65,40 +67,62 @@ async function ringOf(string, freq, seed) {
   }
 }
 
-async function ring() {
+const STEPS = Array.from({ length: 13 }, (_, i) => (i - 6) * 5.38);
+
+/** One written note: how it rings at each step, and at each tuning's own pitch. */
+async function ringNote([string, name]) {
   const seeds = [1, 2, 3];
   const { parsePitch } = await load("recording/score.ts");
+  const measure = async (string, freq) => {
+    const levels = await Promise.all(seeds.map((s) => ringOf(string, freq, s)));
+    return levels[0].map((_, k) => (k === string ? -Infinity : db(Math.sqrt(mean(levels.map((l) => l[k] ** 2))))));
+  };
+  const p = parsePitch(name);
+  const base = noteFrequency(p, "pythagorean");
+  const steps = [];
+  for (const c of STEPS) steps.push(await measure(string, base * 2 ** (c / 1200)));
+  const tunings = [];
+  for (const t of NAMES) tunings.push(await measure(string, noteFrequency(p, t, { string, tonic: "D" })));
+  return { name: `${name} on ${"GDAE"[string]}`, steps, tunings };
+}
+
+async function ring() {
   const notes = [
     [0, "Bb3"], [0, "B3"], [0, "C4"], [0, "C#4"],
     [1, "Eb4"], [1, "E4"], [1, "F4"], [1, "F#4"], [1, "G4"], [1, "G#4"], [1, "A4"],
     [2, "Bb4"], [2, "B4"], [2, "C5"], [2, "C#5"], [2, "D5"],
     [3, "F5"], [3, "F#5"], [3, "G5"], [3, "G#5"], [3, "A5"],
   ];
-  const measure = async (string, freq) => {
-    const levels = await Promise.all(seeds.map((s) => ringOf(string, freq, s)));
-    return levels[0].map((_, k) => (k === string ? -Infinity : db(Math.sqrt(mean(levels.map((l) => l[k] ** 2))))));
-  };
+  const results = [];
+  let next = 0;
+  const work = () =>
+    new Promise((resolve, reject) => {
+      const worker = new Worker(new URL(import.meta.url));
+      let mine;
+      const give = () => {
+        mine = next++;
+        if (mine < notes.length) worker.postMessage(notes[mine]);
+        else void worker.terminate().then(resolve);
+      };
+      worker.on("message", (result) => {
+        results[mine] = result;
+        give();
+      });
+      worker.on("error", reject);
+      give();
+    });
+  await Promise.all(Array.from({ length: Math.min(8, availableParallelism()) }, work));
+
   const total = (levels) => 10 * Math.log10(levels.reduce((a, l) => a + 10 ** (l / 10), 0));
   console.log("Other strings against the bowed one, dB, by cents from the Pythagorean pitch:\n");
-  const steps = Array.from({ length: 13 }, (_, i) => (i - 6) * 5.38);
-  row(["note", ...steps.map((c) => signed(c, 0))]);
-  row(["---", ...steps.map(() => "---")]);
-  const tuned = [];
-  for (const [string, name] of notes) {
-    const p = parsePitch(name);
-    const base = noteFrequency(p, "pythagorean");
-    const cells = [];
-    for (const c of steps) cells.push(total(await measure(string, base * 2 ** (c / 1200))).toFixed(0));
-    row([`${name} on ${"GDAE"[string]}`, ...cells]);
-    const by = [];
-    for (const t of NAMES) by.push(await measure(string, noteFrequency(p, t, { string, tonic: "D" })));
-    tuned.push([`${name} on ${"GDAE"[string]} (${midi(p)})`, by]);
-  }
+  row(["note", ...STEPS.map((c) => signed(c, 0))]);
+  row(["---", ...STEPS.map(() => "---")]);
+  for (const r of results) row([r.name, ...r.steps.map((l) => total(l).toFixed(0))]);
   console.log("\nThe same at each tuning's own pitch, with the string that rings most:\n");
   row(["note", ...NAMES]);
   row(["---", ...NAMES.map(() => "---")]);
-  for (const [name, by] of tuned) {
-    row([name, ...by.map((l) => `${total(l).toFixed(0)} ${"GDAE"[l.indexOf(Math.max(...l))]}`)]);
+  for (const r of results) {
+    row([r.name, ...r.tunings.map((l) => `${total(l).toFixed(0)} ${"GDAE"[l.indexOf(Math.max(...l))]}`)]);
   }
 }
 
@@ -163,6 +187,7 @@ async function compare(files) {
 }
 
 const [mode, ...rest] = process.argv.slice(2);
-if (mode === "ring") await ring();
+if (!isMainThread) parentPort.on("message", async (note) => parentPort.postMessage(await ringNote(note)));
+else if (mode === "ring") await ring();
 else if (mode === "compare" && rest.length > 1) await compare(rest);
 else throw new Error("use: ring, or compare first.json second.json ...");
