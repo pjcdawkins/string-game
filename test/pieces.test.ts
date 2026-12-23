@@ -80,6 +80,8 @@ describe("the performer", () => {
 });
 
 describe("a track in the worklet", () => {
+  const live0 = (name: string): number => Math.fround(CONTROLS.find((c) => c.name === name)!.defaultValue);
+
   it("can be joined anywhere, with the controls and string of that moment", () => {
     const { track, strokes } = preparePiece(sarabanda);
     const packed = packTrack(track);
@@ -96,10 +98,12 @@ describe("a track in the worklet", () => {
     expect(joinedStrings).toEqual(strings);
   });
 
-  it("plays in place of the live controls, and gives them back", async () => {
+  /** The worklet's processor, with the live controls and a way to run it. */
+  const worklet = async () => {
     type Processor = { port: { onmessage(e: unknown): void }; process(i: unknown, o: Float32Array[][], p: unknown): boolean; sim: Record<string, unknown> };
     let Made!: new () => Processor;
-    const posted: { type: string }[] = [];
+    const posted: { type: string; id?: number }[] = [];
+    vi.resetModules();
     vi.stubGlobal("sampleRate", 48000);
     vi.stubGlobal("currentTime", 7);
     vi.stubGlobal("AudioWorkletProcessor", class { port = { postMessage: (m: { type: string }) => posted.push(m) }; });
@@ -108,8 +112,56 @@ describe("a track in the worklet", () => {
     const p = new Made();
     const send = (data: unknown): void => p.port.onmessage({ data });
     const live = Object.fromEntries(CONTROLS.map((c) => [c.name, Float32Array.of(c.defaultValue)]));
+    const block = (): Float32Array => {
+      const out = new Float32Array(128);
+      p.process([], [[out]], live);
+      return out;
+    };
+    return { p, posted, send, live, block };
+  };
+
+  it("jumps by fading out, a silence, and a fresh start in the new place", async () => {
+    const { p, posted, send, block } = await worklet();
+    const { track, strokes } = preparePiece(sarabanda);
+    const run = (n: number): number[] => Array.from({ length: n }, () => Math.max(...block().map(Math.abs)));
+    const play = (id: number, from: number, jump = true): void => send({ type: "play", id, track: packTrack(track), from, jump });
+    play(1, strokes[10], false);
+    const before = run(200).pop()!;
+    expect(before).toBeGreaterThan(0.01);
+    play(2, strokes[40]);
+    play(3, strokes[60]); // changed its mind
+    const levels = run(24);
+    expect(levels[0]).toBeGreaterThan(before / 10);
+    expect(levels[7]).toBeLessThan(before / 3);
+    expect(levels.slice(8)).toEqual(Array(16).fill(0));
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1]);
+    run(200);
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1, 3]);
+    const reader = new TrackReader(packTrack(track), strokes[60], RATE);
+    let strings: (number | undefined)[] = [];
+    for (let i = 0; i < 200; i++) reader.advance((...s) => (strings = s));
+    expect([p.sim.playedIndex, p.sim.secondIndex]).toEqual([strings[0], strings[1] ?? -1]);
+    expect(p.sim.fingerPosition).toBe(reader.controls.fingerPosition[0]);
+
+    // paused on the way: it gets there, and stays silent
+    play(4, strokes[80]);
+    run(3);
+    send({ type: "pause" });
+    expect(run(100).slice(5)).toEqual(Array(95).fill(0));
+    expect(p.sim.bowOn).toBe(false);
+    // stopped on the way: the user's own controls, once it has faded
+    play(5, strokes[10]);
+    run(3);
+    send({ type: "release" });
+    send({ type: "selectString", index: 3 });
+    run(30);
+    expect([p.sim.playedIndex, p.sim.secondIndex, p.sim.fingerPosition]).toEqual([3, -1, live0("fingerPosition")]);
+    expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1, 3]);
+  });
+
+  it("plays in place of the live controls, and gives them back", async () => {
+    const { p, posted, send, live, block } = await worklet();
     live.bowForce[0] = 0.75;
-    const block = (): boolean => p.process([], [[new Float32Array(128)]], live);
     const track: Track = {
       controls: [
         { time: 0, name: "bowForce", value: 0.5 },
@@ -147,8 +199,8 @@ describe("playing a piece", () => {
     const engine = {
       trackTime: 0,
       ensureStarted: () => Promise.resolve(),
-      playTrack: (_: Track, from: number) => {
-        calls.push(["play", from]);
+      playTrack: (_: Track, from: number, jump = false) => {
+        calls.push(["play", from, jump]);
         engine.trackTime = from;
       },
       pauseTrack: () => void calls.push(["pause"]),
@@ -174,7 +226,7 @@ describe("playing a piece", () => {
     expect(player.elapsed).toBe(player.total);
     engine.trackTime = performance.track.end;
     expect(player.update()).toBeNull();
-    expect(calls).toEqual([["play", 0], ["release", 3]]);
+    expect(calls).toEqual([["play", 0, false], ["release", 3]]);
     expect(heard).toEqual(["playing", "stopped"]);
   });
 
@@ -186,7 +238,29 @@ describe("playing a piece", () => {
     player.pause();
     expect(player.update()?.player.bowing).toBe(false);
     await player.resume();
-    expect(calls).toEqual([["play", 0], ["pause"], ["play", stroke]]);
+    expect(calls).toEqual([["play", 0, false], ["pause"], ["play", stroke, true]]);
+  });
+
+  it("jumps to the bow stroke at the time asked for, playing or paused", async () => {
+    const { engine, calls, player } = setUp();
+    player.seek(10); // nothing to seek in
+    await player.play(performance);
+    const { strokes, frames, track } = performance;
+    const [stroke, next] = strokes.slice(50);
+    player.seek((stroke + next) / 2 - LEAD_S);
+    expect(player.elapsed).toBeCloseTo(stroke - LEAD_S, 9);
+    player.pause();
+    player.seek(0);
+    expect([player.status, player.elapsed]).toEqual(["paused", 0]);
+    expect(player.update()?.state).toEqual(frames.filter((f) => f.time <= strokes[0]).pop()!.state);
+    player.seek(player.total + 100);
+    await player.resume();
+    const last = strokes[strokes.length - 1];
+    expect(calls).toEqual([["play", 0, false], ["play", stroke, true], ["pause"], ["play", last, true]]);
+    engine.trackTime = track.end;
+    expect(player.update()).toBeNull();
+    player.seek(5);
+    expect(player.status).toBe("stopped");
   });
 
   it("does not start if it was stopped while the audio was loading", async () => {

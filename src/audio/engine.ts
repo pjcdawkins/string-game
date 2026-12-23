@@ -294,12 +294,12 @@ export class Engine {
   private piece: { from: number; end: number; startedAt: number | null } | null = null;
 
   /** Play a track from `from` seconds into it. The live controls are ignored,
-   * but kept, until releaseTrack(). */
-  playTrack(track: Track, from: number): void {
+   * but kept, until releaseTrack(). With `jump`, whatever sounds is faded out first. */
+  playTrack(track: Track, from: number, jump = false): void {
     if (!this.node) return;
     const packed = packTrack(track);
     this.piece = { from, end: track.end, startedAt: null };
-    this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from }, [
+    this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from, jump }, [
       packed.times.buffer,
       packed.names.buffer,
       packed.values.buffer,

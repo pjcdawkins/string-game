@@ -21,9 +21,10 @@ export class Listen {
   private bar: HTMLElement;
   private toggle: HTMLButtonElement;
   private timeEl: HTMLElement;
-  private progress: HTMLElement;
+  private slider: HTMLInputElement;
+  private dragging = false; // the slider shows where the thumb is, not the music
   private statusEl: HTMLElement;
-  private timeText = "";
+  private shown = "";
   private piece: Piece | null = null;
 
   constructor(
@@ -54,11 +55,13 @@ export class Listen {
     <div class="panel piece-bar hidden" id="pieceBar" role="group" aria-label="Piece">
       <button class="seg" id="pieceToggle"></button>
       <div class="piece-info">
-        <div class="piece-title" id="pieceTitle"></div>
-        <div class="piece-time" id="pieceTime"></div>
+        <div class="piece-head">
+          <span class="piece-title" id="pieceTitle"></span>
+          <span class="piece-time" id="pieceTime"></span>
+        </div>
+        <input type="range" id="pieceSeek" min="0" step="0.1" value="0" aria-label="Position in the piece">
       </div>
       <button class="seg" id="pieceStop" aria-label="Stop">${STOP}</button>
-      <div class="piece-progress" id="pieceProgress" aria-hidden="true"></div>
     </div>
     <div class="visually-hidden" id="pieceStatus" role="status"></div>`;
     parent.appendChild(root);
@@ -69,7 +72,7 @@ export class Listen {
     this.bar = $("pieceBar");
     this.toggle = $("pieceToggle");
     this.timeEl = $("pieceTime");
-    this.progress = $("pieceProgress");
+    this.slider = $("pieceSeek");
     this.statusEl = $("pieceStatus");
 
     this.button.addEventListener("click", () => void this.open());
@@ -82,6 +85,8 @@ export class Listen {
       else void player.resume();
     });
     $("pieceStop").addEventListener("click", () => player.stop());
+
+    this.bindSlider();
 
     // keys meant for these buttons are not for the violin
     this.dialog.addEventListener("keydown", (e) => e.stopPropagation());
@@ -110,6 +115,43 @@ export class Listen {
       },
       true
     );
+  }
+
+  /** The jump comes on release; until then only the time shown follows the thumb. */
+  private bindSlider(): void {
+    const { slider } = this;
+    const jump = (): void => {
+      if (!this.dragging) return;
+      this.dragging = false;
+      this.shown = "";
+      this.player.seek(Number(slider.value));
+      this.update();
+    };
+    slider.addEventListener("pointerdown", () => (this.dragging = true));
+    slider.addEventListener("input", () => {
+      this.dragging = true;
+      this.showTime(Number(slider.value));
+    });
+    slider.addEventListener("change", jump); // keys and screen readers, too
+    slider.addEventListener("pointerup", () => {
+      jump();
+      slider.blur(); // hand the keys back to playing
+    });
+    slider.addEventListener("pointercancel", () => (this.dragging = false));
+    slider.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5, PageDown: -20, PageUp: 20 }[e.key];
+      if (step === undefined) return;
+      e.preventDefault();
+      slider.value = String(Number(slider.value) + step);
+      this.dragging = true;
+      jump();
+    });
+  }
+
+  private showTime(elapsed: number): void {
+    const { total } = this.player;
+    this.timeEl.textContent = `${clock(elapsed)} / ${clock(total)}`;
+    this.slider.setAttribute("aria-valuetext", `${clock(elapsed)} of ${clock(total)}`);
   }
 
   private async open(): Promise<void> {
@@ -183,6 +225,8 @@ export class Listen {
     this.bar.classList.toggle("hidden", !on);
     const title = this.piece?.title ?? "";
     this.bar.querySelector("#pieceTitle")!.textContent = title;
+    this.slider.max = String(this.player.total);
+    this.dragging = false;
     this.toggle.innerHTML = status === "playing" ? PAUSE : PLAY;
     this.toggle.setAttribute("aria-label", status === "playing" ? "Pause" : "Play");
     this.statusEl.textContent = `${{ playing: "Playing", paused: "Paused", stopped: "Stopped" }[status]}: ${title}`;
@@ -191,13 +235,14 @@ export class Listen {
 
   /** Call every frame. */
   update(): void {
-    const { elapsed, total, status } = this.player;
-    if (status === "stopped") return;
-    const text = `${clock(elapsed)} / ${clock(total)}`;
-    if (text === this.timeText) return;
-    this.timeText = text;
-    this.timeEl.textContent = text;
-    this.progress.style.transform = `scaleX(${elapsed / total})`;
+    const { elapsed, status } = this.player;
+    if (status === "stopped" || this.dragging) return;
+    // a few times a second is all that can be seen
+    const shown = elapsed.toFixed(1);
+    if (shown === this.shown) return;
+    this.shown = shown;
+    this.slider.value = shown;
+    this.showTime(elapsed);
   }
 }
 

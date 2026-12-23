@@ -13,7 +13,7 @@ import type { Hands, Performance } from "./perform";
 /** The part of the audio engine this needs. */
 export interface TrackEngine {
   ensureStarted(): Promise<void>;
-  playTrack(track: Track, from: number): void;
+  playTrack(track: Track, from: number, jump?: boolean): void;
   pauseTrack(): void;
   releaseTrack(string: number): void;
   readonly trackTime: number;
@@ -51,12 +51,18 @@ export class PiecePlayer {
     this.setStatus("paused");
   }
 
-  /** Go on from the bow stroke it was in: a string will not speak cleanly from the middle of one. */
+  /** Go on from the bow stroke it was in. */
   async resume(): Promise<void> {
     if (this.status !== "paused" || !this.performance) return;
-    const { strokes } = this.performance;
-    this.pausedAt = [...strokes].reverse().find((t) => t <= this.pausedAt) ?? 0;
+    this.pausedAt = strokeAt(this.performance, this.pausedAt);
     await this.start();
+  }
+
+  /** Go to the bow stroke at `elapsed` seconds of music. A paused piece stays paused. */
+  seek(elapsed: number): void {
+    if (this.status === "stopped" || !this.performance) return;
+    this.pausedAt = strokeAt(this.performance, elapsed + LEAD_S);
+    if (this.status === "playing") this.engine.playTrack(this.performance.track, this.pausedAt, true);
   }
 
   /** Give the violin back. */
@@ -109,7 +115,7 @@ export class PiecePlayer {
     }
     // stopped, paused or started again meanwhile?
     if (this.performance !== performance || this.status === "playing") return;
-    this.engine.playTrack(performance.track, this.pausedAt);
+    this.engine.playTrack(performance.track, this.pausedAt, this.pausedAt > 0);
     this.wakeLock.request();
     this.setStatus("playing");
   }
@@ -119,6 +125,10 @@ export class PiecePlayer {
     this.changed(status);
   }
 }
+
+/** When the bow stroke under way at `time` began: a string will not speak cleanly from
+ * the middle of one. */
+const strokeAt = ({ strokes }: Performance, time: number): number => [...strokes].reverse().find((t) => t <= time) ?? 0;
 
 /** Keeps the screen on, where the browser can. */
 class WakeLock {

@@ -834,6 +834,27 @@ if (still.status !== "paused" || still.elapsed !== paused.elapsed || still.rms >
 else ok("the piece pauses, and the string rings down");
 await page.click("#pieceToggle");
 await page.waitForFunction((t) => window.__debug.pieces.elapsed > t + 0.5, paused.elapsed, { timeout: 5000 });
+// drag the slider: the time follows, the jump comes on release, and it plays on there
+const slider = await page.locator("#pieceSeek").boundingBox();
+const y = slider.y + slider.height / 2;
+await page.mouse.move(slider.x + slider.width * 0.2, y);
+await page.mouse.down();
+await page.mouse.move(slider.x + slider.width * 0.5, y, { steps: 4 });
+await page.waitForTimeout(150);
+const dragged = { ...(await piece()), text: await page.textContent("#pieceTime") };
+await page.mouse.up();
+await page.waitForTimeout(700);
+const jumped = await piece();
+if (dragged.elapsed > 20 || !dragged.text.startsWith("1:0")) fail(`dragging the slider: ${JSON.stringify(dragged)}`);
+else if (jumped.status !== "playing" || Math.abs(jumped.elapsed - 64) > 6 || jumped.rms < 0.003) fail(`the slider did not jump (${JSON.stringify(jumped)})`);
+else ok(`the slider jumps to ${jumped.elapsed.toFixed(1)} s and plays on`);
+await page.focus("#pieceSeek");
+await page.keyboard.press("ArrowRight");
+await page.waitForTimeout(200);
+const stepped = { ...(await piece()), text: await page.getAttribute("#pieceSeek", "aria-valuetext"), bowDir: await page.evaluate(() => window.__debug.player.bowDir) };
+if (stepped.status !== "playing" || stepped.elapsed < jumped.elapsed + 0.5 || stepped.bowDir !== 0 || !/^1:\d\d of 2:08$/.test(stepped.text))
+  fail(`arrow key on the slider: ${JSON.stringify(stepped)}`);
+else ok("arrow keys move the slider, not the bow");
 await page.keyboard.press("Escape");
 if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
 else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);

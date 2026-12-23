@@ -57,6 +57,10 @@ all 61 bow strokes started on their planned block, also with the page's CPU slow
 times. Setting off the notes from the frame loop would have made them up to 20 ms late,
 and up to 58 ms on the slowed CPU.
 
+Moving to another place starts at the bow stroke there. Of 300 random jumps, 60 in each
+piece, the first note failed in 2, both in the Sarabanda, and the notes after
+it about as rarely as when played through.
+
 It uses `window.__debug`, `playTrack` in `src/audio/engine.ts`, and the
 `bridgeForce`, `playedIndex` and `output` members of `ViolinSim`. A branch that
 renames those needs the script updated.

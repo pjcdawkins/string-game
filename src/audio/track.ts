@@ -110,8 +110,8 @@ export class TrackReader {
     return time !== undefined && this.blockAt(time) <= this.block;
   }
 
-  /** Bring everything up to the next block. False once the track is over. */
-  advance(selectString: (index: number, second?: number) => void): boolean {
+  /** Put the hands where they are in the next block, without moving on to it. */
+  prepare(selectString: (index: number, second?: number) => void): void {
     const { times, names, values, strings } = this.track;
     while (this.due(strings[this.nextString]?.time)) {
       const s = strings[this.nextString++];
@@ -121,6 +121,11 @@ export class TrackReader {
       this.values[names[this.nextControl]][0] = values[this.nextControl];
       this.nextControl++;
     }
+  }
+
+  /** Bring everything up to the next block. False once the track is over. */
+  advance(selectString: (index: number, second?: number) => void): boolean {
+    this.prepare(selectString);
     this.block++;
     return this.block <= this.blockAt(this.track.end);
   }

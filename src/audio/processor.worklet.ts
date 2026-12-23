@@ -14,6 +14,12 @@ import { ViolinSim } from "./dsp/ViolinSim";
 import { CONTROLS, TrackReader } from "./track";
 import { STRINGS } from "../instrument";
 
+/** Jumping within a piece: the old place fades out over FADE blocks, then the hands get
+ * SETTLE silent blocks in the new place, so that no control is still moving when the
+ * bow starts, on strings at rest. At 48 kHz, 21 and 43 ms. */
+const FADE = 8;
+const SETTLE = 16;
+
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return CONTROLS;
@@ -29,6 +35,8 @@ class StringProcessor extends AudioWorkletProcessor {
   private framesSinceState = 0;
   private piece: TrackReader | null = null;
   private pieceMoving = false; // false while paused, and once it is over
+  /** Under way to another place in a piece, or back to the live controls (null). */
+  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean } | null = null;
 
   constructor() {
     super();
@@ -36,16 +44,17 @@ class StringProcessor extends AudioWorkletProcessor {
       const m = e.data;
       switch (m.type) {
         case "play":
-          this.piece = new TrackReader(m.track, m.from, sampleRate / 128);
-          this.pieceMoving = true;
-          this.port.postMessage({ type: "playing", id: m.id, time: currentTime });
+          this.play(new TrackReader(m.track, m.from, sampleRate / 128), m.id, m.jump);
           return;
         case "pause":
+          if (this.jump) this.jump.paused = true;
           this.piece?.liftBow();
           this.pieceMoving = false;
           return;
         case "release":
           this.piece = null;
+          // a fade has to finish before the strings are heard again
+          if (this.jump) this.jump = this.jump.age < FADE ? { ...this.jump, to: null } : null;
           return;
       }
       if (this.piece) return; // the violin is in other hands
@@ -66,6 +75,42 @@ class StringProcessor extends AudioWorkletProcessor {
     };
   }
 
+  private play(to: TrackReader, id: number, jump: boolean): void {
+    if (jump || this.jump) {
+      this.jump = { to, id, age: Math.min(this.jump?.age ?? 0, FADE), paused: false };
+      return;
+    }
+    this.piece = to;
+    this.pieceMoving = true;
+    this.port.postMessage({ type: "playing", id, time: currentTime });
+  }
+
+  /** One block of a jump. Returns true while the bow has to wait. */
+  private continueJump(): boolean {
+    const { jump, sim } = this;
+    if (!jump) return false;
+    if (jump.age === FADE) {
+      sim.reset();
+      if (!jump.to) {
+        this.jump = null;
+        return false;
+      }
+      this.piece = jump.to;
+      this.pieceMoving = false;
+      jump.to.prepare(this.selectString);
+    }
+    if (jump.age === FADE + SETTLE) {
+      sim.reset(); // the old stroke's weight took a moment to leave the string
+      this.jump = null;
+      if (jump.paused) jump.to!.liftBow();
+      else this.play(jump.to!, jump.id, false);
+      return false;
+    }
+    return jump.age++ >= FADE;
+  }
+
+  private selectString = (index: number, second?: number): void => this.sim.selectString(index, second);
+
   process(
     _inputs: Float32Array[][],
     outputs: Float32Array[][],
@@ -73,11 +118,11 @@ class StringProcessor extends AudioWorkletProcessor {
   ): boolean {
     const out = outputs[0][0];
     const sim = this.sim;
-    if (this.piece && this.pieceMoving) {
-      this.pieceMoving = this.piece.advance((index, second) => sim.selectString(index, second));
-    }
+    const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
+    const settling = this.continueJump();
+    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString);
     const parameters = this.piece?.controls ?? live;
-    sim.bowOn = parameters.bowOn[0] > 0.5;
+    sim.bowOn = parameters.bowOn[0] > 0.5 && !settling;
     sim.bowVelocity = parameters.bowVelocity[0];
     sim.bowForce = parameters.bowForce[0];
     sim.bowPosition = parameters.bowPosition[0];
@@ -90,6 +135,10 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.secondFingerPressure = parameters.secondFingerPressure[0];
     sim.bowShare = parameters.bowShare[0];
     sim.process(out);
+    if (settling) out.fill(0);
+    if (fading >= 0) {
+      for (let i = 0; i < out.length; i++) out[i] *= 1 - (fading + (i + 1) / out.length) / FADE;
+    }
 
     this.framesSinceState += out.length;
     if (this.framesSinceState >= 512) {
