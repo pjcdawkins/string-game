@@ -186,10 +186,9 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // responds to the string velocity *averaged over the contact patch*, not to a
 // single sample of it. The Helmholtz corner takes a finite time to sweep under
 // that patch; averaging over that time rounds the corner the friction curve
-// sees, which spreads (averages) the moment of slip across the patch and
-// suppresses the secondary slip-within-a-period that captures the octave
-// (double-slip). See Pitteroff & Woodhouse, and MODEL_NOTES.md ("Why the model
-// is more capture-prone").
+// sees, which spreads (averages) the moment of slip across the patch and rounds
+// off the top of the tone. See Pitteroff & Woodhouse, and MODEL_NOTES.md
+// ("Finite bow-hair width").
 //
 // The averaging is CENTRE-WEIGHTED (a triangular window, RibbonAverager): the
 // hair presses hardest at the ribbon's middle, and a triangle keeps far more of
@@ -204,12 +203,10 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // the high ones, exactly as a fixed-width bow behaves in practice. That span is
 // the triangle's base (2L-1); the RibbonAverager's boxcar half-length L is half
 // of it.
-// Default OFF (point contact): the ribbon averaging softens the low strings'
-// attack a touch and, leaned on hard near the bridge, can tip a low open string
-// into a surface whistle — so the model ships as the original single-point
-// friction and the ribbon is opt-in via bowHairWidth (the "Hair" control), the
-// bow's tilt from edge (0) to flat. ~0.05 is where double-slip suppression
-// becomes audible; MAX_HAIR_SAMPLES caps the safe span above that.
+// Default OFF (point contact): the ribbon darkens the low strings, ponticello
+// most of all, so the model ships as the original single-point friction and the
+// ribbon is opt-in via bowHairWidth (the "Hair" control), the bow's tilt from
+// edge (0) to flat. MAX_HAIR_SAMPLES caps the safe span.
 const BOW_HAIR_WIDTH = 0; // default: point contact (a fraction of the open-string length when set)
 // Ceiling on the patch span (triangular base). The averaging over-rounds the
 // fundamental's own corner and flips the string into a bright, over-smoothed
@@ -219,6 +216,10 @@ const BOW_HAIR_WIDTH = 0; // default: point contact (a fraction of the open-stri
 // strings saturate here while the shorter/faster high strings never reach it.
 const MAX_HAIR_SAMPLES = 7;
 const MAX_HAIR_HALF = Math.ceil((MAX_HAIR_SAMPLES + 1) / 2); // = 4, boxcar buffer size
+
+/** `e` limited to the range between 0 and `full`, whichever sign `full` has. */
+const between = (e: number, full: number): number =>
+  full > 0 ? Math.min(full, Math.max(0, e)) : Math.max(full, Math.min(0, e));
 
 // Terminating-node positions (fraction of the string from the nut) over which
 // a stopped finger releases into the open string as it nears the nut. With the
@@ -992,7 +993,18 @@ export class StringSim {
     // the patch (see RibbonAverager); the resulting increment is applied to the
     // TRUE point velocity vh. A half-length of 1 leaves vhBar = vh (point
     // contact, the default), recovering the plain torsional junction exactly.
-    const vhBar = this.ribbon.process(vh);
+    // The averager is causal, so on its own it reports the string L−1 samples
+    // late. The waves about to reach the bow are already in the delay lines, so
+    // read them that much early: the patch then sits centred on the bow point.
+    const flat = this.hairHalf > 1;
+    let vhIn = vh;
+    if (flat) {
+      const lead = this.hairHalf - 1;
+      vhIn =
+        this.bR.read(Math.max(1, this.dB.value - lead)) +
+        this.cL.read(Math.max(1, this.dC.value - lead));
+    }
+    const vhBar = this.ribbon.process(vhIn);
     // Thermal (plastic) friction: soften the DYNAMIC friction coefficient by
     // θ(T), where T is the lumped contact temperature carried between samples
     // (see THERMAL_*). θ = 1/(1 + β·T) drops with heat, so muD falls as the
@@ -1027,8 +1039,9 @@ export class StringSim {
       const ad = Math.abs(d);
       if (ad <= k * muS) {
         // stick: string moves with the bow (torsion is a slip-only loss). With
-        // a finite patch this rides the averaged velocity, so vJ equals vBow
-        // exactly only at hair width 0 (vhBar = vh). No sliding, so no heating.
+        // a finite patch this rides the averaged velocity (then bounded, see
+        // below), so vJ always equals vBow only at hair width 0 (vhBar = vh).
+        // No sliding, so no heating.
         vJ = vh + (vBow - vhBar);
         fExc = vBow - vhBar; // held-stick force excursion (no sliding: vSlip = 0)
       } else {
@@ -1065,6 +1078,24 @@ export class StringSim {
         fExc = sgn * (ad - s);
         vSlip = sgn * s;
       }
+      if (flat) {
+        // Friction opposes sliding: it can pull the string point toward the
+        // bow's speed, never past it and never away from it. A point contact
+        // obeys that by construction, but a force worked out from the average
+        // vhBar and applied at vh need not — when the average also lagged vh, the
+        // junction PUMPED the string (a bow at rest kept it sounding forever).
+        // So hold the excursion between 0 and vBow − vh, which makes the power
+        // the contact puts into the string relative to the bow,
+        // 2Z·(vJ − vh)·(vJ − vBow), ≤ 0 on every sample, stick and slip alike.
+        // The twist loss follows from the bounded force, and vJ is bounded once
+        // more after it (below), so its lag cannot carry vJ back outside.
+        fExc = between(fExc, vBow - vh);
+        vJ = vh + fExc;
+        if (slipping) {
+          torsTarget = (1 - torsFrac) * fExc;
+          vSlip = vBow - vJ;
+        }
+      }
     }
     // Cooling every sample (thermal only): first-order relaxation of the flash
     // contact. Runs in stick and silence too, so heat bleeds off between slips —
@@ -1081,6 +1112,7 @@ export class StringSim {
     // torsTarget ≡ 0 and torsRed ≡ 0, leaving vJ bit-for-bit unchanged.
     this.torsRed += this.torsRedCoeff * (torsTarget - this.torsRed);
     vJ -= this.torsRed;
+    if (flat && fb > 1e-4) vJ = vh + between(vJ - vh, vBow - vh);
     this.fricLast = 2 * fExc; // 2Z·excursion = the transverse friction force
     this.slipVelLast = vSlip;
     const bowToC = vJ - cBow;
