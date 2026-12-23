@@ -180,9 +180,10 @@ describe("planning", () => {
   });
 
   it("shapes a trill: a lean on the note above, beats that quicken, a stop on the written note", () => {
-    for (const fromAbove of [true, false]) {
+    for (const lean of [0.35, 0.18, 0]) {
+      const fromAbove = lean > 0;
       for (const time of [0.05, 0.2, 0.3, 0.5, 1, 2, 4]) {
-        const notes = trillNotes(time, fromAbove);
+        const notes = trillNotes(time, lean);
         expect(notes[0].above).toBe(fromAbove);
         expect(notes[notes.length - 1].above).toBe(false);
         notes.slice(1).forEach((n, i) => {
@@ -191,13 +192,31 @@ describe("planning", () => {
         });
         expect(notes[notes.length - 1].at + notes[notes.length - 1].lasts).toBeCloseTo(time, 9);
       }
-      const lengths = trillNotes(2, fromAbove).map((n) => n.lasts);
+      const lengths = trillNotes(2, lean).map((n) => n.lasts);
       const beats = lengths.slice(fromAbove ? 1 : 0, -1);
       beats.slice(1).forEach((b, i) => expect(b).toBeLessThan(beats[i]));
       expect(lengths[lengths.length - 1]).toBeGreaterThan(2 * beats[0]);
-      if (fromAbove) expect(lengths[0]).toBeGreaterThan(4 * beats[0]);
+      if (fromAbove) expect(lengths[0]).toBeCloseTo(2 * lean, 9);
     }
-    expect(new Set(trillNotes(0.2, true).map((n) => n.lasts)).size).toBe(1); // too short for that
+    // in a short trill a brief lean is only the first beat
+    const short = trillNotes(0.45, 0.18).map((n) => n.lasts).slice(0, -1);
+    short.slice(1).forEach((b, i) => expect(b).toBeLessThan(short[i]));
+    expect(new Set(trillNotes(0.2, 0.35).map((n) => n.lasts)).size).toBe(1); // too short for that
+  });
+
+  it("leans long on a note just played with its own bow, and only briefly otherwise", () => {
+    const lean = (bars: string, chords: "broken" | "held"): number => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstyle: baroque\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], chords });
+      const first = notes.find((n) => n.start > 2 - 1e-6)!;
+      return (first.end - first.start) / 2;
+    };
+    for (const chords of ["broken", "held"] as const) {
+      const long = lean("1 | D5/2 C5/2tr", chords);
+      const tied = lean("1 | D5/2( C5/2tr)", chords);
+      expect(long).toBeCloseTo(0.35, 9);
+      expect(tied).toBeLessThan(0.6 * long);
+      expect(lean("1 | F5/2 C5/2tr", chords)).toBeCloseTo(tied, 9); // a leap
+    }
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {

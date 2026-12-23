@@ -26,7 +26,7 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
-import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow, trillNotes, trillText } from "./plan";
+import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow, trillLean, trillNotes, trillText } from "./plan";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
@@ -325,7 +325,7 @@ export function planHeld(
     const n = trilled.get(p);
     if (!n?.trill) return [p];
     const { pitch, until } = n.trill;
-    const trill = trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque && n.event.descends);
+    const trill = trillNotes(Math.min(seconds(until), p.end) - p.start, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
     compromises.push(`${where(n.event)}: ${trillText(p.name, trill)}`);
     const above = frequency(pitch, p.string).freq;
     const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
