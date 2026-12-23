@@ -1,3 +1,7 @@
+import { FINGER_RADIUS, STRINGS, fingerStop } from "./instrument";
+import { LEFT_PRESSURE } from "./player/player";
+import type { LeftMode } from "./player/player";
+
 /**
  * The natural-harmonic node set, shared by the scene's node markers
  * (scene/scene.ts) and the Touch-mode snap targets (input/snap.ts) so the
@@ -35,4 +39,26 @@ export const HARMONIC_NODES: readonly HarmonicNode[] = (() => {
 
 function gcd(a: number, b: number): number {
   return b === 0 ? a : gcd(b, a % b);
+}
+
+/** Lowest standing mode (2..9) with an *interior* node at p, or 0 if none. */
+export function lowestNodeMode(p: number): number {
+  for (let n = 2; n <= 9; n++) {
+    // nearest node index of mode n; k=0 (nut) and k=n (bridge) are the trivial
+    // endpoints, not flageolet nodes — without this guard sin(nπp)→0 as p→0|1
+    // gives a false low-harmonic hit when the finger is near either end.
+    const k = Math.round(n * p);
+    if (k <= 0 || k >= n) continue;
+    if (Math.abs(Math.sin(n * Math.PI * p)) < 0.2) return n;
+  }
+  return 0;
+}
+
+/** The pitch a string is held at: open (null), stopped, or for a light touch the
+ * harmonic with a node there. 0 where a touch finds no harmonic. */
+export function heldFreq(string: number, position: number | null, mode: LeftMode): number {
+  const { f0 } = STRINGS[string].spec;
+  if (position === null) return f0;
+  if (mode === "touch") return f0 * lowestNodeMode(position + FINGER_RADIUS * LEFT_PRESSURE.touch);
+  return f0 / (1 - fingerStop(position, LEFT_PRESSURE[mode]));
 }

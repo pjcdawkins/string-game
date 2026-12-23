@@ -25,6 +25,7 @@ import * as THREE from "three";
 import { WaveString } from "./waveString";
 import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
 import type { Grab } from "../player/player";
+import { lowestNodeMode } from "../harmonics";
 import { laneX, LANE_LINEWIDTH } from "./lanes";
 import type { SceneTheme } from "./theme";
 
@@ -380,17 +381,4 @@ export class VisualString {
       return grit ? h + (Math.random() - 0.5) * grit : h;
     });
   }
-}
-
-/** Lowest standing mode (2..9) with an *interior* node at p, or 0 if none. */
-function lowestNodeMode(p: number): number {
-  for (let n = 2; n <= 9; n++) {
-    // nearest node index of mode n; k=0 (nut) and k=n (bridge) are the trivial
-    // endpoints, not flageolet nodes — without this guard sin(nπp)→0 as p→0|1
-    // gives a false low-harmonic hit when the finger is near either end.
-    const k = Math.round(n * p);
-    if (k <= 0 || k >= n) continue;
-    if (Math.abs(Math.sin(n * Math.PI * p)) < 0.2) return n;
-  }
-  return 0;
 }

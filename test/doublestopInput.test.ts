@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { engine } from "../src/audio/engine";
 import { FINGER_RADIUS } from "../src/instrument";
 import { laneX } from "../src/scene/lanes";
 import { state } from "../src/state";
@@ -188,6 +189,23 @@ describe("double stops by key", () => {
     await r.type("KeyG");
     await add("KeyE");
     expect(held()).toEqual([[E, 0]]);
+  });
+
+  it("plucks the string named last, even at once after changing tool", async () => {
+    (engine as { started: boolean }).started = true;
+    await r.type("KeyD", "Digit5");
+    await add("KeyA");
+    await r.type("KeyP", "Space"); // no frame between them
+    expect(held()).toEqual([[A, 0]]);
+    expect(r.log.filter((e) => ["selectString", "pluck"].includes(e.what)).slice(-2)).toMatchObject([
+      { what: "selectString", values: [A] },
+      { what: "pluck" },
+    ]);
+    await r.type("KeyP");
+    await add("KeyD");
+    state.tool = "pick";
+    await r.down(1, 0.9, 0.3);
+    expect(held()).toEqual([[D, 0]]);
   });
 
   it("lifts both with Esc, and drops to one string to pluck", async () => {

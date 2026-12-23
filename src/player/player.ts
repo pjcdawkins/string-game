@@ -435,6 +435,12 @@ export class Player {
     this.latest = idx;
   }
 
+  /** Only a bow sounds two strings. For a pluck, keep the one fingered last. The
+   * tool can change at any time, so whatever plucks asks for this first. */
+  leavePair(): void {
+    if (this.second && !this.holdsBow) this.selectString(this.handString);
+  }
+
   /** The second string's part of a finger landing, moving or lifting. */
   private moveSecond(s: SecondString, on: boolean, position: number, glide: boolean): void {
     const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
@@ -557,6 +563,7 @@ export class Player {
 
   /** Take hold of the string at `position`. */
   grab(position: number): void {
+    this.leavePair();
     this.grabbed = { p: clamp(position, this.implementMin(), BOW_MAX), dx: 0, along: 0 };
   }
 
@@ -595,6 +602,7 @@ export class Player {
    * bends the string that way for the snap animation; omit it to alternate, so a
    * run of plucks flicks side to side like repeated strokes. */
   pluck(dir?: -1 | 1): void {
+    this.leavePair();
     const p = clamp(this.bowPos, this.implementMin(), BOW_MAX);
     if (dir === undefined) dir = this.keyPluckDir = (-this.keyPluckDir as -1 | 1);
     // no real bend to measure, so stand in a nominal pull; Pressure scales it
@@ -693,8 +701,7 @@ export class Player {
       this.pluckAnim.life -= dt / KEY_PLUCK_ANIM_S;
       if (this.pluckAnim.life <= 0) this.pluckAnim = null;
     }
-    // only a bow sounds two strings: a pluck is of one
-    if (this.second && !this.holdsBow) this.selectString(this.handString);
+    this.leavePair();
     this.updateFinger(dt);
     // bow-hair width / tilt: a bow property, pushed continuously so a slider
     // move takes effect whether or not a stroke is in progress

@@ -110,7 +110,7 @@ impossible until the bowing finger lifted.
   fixed-width, sized for the worst-case readout, and the readout row holds its
   height while silent — the box must not breathe as digits come and go or sound
   starts and stops. In a double stop it names the two held notes ("G4 + B4"),
-  with no cents or Hz: two notes have no one pitch to detect. On narrow screens it slims to a display-only pill
+  or the harmonics in Touch mode, with no cents or Hz: two notes have no one pitch to detect. On narrow screens it slims to a display-only pill
   (`pointer-events: none`, no Hz) tucked into the top-right corner just beneath
   the ☰ button.
 - **☰ menu** (top-right) — a floating sidebar drawer (over a dimming scrim;

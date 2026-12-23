@@ -2,6 +2,7 @@
 import { STRINGS, fingerStop } from "../instrument";
 import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
+import { heldFreq } from "../harmonics";
 import { engine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */
@@ -399,11 +400,6 @@ export class Hud {
     this.sync();
   }
 
-  /** The name and pitch of the note a string is held at. */
-  private stoppedNote(h: Held, mode: LeftMode): { name: string; cents: number } | null {
-    return freqToNote(STRINGS[h.string].spec.f0 / (1 - (h.fingerOn ? stopAt(h.fingerPos, mode) : 0)));
-  }
-
   /** Reflect state into the controls. */
   private sync(): void {
     this.root.querySelectorAll<HTMLButtonElement>(".tool").forEach((b) =>
@@ -466,7 +462,7 @@ export class Hud {
     const pair = second
       ? [{ string: hand.stringIdx, fingerOn: hand.fingerOn, fingerPos: hand.fingerPos }, second]
           .sort((a, b) => a.string - b.string)
-          .map((h) => this.stoppedNote(h, hand.leftMode)?.name)
+          .map((h) => freqToNote(heldFreq(h.string, h.fingerOn ? h.fingerPos : null, hand.leftMode))?.name ?? "—")
           .join(" + ")
       : null;
     this.noteEl.classList.toggle("pair", pair !== null);

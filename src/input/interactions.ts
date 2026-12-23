@@ -159,6 +159,7 @@ export class Interactions {
       return;
     }
 
+    this.player.leavePair();
     const onBoard = c.s < this.zoneBoundary();
     const nearStrings = Math.abs(c.x) < LEFT_CATCH_X;
 
