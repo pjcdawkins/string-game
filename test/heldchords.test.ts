@@ -164,6 +164,16 @@ describe("holding two strings", () => {
     }
   });
 
+  it("slurs bar 3 of the Sarabanda in pairs over held notes, and leaves its last note alone", () => {
+    const plan = planPerformance(sarabanda, { bars: [3, 3] });
+    const beat = 60 / plan.tempo;
+    const at = (beats: number): string[] => sounding(plan, beats * beat);
+    expect([0.4, 0.75, 1.4, 1.75, 2.4].map(at)).toEqual([["F4", "A4"], ["F4", "Bb4"], ["E4", "Bb4"], ["E4", "A4"], ["D4", "A4"]]);
+    const top = plan.notes.filter((n) => n.beat % 1 === 0.5);
+    expect(top.map((n) => [n.name, n.slurred])).toEqual([["Bb4", true], ["A4", true], ["D5", false]]);
+    expect(at(2.51)).toEqual(["D5"]);
+  });
+
   it("counts both notes of a trill in the reach of the hand", () => {
     const strings = (tr: string): number[] => {
       const { notes } = held(`1 | G5/1\n+ | F4/1${tr}`);

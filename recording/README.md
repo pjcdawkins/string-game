@@ -260,12 +260,17 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. 20 seeds: 0.8 +- 0.2 of 299 judged notes a run settle an octave high (0.4 +- 0.2
-of 265 when its trills were played plain), and two notes held together are typically 1.0 cents from
+edition either. 20 seeds: 0.4 +- 0.1 of 299 judged notes a run settle an octave high (0.8 +- 0.2
+before bar 3 was changed as below, which chance can explain), and two notes held together are typically 1.0 cents from
 the interval planned (95% within 3.7). Its trills are in bars 4, 9, 13 and 17, and in the first
 ending, bar 25a, heard only with `--repeats`. The quick notes after the one in bar 4 are touchy: moving
 its notes by 10 ms took the octaves on the E4 there from 2 to 9 in 100 runs, and in a shorter excerpt the
 other way, so its timing was not chosen by that. Two held notes are let go early.
+
+Bar 3 is played as the user would, not as the source has it, with every eighth on its own bow: the
+eighths of beats 1 and 2 are slurred in pairs, over the held F4 and E4, and on beat 3 the chord ends
+with its eighth, so that the D5 is on its own. Such changes are listed in the import script
+(`changes`), and the generated score has them.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
