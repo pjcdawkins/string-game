@@ -129,8 +129,8 @@ describe("planning", () => {
 
   it("puts strong beats and chords on down bows where the hand has time", () => {
     const ups = (tempo: number): number[] => {
-      const bar = "C5/8t( D5/8t E5/8t) C5/8t( D5/8t E5/8t)";
-      const score = parseScore(`time: 3/4\ntempo: ${tempo}\nsection A\n1 | [D4 F4]/4 ${bar}\n2 | [D4 F4]/4 ${bar}\n3 | [D4 F4]/2.`);
+      const bar = "[D4 F4]/8t( G4/8t F4/8t) C5/8t( D5/8t E5/8t) C5/8t( D5/8t E5/8t)";
+      const score = parseScore(`time: 3/4\ntempo: ${tempo}\nsection A\n1 | ${bar}\n2 | ${bar}\n3 | [D4 F4]/2.`);
       const { notes, actions } = planPerformance(score);
       return notes.filter((n) => n.rolled && actions.some((a) => a.time === n.start && a.bow === -1)).map((n) => n.bar);
     };

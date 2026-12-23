@@ -126,7 +126,7 @@ const BOWING = {
   chord: 3, // more, for a chord on an up bow
   secondUp: 1.3, // two up bows running: a stop on the string...
   secondDown: 1.6, // ...or two down bows: the arm has to go back
-  hurried: 2, // more, straight after a note too short to do that in
+  hurried: 3, // more, straight after a note too short to do that in
 };
 const HURRIED_S = 0.15;
 
