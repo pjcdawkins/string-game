@@ -87,10 +87,14 @@ function readMeasure(xml: string, divisions: number, where: string, held: boolea
   for (const note of extra.sort((a, b) => a.start - b.start)) {
     const { start, item } = note;
     const joins = (n: Timed): boolean =>
-      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && (held ? !n.item.tie === !item.tie : !item.tie);
+      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && (!held || !n.item.tie === !item.tie);
     const host = [main, ...lanes].flat().find(joins);
     if (host) {
-      if (item.trill) throw new Error(`${where}: a trill below the top note is not supported`);
+      // a trill belongs to one pitch, and only the top one can have it; so does a tie, unless held
+      const [top, below] = midi(item.pitches[0]) > midi(last(host.item.pitches)!) ? [item, host.item] : [host.item, item];
+      if (below.trill || (below.tie && !held)) throw new Error(`${where}: a tie or trill below the top note is not supported`);
+      if (top.tie) host.item.tie = true;
+      if (top.trill) host.item.trill = true;
       host.item.pitches.push(...item.pitches);
       host.item.pitches.sort((a, b) => midi(a) - midi(b));
       continue;
