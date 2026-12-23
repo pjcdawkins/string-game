@@ -569,7 +569,7 @@ takes about 10 ms (2.5 before; Node on a cloud machine, not a phone).
 
 The reverb does not push the output stage harder: out of the limiter, hard bowed
 scales peak at 0.98 with it, 0.98 with the old one and 0.97 dry, and
-`peakCatcher.ts` holds all of them under 0.95.
+`peakCatcher.ts` keeps all of them at or below 0.89.
 
 **Dead end: a shorter room.** 0.9 s in the lows and mids, at the same overall
 dB(A), made the instrument sound thinner on headphones. The version above has
