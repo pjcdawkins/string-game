@@ -351,6 +351,14 @@ describe("planning", () => {
     fast.actions.slice(1).forEach((a, i) => expect(a.time).toBeGreaterThan(fast.actions[i].time));
   });
 
+  it("opens the Allemanda with D4 on two strings", () => {
+    const { notes, actions } = planPerformance(allemanda, { bars: [1, 1] });
+    const opening = notes.filter((n) => n.bar === 1 && n.beat === 1);
+    expect(opening.map((n) => [n.name, n.string, n.stop > 0])).toEqual([["D4", 0, true], ["D4", 1, false]]);
+    expect(opening[0].freq).toBeCloseTo(OPEN_FREQ[1], 9);
+    expect(actions[1]).toMatchObject({ bow: 1, hold: opening.map(({ string, stop }) => ({ string, stop })) });
+  });
+
   it("selects bars, with the upbeat that leads into them", () => {
     const notes = planPerformance(allemanda, { bars: [17, 18] }).notes;
     expect([notes[0].name, notes[0].start]).toEqual(["E5", 0]);

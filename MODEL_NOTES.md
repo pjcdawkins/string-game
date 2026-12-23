@@ -1818,7 +1818,7 @@ way to go is a matter of taste: the user chose the low leading notes of anchored
   stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
   the harmony a line implies, needs a chord analysis, which is the large part. The
   broken chords are the place to test it.
-- *Chords* are broken in the Allemanda, so nothing has to agree. For double stops see "Two
+- *Chords* were broken in the Allemanda here, so nothing had to agree; it now holds them. For double stops see "Two
   notes together".
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
   slide to it. It needs the half second measured above, so only for longer notes.

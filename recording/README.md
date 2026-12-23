@@ -215,6 +215,9 @@ the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
 
+The Allemanda has `chords: held` since then, for the unisons that open its halves: 1.8 +- 0.3
+failed notes of 545 over 6 seeds, against 3.2 +- 1.0 of 541 with them broken.
+
 Left for later:
 
 - *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all

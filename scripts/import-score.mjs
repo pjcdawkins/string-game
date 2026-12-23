@@ -34,6 +34,7 @@ const PIECES = [
       stress: "light",
       time: "4/4",
       tempo: "60",
+      chords: "held",
     },
   },
   {
