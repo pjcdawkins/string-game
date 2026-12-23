@@ -163,12 +163,12 @@ export function planHeld(
         if (before) {
           before.note.end = end;
           carried++;
-          if (item.tied) tied.push({ note: before.note, by: event });
+          if (item.tie) tied.push({ note: before.note, by: event });
           continue;
         }
         const note = { pitch, midi: midi(pitch), start: event.tick, end, event };
         notes.push(note);
-        if (item.tied) tied.push({ note, by: event });
+        if (item.tie) tied.push({ note, by: event });
       }
       if (voice === events && item.pitches.length > carried) {
         (inSlur ? slurredFrom : strokes).add(event.tick);

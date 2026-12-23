@@ -233,7 +233,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
   const chords = opts.chords ?? (score.meta.chords === "held" ? "held" : "broken");
   const { events, extra } = unfold(score, opts);
-  if (chords === "broken" && (extra.length || events.some((e) => e.item.tied))) {
+  if (chords === "broken" && (extra.length || events.some((e) => e.item.tie))) {
     throw new Error("this score has voices or ties that need its chords held");
   }
   const compromises: string[] = [];

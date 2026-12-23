@@ -60,7 +60,7 @@ function readMeasure(xml: string, divisions: number, where: string): Pick<Bar, "
       slurStart: /<slur[^>]*type="start"/.test(el),
       slurEnd: /<slur[^>]*type="stop"/.test(el),
       ...(/<trill-mark[\s/>]/.test(el) && { trill: true }),
-      ...(/<tie[^>]*type="start"/.test(el) && { tied: true }),
+      ...(/<tie[^>]*type="start"/.test(el) && { tie: true }),
     };
     const first = (text(el, "voice") ?? "1") === "1" && !chord;
     if (first || !rest) (first ? main : extra).push({ start, item });
@@ -72,7 +72,7 @@ function readMeasure(xml: string, divisions: number, where: string): Pick<Bar, "
   for (const note of extra.sort((a, b) => a.start - b.start)) {
     const { start, item } = note;
     const joins = (n: Timed): boolean =>
-      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tied === !item.tied;
+      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tie === !item.tie;
     const host = [main, ...lanes].flat().find(joins);
     if (host) {
       if (item.trill) throw new Error(`${where}: a trill inside a chord is not supported`);

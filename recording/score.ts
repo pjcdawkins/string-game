@@ -36,7 +36,7 @@ export interface Item {
   length: number; // ticks
   slurStart: boolean;
   slurEnd: boolean;
-  tied?: boolean; // sounds on into the next note of its voice
+  tie?: boolean; // held into the next item of its voice
   trill?: boolean;
 }
 export interface Bar {
@@ -106,16 +106,16 @@ export function parseScore(text: string): Score {
     const upbeat = bar[1] === "up";
     const items = [...bar[2].matchAll(/(\[[^\]]*\]|[^\s/]+)\/(\S+)|(\S+)/g)].map((m): Item => {
       if (m[3]) return fail(`cannot read "${m[3]}"`);
-      const tail = /^(\d+[.t]?)(tr)?(\()?(\))?(~)?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
+      const tail = /^(\d+[.t]?)(tr)?(~)?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
       const length = LENGTHS.get(tail[1]) ?? fail(`bad length "${tail[1]}"`);
       const names = m[1] === "r" ? [] : m[1].replace(/[[\]]/g, "").trim().split(/\s+/);
       return {
         pitches: names.map(parsePitch),
         length,
-        slurStart: !!tail[3],
-        slurEnd: !!tail[4],
+        slurStart: !!tail[4],
+        slurEnd: !!tail[5],
         ...(tail[2] && { trill: true }),
-        ...(tail[5] && { tied: true }),
+        ...(tail[3] && { tie: true }),
       };
     });
     if (bar[1] === "+") {
@@ -142,7 +142,7 @@ export function formatScore(score: Score): string {
         const items = voice.map((it) => {
           const names = it.pitches.map(pitchName);
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-          return `${head}/${LENGTH_NAMES.get(it.length)}${it.trill ? "tr" : ""}${it.slurStart ? "(" : ""}${it.slurEnd ? ")" : ""}${it.tied ? "~" : ""}`;
+          return `${head}/${LENGTH_NAMES.get(it.length)}${it.trill ? "tr" : ""}${it.tie ? "~" : ""}${it.slurStart ? "(" : ""}${it.slurEnd ? ")" : ""}`;
         });
         lines.push(`${label.padEnd(2)} | ${items.join(" ")}`);
       };
