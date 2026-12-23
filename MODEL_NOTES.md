@@ -552,6 +552,53 @@ notches. c ≈ 0.25 costs almost nothing in tuning and is the place to continue
 from, after re-tuning `loss`/`darkness` per string to the *intrinsic* losses.
 Which c is right cannot be read off this dataset.
 
+## Room reverb (added later than the notes below)
+
+The room (`src/audio/reverb.ts`) is still synthesized noise, one independent
+channel per ear, mixed in beside the dry signal. It used to be white noise with
+a single 1.6 s decay, so its treble rang as long as its lows, and the measured
+body sends more into it above 5 kHz. Now the noise is split into three bands
+that decay at their own rates: the lows and mids keep about the old length and
+the treble goes first. The body does not replace the room: its resonances are
+gone in 0.05-0.15 s, and the reverb is the only source of stereo width.
+
+The settings are choices, not measurements of a room: 1.65 s below 900 Hz, 1.1 s
+to 2200 Hz, 0.35 s above. The band filters overlap, so what comes out is
+smoother (s to fall 60 dB, from the -5 to -25 dB stretch; same at 44.1 and
+48 kHz):
+
+| Hz | 250 | 500 | 1000 | 2000 | 4000 | 8000 | 12000 |
+|---|---|---|---|---|---|---|---|
+| before | 1.60 | 1.61 | 1.60 | 1.60 | 1.61 | 1.60 | 1.60 |
+| after | 1.62 | 1.59 | 1.46 | 1.31 | 1.04 | 0.51 | 0.40 |
+
+**Level.** The convolver normalises by the response's energy and length, so a
+new response changes the gain: this one came out 4.5-5 dB(A) louder, 5 dB between
+200 and 1000 Hz. `REVERB_WET` went from 0.18 to 0.11, set by that band so the
+warmth of the room is kept. Wet level at 48 kHz, from Chromium's own
+ConvolverNode, mean of 12 notes from the model (1.2 s each) and 12 noise draws:
+
+| | before | after |
+|---|---|---|
+| bowed, whole note, 200-1000 Hz, re dry in that band | -25.7 | -24.9 |
+| plucked, the same | -24.9 | -24.2 |
+| bowed, whole note, dB(A) re dry | -25.6 | -25.4 |
+| plucked, the same | -24.9 | -24.7 |
+| bowed, 5-16 kHz while sounding, re dry in that band | -24.7 | -29.9 |
+| 0.1 s after a bowed note is cut, dB(A) re the note | -27.9 | -28.2 |
+| 0.45 s after | -40.8 | -41.3 |
+
+At 44.1 kHz these are up to 1.3 dB higher, before and after. Making both channels
+takes about 10 ms (2.5 before; Node on a cloud machine, not a phone).
+
+The reverb does not push the output stage harder: out of the limiter, hard bowed
+scales peak at 0.98 with it, 0.98 with the old one and 0.97 dry, and
+`peakCatcher.ts` keeps all of them at or below 0.89.
+
+**Dead end: a shorter room.** 0.9 s in the lows and mids, at the same overall
+dB(A), made the instrument sound thinner on headphones. The version above has
+not been judged by ear yet.
+
 ## Firm stops on open-string nodes (added later than the notes below)
 
 The finger junction is a damper at a single point. A firm stop at a simple ratio

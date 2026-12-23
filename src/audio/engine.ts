@@ -4,34 +4,21 @@
  * imperative API used by the input layer and HUD.
  */
 import workletUrl from "./processor.worklet.ts?worker&url";
+import { roomImpulse } from "./reverb";
 import { STRINGS } from "../state";
 import type { AudioMeter } from "../state";
 import { peakCatcher } from "./peakCatcher";
 
-/** Reverb tail length in seconds. Short enough to read as "room", not "hall". */
-const REVERB_SECONDS = 1.6;
-/** Wet mix level; kept low so the reverb stays an ambience, not an effect. */
-const REVERB_WET = 0.18;
+/** Wet mix level; kept low so the reverb stays an ambience, not an effect. The
+ * convolver normalises by the response's own energy and length, so re-measure
+ * the wet level whenever `roomImpulse` changes. */
+const REVERB_WET = 0.11;
 
-/**
- * Synthesize a small-room impulse response: exponentially decaying noise,
- * decorrelated per channel for stereo width, with a brief fade-in so the
- * direct sound isn't doubled by the very start of the tail.
- */
+/** The room's response, with independent noise per channel for stereo width. */
 function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
-  const rate = ctx.sampleRate;
-  const length = Math.max(1, Math.round(REVERB_SECONDS * rate));
-  const buffer = ctx.createBuffer(2, length, rate);
-  const fadeIn = Math.min(length, Math.round(0.01 * rate));
-  for (let ch = 0; ch < buffer.numberOfChannels; ch++) {
-    const data = buffer.getChannelData(ch);
-    for (let i = 0; i < length; i++) {
-      // ~60 dB down by the end of the buffer.
-      const decay = Math.exp((-6.9 * i) / length);
-      const ramp = i < fadeIn ? i / fadeIn : 1;
-      data[i] = (Math.random() * 2 - 1) * decay * ramp;
-    }
-  }
+  const channels = [roomImpulse(ctx.sampleRate), roomImpulse(ctx.sampleRate)];
+  const buffer = ctx.createBuffer(2, channels[0].length, ctx.sampleRate);
+  channels.forEach((data, ch) => buffer.copyToChannel(data, ch));
   return buffer;
 }
 
