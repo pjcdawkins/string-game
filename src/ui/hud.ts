@@ -1,6 +1,6 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
 import { STRINGS, fingerStop } from "../instrument";
-import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode } from "../player/player";
+import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
@@ -131,6 +131,7 @@ export class Hud {
         Pull the string sideways and let go.</p>
         <h3>Try next</h3>
         <p>Hold a note with one finger and bow or pluck with another.</p>
+        <p>Tap <b>Listen</b> to watch the violin play some Bach.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
         <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
@@ -413,8 +414,8 @@ export class Hud {
     snapNodes.setAttribute("aria-checked", String(state.snapNodes));
   }
 
-  /** Per-frame tuner + position readout update. */
-  updateMeters(): void {
+  /** Per-frame tuner + position readout update, for the user's hand or a piece's. */
+  updateMeters(hand: Pick<PlayerState, "stringIdx" | "fingerOn" | "fingerPos" | "leftMode"> = state): void {
     // Audio-status pill: the engine prewarms at page load but the context
     // stays muted until the first user gesture (autoplay policy) — and on a
     // slow first visit the worklet itself may still be loading. Say which,
@@ -458,10 +459,10 @@ export class Hud {
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
     const at = (center: number) =>
-      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
-    const f0 = STRINGS[state.stringIdx].spec.f0;
-    if (state.fingerOn) {
-      const n = freqToNote(f0 / (1 - at(state.fingerPos)));
+      hand.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[hand.leftMode]);
+    const f0 = STRINGS[hand.stringIdx].spec.f0;
+    if (hand.fingerOn) {
+      const n = freqToNote(f0 / (1 - at(hand.fingerPos)));
       if (n) this.posNoteEl.textContent = `stop: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else if (this.hoverS !== null && this.hoverS > 0.01) {
       // guide on the *hovered* lane: a touch there would catch that string

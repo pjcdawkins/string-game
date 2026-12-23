@@ -64,6 +64,14 @@ tapped mid-stroke while the first holds a bow gesture on the canvas. Browsers
 only fire `click` for the primary pointer, which used to make string switching
 impossible until the bowing finger lifted.
 
+- **Listen** — beside ☰. Lists the pieces (`src/ui/listen.ts`), which load on first use.
+  While one plays, a bar at the bottom has pause, stop, the time, and a slider to
+  move to another place (on release, or with the arrow keys), and the
+  user's own controls are hidden. A touch on the violin or a playing key stops the piece and
+  acts at once on the user's own instrument, which kept all its settings; Esc only stops.
+  After a pause or a move it goes on from the start of the note there, with a
+  new bow stroke even if the note was under a slur. It plays on while the tab is
+  hidden. The screen is kept awake while it plays, where the browser allows.
 - **String picker** — G / D / A / E (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the
