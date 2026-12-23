@@ -1,6 +1,6 @@
+import { MEANTONE_FIFTH_CENTS } from "../src/intonation";
 import { describe, it, expect } from "vitest";
 import {
-  MEANTONE_FIFTH_CENTS,
   scaleCents,
   scaleTargets,
   guidePositions,

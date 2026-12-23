@@ -35,6 +35,13 @@ it("the player and the violin model need nothing of the scene, UI, input, engine
   expect(errors).toEqual([]);
 });
 
+it("intonation needs only the instrument", () => {
+  const program = compile(["src/intonation.ts"]);
+  const allowed = /^src\/(intonation|instrument|audio\/dsp\/\w+)\.ts$/;
+  expect(reached(program).filter((f) => !allowed.test(f))).toEqual([]);
+  expect(ts.getPreEmitDiagnostics(program)).toEqual([]);
+});
+
 it("the violin model does not know its player, and the worklet carries neither UI state nor player", () => {
   const model = compile(files.filter((f) => f.startsWith("src/audio/dsp/")));
   expect(reached(model).filter((f) => !/^src\/audio\/dsp\/|^src\/instrument\.ts$/.test(f))).toEqual([]);

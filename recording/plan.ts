@@ -21,10 +21,9 @@
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
 import { KEY_ATTACK } from "../src/player/keyAttack";
-import { STRINGS } from "../src/instrument";
+import { OPEN_FREQ, noteFrequency } from "../src/intonation";
+import type { Tuning } from "../src/intonation";
 import { state } from "../src/state";
-
-export type Tuning = "pythagorean" | "equal";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
@@ -70,8 +69,7 @@ export interface Plan {
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
-/** The app's open strings (pure fifths from A440), and their nearest notes. */
-export const OPEN_FREQ = STRINGS.map((s) => s.spec.f0);
+/** The notes nearest the open strings. */
 const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
@@ -95,21 +93,6 @@ const COST = {
   slurredCrossing: 3, // per string moved inside a slur
 };
 const MAX_STOP = 14;
-
-const FIFTHS: Record<string, number> = { F: -4, C: -3, G: -2, D: -1, A: 0, E: 1, B: 2 };
-
-/**
- * Pythagorean: every note is a chain of pure fifths from A, which agrees with
- * the open strings and gives the high leading notes violinists tend to play
- * in an unaccompanied line. Equal: 12 equal semitones from A440.
- */
-export function noteFrequency(p: Pitch, tuning: Tuning): number {
-  if (tuning === "equal") return 440 * 2 ** ((midi(p) - 69) / 12);
-  const chain = FIFTHS[p.letter] + 7 * p.alter;
-  const semis = midi(p) - 69;
-  const octaves = Math.round((semis - 7 * chain) / 12);
-  return 440 * 1.5 ** chain * 2 ** octaves;
-}
 
 /** Where the bow may go, in the app's units (its hair runs out at 1.2). */
 const BOW_LIMIT = 1.1;
@@ -220,6 +203,8 @@ export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
   const tuning = opts.tuning ?? "pythagorean";
+  // "D minor" -> "D"; only needed, and only checked, by a tuning that uses the key
+  const tonic = score.meta.key?.split(" ")[0];
   const events = unfold(score, opts);
   const compromises: string[] = [];
 
@@ -289,7 +274,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     const start = seconds(v.event.tick) + v.offset;
     // an open string sounds as it is tuned, whatever the temperament
     const open = midi(v.pitch) === OPEN_MIDI[strings[i]];
-    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning);
+    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning, { string: strings[i], tonic });
     return {
       bar: v.event.bar,
       beat: v.event.beat,

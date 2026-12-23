@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { OPEN_FREQ, chooseStrings, noteFrequency, planPerformance, shareBow } from "../recording/plan";
+import { chooseStrings, planPerformance, shareBow } from "../recording/plan";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
-import { formatScore, midi, parsePitch, parseScore, pitchName, validateScore } from "../recording/score";
+import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
+import { OPEN_FREQ, TUNINGS } from "../src/intonation";
+import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 
 const allemanda = parseScore(text);
@@ -59,14 +61,20 @@ describe("MusicXML", () => {
 });
 
 describe("planning", () => {
-  it("tunes the open strings exactly, in pure fifths", () => {
-    ["G3", "D4", "A4", "E5"].forEach((n, i) => {
-      expect(noteFrequency(parsePitch(n), "pythagorean")).toBeCloseTo(OPEN_FREQ[i], 9);
-    });
-    // a pure fifth chain puts C#5 81/64 above A4; equal temperament does not
-    expect(noteFrequency(parsePitch("C#5"), "pythagorean")).toBeCloseTo((440 * 81) / 64, 9);
-    expect(noteFrequency(parsePitch("Bb3"), "pythagorean")).toBeCloseTo((440 * 256) / 243 / 2, 9);
-    expect(noteFrequency(parsePitch("A5"), "equal")).toBeCloseTo(880, 9);
+  it("tells the tuning which string and key a note has, and leaves open strings alone", () => {
+    const bar = "1 | B3/4 B4/4 D5/4 E5/4"; // on G, A and A, then the open E
+    const notes = (tuning: Tuning, key: string): number[] =>
+      planPerformance(parseScore(`time: 4/4\nkey: ${key}\nsection A\n${bar}`), { tuning }).notes.map((n) => n.freq);
+    const octave = (f: number[]): number => 1200 * Math.log2(f[1] / f[0]);
+    // the per-string scales disagree about B; every other tuning keeps octaves pure
+    expect(octave(notes("string-meantone", "D minor"))).toBeCloseTo(1200 + 10.75, 1);
+    for (const tuning of Object.keys(TUNINGS) as Tuning[]) {
+      if (tuning !== "string-meantone") expect(octave(notes(tuning, "D minor"))).toBeCloseTo(1200, 9);
+      expect(notes(tuning, "D minor")[3]).toBe(OPEN_FREQ[3]);
+    }
+    expect(notes("key-meantone", "D minor")[2]).toBeCloseTo(2 * OPEN_FREQ[1], 9);
+    expect(notes("key-meantone", "G major")[2]).not.toBeCloseTo(2 * OPEN_FREQ[1], 1);
+    expect(planPerformance(tiny("1 | D4/1")).tuning).toBe("pythagorean");
   });
 
   it("keeps a slur on one string where the hand allows", () => {

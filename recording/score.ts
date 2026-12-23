@@ -14,14 +14,15 @@
  * r a rest. "up" is an upbeat; it belongs to the bar before.
  */
 
+import { midi } from "../src/intonation";
+import type { Pitch } from "../src/intonation";
+
+export { midi };
+export type { Pitch };
+
 /** Ticks in a whole note: divisible by dotted 32nds and by triplet 32nds. */
 export const WHOLE = 192;
 
-export interface Pitch {
-  letter: string; // A..G
-  alter: number; // semitones: -1 flat, +1 sharp
-  octave: number; // scientific: C4 is middle C
-}
 export interface Item {
   pitches: Pitch[]; // low to high as written; empty = rest
   length: number; // ticks
@@ -42,8 +43,6 @@ export interface Score {
   meta: Record<string, string>;
   sections: Section[];
 }
-
-const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
 export const last = <T>(list: readonly T[]): T | undefined => list[list.length - 1];
 
@@ -69,8 +68,6 @@ export function pitchName(p: Pitch): string {
   if (Math.abs(p.alter) > 1) throw new Error("double sharps and flats are not supported");
   return p.letter + (p.alter > 0 ? "#" : p.alter < 0 ? "b" : "") + p.octave;
 }
-
-export const midi = (p: Pitch): number => 12 * (p.octave + 1) + SEMITONES[p.letter] + p.alter;
 
 export function parseScore(text: string): Score {
   const score: Score = { meta: {}, sections: [] };
