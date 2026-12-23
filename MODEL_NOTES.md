@@ -372,15 +372,15 @@ flageolet carries on.) New bows at force 0.25, speed x1.6 and contact 0.92 also
 improve, because the finger lands sooner.
 
 **What else changes.** Slurs that already worked used to sag after a lift (by
-4-5 dB) or a crossing (about 3 dB); most of that dip is gone. There is no accent
+4-5 dB) or a crossing (about 3 dB). The first dip is gone, the second about
+halved. There is no accent
 and no added click. After a pluck, hammer-ons and pull-offs ring on longer: 7-8
 dB more on the G and 7-13 dB on the D, 0.2-0.3 s after the finger moves (pull-offs
 from the fifth gain less).
 
 **The player's share.** The default contact point, 0.88, is at the edge of what
 an open or low-stopped string accepts at full speed. At 0.82-0.84 same-string
-slurs nearly all work without any fix, and crossings to an open string fail about
-half as often. Nearer the bridge is worse (landings on the E: 31% at 0.90). What
+slurs nearly all work without any fix, and crossings to an open string fail less often. Nearer the bridge is worse (landings on the E: 31% at 0.90). What
 matters is the distance as a share of the speaking length, as the attack maps
 found, which is why stopped-to-stopped slurs are safe.
 
