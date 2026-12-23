@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
+import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, LEFT_PRESSURE, STRINGS } from "../src/state";
 
 const FS = 48000;
@@ -135,6 +136,29 @@ describe("half-pressed finger", () => {
       sim.fingerPressure += (HALF - sim.fingerPressure) * ((14 * 128) / FS);
     });
     expect(inside(sim).halfSm.value).toBeGreaterThan(0.95);
+  });
+
+  it("stays off a string the hand has left, whose finger relaxes through the zone", () => {
+    for (const pressure of [PRESS, HALF]) {
+      const violin = new ViolinSim(FS, STRINGS.map((x) => x.spec), 2);
+      violin.fingerOn = true;
+      violin.fingerPosition = 0.28 - FINGER_RADIUS * pressure;
+      violin.fingerPressure = pressure;
+      violin.bowOn = true;
+      violin.bowVelocity = 0.2;
+      violin.bowForce = 0.45;
+      const block = new Float32Array(128);
+      for (let i = 0; i < 200; i++) violin.process(block);
+      violin.selectString(1);
+      const left = inside(violin.strings[2]);
+      for (let i = 0; i < 10; i++) violin.process(block); // let a half-press fade out
+      let peak = 0;
+      for (let i = 0; i < 180; i++) {
+        violin.process(block);
+        peak = Math.max(peak, left.halfSm.value);
+      }
+      expect(peak).toBeLessThan(1e-3);
+    }
   });
 
   it("is passive: the finger only ever takes energy out", () => {

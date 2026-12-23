@@ -25,16 +25,15 @@ const L = 3.9;
 // joints between segments are tangent-continuous except at the two corner
 // tips, which are meant to be points.
 const OUTLINE_HALF = [
-  [0.15, -0.001, 0.3, -0.006, 0.44, -0.018], // top edge, nearly flat past the neck
-  [0.72, -0.03, 0.933, -0.28, 0.933, -0.68], // full square-ish shoulder, smoothly rounded
-  [0.92, -0.9, 0.81, -1.1, 0.868, -1.34], // flank with a slight dip, out to the corner tip
-  [0.77, -1.348, 0.71, -1.36, 0.655, -1.425], // concave curl under the corner
-  [0.617, -1.5, 0.613, -1.72, 0.638, -1.88], // C-bout through the waist
-  [0.66, -2.0, 0.75, -2.22, 1.03, -2.26], // C-bout flaring to the lower corner tip
-  [0.995, -2.3, 0.99, -2.37, 1.0, -2.44], // concave curl under the lower corner
-  [1.02, -2.56, 1.178, -2.85, 1.178, -3.09], // lower bout out to the widest
-  [1.178, -3.32, 1.06, -3.56, 0.95, -3.68], // lower bout, broad
-  [0.88, -3.79, 0.63, -3.9, 0, -3.9], // bottom
+  [0.2, 0, 0.385, -0.01, 0.55, -0.098],
+  [0.793, -0.228, 0.913, -0.45, 0.913, -0.738],
+  [0.913, -1.02, 0.754, -1.116, 0.836, -1.338],
+  [0.852, -1.376, 0.84, -1.383, 0.816, -1.375],
+  [0.647, -1.32, 0.581, -1.47, 0.588, -1.68],
+  [0.595, -1.912, 0.653, -2.305, 0.951, -2.26],
+  [0.99, -2.254, 1.002, -2.268, 0.989, -2.3],
+  [0.911, -2.49, 1.139, -2.676, 1.139, -3.09],
+  [1.139, -3.623, 0.731, -3.9, 0, -3.9],
 ];
 
 // Width profile edge-scanned from the Le Brun Strad photo: [y, halfWidth]
@@ -277,7 +276,7 @@ body += `<path d="${polyD(TB, purflingPoints(0.022))}" fill="none" stroke="#cf9a
 body += `<path d="${polyD(TB, purflingPoints(PURFLING_INSET))}" fill="none" stroke="${WOOD.purfling}" stroke-width="1.6"/>`;
 
 // f-holes at their body stations (bridge line at 0.54 L), leaning outward
-const FH_X = 0.415, FH_Y = -0.54 * L + 0.02, FH_ROT = 0.16;
+const FH_X = 0.415, FH_Y = -0.54 * L + 0.082, FH_ROT = 0.08;
 for (const side of [1, -1]) {
   const Tf = panel(
     BODY_CX + side * FH_X * BODY_S,
@@ -286,18 +285,18 @@ for (const side of [1, -1]) {
     side * FH_ROT,
     side
   );
-  body += fHoleGroup(Tf);
+  body += fHoleGroup(([x, y]) => Tf([x, y * 1.12]));
 }
 
 // bridge, squashed as in the app, its crown peak on the bridge line (keep this
 // in sync with BRIDGE_SQUASH in src/scene/scene.ts; the app also lifts the
 // bridge by BRIDGE_RISE, which is pure positioning and doesn't change the shape
 // this harness previews)
-const BRIDGE_SQUASH = 0.15;
+const BRIDGE_SQUASH = 0.23;
 {
   const s = BODY_S;
   const Tb = (p) =>
-    `${(BODY_CX + p[0] * s).toFixed(2)},${(BODY_CY + (0.54 * L + 0.02) * s - p[1] * s * BRIDGE_SQUASH).toFixed(2)}`;
+    `${(BODY_CX + p[0] * s).toFixed(2)},${(BODY_CY + (0.54 * L - 0.082 + 0.02 * BRIDGE_SQUASH) * s - p[1] * s * BRIDGE_SQUASH).toFixed(2)}`;
   body += bridgeGroup(Tb);
 }
 

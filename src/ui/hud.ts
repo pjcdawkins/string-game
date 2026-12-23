@@ -88,7 +88,7 @@ export class Hud {
     <div class="right-station">
       <div class="panel pressure-panel">
         <label>Pressure <input type="range" id="force" min="0.05" max="1.2" step="0.01"></label>
-        <label title="Bow tilt — how flat the hair lies on the string. On the edge (left, the default): focused and bright, quick to speak, and it keeps the glassy sul&#8209;ponticello top. Flatter (right): fuller and rounder with steadier attacks, but darker — and leaned on hard near the bridge a low string can choke.">Hair <input type="range" id="hair" min="0" max="${BOW_HAIR_UI_MAX}" step="0.005"></label>
+        <label title="Move left for a brighter sound (hair on edge) or right for a warmer sound (hair flat).">Hair <input type="range" id="hair" min="0" max="${BOW_HAIR_UI_MAX}" step="0.005"></label>
       </div>
       <div class="panel tools-panel">
         <div class="row seg-group" id="tools">
@@ -108,60 +108,32 @@ export class Hud {
           <button class="seg close-x" id="closeHelpX" aria-label="Close help">✕</button>
         </div>
         <div class="card-body">
-        <p><b>Right hand</b>: with the <b>Bow</b>, press and drag sideways — stroke speed
-        is bow speed, vertical position chooses the contact point, from over the
-        fingerboard (<i>sul&nbsp;tasto</i>: round, flutey) down to the bridge
-        (<i>sul&nbsp;ponticello</i>: glassy, rich in harmonics). The <b>Pressure</b> slider
-        (or pen/touch pressure) sets bow weight: too little skates on the surface, too
-        much chokes and crunches. The <b>Hair</b> slider tilts the bow — from the edge of
-        the hair (focused and bright, keeping the ponticello glass) to flat (fuller and
-        rounder, with steadier attacks). With <b>Pick</b>/<b>Pizz</b>, grab the string below the
-        fingerboard, or reach in from either side of the board, bend it sideways and
-        release — so you can pluck an open string sul tasto, anywhere up its length; how
-        far you pull sets the attack, and <b>Pressure</b> scales it too. Pull diagonally to
-        lift the string away from the instrument: the steeper the pull, the softer the start
-        and the longer the note lingers.</p>
-        <p><b>Left hand</b>: tap anywhere on the fingerboard to place a finger — it stays
-        (latches) so you can bow with the mouse. Tap a different string to move the finger
-        there; the bow follows it. Tapping a string at the nut, or its letter in the
-        picker, plays it open. Drag for glissando; the drag can even
-        carry the finger on past the end of the board, higher than the board itself
-        reaches. To lift, flick the finger sideways off its string, tap the top-left
-        corner (or above the nut), or press <kbd>Esc</kbd> / <b>Lift</b>. In <b>Touch</b>
-        mode the finger only brushes the string: touch a node to sound a natural
-        harmonic (<i>Node markers</i> in the ☰ menu shows where they are). The menu's
-        <i>Guides</i> rules faint fret-like lines across the fingerboard — a scale rooted
-        on the open string: an equal-tempered chromatic, or major or minor in meantone
-        tuning — and <i>Snap to guides</i> gently magnetises a pressed finger onto them;
-        in Touch mode <i>Snap to nodes</i> magnetises the harmonic nodes instead.</p>
-        <p><b>Multi-touch</b>: hold a stop with one finger while bowing or plucking with
-        another — a second touch on the board, bridge-side of the stop, plays over the
-        board (sul tasto).</p>
-        <p class="desktop-only"><b>Keyboard</b> (desktop): right hand — <kbd>→</kbd> down bow, <kbd>←</kbd> up bow
-        (flip direction when you run out of bow), hold <kbd>Space</kbd> for auto-bowing,
-        <kbd>↑</kbd>/<kbd>↓</kbd> slide the contact point toward the nut/bridge, hold
-        <kbd>[</kbd>/<kbd>]</kbd> to ease off / lean into the string, and <kbd>;</kbd>/<kbd>'</kbd>
-        to tilt the bow hair onto its edge / flat. In <b>Pick</b>/<b>Pizz</b>
-        the right hand plucks instead: <kbd>→</kbd>/<kbd>←</kbd> (and <kbd>Space</kbd>) each pluck,
-        <kbd>↑</kbd>/<kbd>↓</kbd> set where, and <kbd>[</kbd>/<kbd>]</kbd> how hard. Left hand — digits are
-        semitones above the open string (<kbd>1</kbd> = semitone … <kbd>9</kbd>) and held
-        digits <i>add</i>: 4+3 stops a fifth, 9+3 an octave. Releasing peels intervals off, and
-        letting go of every digit leaves the finger latched there — <kbd>0</kbd> plays the open
-        string and <kbd>Esc</kbd> lifts the hand (and returns the right hand to an ordinary
-        bow). Hold <kbd>Shift</kbd> for portamento slides.
-        <kbd>S</kbd> is the firm press (stop), <kbd>H</kbd> the light touch (harmonics),
-        <kbd>B</kbd> the half press (buzz).
-        <kbd>P</kbd> toggles pizzicato and <kbd>\\</kbd> the pick — press either again to return to
-        the bow. Everything combines mid-stroke: slide the contact point, swell, and change
-        fingers while bowing.</p>
-        <p class="desktop-only"><b>Strings</b> (desktop): <kbd>Page&nbsp;Up</kbd>/<kbd>Page&nbsp;Down</kbd>
-        move up/down one string, or press its letter — <kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> —
-        to jump straight there. <kbd>,</kbd>/<kbd>.</kbd> slow down / speed up the bow (arrow strokes
-        and auto-bow alike, even mid-stroke), and <kbd>?</kbd> reopens this help.</p>
-        <p>Try: slide the bow toward the bridge (ponticello glassiness) or over the
-        fingerboard (tasto flute); crank bow pressure at low speed for the raucous
-        regime; touch ½, ⅓, ¼ nodes for harmonics; switch the finger to <b>Half</b>
-        for the buzz of a string not quite pressed down.</p>
+        <p><b>Bow</b> by dragging sideways below the fingerboard. Reverse at each end.</p>
+        <p><b>Change pitch.</b> Tap the fingerboard, then bow again. Drag up or down to slide between notes. Tap <b>Lift</b> for the open string.</p>
+        <p><b>Switch strings.</b> Tap G, D, A or E.</p>
+        <p><b>Pluck.</b> Choose <b>Pizz</b> for a soft sound or <b>Pick</b> for a brighter one.
+        Pull the string sideways and let go.</p>
+        <h3>Try next</h3>
+        <p>Hold a note with one finger and bow or pluck with another.</p>
+        <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
+        If the bow scratches, reduce <b>Pressure</b>.</p>
+        <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
+        <p>For a harmonic, choose <b>Touch</b>, tap a dot and bow.
+        Open ☰ to adjust the guides, dots and snapping.</p>
+        <div class="desktop-only">
+          <h3>Keyboard shortcuts</h3>
+          <p>Hold <kbd>Space</kbd> to keep bowing, or use <kbd>←</kbd> <kbd>→</kbd> for single strokes.
+          In Pizz or Pick, each press plucks once.</p>
+          <p><kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Select string · <kbd>Page Up</kbd> <kbd>Page Down</kbd> Step between strings</p>
+          <p><kbd>1</kbd>–<kbd>9</kbd> Add semitones. Hold keys together for higher notes (9 + 3 = octave).<br>
+          Hold <kbd>Shift</kbd> to slide. Press <kbd>0</kbd> to lift.</p>
+          <p><kbd>S</kbd> Press · <kbd>B</kbd> Half · <kbd>H</kbd> Touch · <kbd>P</kbd> Pizz · <kbd>&#92;</kbd> Pick · Repeat P or &#92; to bow.</p>
+          <p><kbd>↑</kbd> <kbd>↓</kbd> Move along the string ·
+          <kbd>[</kbd> <kbd>]</kbd> Less or more pressure<br>
+          <kbd>,</kbd> <kbd>.</kbd> Slower or faster bow ·
+          <kbd>;</kbd> <kbd>'</kbd> Bow hair on edge or flat</p>
+          <p><kbd>Esc</kbd> Lift and return to Bow and Press · <kbd>?</kbd> Show help</p>
+        </div>
         </div>
         <div class="card-foot">
           <button class="seg accent" id="closeHelp">Close</button>
@@ -178,42 +150,15 @@ export class Hud {
           <button class="seg close-x" id="closeAboutX" aria-label="Close about">✕</button>
         </div>
         <div class="card-body">
-        <h3>What it's for</h3>
-        <p><b>String Game</b> is a violin's four strings — not recordings of them, but a
-        live physical simulation — put under your fingers in the browser. It tries to be
-        three things at once.</p>
-        <p><b>A toy</b>: bowing, plucking, and skating around is its own reward. The
-        string doesn't mind wrong notes — the scratches, whistles, and growls are half
-        the fun, and every one of them is the physics answering what you did.</p>
-        <p><b>A learning tool</b>: harmonics at the nodes, <i>sul&nbsp;tasto</i> versus
-        <i>sul&nbsp;ponticello</i>, the crunch of too much bow pressure, strings ringing
-        in sympathy, pure fifths against equal temperament — all of it is real behaviour
-        of the model, not a canned effect, so you can isolate and replay things that are
-        hard to demonstrate on the real instrument.</p>
-        <p><b>An instrument</b>: underneath, this is a physically modelled synthesiser.
-        Played deliberately — by gesture, multi-touch, or the keyboard — it phrases,
-        swells, slides, and speaks like a bowed string, because the same physics is
-        doing the work.</p>
-        <h3>How it works</h3>
-        <p>Every sample of sound is computed live, on your device, by a physical model
-        of the string: waves travel along it and reflect at the nut and the bridge. The
-        bow is a stick–slip friction simulation — the hair grips the string, drags it
-        aside, and lets it slip back hundreds of times a second — which is why bow speed
-        and pressure behave (and misbehave) like the real thing. One simulated fingertip
-        covers the whole left hand: pressed firmly it stops the string; brushing lightly
-        it silences every vibration without a node under it, leaving a harmonic; in between, its grip
-        keeps slipping and the string buzzes.</p>
-        <p>All four strings are always sounding, and they end on one shared bridge that
-        couples them — play a note whose overtones line up with another string's and
-        that string blooms in sympathy. The force the strings exert on the bridge then
-        drives a set of violin-body resonances, and that is what reaches your ears.</p>
-        <p>The string you watch is deliberately not the one you hear: real string
-        motion is far too fast to see, so the display draws a slow-motion caricature —
-        the travelling corner of bowed (Helmholtz) motion, standing waves after a
-        pluck — driven by live measurements from the sound model.</p>
+        <p><b>String Game</b> simulates four violin strings in your browser.
+        Your gestures shape every sound, right down to the scratches and whistles.</p>
+        <p>As you bow, the hair grips and releases the string hundreds of times a second.
+        The animation slows the motion down so you can see the wave travel.</p>
+        <p>All four strings share a bridge. Play an open A, then listen as the other
+        strings ring along. Violinists call this <i>sympathetic resonance</i>.</p>
         </div>
         <div class="card-foot about-foot">
-          <a class="gh-link" href="https://github.com/pjcdawkins/string-game" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Full detail on GitHub <span class="ext" aria-hidden="true">↗</span></a>
+          <a class="gh-link" href="https://github.com/pjcdawkins/string-game" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Source on GitHub <span class="ext" aria-hidden="true">↗</span></a>
           <button class="seg accent" id="closeAbout">Close</button>
         </div>
       </div>
