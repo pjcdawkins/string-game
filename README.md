@@ -55,9 +55,19 @@ string. A pluck starts with a bent string, and the width of the pick or
 fingertip shapes the sound.
 
 [All four strings](src/audio/dsp/ViolinSim.ts) share a bridge, so playing one
-can set the others ringing. The [audio worklet](src/audio/processor.worklet.ts)
+can set the others ringing. The [body](src/audio/dsp/bodyModes.ts) has 45
+resonances fitted to measurements of a real violin. The [audio worklet](src/audio/processor.worklet.ts)
 runs the simulation. The [Three.js scene](src/scene/) uses live measurements
 to show the motion at a speed you can follow.
 
 See the [model notes](MODEL_NOTES.md) for details on bow friction and
 the [UI guide](UI_STATUS.md) for controls and limitations.
+
+## Data credits
+
+The body resonances are derived from the
+[CNSM Dataset](https://doi.org/10.5281/zenodo.18696785) v1.0.0 by Hugo Pauget
+Ballesteros (2026), licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
+was fitted to one of its bridge admittances, with output gains derived from its
+recordings.

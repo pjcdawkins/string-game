@@ -6,6 +6,7 @@
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { STRINGS } from "../state";
 import type { AudioMeter } from "../state";
+import { peakCatcher } from "./peakCatcher";
 
 /** Reverb tail length in seconds. Short enough to read as "room", not "hall". */
 const REVERB_SECONDS = 1.6;
@@ -173,7 +174,15 @@ export class Engine {
       analyser.connect(convolver);
       convolver.connect(wetGain);
       wetGain.connect(limiter);
-      limiter.connect(ctx.destination);
+      // Overshoots the limiter is too slow for: see peakCatcher.ts.
+      const catcher = peakCatcher();
+      const intoShaper = ctx.createGain();
+      intoShaper.gain.value = catcher.inputGain;
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = catcher.curve;
+      limiter.connect(intoShaper);
+      intoShaper.connect(shaper);
+      shaper.connect(ctx.destination);
       node.port.onmessage = (e: MessageEvent) => {
         if (e.data?.type === "state") {
           this.meter = {
