@@ -38,7 +38,6 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
     articulation: { type: "string" },
-    chords: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
     seed: { type: "string", default: "1" },
@@ -63,8 +62,6 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
-  --chords held       double stops, two strings at a time; or broken, one string
-                      at a time (default: the score's chords: line, or broken)
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
   --seed 1            bow-noise seed; the same seed gives the same recording
@@ -88,7 +85,6 @@ if (args.articulation && !isArticulation(args.articulation)) {
 if (args.stress && !isStress(args.stress)) {
   throw new Error(`unknown stress "${args.stress}" (${Object.keys(STRESSES).join(", ")})`);
 }
-if (args.chords && !["held", "broken"].includes(args.chords)) throw new Error("--chords is held or broken");
 if (args.together && !["fixed", "pure"].includes(args.together)) throw new Error("--together is fixed or pure");
 let bars;
 if (args.bars) {
@@ -112,7 +108,6 @@ const plan = planPerformance(score, {
   repeats: args.repeats,
   tuning: args.tuning,
   articulation: args.articulation,
-  chords: args.chords,
   together: args.together,
   stress: args.stress,
   bars,
@@ -314,7 +309,6 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.articulation,
-  args.chords,
   args.together,
   args.stress,
   seed !== 1 && `seed${seed}`,

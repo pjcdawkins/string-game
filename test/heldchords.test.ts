@@ -11,7 +11,7 @@ import plainText from "../recording/scores/double-stops.txt?raw";
 /** Scores in several voices, played as double stops (recording/doublestops.ts). */
 const sarabanda = parseScore(text);
 const held = (bars: string, time = "4/4"): Plan =>
-  planPerformance(parseScore(`time: ${time}\ntempo: 60\nkey: D minor\nchords: held\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
+  planPerformance(parseScore(`time: ${time}\ntempo: 60\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
 const sounding = (plan: Plan, t: number): string[] => plan.notes.filter((n) => n.start <= t && n.end > t).map((n) => n.name);
 
 describe("scores in several voices", () => {
@@ -132,8 +132,8 @@ describe("holding two strings", () => {
   });
 
   it("trills on one string while the other is held, from the note above if baroque", () => {
-    const trill = (style = "", chords = "held"): Plan["notes"] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nchords: ${chords}\n${style}section A\n1 | A4/4 F#4/4.tr G4/8 r/4${chords === "held" ? "\n+ | r/4 A3/2 r/4" : ""}\nsection End\n9 | D4/1`), { bars: [1, 8] }).notes;
+    const trill = (style = "", below = "\n+ | r/4 A3/2 r/4"): Plan["notes"] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\n${style}section A\n1 | A4/4 F#4/4.tr G4/8 r/4${below}\nsection End\n9 | D4/1`), { bars: [1, 8] }).notes;
     for (const [style, first] of [["", "F#4"], ["style: baroque\n", "G4"]]) {
       const notes = trill(style);
       const run = notes.filter((n) => n.string === 1 && n.start > 1 - 1e-6 && n.start < 2.5 - 1e-6);
@@ -149,7 +149,7 @@ describe("holding two strings", () => {
       // the written note agrees with the held one; the note above is where it is without it
       const pitch = (all: Plan["notes"], name: string): number => all.find((n) => n.name === name)!.freq;
       expect(agreement(pitch(notes, "A3"), pitch(notes, "F#4"))?.cents).toBeCloseTo(0, 6);
-      expect(pitch(run, "G4")).toBeCloseTo(pitch(trill(style, "broken"), "G4"), 9);
+      expect(pitch(run, "G4")).toBeCloseTo(pitch(trill(style, ""), "G4"), 9);
     }
   });
 
@@ -175,7 +175,7 @@ describe("holding two strings", () => {
 
   it("keeps a bow change that falls between two notes of a trill in another voice", () => {
     for (const tempo of [143, 147, 161, 166, 173, 175]) {
-      const { actions } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nchords: held\nsection A\n1 | r/4 D5/16t C5/16t D5/16t C5/16t D5/16t C5/16t D5/2\n+ | r/4 F4/8tr F4/8tr F4/2\nsection End\n9 | D4/1`), { bars: [1, 8] });
+      const { actions } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nsection A\n1 | r/4 D5/16t C5/16t D5/16t C5/16t D5/16t C5/16t D5/2\n+ | r/4 F4/8tr F4/8tr F4/2\nsection End\n9 | D4/1`), { bars: [1, 8] });
       expect([tempo, actions.filter((a) => a.bow).length]).toEqual([tempo, 7]);
     }
   });
@@ -187,31 +187,35 @@ describe("holding two strings", () => {
     expect(notes.filter((n) => n.start > 2 - 1e-6)).toHaveLength(1);
     expect(compromises.filter((c) => c.includes("played plain"))).toHaveLength(1);
   });
-
-  it("needs its chords held", () => {
-    expect(() => planPerformance(sarabanda, { chords: "broken" })).toThrow(/chords held/);
-  });
 });
 
 describe("the bow on two strings", () => {
-  const both = (header: string, bars: string): Plan[] =>
-    ["broken", "held"].map((chords) => planPerformance(parseScore(`time: 4/4\ntempo: 120\nkey: D minor\n${header}chords: ${chords}\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] }));
+  const play = (header: string, bars: string): Plan =>
+    planPerformance(parseScore(`time: 4/4\ntempo: 120\nkey: D minor\n${header}section A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
   const strokes = (p: Plan): [number, number | undefined][] => p.actions.filter((a) => a.bow !== undefined).map((a) => [+a.time.toFixed(6), a.bow]);
 
   it("goes the same way, and lifts at the same places, as on one", () => {
-    // five strokes, so the second downbeat needs two down bows running
-    const line = "1 | D4/4 E4/4( F4/8 G4/8) A4/4\n2 | D4/4( E4/4) A4/4 G4/8 F4/8";
+    // three strokes in the first bar, so down bows on the next two need two up bows running
+    const line = "1 | D4/4 E4/4( F4/4) A4/4\n2 | D4/4 E4/4 A4/4 G4/4\n3 | D4/4 E4/4 A4/4 G4/4";
     for (const header of ["", "articulation: lifted\n", "style: baroque\narticulation: lifted\n"]) {
-      const [broken, held] = both(header, line);
-      expect(strokes(held)).toEqual(strokes(broken));
+      const alone = strokes(play(header, line));
+      expect(alone.filter(([, bow]) => bow).map(([, bow]) => bow)).toEqual([1, -1, -1, 1, -1, 1, -1, 1, -1, 1, -1]);
+      expect(alone.filter(([, bow]) => !bow).length > 1).toBe(header !== "");
+      expect(strokes(play(header, line.replaceAll("D4", "[G3 D4]").replaceAll("A4", "[D4 A4]")))).toEqual(alone);
     }
   });
 
+  it("joins a chord to the next step alike, whether one voice has it or two", () => {
+    const style = "style: baroque\narticulation: lifted\n";
+    const one = play(style, "1 | [A4 G5 C#6]/4 D6/16 r/16 r/8 r/2");
+    const two = play(style, "1 | C#6/4 D6/16 r/16 r/8 r/2\n+ | [A4 G5]/4 r/2.");
+    expect(strokes(one)[1]).toEqual([0.5, -1]);
+    expect(strokes(two)).toEqual(strokes(one));
+  });
+
   it("plays p and f, also under a slur", () => {
-    const [broken, held] = both("", "1 | D4/4( p E4/4) F4/4 f G4/4");
-    const relative = (p: Plan): number[] => p.actions.flatMap((a) => (a.force ? [a.force / p.actions[0].force!] : []));
-    expect(relative(held)).toHaveLength(4);
-    relative(held).forEach((f, i) => expect(f).toBeCloseTo(relative(broken)[i], 9));
+    const { actions } = play("stress: plain\n", "1 | [D4 A4]/4( p [E4 A4]/4) F4/4 f [G4 D5]/4");
+    expect(actions.flatMap((a) => (a.force ? [a.force / actions[0].force!] : []))).toEqual([1, 0.5, 0.5, 1]);
   });
 
   it("is not lifted while a note sounds on through the change of bow", () => {
@@ -224,7 +228,7 @@ describe("the bow on two strings", () => {
 
 describe("a bar with its own beats", () => {
   const plan = (bars: string, beats = "\nbeats: strong strong weak"): Plan =>
-    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor\nchords: held${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8] });
+    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8] });
   const speeds = (p: Plan): number[] => p.actions.filter((a) => a.bow).map((a) => a.speed!);
 
   it("is light on the third beat, in bow and pressure alike", () => {
@@ -279,7 +283,7 @@ describe("tuning two notes together", () => {
 
   it("moves only the note that joins another, and never an open string", () => {
     const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 F4]/2 F4/2");
-    const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { chords: "held", together }).notes.map((n) => n.freq);
+    const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { together }).notes.map((n) => n.freq);
     const [d, f, alone] = plan();
     expect(f / d).toBeCloseTo(6 / 5, 6);
     expect(alone).toBe(plan("fixed")[2]);

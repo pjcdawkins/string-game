@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { chooseStrings, planPerformance, trillNotes } from "../recording/plan";
+import { planPerformance, trillNotes } from "../recording/plan";
 import { shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
@@ -115,10 +115,9 @@ describe("planning", () => {
   });
 
   it("keeps a slur on one string where the hand allows", () => {
-    const line = (slurred: boolean): { midi: number; slurred: boolean; chordUp: boolean }[] =>
-      [67, 69].map((m, i) => ({ midi: m, slurred: slurred && i > 0, chordUp: false })); // G4 A4
-    expect(chooseStrings(line(true))).toEqual([1, 1]); // fourth finger
-    expect(chooseStrings(line(false))).toEqual([1, 2]); // open A
+    const strings = (bar: string): number[] => planPerformance(parseScore(`time: 4/4\nkey: D minor\nsection A\n${bar}`)).notes.map((n) => n.string);
+    expect(strings("1 | G4/2( A4/2)")).toEqual([1, 1]); // fourth finger
+    expect(strings("1 | G4/2 A4/2")).toEqual([1, 2]); // open A
   });
 
   it("avoids the open A and E in C major, and only there", () => {
@@ -140,8 +139,8 @@ describe("planning", () => {
 
   it("puts strong beats and chords on down bows where the hand has time", () => {
     const ups = (tempo: number): number[] => {
-      const bar = "[D4 F4]/8t( G4/8t F4/8t) C5/8t( D5/8t E5/8t) C5/8t( D5/8t E5/8t)";
-      const score = parseScore(`time: 3/4\ntempo: ${tempo}\nsection A\n1 | ${bar}\n2 | ${bar}\n3 | [D4 F4]/2.`);
+      const bar = "[D4 F4 A4]/8t( G4/8t F4/8t) C5/8t( D5/8t E5/8t) C5/8t( D5/8t E5/8t)";
+      const score = parseScore(`time: 3/4\ntempo: ${tempo}\nsection A\n1 | ${bar}\n2 | ${bar}\n3 | [D4 F4 A4]/2.`);
       const { notes, actions } = planPerformance(score);
       return notes.filter((n) => n.rolled && actions.some((a) => a.time === n.start && a.bow === -1)).map((n) => n.bar);
     };
@@ -169,15 +168,13 @@ describe("planning", () => {
       const on = (string: number): PlannedNote[] => run.filter((n) => n.string === string);
       return on([0, 1, 2, 3].reduce((a, b) => (on(b).length > on(a).length ? b : a)))[0].name;
     };
-    for (const chords of ["broken", "held"]) {
-      expect(first("1 | E5/2 C5/2tr", { chords })).toBe("D5");
-      expect(first("1 | E5/4 r/4 C5/2tr", { chords })).toBe("D5"); // across a rest
-      expect(first("1 | A4/2 C5/2tr", { chords })).toBe("C5");
-      expect(first("1 | C5/2 C5/2tr", { chords })).toBe("C5");
-      expect(first("1 | C5/1tr", { chords })).toBe("C5"); // nothing before it
-      expect(first("1 | E5/1\n2 | C5/1tr", { chords, bars: [2, 2] })).toBe("D5"); // as in the whole piece
-    }
-    expect(first("1 | A4/2 C5/2\n+ | F4/2 E4/2tr", { chords: "held" })).toBe("F4"); // its own voice counts
+    expect(first("1 | E5/2 C5/2tr")).toBe("D5");
+    expect(first("1 | E5/4 r/4 C5/2tr")).toBe("D5"); // across a rest
+    expect(first("1 | A4/2 C5/2tr")).toBe("C5");
+    expect(first("1 | C5/2 C5/2tr")).toBe("C5");
+    expect(first("1 | C5/1tr")).toBe("C5"); // nothing before it
+    expect(first("1 | E5/1\n2 | C5/1tr", { bars: [2, 2] })).toBe("D5"); // as in the whole piece
+    expect(first("1 | A4/2 C5/2\n+ | F4/2 E4/2tr")).toBe("F4"); // its own voice counts
   });
 
   it("shapes a trill: a lean on the note above, beats that quicken, a stop on the written note", () => {
@@ -206,18 +203,16 @@ describe("planning", () => {
   });
 
   it("leans long on a note just played with its own bow, and only briefly otherwise", () => {
-    const lean = (bars: string, chords: "broken" | "held"): number => {
-      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstyle: baroque\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], chords });
+    const lean = (bars: string): number => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstyle: baroque\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
       const first = notes.find((n) => n.start > 2 - 1e-6)!;
       return (first.end - first.start) / 2;
     };
-    for (const chords of ["broken", "held"] as const) {
-      const long = lean("1 | D5/2 C5/2tr", chords);
-      const tied = lean("1 | D5/2( C5/2tr)", chords);
-      expect(long).toBeCloseTo(0.35, 9);
-      expect(tied).toBeLessThan(0.6 * long);
-      expect(lean("1 | F5/2 C5/2tr", chords)).toBeCloseTo(tied, 9); // a leap
-    }
+    const long = lean("1 | D5/2 C5/2tr");
+    const tied = lean("1 | D5/2( C5/2tr)");
+    expect(long).toBeCloseTo(0.35, 9);
+    expect(tied).toBeLessThan(0.6 * long);
+    expect(lean("1 | F5/2 C5/2tr")).toBeCloseTo(tied, 9); // a leap
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
@@ -234,8 +229,10 @@ describe("planning", () => {
     expect(bow[2].force).toBe(bow[0].force);
   });
 
-  it("refuses to start anything on a tied note", () => {
-    for (const next of ["A4/2tr", "[D4 A4]/2", "p A4/2"]) expect(validateScore(tiny(`1 | A4/2~ ${next}`))[0]).toMatch(/not supported/);
+  it("refuses a tie to another note, and a p or f on a tied one", () => {
+    expect(validateScore(tiny("1 | A4/2~ p A4/2"))[0]).toMatch(/not supported/);
+    expect(validateScore(tiny("1 | A4/2~ B4/2"))[0]).toMatch(/tie does not lead/);
+    expect(validateScore(tiny("1 | A4/2~ [D4 A4]/2"))).toEqual([]);
     expect(validateScore(tiny("1 | A4/2~ A4/2"))).toEqual([]);
     const respelt = tiny("1 | C#5/2~ Db5/2\n2 | D5/1");
     expect(validateScore(respelt)).toEqual([]);
@@ -341,11 +338,11 @@ describe("planning", () => {
     expect(planPerformance(allemanda, { repeats: true }).notes.length).toBe(2 * plan.notes.length);
   });
 
-  it("breaks chords upward and lists them", () => {
+  it("rolls chords upward and lists them, and plays a unison on two strings", () => {
     const plan = planPerformance(tiny("1 | [A3 E4 C#5 A5]/2 [D4 D4]/2"));
-    expect(plan.notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 1]);
-    expect(plan.notes.map((n) => n.rolled)).toEqual([true, true, true, false, false]);
-    expect(plan.compromises).toHaveLength(2);
+    expect(plan.notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 0, 1]);
+    expect(plan.notes.map((n) => n.rolled)).toEqual([true, true, false, false, false, false]);
+    expect(plan.compromises).toHaveLength(1);
     // however short the chord, time only runs forward
     const fast = planPerformance(tiny("1 | [A3 E4 C#5 A5]/16 D4/16 r/8 r/4 r/2"), { tempo: 120 });
     for (const n of fast.notes) expect(n.end).toBeGreaterThan(n.start);

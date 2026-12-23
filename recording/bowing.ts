@@ -1,8 +1,7 @@
 /**
- * The bow arm, for both planners: plan.ts (one string at a time) and doublestops.ts
- * (two). Which way each stroke goes, how fast and firm it is, where on its hair it
- * starts, and where the bow leaves the string. Nothing here depends on how many strings
- * are under the bow; the planners describe the melody (LineNote) and get back moves.
+ * The bow arm: which way each stroke goes, how fast and firm it is, where on its hair it
+ * starts, and where it leaves the string. Nothing here depends on how many strings are
+ * under the bow; doublestops.ts describes the melody (LineNote) and moves the hands.
  */
 import { KEY_ATTACK } from "../src/player/keyAttack";
 import { PLAYER_DEFAULTS } from "../src/state";
@@ -20,8 +19,8 @@ export type Articulation = keyof typeof ARTICULATIONS;
 export const isArticulation = (name: string): name is Articulation => Object.prototype.hasOwnProperty.call(ARTICULATIONS, name);
 
 /** The app's default bow speed and pressure settings. */
-export const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
-export const FORCE = PLAYER_DEFAULTS.bowForce;
+const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
+const FORCE = PLAYER_DEFAULTS.bowForce;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
  * the stroke starts, and for an up bow on a note that is not quick. Any but plain
  * also changes the pressure by the same share. `weak` is for a beat that a score
@@ -47,7 +46,7 @@ export function readBeats(line: string | undefined, beats: number): BeatPattern 
 }
 
 /** Bow speed for a stroke that starts at `beat` (1-based), as a share of the usual. */
-export function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPattern): number {
+function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPattern): number {
   const weigh = STRESSES[stress];
   const whole = Number.isInteger(beat);
   if (pattern) {
@@ -80,7 +79,7 @@ const THIRD = 4;
 const PASSAGE = 3;
 
 /** Baroque: does the line run on from note `i` to the next, or is there a leap? */
-export function runsOn(line: { midi: number; seconds: number }[], i: number): boolean {
+function runsOn(line: { midi: number; seconds: number }[], i: number): boolean {
   const interval = (k: number): number => Math.abs(line[k + 1].midi - line[k].midi);
   const isStep = (k: number): boolean => interval(k) > 0 && interval(k) <= STEP;
   if (isStep(i)) return Math.min(line[i].seconds, line[i + 1].seconds) <= QUICK_S;
@@ -134,7 +133,7 @@ export interface Stroke {
 }
 
 /** Down (1) or up (-1) for every stroke: the cheapest by BOWING. */
-export function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
+function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
   const DIRS = [1, -1] as const;
   const best: { cost: number; from: number }[][] = [];
   strokes.forEach((s, i) => {
@@ -159,6 +158,14 @@ export function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
   return out;
 }
 
+/** The bow is a little slower than the app's default: at 0.28 in the model's units, not
+ * 0.32. The strings sharpen as they are driven harder, not all alike, and two of them have
+ * to agree. See MODEL_NOTES "Double stops". */
+const BASE_SPEED = 0.875;
+/** The strongest beats' speed. Stress only lightens the others from there: any faster
+ * and the strings would no longer be in tune with each other. Pressure follows speed. */
+const STRONGEST = 1.08;
+
 /** What the bowing needs to know of the piece and the way it is played. */
 export interface BowStyle {
   stress: Stress;
@@ -170,7 +177,7 @@ export interface BowStyle {
   seconds: (tick: number) => number;
 }
 
-/** A note of the melody: with two strings, the one that leads. */
+/** A note of the melody: of two at once, the one that leads. */
 export interface LineNote {
   midi: number;
   start: number; // seconds
@@ -203,8 +210,8 @@ export function lineStrokes(line: LineNote[], { beats, baroque }: BowStyle): Bow
   );
   return first.map((i, k) => {
     const next = first[k + 1] ?? line.length;
-    // written alone under its bow (a chord or a trill is one note), and in a line
-    const alone = line[i].event === line[next - 1].event;
+    // written alone under its bow (a chord, of one voice or two, or a trill is one note), and in a line
+    const alone = line[i].event.tick === line[next - 1].event.tick;
     return { notes: line.slice(i, next), dir: dirs[k], apart: next < line.length && !(baroque && alone && runsOn(timed, next - 1)) };
   });
 }
@@ -241,10 +248,9 @@ function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress,
 
 /**
  * Draws the strokes, each to its time in `ends`, and adds that to the hands' `actions`.
- * `scale` is for more than one string: a share of every note's weight, which speed and
- * pressure both follow, and one of the speed alone. Returns the number of retakes.
+ * Returns the number of retakes.
  */
-export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[], style: BowStyle, scale = { weight: 1, speed: 1 }): number {
+export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[], style: BowStyle): number {
   const { stress, pattern, beats } = style;
   let bowX = 0;
   let retakes = 0;
@@ -257,7 +263,7 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
     const { notes, dir } = stroke;
     const [first] = notes;
     const slow = first.end - first.start > QUICK_S;
-    const weight = scale.weight * weightAt(first.event.beat, beats, stress, pattern) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+    const weight = (weightAt(first.event.beat, beats, stress, pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 
     // what changes on the way: a p or f under a slur, and weaker beats
     const softer = notes.flatMap((n, i) => (i && n.event.soft !== notes[i - 1].event.soft ? [{ time: n.start, soft: n.event.soft }] : []));
@@ -272,7 +278,7 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
     const opening = { soft: first.event.soft, weight: 1 };
     let taken = ends[k] - first.start;
     changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? ends[k]) - c.time)));
-    const share = shareBow(bowX, dir, taken, SPEED * scale.speed * weight * speedAt(opening));
+    const share = shareBow(bowX, dir, taken, SPEED * BASE_SPEED * STRONGEST * weight * speedAt(opening));
     const retake = share.from !== bowX;
     if (retake) retakes++;
     move(first.start, { bow: dir, retake, speed: share.speed, force: forceAt(opening), bowX: share.from });

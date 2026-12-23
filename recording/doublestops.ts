@@ -1,7 +1,7 @@
 /**
  * Plans music in several voices for one bow on two strings: which notes sound
  * together, on which strings, and how chords are rolled. plan.ts does the rest
- * (time, tuning) and calls this for a score played with its chords held.
+ * (time, tuning).
  *
  * - Two notes at once are a double stop, on neighbouring strings.
  * - Three or four are rolled from the lower strings onto the upper two, which are
@@ -14,9 +14,7 @@
  *   notes cut short.
  * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
  *   not change the bow, and one held through a change of bow keeps it on the string.
- * - The bow is slower than for separate notes (HELD_SPEED).
  * - Tuning: two notes held together are pure with each other (tuneTogether).
- * - Stress only lightens the weaker beats here (STRONGEST).
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
  *   written note is tuned as if it were held, and so is the note above where the trill
  *   leans on it. Elsewhere the note above keeps its own place.
@@ -25,7 +23,7 @@ import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
 import { CONTACT, COST, MAX_STOP, OPEN_MIDI, trillLean, trillNotes, trillText } from "./plan";
-import { STRESSES, drawBow, liftAfter, lineStrokes } from "./bowing";
+import { drawBow, liftAfter, lineStrokes } from "./bowing";
 import type { BowStyle, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
@@ -33,14 +31,6 @@ import { OPEN_FREQ, agreement } from "../src/intonation";
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
 
-/** Held music is played a little slower than separate notes: at 0.28 in the model's
- * units, not 0.32. The strings sharpen as they are driven harder, not all alike, and
- * two of them have to agree. See MODEL_NOTES "Double stops". */
-const HELD_SPEED = 0.875;
-
-/** The strongest beats' speed. Stress only lightens the others from there: any faster
- * and the strings would no longer be in tune with each other. Pressure follows speed. */
-const STRONGEST = 1.08;
 const DOUBLE_COST = {
   reach: 4, // two fingers six semitones apart along the strings...
   tooFar: 100, // ...and more
@@ -158,21 +148,21 @@ function playTrill(n: PlannedNote, notes: TrillNote[], name: string, above: numb
   });
 }
 
-export interface HeldPlan {
+export interface VoicesPlan {
   notes: PlannedNote[];
   actions: Action[];
   compromises: string[];
   retakes: number;
 }
 
-export function planHeld(
+export function planVoices(
   events: Event[],
   extra: Event[],
   frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
   style: BowStyle,
   trills: { above: (p: Pitch) => Pitch; baroque: boolean },
   together: Together = "pure"
-): HeldPlan {
+): VoicesPlan {
   const { seconds } = style;
   const compromises: string[] = [];
   const where = (e: Event): string => `bar ${e.bar}, beat ${+e.beat.toFixed(2)}`;
@@ -384,6 +374,6 @@ export function planHeld(
     }
     hand = new Map(now.map((n) => [n.string, n.stop]));
   });
-  const retakes = drawBow(actions, bow, ends, style, { weight: 1 / STRESSES[style.stress].downbeat, speed: HELD_SPEED * STRONGEST });
+  const retakes = drawBow(actions, bow, ends, style);
   return { notes: planned, actions, compromises, retakes };
 }

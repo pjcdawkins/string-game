@@ -8,7 +8,6 @@ style: baroque
 stress: light
 time: 4/4
 tempo: 60
-chords: held
 
 section A repeat
 up | D4/16

@@ -1673,7 +1673,7 @@ Cents from Pythagorean (pure fifths, like the open strings), in D minor:
   C major was heard next, in the Allegro assai of BWV 1005. Raising C to suit open E
   left C-G at 680 cents and B-C at 133. The user: "normally we go with low C and avoid
   open E and A". So there C goes with G, and E and A come down a comma to be pure
-  above C and F; `chooseStrings` stops them on the string below. G major keeps C low
+  above C and F; the fingering stops them on the string below. G major keeps C low
   too, but its open E. Only D minor and C major have been listened to; the rest
   follow from the rule. Known costs: in F major C is a comma from a pure fourth above
   open G, and in E and B minor B is half a comma from one below open E. It follows the `key:` line of the score, not modulations.
@@ -1811,14 +1811,14 @@ way to go is a matter of taste: the user chose the low leading notes of anchored
 
   So a first version is small: a cost for disagreeing with the notes of the same beat
   and with what still rings, another for moving a note that comes back soon, minimised
-  over the phrase as `chooseStrings` does for fingering. It would change about 10
+  over the phrase as `planVoices` does for fingering. It would change about 10
   notes for certain and have to weigh about 20 more. The window matters: over half a
   bar nearly everything is pulled both ways. The count is a lower bound, as it only asks
   about open strings: a chord can also want a stopped note to agree with another
   stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
   the harmony a line implies, needs a chord analysis, which is the large part. The
   broken chords are the place to test it.
-- *Chords* were broken in the Allemanda here, so nothing had to agree; it now holds them. For double stops see "Two
+- *Chords* were broken in the Allemanda here, so nothing had to agree; all pieces now hold them. For double stops see "Two
   notes together".
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
   slide to it. It needs the half second measured above, so only for longer notes.

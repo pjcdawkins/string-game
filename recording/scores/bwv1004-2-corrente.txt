@@ -63,7 +63,8 @@ up | E5/16
 46 | F4/8t( G4/8t A4/8t) D4/8t D5/8t( E5/8t F5/8t G5/8t A5/8t)
 47 | C5/8t( B4/8t C5/8t) F#4/8t C5/8t( D5/8t Eb5/8t D5/8t C5/8t)
 48 | Bb4/8t( F#4/8t G4/8t) Eb5/8t( C#5/8t D5/8t) Bb5/8t( F#5/8t G5/8t)
-49 | [A4 G5 C#6]/4~ C#6/8t D6/8t( C#6/8t) D6/8t( C6/8t Bb5/8t)
+49 | C#6/4~ C#6/8t D6/8t( C#6/8t) D6/8t( C6/8t Bb5/8t)
++  | [A4 G5]/4 r/2
 50 | A5/8t( G5/8t F5/8t) E5/8t( F5/8t D5/8t) A4/8t( D5/8t C#5/8t)
 51 | D5/8. Bb4/16 G#4/4~ G#4/8t A4/8t B4/8t
 52 | C#4/8t( E4/8t G4/8t) Bb4/4~ Bb4/8t A4/8t G4/8t

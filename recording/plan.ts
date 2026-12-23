@@ -27,19 +27,16 @@
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
  *   of steps. Trills start from the note above if the line comes down to them.
- * - Chords: broken upward from the beat, one string at a time, with the top note
- *   held. A unison is played once. Both are listed in `compromises`. With
- *   `chords: held` they are played as double stops instead: see doublestops.ts.
- *
- * What concerns the bow alone is in bowing.ts, which both ways of playing share.
+ * - Two notes at once are a double stop, and bigger chords are rolled: see doublestops.ts,
+ *   which chooses the strings and moves the hands. What concerns the bow is in bowing.ts.
  */
-import { WHOLE, last, metre, midi, pitchName } from "./score";
+import { WHOLE, last, metre, midi } from "./score";
 import type { Item, Pitch, Score } from "./score";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { drawBow, isArticulation, isStress, liftAfter, lineStrokes, readBeats } from "./bowing";
-import type { Articulation, BowStyle, LineNote, Stress } from "./bowing";
-import { planHeld } from "./doublestops";
+import { isArticulation, isStress, readBeats } from "./bowing";
+import type { Articulation, BowStyle, Stress } from "./bowing";
+import { planVoices } from "./doublestops";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
@@ -48,12 +45,8 @@ export interface PlanOptions {
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
   stress?: Stress; // default from the score, or light
-  /** broken: one string at a time. held: as double stops. Default from the score's
-   * `chords:` line, or broken. */
-  chords?: Chords;
   together?: Together; // default pure
 }
-export type Chords = "broken" | "held";
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
 
@@ -94,7 +87,6 @@ export interface Plan {
   tempo: number;
   compromises: string[];
   retakes: number; // strokes where the bow was set down elsewhere on its hair
-  chords: Chords;
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
@@ -115,8 +107,6 @@ const TRILL = {
   plain: 0.28, // a trill shorter than this has no shape, only
   even: 0.07, // notes of about this length
 };
-/** Time given to each lower note of a broken chord, if the chord is long enough. */
-const ROLL_S = 0.09;
 /** Extra length of the last bar's beats. */
 const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
@@ -195,16 +185,6 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   return { events, extra };
 }
 
-interface Voice {
-  event: Event;
-  pitch: Pitch;
-  slurred: boolean;
-  rolled: boolean;
-  offset: number; // seconds into the event (broken chords, trills)
-  lasts?: number; // seconds, if not to the end of the written note
-  until: number; // tick at which the written note ends, ties included
-}
-
 /** The next note up the scale of the key: what a trill alternates with. */
 function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined): Pitch {
   const letter = "CDEFGABC"["CDEFGAB".indexOf(p.letter) + 1];
@@ -261,36 +241,6 @@ export function trillNotes(time: number, share: number): TrillNote[] {
 export const trillText = (name: string, notes: TrillNote[]): string =>
   `trill on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
 
-/** The cheapest string for every note (dynamic programming over strings). */
-export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean; avoidOpen?: boolean }[]): number[] {
-  const best: { cost: number; from: number }[][] = [];
-  notes.forEach((n, i) => {
-    best.push(
-      OPEN_MIDI.map((open, s) => {
-        const semis = n.midi - open;
-        if (semis < 0 || semis > MAX_STOP) return { cost: Infinity, from: -1 };
-        const own = semis === 0 && n.avoidOpen ? COST.falseOpen : semis < 7 ? 0 : semis === 7 ? COST.fourthFinger : COST.shift + (semis - 8) * COST.shiftStep;
-        if (i === 0) return { cost: own, from: -1 };
-        let pick = { cost: Infinity, from: -1 };
-        best[i - 1].forEach((p, from) => {
-          if (n.chordUp && from >= s) return; // chord notes need rising strings
-          const cost = p.cost + own + Math.abs(s - from) * (n.slurred ? COST.slurredCrossing : COST.crossing);
-          if (cost < pick.cost) pick = { cost, from };
-        });
-        return pick;
-      })
-    );
-  });
-  const out: number[] = [];
-  let s = last(best)!.reduce((a, b, i, all) => (b.cost < all[a].cost ? i : a), 0);
-  for (let i = notes.length - 1; i >= 0; i--) {
-    if (best[i][s].cost === Infinity) throw new Error("a note or chord cannot be fingered");
-    out.unshift(s);
-    s = best[i][s].from;
-  }
-  return out;
-}
-
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
   if (score.meta.style && score.meta.style !== "baroque") throw new Error(`unknown style "${score.meta.style}" (baroque, or none)`);
@@ -298,10 +248,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
-  const chords = opts.chords ?? (score.meta.chords === "held" ? "held" : "broken");
   const { events, extra } = unfold(score, opts);
-  if (chords === "broken" && extra.length) throw new Error("this score has voices that need its chords held");
-  const compromises: string[] = [];
 
   // --- time: constant, but for the last bar of the piece
   const quarter = WHOLE / 4;
@@ -334,122 +281,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   const style: BowStyle = { stress, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds };
 
-  if (chords === "held") {
-    const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
-    const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-    const held = planHeld(events, extra, frequency, style, trills, opts.together);
-    return { ...held, duration: seconds(total), tuning, tempo, chords };
-  }
-
-  // --- which notes sound, with chords broken and slurs resolved
-  const voices: Voice[] = [];
-  let inSlur = false;
-  let tied: Voice | undefined; // still sounding
-  for (const event of events) {
-    const { item } = event;
-    const where = `bar ${event.bar}, beat ${+event.beat.toFixed(2)}`;
-    const names = item.pitches.map(pitchName);
-    const unison = new Set(names).size < names.length;
-    if (event.start) tied = undefined;
-    const kept = tied && midi(tied.pitch); // a tie may change the spelling, C# to Db
-    const pitches = item.pitches.filter((_, i) => names.indexOf(names[i]) === i && midi(item.pitches[i]) !== kept);
-    if (unison) {
-      compromises.push(`${where}: unison ${names[0]} (two strings in the score) played on one string`);
-    }
-    if (pitches.length > 1) {
-      compromises.push(`${where}: chord ${names.join(" ")} broken upward, ${last(names)} held`);
-    }
-    // a bar range can cut a slur open: what is left of it ends there
-    if (event.start) inSlur = false;
-    const joined = inSlur;
-    pitches.sort((a, b) => midi(a) - midi(b));
-    // the held note gets at least half of a short chord
-    const written = seconds(event.tick + item.length) - seconds(event.tick);
-    const roll = Math.min(ROLL_S, written / 2 / Math.max(1, pitches.length - 1));
-    const until = event.tick + item.length;
-    if (tied) tied.until = until;
-    pitches.forEach((pitch, i) => {
-      voices.push({
-        event,
-        pitch,
-        slurred: joined || i > 0,
-        rolled: i < pitches.length - 1,
-        offset: i * roll,
-        lasts: i < pitches.length - 1 ? roll : undefined,
-        until,
-      });
-    });
-    const top = last(voices)!;
-    if (item.trill) {
-      voices.pop();
-      const time = written - top.offset;
-      const over = noteAbove(top.pitch, tonic, mode);
-      const trill = trillNotes(time, trillLean(baroque, event.before, midi(top.pitch), midi(over), joined));
-      trill.forEach(({ above, at, lasts }, i) => {
-        const pitch = above ? over : top.pitch;
-        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + at, lasts: i < trill.length - 1 ? lasts : undefined });
-      });
-      compromises.push(`${where}: ${trillText(pitchName(top.pitch), trill)}`);
-    }
-    tied = item.tie ? last(voices) : undefined;
-    if (item.slurEnd) inSlur = false;
-    if (item.slurStart) inSlur = true;
-  }
-
-  const strings = chooseStrings(
-    voices.map((v, i) => {
-      const open = OPEN_MIDI.indexOf(midi(v.pitch));
-      return {
-        midi: midi(v.pitch),
-        slurred: v.slurred,
-        chordUp: i > 0 && voices[i - 1].rolled,
-        avoidOpen: open >= 0 && avoidOpen(v.pitch, open),
-      };
-    })
-  );
-
-  const notes = voices.map((v, i): PlannedNote => {
-    const start = seconds(v.event.tick) + v.offset;
-    // an open string sounds as it is tuned, whatever the temperament
-    const open = midi(v.pitch) === OPEN_MIDI[strings[i]];
-    const freq = open ? OPEN_FREQ[strings[i]] : target(v.pitch, strings[i]);
-    return {
-      bar: v.event.bar,
-      beat: v.event.beat,
-      name: pitchName(v.pitch),
-      freq,
-      string: strings[i],
-      stop: open ? 0 : 1 - OPEN_FREQ[strings[i]] / freq,
-      start,
-      end: v.lasts !== undefined ? start + v.lasts : seconds(v.until),
-      slurred: v.slurred,
-      rolled: v.rolled,
-    };
-  });
-
-  // --- the bow: its strokes, and its lift at their ends
-  const line = notes.map((n, i): LineNote => ({ midi: midi(voices[i].pitch), start: n.start, end: n.end, slurred: n.slurred, chord: n.rolled, event: voices[i].event }));
-  const strokes = lineStrokes(line, style);
-  let done = 0;
-  const ends = strokes.map((stroke) => {
-    const n = notes[(done += stroke.notes.length) - 1];
-    if (stroke.apart) n.end -= liftAfter(n.end - n.start, style.articulation);
-    return n.end;
-  });
-
-  // --- hands
-  const actions: Action[] = [];
-  notes.forEach((n, i) => {
-    const prev = notes[i - 1];
-    const a: Action = { time: n.start };
-    if (!prev) a.contact = CONTACT;
-    if (!prev || prev.string !== n.string) a.string = n.string;
-    if (!prev || prev.string !== n.string || prev.stop !== n.stop) a.stop = n.stop;
-    actions.push(a);
-    const next = notes[i + 1];
-    if (!next || next.start - n.end > 1e-6) actions.push({ time: n.end, bow: 0 });
-  });
-  const retakes = drawBow(actions, strokes, ends, style);
-
-  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes, chords };
+  const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
+  const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
+  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo };
 }
