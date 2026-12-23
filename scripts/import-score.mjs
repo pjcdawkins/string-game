@@ -70,6 +70,7 @@ const PIECES = [
       stress: "light",
       beats: "strong strong weak",
       chords: "held",
+      style: "baroque",
     },
   },
   {

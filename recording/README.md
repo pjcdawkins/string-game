@@ -36,7 +36,8 @@ the limiter, and what the limiter takes off the loudest notes.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
    header lists what that adds. Two held notes are tuned to each other, unless
-   `--together fixed`. Articulation, p and f are not played there yet.
+   `--together fixed`. Trills are played over a held note. Articulation, p and f, and
+   the lighter up bows of `stress:` are not played there yet.
 3. `src/pieces/perform.ts`, the performer the app itself uses, has the app's `Player`
    (`src/player/player.ts`) play the plan on a virtual 30 fps clock with an extra frame
    on every note. The result is a track: every control sent to the violin, with its time.
@@ -164,7 +165,31 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   when the line moves by step and either note is quick (0.2 s or less), so the Giga's
   opening eighths are all lifted and its running sixteenths are not. A third is joined
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
-- Trills start from the note above.
+- Trills start from the note above if the melody comes down to them, and otherwise on the
+  note itself, as the user asked. All those in the scores here are come down to. (With `chords: held` this is the only rule here that
+  applies, as strokes are not lifted there.)
+
+### Trills
+
+Even trills were "a bit grating" to the user after a few, and long ones mechanical. So a trill
+now has the three parts that Baroque sources describe (`TRILL` in `plan.ts`):
+
+- *It leans* on the note above, if it starts there, for 0.35 of its time: an appoggiatura.
+  [Duffin](https://casfaculty.case.edu/ross-duffin/?p=2296), after Aldrich, calls this the *appuy* and
+  gives a prepared trill about half the note, which the user found too long. The full 0.35 is only
+  for a note the line has just played with its own bow (bars 13 and 17 of the Sarabanda). In bar 4 it
+  is still sounding under the slur (the "tied trill"), and in bar 9 the line leaps down past it; there
+  the user wanted less, so the lean is 0.18 of the time. Over a held note, the lean is tuned to it.
+- *It beats*, slower at first (about 105 ms a note) than at the end (65). Couperin, *L'art de
+  toucher le clavecin* (1716), says trills begin more slowly than they end, imperceptibly.
+  Leopold Mozart (1756) wants slow trills in sad and slow pieces, and Quantz (1752) in melancholy
+  ones; L. Mozart keeps the accelerating kind mostly for cadenzas, so the change is small here.
+- *It stops* on the written note for the last fifth: Duffin's *point d'arrêt*.
+
+Only Duffin was read directly; the others are from quotations and summaries found by searching.
+The proportions between are choices, not rules. In a short trill this comes to four notes, as Duffin
+gives for a quick one. Under 0.28 s there is no shape, only even notes. There is no fade
+of its own, only what the beat calls for: one bow would fade the held note as well.
 
 Two more choices are made per score, each with an option to override it. The user
 picked these by ear:
@@ -197,6 +222,9 @@ Left for later:
 - *Interpretation on import*: these choices depend on the piece, so importing scores
   automatically would need something that reads the music and decides them, perhaps a
   language model. The lines above are what it would write.
+- *A detailed score*: the user expects to go further, with choices made note by note (how long this
+  trill leans, how that chord rolls) by an agent given enough context, and written into a detailed
+  score between the plain one and the plan. The rules here would then be its defaults.
 
 ## Scores
 
@@ -232,9 +260,12 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 0.4 +- 0.2 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 1.0 cents from the interval
-planned (95% within 4.0). Its four trills are played plain; two held notes are let go early.
+edition either. 20 seeds: 0.8 +- 0.2 of 299 judged notes a run settle an octave high (0.4 +- 0.2
+of 265 when its trills were played plain), and two notes held together are typically 1.0 cents from
+the interval planned (95% within 3.7). Its trills are in bars 4, 9, 13 and 17, and in the first
+ending, bar 25a, heard only with `--repeats`. The quick notes after the one in bar 4 are touchy: moving
+its notes by 10 ms took the octaves on the E4 there from 2 to 9 in 100 runs, and in a shorter excerpt the
+other way, so its timing was not chosen by that. Two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 

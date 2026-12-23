@@ -130,6 +130,63 @@ describe("holding two strings", () => {
     expect(plan.notes.filter((n) => n.name === "A4").map((n) => n.end - n.start)).toEqual([2]);
   });
 
+  it("trills on one string while the other is held, from the note above if baroque", () => {
+    const trill = (style = "", chords = "held"): Plan["notes"] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nchords: ${chords}\n${style}section A\n1 | A4/4 F#4/4.tr G4/8 r/4${chords === "held" ? "\n+ | r/4 A3/2 r/4" : ""}\nsection End\n9 | D4/1`), { bars: [1, 8] }).notes;
+    for (const [style, first] of [["", "F#4"], ["style: baroque\n", "G4"]]) {
+      const notes = trill(style);
+      const run = notes.filter((n) => n.string === 1 && n.start > 1 - 1e-6 && n.start < 2.5 - 1e-6);
+      expect(run[0].name).toBe(first);
+      expect(run[run.length - 1].name).toBe("F#4");
+      expect(run.map((n) => n.slurred)).toEqual(run.map((_, i) => i > 0));
+      run.slice(1).forEach((n, i) => {
+        expect(n.start).toBeCloseTo(run[i].end, 9);
+        expect(n.name).not.toBe(run[i].name);
+      });
+      expect(run[run.length - 1].end).toBeCloseTo(2.5, 9);
+      expect(notes.filter((n) => n.name === "A3").map((n) => [n.start, n.end])).toEqual([[1, 3]]);
+      // the written note agrees with the held one; the note above is where it is without it
+      const pitch = (all: Plan["notes"], name: string): number => all.find((n) => n.name === name)!.freq;
+      expect(agreement(pitch(notes, "A3"), pitch(notes, "F#4"))?.cents).toBeCloseTo(0, 6);
+      expect(pitch(run, "G4")).toBeCloseTo(pitch(trill(style, "broken"), "G4"), 9);
+    }
+  });
+
+  it("does not change the held string or the bow during the Sarabanda's trills", () => {
+    const { notes, actions, compromises } = planPerformance(sarabanda, { repeats: true });
+    expect(compromises.filter((c) => c.includes("trill")).every((c) => /played as \d+ notes/.test(c))).toBe(true);
+    const g4 = notes.find((n) => n.bar === 9 && n.name === "G4")!;
+    const during = actions.filter((a) => a.time > g4.start + 1e-6 && a.time < g4.start + 1.9 && a.hold);
+    expect(during.length).toBeGreaterThan(8);
+    for (const a of during) {
+      expect(a.bow).toBeUndefined();
+      expect(a.hold!.find((h) => h.string === g4.string)!.stop).toBe(g4.stop);
+    }
+  });
+
+  it("counts both notes of a trill in the reach of the hand", () => {
+    const strings = (tr: string): number[] => {
+      const { notes } = held(`1 | G5/1\n+ | F4/1${tr}`);
+      return ["G5", "F4"].map((name) => notes.find((n) => n.name === name)!.string);
+    };
+    expect(strings("tr")).toEqual(strings(""));
+  });
+
+  it("keeps a bow change that falls between two notes of a trill in another voice", () => {
+    for (const tempo of [143, 147, 161, 166, 173, 175]) {
+      const { actions } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nchords: held\nsection A\n1 | r/4 D5/16t C5/16t D5/16t C5/16t D5/16t C5/16t D5/2\n+ | r/4 F4/8tr F4/8tr F4/2\nsection End\n9 | D4/1`), { bars: [1, 8] });
+      expect([tempo, actions.filter((a) => a.bow).length]).toEqual([tempo, 7]);
+    }
+  });
+
+  it("goes on with a trilled note that is tied over, and plays a trill on a tied note plain", () => {
+    const { notes, compromises } = held("1 | C5/4tr~ C5/4 C5/4~ C5/4tr");
+    expect(notes.filter((n) => n.start < 1 - 1e-6).length).toBeGreaterThan(10);
+    expect(Math.max(...notes.filter((n) => n.start < 2 - 1e-6).map((n) => n.end))).toBeCloseTo(2, 9);
+    expect(notes.filter((n) => n.start > 2 - 1e-6)).toHaveLength(1);
+    expect(compromises.filter((c) => c.includes("played plain"))).toHaveLength(1);
+  });
+
   it("needs its chords held", () => {
     expect(() => planPerformance(sarabanda, { chords: "broken" })).toThrow(/chords held/);
   });

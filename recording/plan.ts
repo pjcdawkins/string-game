@@ -20,12 +20,13 @@
  *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
  *   bar of the piece.
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
- * - Trills: alternate in one bow, starting on the written note.
+ * - Trills: alternate in one bow, starting on the written note, quickening, and
+ *   stopping on it (see TRILL).
  * - Style: a score that says `style: baroque` also gets the conventions of that
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
- *   of steps. Trills start from the note above.
+ *   of steps. Trills start from the note above if the line comes down to them.
  * - Chords: broken upward from the beat, one string at a time, with the top note
  *   held. A unison is played once. Both are listed in `compromises`. With
  *   `chords: held` they are played as double stops instead: see doublestops.ts,
@@ -151,8 +152,18 @@ export function weightAt(beat: number, beats: number, stress: Stress, pattern?: 
 
 /** Where the score says p: bow speed and pressure, as a share of the usual. */
 const SOFT = { speed: 0.5, force: 0.5 };
-/** About how long each note of a trill lasts. */
-const TRILL_S = 0.07;
+/** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
+ * starts there, for a share of its time; the beats begin slower than they end; and it
+ * stops on the written note for the last share. */
+const TRILL = {
+  lean: 0.35, // if the line has just played that note, with a bow of its own...
+  brief: 0.18, // ...but if it is still sounding, under a slur, or the line leaps past it
+  stop: 0.2,
+  slow: 0.105, // about how long the first beat lasts...
+  fast: 0.065, // ...and the last
+  plain: 0.28, // a trill shorter than this has no shape, only
+  even: 0.07, // notes of about this length
+};
 /** Time given to each lower note of a broken chord, if the chord is long enough. */
 const ROLL_S = 0.09;
 /** Extra length of the last bar's beats. */
@@ -278,6 +289,7 @@ export interface Event {
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
   soft: boolean; // under a p
+  before?: number; // the top note before it in its voice (midi)
 }
 
 /** Bars in playing order, with repeats and the bar range applied: the first
@@ -289,6 +301,9 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   const extra: Event[] = [];
   let tick = 0;
   let soft = false;
+  // the last note of the first voice, across rests, and in bars left out
+  let before: number | undefined;
+  const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
   for (const s of score.sections) {
     const passes = opts.repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
@@ -297,22 +312,28 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
         if (b.firstEnding && pass === passes - 1) continue;
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
         if (n < from || n > to) {
-          for (const { dynamic } of b.items) if (dynamic) soft = dynamic === "p";
+          for (const item of b.items) {
+            if (item.dynamic) soft = item.dynamic === "p";
+            before = topOf(item) ?? before;
+          }
           continue;
         }
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
         for (const voice of b.voices ?? []) {
           let into = 0;
+          let last: number | undefined; // these voices come and go with the bar
           for (const item of voice) {
-            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft });
+            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last });
+            last = topOf(item) ?? last;
             into += item.length;
           }
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
-          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft });
+          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before });
           first = false;
+          before = topOf(item) ?? before;
           at += item.length;
           tick += item.length;
         }
@@ -340,6 +361,54 @@ function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined
   const alter = "FCGDAEB".indexOf(letter) < fifths ? 1 : "BEADGCF".indexOf(letter) < -fifths ? -1 : 0;
   return { letter, alter, octave: p.octave + (letter === "C" ? 1 : 0) };
 }
+
+export interface TrillNote {
+  above: boolean; // the note above, not the written one
+  at: number; // seconds into the trill
+  lasts: number;
+}
+
+/** What share of a trill leans on the note above: 0 if it starts on the written one, as it
+ * does unless the line comes down to it in a baroque score. `slurred`: from the note before. */
+export function trillLean(baroque: boolean, before: number | undefined, written: number, above: number, slurred: boolean): number {
+  if (!baroque || before === undefined || before <= written) return 0;
+  return before === above && !slurred ? TRILL.lean : TRILL.brief;
+}
+
+/** The notes of a trill that has `time` seconds, shaped as TRILL says. It ends on the
+ * written note, and starts there too unless it has a `share` to lean on the one above. */
+export function trillNotes(time: number, share: number): TrillNote[] {
+  const fromAbove = share > 0;
+  let lengths: number[];
+  if (time < TRILL.plain) {
+    const count = 2 * Math.max(1, Math.round(time / (2 * TRILL.even))) + (fromAbove ? 0 : 1);
+    lengths = Array.from({ length: count }, () => time / count);
+  } else {
+    const lean = share * time;
+    const stop = TRILL.stop * time;
+    /** `count` notes that quicken, in `span` seconds. */
+    const quicken = (count: number, span: number): number[] => {
+      const beats = Array.from({ length: count }, (_, i) => TRILL.slow * (TRILL.fast / TRILL.slow) ** (i / (count - 1)));
+      const scale = span / beats.reduce((a, b) => a + b, 0);
+      return beats.map((b) => b * scale);
+    };
+    const shaken = time - stop - lean;
+    const count = 2 * Math.max(1, Math.round(shaken / (TRILL.slow + TRILL.fast)));
+    const beats = quicken(count, shaken);
+    // a lean shorter than the beats after it is only the first of them
+    if (!fromAbove) lengths = [...beats, stop];
+    else if (lean < beats[0]) lengths = [...quicken(count + 1, lean + shaken), stop];
+    else lengths = [lean, ...beats, stop];
+  }
+  let at = 0;
+  return lengths.map((lasts, i) => {
+    at += lasts;
+    return { above: (lengths.length - i) % 2 === 0, at: at - lasts, lasts };
+  });
+}
+
+export const trillText = (name: string, notes: TrillNote[]): string =>
+  `trill on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
 
 /** The cheapest string for every note (dynamic programming over strings). */
 export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean; avoidOpen?: boolean }[]): number[] {
@@ -416,7 +485,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (chords === "held") {
     const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
     const weights = { at: (b: number): number => weightAt(b, beats, stress, pattern) / STRESSES[stress].downbeat, beat, beats, ease: !!pattern };
-    const held = planHeld(events, extra, seconds, frequency, weights, opts.together);
+    const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
+    const held = planHeld(events, extra, seconds, frequency, weights, trills, opts.together);
     const ignored = [
       events.some((e) => e.soft) && "p and f",
       (opts.articulation ?? score.meta.articulation ?? "held") !== "held" && "articulation",
@@ -467,14 +537,13 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.trill) {
       voices.pop();
       const time = written - top.offset;
-      const pairs = Math.max(1, Math.round(time / (2 * TRILL_S)));
-      const count = baroque ? 2 * pairs : 2 * pairs + 1; // always ends on the written note
-      const lasts = time / count;
-      for (let i = 0; i < count; i++) {
-        const pitch = (count - i) % 2 ? top.pitch : noteAbove(top.pitch, tonic, mode);
-        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + i * lasts, lasts: i < count - 1 ? lasts : undefined });
-      }
-      compromises.push(`${where}: trill on ${pitchName(top.pitch)} played as ${count} notes of ${Math.round(lasts * 1000)} ms`);
+      const over = noteAbove(top.pitch, tonic, mode);
+      const trill = trillNotes(time, trillLean(baroque, event.before, midi(top.pitch), midi(over), joined));
+      trill.forEach(({ above, at, lasts }, i) => {
+        const pitch = above ? over : top.pitch;
+        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + at, lasts: i < trill.length - 1 ? lasts : undefined });
+      });
+      compromises.push(`${where}: ${trillText(pitchName(top.pitch), trill)}`);
     }
     tied = item.tie ? last(voices) : undefined;
     if (item.slurEnd) inSlur = false;
