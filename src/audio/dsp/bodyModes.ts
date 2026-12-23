@@ -99,8 +99,10 @@ export const CLASSIC_BODY: BodyModel = {
 };
 
 /** Driving-point admittance at the bridge of the same violin: [freq Hz, Q, peak
- * mobility in m/s/N]. All positive, so the sum is passive. Used only by the
- * optional string-body coupling in ViolinSim. */
+ * mobility in m/s/N]. All positive, so the sum is passive. The first entry is not
+ * a resonance of the violin: the fit covers 190-8000 Hz, and this one only stands
+ * in for the skirt of whatever lies below. Used only by the optional string-body
+ * coupling in ViolinSim. */
 export const BRIDGE_ADMITTANCE: readonly BodyMode[] = [
   // <fit:ADMITTANCE>
   [59.5, 10.0, 0.23882],
