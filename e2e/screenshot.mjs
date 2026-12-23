@@ -26,9 +26,11 @@ for (const scheme of ["dark", "light"]) {
   await page.goto("http://localhost:5199/");
   await page.click("#closeHelp");
   await page.waitForFunction(() => window.__debug !== undefined);
+  await page.keyboard.press("Space"); // unlock audio so the sound prompt clears the bridge
+  await page.waitForSelector("#soundHint.off", { state: "attached" });
   await page.waitForTimeout(400);
   // hover the bow over the string so the implement is visible
-  const pt = await page.evaluate(() => window.__debug.view.stringToScreen(0.8, 0.3));
+  const pt = await page.evaluate(() => window.__debug.view.stringToScreen(0.85, 0));
   await page.mouse.move(pt.clientX, pt.clientY);
   await page.waitForTimeout(300);
   await page.screenshot({ path: path.join(root, "e2e", `${outPrefix}-${scheme}.png`) });

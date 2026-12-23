@@ -8,6 +8,9 @@ import { engine } from "./audio/engine";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
 import { state, fingerStop, FINGER_RADIUS } from "./state";
+import "@fontsource/spectral/latin-500.css";
+import "@fontsource/spectral/latin-400-italic.css";
+import "@fontsource/spectral/latin-500-italic.css";
 import "./style.css";
 
 const canvas = document.getElementById("c") as HTMLCanvasElement;
@@ -149,8 +152,9 @@ function updateTools(dt: number): void {
     const s = atHover ? Math.max(input.implementMin(), Math.min(BOW_MAX, hover!.s)) : input.bowPos;
     const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x)) : input.bowX;
     const gx = bowGroupX(view, bx, s);
-    t.bow.position.set(gx, view.sToY(s), engaged ? 0.01 : 0.12);
-    setToolOpacity(t.bow, engaged ? 1 : 0.45);
+    // Keep the hair on the same projected contact line when pressing.
+    t.bow.position.set(gx, view.sToY(s), 0.01);
+    setToolOpacity(t.bow, engaged ? 1 : 0.78);
     // on the string, the stick flexes toward the hair under the applied
     // weight — deepest under the contact, most when the contact is mid-hair.
     // The contact in the bow's own coordinates is where the active lane
