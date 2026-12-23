@@ -936,13 +936,15 @@ averaged over cells with failures counted as 800:
 | slur   | 99 (98) · 14 / 70 | 98 (73) · 23 / 96 | (as shipped) | (as shipped) |
 | change | (as shipped) | 97 (73) · 98 / 264 | 92 (50) · 142 / 354 | 95 (70) · 108 / 359 |
 | moved  | (as shipped) | 97 (80) · 98 / 274 | 92 (5) · 123 / 411 | 93 (63) · 126 / 383 |
-| cross  | (as shipped) | 97 (78) · 86 / 265 | 73 (5) · 297 / 589 | 87 (10) · 172 / 418 |
+| cross  | (as shipped) | 96 (75) · 89 / 257 | 73 (5) · 298 / 595 | 88 (13) · 172 / 425 |
 
 (Period ramps used the +80% bite. New scenarios: *repeat* is the same note
 again after a brief lift; *slur* a finger change under a moving bow, which
 restarts only the bite, here the bite of a stroke that began from rest;
 *change* a reversed arrow, *moved* the same with a new finger position, *cross*
-the same onto a silent neighbouring string.)
+the same onto a silent neighbouring string. In ring, land and repeat the stroke
+runs opposite to the one before the lift; repeating in the same direction was not
+measured.)
 
 A second run of the four from-rest scenarios, 120 trials per cell: clean 97.1% →
 98.2%, median 96 → 63 ms, and the level comes up in 39 ms instead of 59 from
@@ -960,11 +962,13 @@ contact 0.93: 40 → 50% — and at speed ×0.6 it is level at 98%.
 
 The first version shortened the ramp on bow changes as well. The scenarios
 liked it: *change* went from 96.8 to 98.4% clean. A real piece did not. The
-recording test (`npm run recording`, on its own branch at the time of writing)
-plays the D minor Allemanda through the app's input layer: 337 strokes, 335 of
-them bow changes, 333 of those with a new string or finger position at the
+recording test (`npm run recording`, on the branch `claude/bach-recording` at the
+time of writing) plays the D minor Allemanda through the app's input layer: 337
+strokes, 335 of them bow changes, 333 of those with a new string or finger position at the
 same instant. Notes settling on an octave or higher partial, per run, mean of
-24 noise seeds (standard error about 0.7):
+24 noise seeds (standard error about 0.7), measured before a finger left behind by
+a string crossing began to relax. The extra seeds and the gapped runs below
+replayed that test's control log through ViolinSim with throwaway scripts:
 
 | attack | wrong notes |
 |--------|-------------|

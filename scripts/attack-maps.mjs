@@ -203,8 +203,8 @@ async function compare({ H, run, common, harmonic }) {
   const candidates = {
     shipped: () => H.KEY_ATTACK,
     "beta, from rest": (c) => H.betaAttack({ ...c, ...common }),
-    "40 periods": (c) => ({ rampS: 40 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
-    "66 periods": (c) => ({ rampS: 66 / H.pitchOf(c.string, c.semis), bite: 0.8 }),
+    "40 periods": (c) => ({ rampS: 40 / H.soundingPitch(c), bite: 0.8 }),
+    "66 periods": (c) => ({ rampS: 66 / H.soundingPitch(c), bite: 0.8 }),
   };
   const cells = harmonic
     ? cellsFor([12]).filter((c) => c.scenario !== "slur").map((c) => ({ ...c, harmonic }))

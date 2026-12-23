@@ -54,6 +54,8 @@ const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
  *           this string is silent (needs `coupled`, and forces it)
  * - slur:   a finger change under a moving bow, which restarts only the bite
  *           (drive it with slurDrive)
+ * In ring, land and repeat the stroke runs opposite to the one before the lift;
+ * repeating in the same direction is not covered.
  */
 export type Scenario = "cold" | "ring" | "land" | "repeat" | "change" | "moved" | "cross" | "slur";
 
@@ -104,7 +106,8 @@ export function betaAttack(s: Setup): KeyAttack {
   return { rampS: Math.min(0.15, Math.max(2 / 30, 0.15 * (0.12 / beta) ** 2 * strain)), bite: 1.2 };
 }
 
-function soundingPitch(s: Setup): number {
+/** What the note sounds at: the stopped pitch, or the touched harmonic. */
+export function soundingPitch(s: Setup): number {
   return s.harmonic ? pitchOf(s.string, 0) * s.harmonic : pitchOf(s.string, s.semis);
 }
 
