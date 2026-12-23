@@ -692,6 +692,35 @@ if (!ms.on || ms.pos < 0.55)
 else ok(`a drag along the board still glissandos in the pluck tool (pos=${ms.pos.toFixed(3)})`);
 await page.keyboard.press("Escape"); // back to arco, finger lifted
 
+// 10b. lifting a finger with the HUD under a moving bow must re-articulate, as
+// the 0 key does: extra bow weight for a moment, so the open string speaks
+await page.click('[data-tool="bow"]');
+await page.click('[data-str="2"]');
+for (const [button, sel] of [["Lift", "#lift"], ["string", '[data-str="2"]']]) {
+  await page.keyboard.down("ArrowRight");
+  await page.keyboard.press("7");
+  await page.waitForTimeout(600); // let the finger's own bite fade
+  await page.evaluate(() => {
+    const { engine, state } = window.__debug;
+    const setBow = engine.setBow;
+    window.__lift = { peak: 0, restore: () => (engine.setBow = setBow) };
+    engine.setBow = function (on, velocity, force, position) {
+      window.__lift.peak = Math.max(window.__lift.peak, force / state.bowForce);
+      return setBow.call(this, on, velocity, force, position);
+    };
+  });
+  await page.click(sel);
+  await page.waitForTimeout(200);
+  const lift = await page.evaluate(() => {
+    window.__lift.restore();
+    return { peak: window.__lift.peak, fingerOn: window.__debug.state.fingerOn };
+  });
+  await page.keyboard.up("ArrowRight");
+  if (lift.fingerOn) fail(`the ${button} button left the finger down`);
+  if (lift.peak > 1.2) ok(`the ${button} button lifts the finger with a fresh bite (x${lift.peak.toFixed(2)})`);
+  else fail(`no bite after lifting with the ${button} button (x${lift.peak.toFixed(2)})`);
+}
+
 // 11. switch strings mid-stroke: while one finger holds a bow stroke on the
 // canvas, a second finger taps a string button. Regression check — the HUD
 // used to listen for `click`, which browsers only fire for the *primary*
