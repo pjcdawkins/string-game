@@ -80,8 +80,8 @@ npm run build    # production build (worklet bundles to a self-contained file)
   are tuned in pure 3:2 fifths from A440 — as a violinist tunes, not 12-EDO —
   which is what makes the cross-string coincidences exact. Switching strings
   no longer silences anything: the string you leave decays naturally. A finger
-  stopping it stays down for a moment, then damps the string as it lifts, so
-  it does not ring on open under the next note.
+  stopping it relaxes and lifts over a third of a second, so the old note fades
+  and the string does not ring on open under the next one.
 - **Guides**: the ☰ menu's *Guides* select rules subtle light-gray, fret-like
   lines across the fingerboard (only there — visual markers, not physical
   frets), one at each degree of a scale rooted on the open string: a

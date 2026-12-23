@@ -34,7 +34,7 @@
  * the bridge forces, because the top plate feels one bridge, not four.
  * Consequences that fall out for free, all real: switching strings leaves
  * the old string ringing until it decays (under the finger that stopped it,
- * see FINGER_STAY_S); a lifted finger leaves the open string sounding quietly;
+ * see FINGER_RELAX_S); a lifted finger leaves the open string sounding quietly;
  * sympathetic ring-on is audible after the played note stops; slightly
  * detuned near-coincidences beat instead of blooming.
  */
@@ -45,17 +45,16 @@ import type { SimState, StringSpec } from "./StringSim";
 /**
  * The finger left behind by a string crossing. Whisking it off at once drops
  * the stopped note's energy into the open string, which then rings on under the
- * next note. A player's finger tends to stay down a moment, and its flesh damps
- * the string as it lifts: so it stays for FINGER_STAY_S, then rests on the
- * string, easing from pressure FINGER_EASE_FROM to FINGER_EASE_TO (about a
- * harmonic touch, where the finger absorbs most) over FINGER_EASE_S, then is
- * gone. Short enough that the open strings are soon free to ring in sympathy.
+ * next note. A player leaves the finger down but stops pressing: so it relaxes,
+ * from pressure FINGER_RELAX_FROM to FINGER_RELAX_TO (about a harmonic touch)
+ * over FINGER_RELAX_S, and is then gone. A slack finger soaks up the string's
+ * motion, so the old note fades under it instead of ringing on or being cut
+ * off, and the open string is soon free to ring in sympathy.
  * See MODEL_NOTES "The finger left behind by a crossing".
  */
-const FINGER_STAY_S = 0.2;
-const FINGER_EASE_S = 0.15;
-const FINGER_EASE_FROM = 0.4;
-const FINGER_EASE_TO = 0.1;
+const FINGER_RELAX_S = 0.35;
+const FINGER_RELAX_FROM = 0.6;
+const FINGER_RELAX_TO = 0.1;
 
 /**
  * Bridge cross-transmission γ: the fraction of each string's loss-filtered
@@ -110,7 +109,7 @@ export class ViolinSim {
 
   /** Move the bow/finger to another string. Nothing is reset: the string
    * just left keeps ringing and decays on its own, as on the instrument, and
-   * a finger stopping it stays down a moment before it lifts (FINGER_STAY_S). */
+   * a finger stopping it relaxes and lifts (FINGER_RELAX_S). */
   selectString(idx: number): void {
     if (idx === this.played || !(idx >= 0 && idx < this.strings.length)) return;
     this.sinceLeft[this.played] = 0;
@@ -174,12 +173,13 @@ export class ViolinSim {
         // string that is merely ringing.
         s.contact = false;
         s.bowOn = false;
-        const easing = this.sinceLeft[k] - FINGER_STAY_S;
-        if (easing >= FINGER_EASE_S) s.fingerOn = false;
-        else if (easing >= 0) {
-          const eased =
-            FINGER_EASE_FROM + (FINGER_EASE_TO - FINGER_EASE_FROM) * (easing / FINGER_EASE_S);
-          s.fingerPressure = Math.min(s.fingerPressure, eased);
+        const relaxed = this.sinceLeft[k] / FINGER_RELAX_S;
+        if (relaxed >= 1) s.fingerOn = false;
+        else {
+          s.fingerPressure = Math.min(
+            s.fingerPressure,
+            FINGER_RELAX_FROM + (FINGER_RELAX_TO - FINGER_RELAX_FROM) * relaxed
+          );
         }
         this.sinceLeft[k] += out.length / s.fs;
       }
