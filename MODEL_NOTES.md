@@ -875,6 +875,47 @@ from a string stopped a fourth up. The ringing neighbour is not to blame:
 switching the bridge coupling off changes nothing. Light (force 0.25) or fast
 (speed x1.6) crossings fail 20-26% of the time.
 
+## Double stops (added later than the notes below)
+
+One bow on two neighbouring strings, each with its own finger
+(`ViolinSim.selectString(idx, second)`, the `secondFinger*` controls and `bowShare`).
+Both strings see the same bow speed and contact point; the weight is divided. The
+strings meet at the bridge as before, and nothing else changes: with one string under
+the bow the controls and audio of the whole Allemanda are identical to those before.
+
+**The split.** It follows from the bow's angle. A string gives way under the hair like
+a spring of stiffness T / (L b (1 - b)), about 1.2 to 2.2 N/mm at the default contact point
+(b = 0.12, tensions as in `STRING_IMPEDANCE`). So between lifting off one string and off
+the other, a bow of 1 N tilts by only 3 to 5 degrees (less the give of the hair, which is not
+counted), and the share is linear in the angle. Stopping a string lowers it at the bow by a
+fraction of a millimetre, about as much as the string gives, so a real player tilts for that
+too. `bowShare` is the result, not the angle: the player is trusted to find it. Not
+modelled: the hair itself joins the two strings along its length.
+
+**Measured** (`node scripts/double-stops.mjs`): the three pairs, stops 0 to 7 semitones on
+each string (192 combinations), the player's steady stroke from rest, 0.6 s, pitch of each
+string judged from 0.2 s. A double stop fails if either string is wrong for most of that;
+the failures are nearly all octaves.
+
+| total weight, split evenly | x1 | x1.3 | x1.6 | x2 | x2.5 | one string |
+|---|---|---|---|---|---|---|
+| fail | 28.6% | 19.8% | 0.8% | 0.3% | 0% | 0% |
+
+| upper string's share of x2 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 |
+|---|---|---|---|---|---|---|---|
+| fail | 47% | 22% | 0.5% | 0.3% | 1.3% | 18% | 30% |
+
+- Each string wants the weight it takes alone, so the bow needs twice as much. Then a string in
+  a double stop is about as reliable, and as loud (within 0.3 dB), as by itself, and
+  the pair is 3 dB louder. The even split need only be right to a tenth.
+- Speed and pressure have the same limits as on one string, counted twice: at pressure
+  0.25 and speed 0.32, 32% of double stops fail against 20% of single notes; at the default
+  pressure, speeds from 0.1 to 0.32 fail 0.5% at most. The one new weakness is a slow
+  heavy bow (speed 0.1, pressure 0.8): the E string chokes in 11% of double stops.
+- No pair or interval stands out, unisons and octaves included: the coupling at the bridge is
+  far too weak for one string to pull the other.
+- CPU: no measurable difference. All four strings were always running.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

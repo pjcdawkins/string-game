@@ -37,6 +37,11 @@
  * see FINGER_RELAX_S); a lifted finger leaves the open string sounding quietly;
  * sympathetic ring-on is audible after the played note stops; slightly
  * detuned near-coincidences beat instead of blooming.
+ *
+ * DOUBLE STOPS. One bow can sound two neighbouring strings, each with its own
+ * finger. Both see the same bow speed and contact point, and the bow's weight is
+ * shared between them (see `bowShare`). The two bowed strings meet only at the
+ * bridge, like any others. See MODEL_NOTES "Double stops".
  */
 
 import { BRIDGE_ADMITTANCE, MEASURED_BODY } from "./bodyModes";
@@ -93,6 +98,22 @@ export class ViolinSim {
   fingerOn = false;
   fingerPosition = 0.3;
   fingerPressure = 0;
+  // --- a double stop's other string (see selectString): its own finger, the same bow
+  secondFingerOn = false;
+  secondFingerPosition = 0.3;
+  secondFingerPressure = 0;
+  /** The part of the bow's weight resting on the second string of a double stop,
+   * 0..1. It is the angle of the bow in units that do not depend on the violin.
+   * Each string gives way under the hair like a spring of stiffness
+   * k = T / (L b (1 - b)), some 1.2 to 2.2 N/mm at the usual contact point b, so
+   * a bow of weight F tilted by an angle a from the level where it rests on both
+   * alike, over strings d apart, moves k d a / 2 of its weight to one of them.
+   * Within the 2F / (k d) (3 to 5 degrees for 1 N, less the hair's own give)
+   * between lifting off one and off the other, the share is linear in the angle.
+   * A finger lowers its string by a fraction of a millimetre, which is
+   * as much as the string gives, so a player has to tilt for it: here the player
+   * asks for the share, and the tilt that achieves it is taken as done. */
+  bowShare = 0.5;
   bodyMix = 1;
   masterGain = 0.9;
 
@@ -105,6 +126,7 @@ export class ViolinSim {
   bodyCoupling = 0;
 
   private played: number;
+  private second = -1; // the other string under the bow, or none
 
   // shared body: one bridge drives one top plate (the same output chain the
   // solo StringSim path uses — see BodyOutput)
@@ -136,15 +158,28 @@ export class ViolinSim {
 
   /** Move the bow/finger to another string. Nothing is reset: the string
    * just left keeps ringing and decays on its own, as on the instrument, and
-   * a finger stopping it relaxes and lifts (FINGER_RELAX_S). */
-  selectString(idx: number): void {
-    if (idx === this.played || !(idx >= 0 && idx < this.strings.length)) return;
-    this.sinceLeft[this.played] = 0;
+   * a finger stopping it relaxes and lifts (FINGER_RELAX_S).
+   *
+   * With a neighbouring `second` string the bow rests on both. A string that
+   * stays under the bow, in either place, plays on. */
+  selectString(idx: number, second = -1): void {
+    if (!(idx >= 0 && idx < this.strings.length)) return;
+    // one bow reaches no further than the next string
+    if (Math.abs(second - idx) !== 1 || !(second >= 0 && second < this.strings.length)) second = -1;
+    for (const left of [this.played, this.second]) {
+      if (left >= 0 && left !== idx && left !== second) this.sinceLeft[left] = 0;
+    }
     this.played = idx;
+    this.second = second;
   }
 
   get playedIndex(): number {
     return this.played;
+  }
+
+  /** The other string of a double stop, or -1. */
+  get secondIndex(): number {
+    return this.second;
   }
 
   /** Pluck the played string (at its current bow position). A pluck happens
@@ -168,6 +203,15 @@ export class ViolinSim {
     s.fingerOn = this.fingerOn;
     s.fingerPosition = this.fingerPosition;
     s.fingerPressure = this.fingerPressure;
+    if (this.second >= 0) s.bowForce *= 1 - this.bowShare;
+  }
+
+  private applySecondControls(s: StringSim): void {
+    this.applyControls(s);
+    s.bowForce = this.bowForce * this.bowShare;
+    s.fingerOn = this.secondFingerOn;
+    s.fingerPosition = this.secondFingerPosition;
+    s.fingerPressure = this.secondFingerPressure;
   }
 
   /** Instantly silence the whole instrument. */
@@ -201,6 +245,8 @@ export class ViolinSim {
       const s = sims[k];
       if (k === this.played) {
         this.applyControls(s);
+      } else if (k === this.second) {
+        this.applySecondControls(s);
       } else {
         // nothing touches an unplayed string: no bow, no finger (but for the
         // one still lifting off a string just left) — and no inherited
