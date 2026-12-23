@@ -147,7 +147,7 @@ async function compare(files) {
     const failed = set.runs.map((r) => r.failed.length);
     row([
       set.name,
-      `${mean(failed).toFixed(1)} +- ${error(failed).toFixed(1)}`,
+      `${mean(failed).toFixed(1)} +- ${failed.length > 1 ? error(failed).toFixed(1) : "-"}`,
       errors[errors.length >> 1].toFixed(1),
       errors[Math.floor(0.95 * errors.length)].toFixed(1),
       flat[flat.length >> 1].toFixed(1),
@@ -185,7 +185,8 @@ async function compare(files) {
     console.log(`  ${set.name}: mean ${signed(mean(d))}, spread between notes ${sd.toFixed(1)}`);
   }
   const spreads = of(ref, "cents").filter((v) => v.length > 2).map((v) => error(v) * Math.sqrt(v.length)).sort((a, b) => a - b);
-  console.log(`  one note from seed to seed: typical spread ${spreads[spreads.length >> 1].toFixed(1)}`);
+  const typical = spreads.length ? spreads[spreads.length >> 1].toFixed(1) : "- (needs three seeds or more)";
+  console.log(`  one note from seed to seed: typical spread ${typical}`);
 }
 
 /** B and C are the notes with two pure places that no open string's octave
