@@ -8,9 +8,10 @@
 /** Loudness given back after the limiter (+1 dB). */
 export const MAKEUP_GAIN = 1.12;
 /** Linear up to here... */
-const KNEE = 0.85;
-/** ...and never beyond this. */
-export const PEAK_CEILING = 0.95;
+const KNEE = 0.8;
+/** ...and never beyond this: 1 dB of room, as resampling in the device can overshoot
+ * a little between samples. */
+export const PEAK_CEILING = 0.89;
 /** Input range the curve covers; a WaveShaperNode holds the end value outside. */
 const RANGE = 4;
 
