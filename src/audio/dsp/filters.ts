@@ -147,7 +147,10 @@ export class BiquadBP {
   }
 
   flush(): void {
-    if (flushed(this.y1) === 0 && flushed(this.y2) === 0) this.clear();
+    if (flushed(this.y1) === 0 && flushed(this.y2) === 0) this.y1 = this.y2 = 0;
+    // the input can still be loud (at Nyquist it cancels), so it is judged apart
+    this.x1 = flushed(this.x1);
+    this.x2 = flushed(this.x2);
   }
 
   clear(): void {

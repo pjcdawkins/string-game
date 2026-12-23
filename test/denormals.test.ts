@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { BiquadBP } from "../src/audio/dsp/filters";
 import { BodyOutput } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { STRINGS } from "../src/state";
@@ -43,6 +44,15 @@ describe("decay to silence", () => {
     for (let i = 0; i < FS; i++) y = out.process(0.1);
     expect(y).toBe(0);
     expect(denormals(out)).toEqual([]);
+  });
+
+  it("leaves a bandpass alone while its input is still sounding", () => {
+    // at Nyquist the input cancels itself, so the output dies under a loud input
+    const bp = new BiquadBP();
+    bp.set(1000, 7, 1, FS);
+    for (let i = 0; i < FS; i++) bp.process(i % 2 ? -1 : 1);
+    bp.flush();
+    for (let i = 0; i < 100; i++) expect(bp.process(i % 2 ? -1 : 1)).toBe(0);
   });
 
   it("never leaves a denormal in the instrument, and ends at exactly zero", () => {
