@@ -13,7 +13,8 @@
  * guides, though: they stop at the fingerboard's end, while the snap targets
  * carry on as far as the string can be stopped.
  */
-import { LEFT_PRESSURE, state } from "../state";
+import { LEFT_PRESSURE } from "../player/player";
+import { state } from "../state";
 import { scaleTargets } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
 

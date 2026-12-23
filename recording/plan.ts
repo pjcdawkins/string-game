@@ -77,7 +77,7 @@ const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)))
 /** The app's default bow speed and pressure settings. */
 const SPEED = state.autoBowSpeed;
 const FORCE = state.bowForce;
-/** The app's default contact point (Interactions.bowPos). */
+/** The app's default contact point (Player.bowPos). */
 const CONTACT = 0.88;
 const DOWNBEAT_SPEED = 1.08;
 const HALF_BAR_SPEED = 1.04;
@@ -115,7 +115,7 @@ export function noteFrequency(p: Pitch, tuning: Tuning): number {
 const BOW_LIMIT = 1.1;
 
 /** How far the app's arrow-key stroke moves the bow: 0.32 and 2.1 are
- * KEY_BOW_SPEED and KEY_BOW_XRATE in src/input/interactions.ts, which are not
+ * KEY_BOW_SPEED and KEY_BOW_XRATE in src/player/player.ts, which are not
  * exported. The player checks this against the real thing at every stroke. */
 const strokeTravel = (seconds: number, speed: number): number =>
   (speed / SPEED) * 0.32 * 2.1 * Math.max(0, seconds - KEY_ATTACK.rampS / 2);

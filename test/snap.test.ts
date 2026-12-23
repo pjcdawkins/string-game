@@ -7,7 +7,8 @@ import {
 } from "../src/guides";
 import { nodeTargets, snapPosition } from "../src/input/snap";
 import { FINGER_RADIUS, FINGERBOARD_END, fingerStop, MAX_STOP_NODE } from "../src/instrument";
-import { LEFT_PRESSURE, state } from "../src/state";
+import { LEFT_PRESSURE } from "../src/player/player";
+import { state } from "../src/state";
 
 /** Cents above the open string sounded by a fingertip centred at `p`. */
 function centerToCents(p: number): number {

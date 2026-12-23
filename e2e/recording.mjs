@@ -6,13 +6,13 @@
  *   npm run recording -- --bars 1-4       # a quick look
  *   npm run recording -- --help
  *
- * How it stays honest: the built page is loaded unchanged, and its own input
- * layer (attacks, bites, finger landing) and audio graph (worklet, limiter,
+ * How it stays honest: the built page is loaded unchanged, and its own
+ * player (attacks, bites, finger landing) and audio graph (worklet, limiter,
  * reverb) do the playing. Only the browser around them is substituted:
  *
  *  1. AudioContext builds an OfflineAudioContext, so the engine's graph renders
  *     faster than real time;
- *  2. the page's frame loop is stopped and `input.update()` is called on a
+ *  2. the page's frame loop is stopped and `player.update()` is called on a
  *     virtual 30 fps clock, with a frame placed on every note, while the
  *     values it writes to the worklet's parameters are logged;
  *  3. that log is laid out as parameter automation and rendered.
@@ -112,7 +112,7 @@ const seedScript = `Math.random = (${seededRandom})(${seed});`;
  * context and logs what the app sends to its worklet. */
 function substituteBrowser({ frames, rate, seedScript }) {
   (0, eval)(seedScript);
-  // the player calls input.update() itself; the app's own frame loop never runs
+  // perform() calls player.update() itself; the app's own frame loop never runs
   window.requestAnimationFrame = () => 0;
 
   const rec = (window.__rec = { now: 0, params: [], messages: [], ctx: null, node: null });
@@ -173,42 +173,41 @@ function substituteBrowser({ frames, rate, seedScript }) {
   };
 }
 
-/** Plays the plan through the app's own input layer on a virtual clock. */
-function perform({ actions, end }) {
-  const { state, engine, input, FINGER_RADIUS } = window.__debug;
+/** Has the app's own player play the plan, on a virtual clock. */
+async function perform({ actions, end }) {
+  const { state, engine, player, FINGER_RADIUS } = window.__debug;
   const rec = window.__rec;
-  state.snap = false; // the plan has exact positions; no magnet to the guides
   state.tool = "bow";
   state.leftMode = "press";
   let maxDrift = 0;
   let outOfBow = 0;
 
-  const apply = (a) => {
+  const apply = async (a) => {
     if (a.string !== undefined) {
-      state.stringIdx = a.string;
-      engine.selectString(a.string);
+      player.selectString(a.string);
+      await engine.ensureStarted(); // which its message waits for: log it at this time
     }
     if (a.bow !== undefined) {
-      if (a.bow === input.keyBowDir) {
+      if (a.bow === player.bowDir) {
         // the same direction again: lift for an instant, so it is a new stroke
-        input.keyBowDir = 0;
-        input.update(0);
+        player.bowDir = 0;
+        player.update(0);
       }
-      input.keyBowDir = a.bow;
+      player.bowDir = a.bow;
       if (a.bow !== 0) {
         state.autoBowSpeed = a.speed;
         state.bowForce = a.force;
         // check each stroke's travel on its own, then put the bow where the plan
         // has it: small differences would otherwise add up over the piece
-        if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(input.bowX - a.bowX));
-        input.bowX = a.bowX;
+        if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX));
+        player.bowX = a.bowX;
       }
     }
     if (a.stop !== undefined) {
-      if (a.stop === 0) input.liftFinger();
-      else input.placeFingerAt(a.stop - FINGER_RADIUS);
+      if (a.stop === 0) player.liftFinger();
+      else player.stopFinger(a.stop - FINGER_RADIUS);
     }
-    if (a.contact !== undefined) input.bowPos = a.contact;
+    if (a.contact !== undefined) player.bowPos = a.contact;
   };
 
   let t = 0;
@@ -217,9 +216,9 @@ function perform({ actions, end }) {
     const steps = Math.max(1, Math.ceil(gap * 30 - 1e-6));
     for (let i = 1; i <= steps; i++) {
       rec.now = t + (gap * i) / steps;
-      if (i === steps) apply(a);
-      input.update(gap / steps);
-      if (Math.abs(input.bowX) >= 1.199) outOfBow++;
+      if (i === steps) await apply(a);
+      player.update(gap / steps);
+      if (Math.abs(player.bowX) >= 1.199) outOfBow++;
     }
     t = a.time;
   }

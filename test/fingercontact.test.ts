@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
-import { LEFT_PRESSURE } from "../src/state";
+import { LEFT_PRESSURE } from "../src/player/player";
 
 const FS = 48000;
 const { press: PRESS, half: HALF, touch: TOUCH } = LEFT_PRESSURE;
@@ -116,7 +116,7 @@ describe("half-pressed finger", () => {
   });
 
   it("never engages while a finger lands, lifts or changes mode, at any frame rate", () => {
-    // the app's pressure ramps (interactions.ts): 30/s down onto the string,
+    // the app's pressure ramps (player/player.ts): 30/s down onto the string,
     // 22/s easing off, stepped once per animation frame. At halfSm = 0 the
     // junction is the plain linear damper, so note changes are unaffected.
     const ramps: Array<[number, number]> = [[0, PRESS], [0, TOUCH], [TOUCH, PRESS], [PRESS, TOUCH], [PRESS, 0]];

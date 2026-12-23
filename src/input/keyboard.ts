@@ -23,8 +23,11 @@
  */
 import { engine } from "../audio/engine";
 import { STRINGS, FINGER_RADIUS } from "../instrument";
-import { state, notify, LEFT_PRESSURE } from "../state";
+import { LEFT_PRESSURE } from "../player/player";
+import type { Player } from "../player/player";
+import { state, notify } from "../state";
 import type { Interactions } from "./interactions";
+import { snapFinger } from "./snap";
 
 /** Semitones above the open string contributed by each held finger key. */
 const FINGER_KEYS: Record<string, number> = {
@@ -72,7 +75,10 @@ export class Keyboard {
   private heldHair = new Set<string>();
   private shiftHeld = false;
 
-  constructor(private input: Interactions) {
+  constructor(
+    private player: Player,
+    private input: Interactions
+  ) {
     window.addEventListener("keydown", (e) => this.onKeyDown(e));
     window.addEventListener("keyup", (e) => this.onKeyUp(e));
     // key releases can't be observed while the window is unfocused
@@ -192,7 +198,7 @@ export class Keyboard {
       if (e.repeat) return;
       // in a pluck tool Space plucks the active string instead of auto-bowing
       if (state.tool !== "bow") {
-        this.input.keyPluck();
+        this.pluck();
         return;
       }
       void engine.ensureStarted();
@@ -207,7 +213,7 @@ export class Keyboard {
       // in a pluck tool, ← / → each pluck the string (up-/down-stroke) rather
       // than bowing; ↑ / ↓ still slide the contact point where the pluck lands
       if (state.tool !== "bow" && (e.code === "ArrowLeft" || e.code === "ArrowRight")) {
-        this.input.keyPluck(e.code === "ArrowRight" ? 1 : -1);
+        this.pluck(e.code === "ArrowRight" ? 1 : -1);
         return;
       }
       // bowing from the keyboard implies the bow tool
@@ -308,25 +314,23 @@ export class Keyboard {
     // a radius short of the node; a Touch-mode brush damps under the centre,
     // so aim it dead on (9+3 then touches the octave's ½-node flageolet).
     const stop = 1 - Math.pow(2, -semis / 12);
-    this.input.placeFingerAt(
-      state.leftMode === "touch" ? stop : stop - FINGER_RADIUS * LEFT_PRESSURE[state.leftMode],
-      this.shiftHeld
-    );
+    const centre = state.leftMode === "touch" ? stop : stop - FINGER_RADIUS * LEFT_PRESSURE[state.leftMode];
+    this.player.stopFinger(snapFinger(centre), this.shiftHeld);
   }
 
   private syncArrows(): void {
     const a = this.heldArrows;
-    this.input.keyBowDir = sign(
+    this.player.bowDir = sign(
       (a.has("ArrowRight") ? 1 : 0) - (a.has("ArrowLeft") ? 1 : 0)
     );
-    this.input.keyContactDir = sign(
+    this.player.contactDir = sign(
       (a.has("ArrowDown") ? 1 : 0) - (a.has("ArrowUp") ? 1 : 0)
     );
   }
 
   private syncBrackets(): void {
     const b = this.heldBrackets;
-    this.input.keyForceDir = sign(
+    this.player.forceDir = sign(
       (b.has("BracketRight") ? 1 : 0) - (b.has("BracketLeft") ? 1 : 0)
     );
   }
@@ -334,18 +338,18 @@ export class Keyboard {
   private syncHair(): void {
     const h = this.heldHair;
     // ' flattens the hair (wider), ; tilts onto the edge (narrower)
-    this.input.keyHairDir = sign((h.has("Quote") ? 1 : 0) - (h.has("Semicolon") ? 1 : 0));
+    this.player.hairDir = sign((h.has("Quote") ? 1 : 0) - (h.has("Semicolon") ? 1 : 0));
   }
 
-  /** Switch to string `idx`, clamped to the ends (no wrap-around), starting
-   * audio and pushing the new string's spec into the engine like the HUD's
-   * string buttons do. */
+  private pluck(dir?: -1 | 1): void {
+    void engine.ensureStarted();
+    this.player.pluck(dir);
+  }
+
+  /** Switch to string `idx`, clamped to the ends (no wrap-around). */
   private selectString(idx: number): void {
     const next = Math.max(0, Math.min(STRINGS.length - 1, idx));
-    if (next === state.stringIdx) return;
-    state.stringIdx = next;
-    void engine.ensureStarted().then(() => engine.selectString(next));
-    notify();
+    if (next !== state.stringIdx) this.player.selectString(next);
   }
 }
 

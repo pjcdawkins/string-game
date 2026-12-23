@@ -37,7 +37,7 @@ const STROKE_S = 1.0; // measured length of the stroke
 const LATEST_S = 0.8; // clean later than this counts as a failure
 const PITCH_FROM_S = 0.6; // where the settled pitch is classified
 
-/** Finger pressure approach rate in interactions.ts (a landing finger). */
+/** Finger pressure approach rate in player/player.ts (a landing finger). */
 const FINGER_LAND_RATE = 30;
 const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
 
@@ -122,7 +122,7 @@ function prng(seed: number): () => number {
   };
 }
 
-/** The keyboard stroke exactly as interactions.ts steps it: on the frame of
+/** The keyboard stroke exactly as player/player.ts steps it: on the frame of
  * the key press the bite clock reads 0 and the stroke clock one frame. */
 export function keyDrive(attack: KeyAttack, speed = 0.32, force = 0.45): Drive {
   return (t) => {

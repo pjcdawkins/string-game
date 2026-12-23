@@ -5,11 +5,13 @@
  */
 import { vi } from "vitest";
 import { engine } from "../src/audio/engine";
+import { engineViolin } from "../src/audio/engineViolin";
 import { Interactions } from "../src/input/interactions";
 import { Keyboard } from "../src/input/keyboard";
+import { Player } from "../src/player/player";
 import { laneX } from "../src/scene/lanes";
 import type { SceneView } from "../src/scene/scene";
-import { state, subscribe } from "../src/state";
+import { notify, state, subscribe } from "../src/state";
 
 type Handler = (e: unknown) => void;
 type Value = number | boolean | string | null | undefined;
@@ -72,14 +74,18 @@ export class Rig {
         pluckVisual: (...values: number[]) => void this.log.push({ what: "pluckVisual", values }),
       },
     } as unknown as SceneView;
-    const input = new Interactions(view, target as unknown as HTMLCanvasElement);
-    new Keyboard(input);
-    this.update = (dt) => input.update(dt);
+    const player = new Player(state, engineViolin, {
+      changed: notify,
+      plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),
+    });
+    const input = new Interactions(view, target as unknown as HTMLCanvasElement, player);
+    new Keyboard(player, input);
+    this.update = (dt) => player.update(dt);
     this.see = () => [
-      input.bowX, input.bowVel, input.bowPos, input.bowEngaged, input.keyBowing, input.bowPressure01,
-      input.fingerPressure, input.implementMin(), input.keyContactDir,
-      input.grabbed?.p, input.grabbed?.dx, input.grabbed?.along,
-      input.pluckAnim?.p, input.pluckAnim?.dx, input.pluckAnim?.life,
+      player.bowX, player.bowVel, player.bowPos, player.bowEngaged, player.steadyBowing, player.bowPressure01,
+      player.fingerPressure, player.implementMin(), player.contactDir,
+      player.grabbed?.p, player.grabbed?.dx, player.grabbed?.along,
+      player.pluckAnim?.p, player.pluckAnim?.dx, player.pluckAnim?.life,
       input.hover?.s, input.hover?.x,
     ];
     this.unsubscribe = subscribe(() => this.log.push({ what: "notify", values: [] }));

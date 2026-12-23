@@ -489,7 +489,7 @@ below by 0.2–0.3 s. What it should do there is hit the board, not rub along it
 would be the one-sided contact above rather than this friction.
 
 **Reaching it from the UI.** The *Half* finger mode (`B` on the keyboard) holds
-pressure 0.45 (`LEFT_PRESSURE` in state.ts); Press and Touch still settle at 1
+pressure 0.45 (`LEFT_PRESSURE` in player/player.ts); Press and Touch still settle at 1
 and 0.13. A half-pressed finger flattens less, so its node lies
 nearer the centre. The guide lines, snapping and digit keys allow for that (0.55 of a
 FINGER_RADIUS bridge-ward of the Press positions; without it Half read 14 cents flat
@@ -785,7 +785,7 @@ settled on its octave or a higher partial. Playing Bach's D minor Allemanda
 (541 judged notes, 24 noise seeds), 9.2 notes a run failed, 7.8 of them slurred.
 There were three causes, with one fix each.
 
-**Method.** `Interactions` drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
+**Method.** The player drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
 one note, the change, 0.4 s on the next, with the pitch judged from 0.12 s on.
 Default stroke unless stated. `test/slur.test.ts` is the small version kept in
 the suite. The same method replays the whole piece and matches the browser.
@@ -999,7 +999,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   its first null lies at harmonic 2/width and a width cannot exceed the whole
   string, so the fundamental is structurally out of reach where the old pulse's
   null walked straight past it. `PICK_CONTACT`/`PIZZ_CONTACT` and
-  `PICK_HOOK`/`PIZZ_HOOK` in input/interactions.ts set the pair. Honest caveat:
+  `PICK_HOOK`/`PIZZ_HOOK` in player/player.ts set the pair. Honest caveat:
   0.16 for the fingertip is well above a real fingertip's ~8 mm contact patch,
   which on its own would leave pizz and pick nearly indistinguishable — the
   truthful reading of the physics being that a real pizzicato is a bright
@@ -1314,6 +1314,31 @@ Current tuning lives in `src/player/keyAttack.ts` for keyboard strokes; pointer
 gestures keep the original +40% bite. The auto-bow has its own speed profile and
 shares the keyboard's bite; see "Stroke speed profiles" below. A later attempt to
 improve on the keyboard attack is under "Attack maps" at the end.
+
+## The player, and what could move into it next
+
+The technique lives in `src/player`, apart from the violin model
+(`src/audio/dsp`), the input devices and the scene. `Player` takes intentions and
+drives a `Violin`: the engine in the app (`src/audio/engineViolin.ts`), or
+`ViolinSim` itself in a test. `test/imports.test.ts` keeps the two free of
+everything else. The move changed no sound: the control log and audio of the whole
+Allemanda, and the engine calls of `test/playing.test.ts`, were identical before
+and after. Two steps were left out because they would change it:
+
+- **A finer clock.** The player still advances once per drawn frame, about 30
+  times a second, so a 0.15 s attack is five steps, smoothed inside the model, and
+  timing shifts with the frame rate. Nothing in `Player.update(dt)` depends on the
+  frame loop now, so it could run at a fixed rate of a few hundred steps a second,
+  in the worklet or ahead of the audio. The smoothing rates written as
+  `Math.min(1, dt * rate)` would settle a little differently, so the bites and
+  ramps need measuring again (`npm run attack-maps`, `npm run recording`).
+- **The finger left behind by a crossing** (`FINGER_RELAX_*` in `ViolinSim`) is
+  technique too. Moving it means the violin taking a finger per string rather than
+  one for the played string. It now eases in every audio block; the player can only
+  match that exactly from inside the worklet, so it belongs after the finer clock.
+
+The HUD still sets the shared `state` directly, and its string buttons call the
+engine themselves.
 
 ## Stroke speed profiles (the automatic détaché)
 

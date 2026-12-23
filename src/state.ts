@@ -1,10 +1,4 @@
-export type Tool = "bow" | "pick" | "finger";
-export type LeftMode = "press" | "half" | "touch";
-
-/** Finger pressure each left-hand mode settles at: a firm stop, a half-press
- * in the middle of the zone where the string buzzes against the finger (see
- * HALF_* in audio/dsp/StringSim.ts), and a harmonic touch. */
-export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: 0.13 };
+import type { PlayerState } from "./player/player";
 
 /** Scale drawn as subtle fret-like guide lines on the fingerboard — and,
  * with "Snap to guides" on, the scale a pressed finger is lightly snapped
@@ -14,13 +8,6 @@ export type GuideMode = "off" | "major" | "minor" | "chromatic";
 /** When the harmonic-node markers are drawn: never, only in Touch mode (where
  * they matter — a light touch on a node sounds its flageolet), or always. */
 export type MarkersMode = "off" | "touch" | "always";
-
-/** UI range for the bow-hair "Hair" control (the `bowHairWidth` slider and the
- * `;` / `'` keys): a fraction of the open-string length. 0 = on the edge of the
- * hair (point contact, the default); the top is where the low strings' patch
- * averaging saturates — see StringSim.MAX_HAIR_SAMPLES. Shared so the slider and
- * the keyboard ramp clamp to the same maximum. */
-export const BOW_HAIR_UI_MAX = 0.08;
 
 export interface AudioMeter {
   rms: number;
@@ -33,17 +20,9 @@ export interface AudioMeter {
   stringLevels: number[];
 }
 
-export interface AppState {
-  tool: Tool;
-  stringIdx: number;
-  leftMode: LeftMode;
-  autoBow: boolean;
-  bowForce: number; // 0..1.5
-  bowHairWidth: number; // bow tilt: hair-ribbon width as a fraction of open-string length (0 = on edge / point contact)
-  autoBowSpeed: number; // 0..0.6
-  fingerOn: boolean;
-  fingerPos: number; // 0..1 from nut
-  fingerPressure: number;
+/** Everything the controls show and set. The player follows its own part of it
+ * (PlayerState); the rest is for the display and the input layer. */
+export interface AppState extends PlayerState {
   markers: MarkersMode; // when the harmonic-node markers show (see MarkersMode)
   guides: GuideMode; // fret-like guide lines on the fingerboard (the snap's scale too)
   snap: boolean; // snap a pressed finger onto the guides

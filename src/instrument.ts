@@ -81,7 +81,7 @@ export const FINGERBOARD_END = 0.84;
  * bow: it always sits a small clearance on the bridge side of the node and
  * can reach almost to the bridge, so the node can come to within that
  * clearance of the bow's own limit. This matches how far the finger can
- * actually be dragged (see FINGER_DRAG_MAX in input/interactions.ts). */
+ * actually be dragged (see FINGER_DRAG_MAX in player/player.ts). */
 export const MAX_STOP_NODE = 0.94;
 
 /** Closest the bow comes to the bridge. The scene draws the bridge with its

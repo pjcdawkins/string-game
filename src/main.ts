@@ -1,14 +1,16 @@
 import { SceneView, STRING_LEN } from "./scene/scene";
 import { setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
-import { Interactions, BOW_END, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
+import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
 import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
+import { engineViolin } from "./audio/engineViolin";
 import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
 import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
-import { state, LEFT_PRESSURE } from "./state";
+import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
+import { state, notify } from "./state";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";
@@ -19,8 +21,12 @@ const uiRoot = document.getElementById("ui") as HTMLElement;
 
 const view = new SceneView(canvas);
 const hud = new Hud(uiRoot);
-const input = new Interactions(view, canvas);
-new Keyboard(input);
+const player = new Player(state, engineViolin, {
+  changed: notify,
+  plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),
+});
+const input = new Interactions(view, canvas, player);
+new Keyboard(player, input);
 
 // initialise the engine's string when audio first becomes available
 let stringInitialised = false;
@@ -55,7 +61,7 @@ function frame(now: number): void {
   }
 
   view.setActiveString(state.stringIdx);
-  input.update(dt);
+  player.update(dt);
   state.meter = engine.meter;
   if (engine.analyser) {
     state.detectedFreq = detectPitch(engine.analyser, engine.analyser.context.sampleRate);
@@ -63,13 +69,13 @@ function frame(now: number): void {
 
   // --- visual string
   view.visual.update(dt, {
-    grabbed: input.grabbed,
+    grabbed: player.grabbed,
     fingerOn: state.fingerOn,
     fingerPos: state.fingerPos,
-    fingerPressure: input.fingerPressure,
+    fingerPressure: player.fingerPressure,
     bowing: state.meter.bowing,
-    bowEngaged: input.bowEngaged || state.autoBow || input.keyBowing,
-    bowVelSign: input.bowVel >= 0 ? 1 : -1,
+    bowEngaged: player.bowing,
+    bowVelSign: player.bowVel >= 0 ? 1 : -1,
     rms: state.meter.rms,
     slipRatio: state.meter.slipRatio,
     slowMoHz: state.slowMo,
@@ -91,8 +97,8 @@ function frame(now: number): void {
   // node markers follow a firm stop: harmonics of the vibrating portion, which
   // begins at the fingertip's bridge-side edge (the terminating node)
   view.updateNodeMarkers(
-    state.fingerOn && input.fingerPressure > STOP_PRESSURE
-      ? fingerStop(state.fingerPos, input.fingerPressure)
+    state.fingerOn && player.fingerPressure > STOP_PRESSURE
+      ? fingerStop(state.fingerPos, player.fingerPressure)
       : 0
   );
   view.updateMapping();
@@ -150,10 +156,10 @@ function updateTools(dt: number): void {
     // the bow never disappears: solid while stroking, a ghost resting at its
     // contact point otherwise (hovering previews where a stroke would land)
     t.bow.visible = true;
-    const engaged = input.bowEngaged || state.autoBow || input.keyBowing;
-    const atHover = !engaged && input.keyContactDir === 0 && hoverRight;
-    const s = atHover ? Math.max(input.implementMin(), Math.min(BOW_MAX, hover!.s)) : input.bowPos;
-    const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x)) : input.bowX;
+    const engaged = player.bowing;
+    const atHover = !engaged && player.contactDir === 0 && hoverRight;
+    const s = atHover ? Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s)) : player.bowPos;
+    const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x)) : player.bowX;
     const gx = bowGroupX(view, bx, s);
     // Keep the hair on the same projected contact line when pressing.
     t.bow.position.set(gx, view.sToY(s), 0.01);
@@ -163,28 +169,28 @@ function updateTools(dt: number): void {
     // The contact in the bow's own coordinates is where the active lane
     // crosses the hair (backing the group-anchor clamp out of the world x).
     const contactLocal = (view.activeLaneX(s) - gx) / view.bowMeshScale;
-    setBowFlex(t.bow, engaged ? input.bowPressure01 : 0, contactLocal, dt);
+    setBowFlex(t.bow, engaged ? player.bowPressure01 : 0, contactLocal, dt);
   } else {
     const mesh = state.tool === "pick" ? t.pick : t.rightFinger;
-    if (input.grabbed) {
+    if (player.grabbed) {
       mesh.visible = true;
       // the grab displacement is relative to the string's own lane
       mesh.position.set(
-        view.activeLaneX(input.grabbed.p) + input.grabbed.dx,
-        view.sToY(input.grabbed.p + input.grabbed.along / STRING_LEN),
+        view.activeLaneX(player.grabbed.p) + player.grabbed.dx,
+        view.sToY(player.grabbed.p + player.grabbed.along / STRING_LEN),
         0.06
       );
       setToolOpacity(mesh, 1);
-    } else if (input.pluckAnim) {
+    } else if (player.pluckAnim) {
       // a keyboard pluck: the implement flicks off the string, retracting from
       // its bent offset back to the lane as the flick decays (life 1 -> 0)
-      const a = input.pluckAnim;
+      const a = player.pluckAnim;
       mesh.visible = true;
       mesh.position.set(view.activeLaneX(a.p) + a.dx * a.life, view.sToY(a.p), 0.06);
       setToolOpacity(mesh, 0.5 + 0.5 * a.life);
     } else if (hoverRight) {
       mesh.visible = true;
-      const s = Math.max(input.implementMin(), Math.min(BOW_MAX, hover!.s));
+      const s = Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s));
       mesh.position.set(hover!.x, view.sToY(s), 0.12);
       setToolOpacity(mesh, 0.45);
     }
@@ -194,10 +200,10 @@ function updateTools(dt: number): void {
   const lf = t.leftFinger;
   if (state.fingerOn) {
     lf.visible = true;
-    const depth = Math.min(0.085, 0.1 * input.fingerPressure);
+    const depth = Math.min(0.085, 0.1 * player.fingerPressure);
     lf.position.set(view.activeLaneX(state.fingerPos), view.sToY(state.fingerPos), 0.1 - depth);
     setToolOpacity(lf, 1);
-    view.showFingerContact(state.fingerPos, input.fingerPressure > 0.7 ? 1 : 0);
+    view.showFingerContact(state.fingerPos, player.fingerPressure > 0.7 ? 1 : 0);
   } else if (hoverLeft) {
     lf.visible = true;
     const s = Math.max(0.02, hover!.s);
@@ -214,4 +220,4 @@ function updateTools(dt: number): void {
 requestAnimationFrame(frame);
 
 // debug/automation hook (used by e2e checks)
-(window as unknown as Record<string, unknown>).__debug = { state, engine, view, input, FINGER_RADIUS };
+(window as unknown as Record<string, unknown>).__debug = { state, engine, view, player, FINGER_RADIUS };

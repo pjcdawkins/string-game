@@ -24,6 +24,7 @@ import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import * as THREE from "three";
 import { WaveString } from "./waveString";
 import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
+import type { Grab } from "../player/player";
 import { laneX, LANE_LINEWIDTH } from "./lanes";
 import type { SceneTheme } from "./theme";
 
@@ -84,14 +85,8 @@ const GLOW_LIGHTNESS = 0.62;
 // bow wash-out fix regresses silently (seeded wave and glow amplitude drift apart)
 const BOW_HARMONIC_AMP_SCALE = 1.4;
 
-export interface GrabState {
-  p: number; // 0..1 from nut
-  dx: number; // world-unit lateral displacement
-  along: number; // world-unit displacement along the string (the pluck angle)
-}
-
 export interface VisualInputs {
-  grabbed: GrabState | null;
+  grabbed: Grab | null;
   fingerOn: boolean;
   fingerPos: number;
   fingerPressure: number;
