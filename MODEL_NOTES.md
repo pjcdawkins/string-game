@@ -223,8 +223,10 @@ interesting part — see the trade below.
 - **What it does.** The friction curve used to react to the string velocity at
   a single sample, `vh = bBow + cBow`. With hair width it reacts to that
   velocity *averaged over the contact patch*. Rounding the corner the friction
-  *sees* spreads the moment of slip across the patch, which starves the brief
-  secondary slip-within-a-period that captures the octave (double-slip).
+  *sees* spreads the moment of slip across the patch, which rounds off the top
+  of the tone. It was added to starve the brief secondary slip-within-a-period
+  that captures the octave (double-slip); see "The trade" for why that credit
+  was withdrawn.
 - **Centre-weighted, not flat.** A real ribbon presses hardest at its middle, so
   the weighting is a **triangular** (Bartlett) window, not a boxcar —
   implemented as two cascaded boxcars (a triangle is the convolution of two
@@ -240,52 +242,88 @@ interesting part — see the trade below.
   triangle's base (`2L−1`); the boxcar half-length is `L`. With `bowHairWidth
   = 0` (`L = 1`) the average is a pass-through, `vhBar = vh`, and the junction is
   bit-for-bit the original point contact.
-- **How it stays passive.** The friction force is computed from the patch-
-  averaged relative velocity `vBow − vhBar` and applied to the *true* point
-  velocity: `vJ = vh + (vJbar − vhBar)`, still bounded by the same friction
-  curve — nothing added to the loop's energy budget.
-- **The trade, and why it's off by default.** The suppression only becomes
-  audible once the boxcar half-length reaches **4** (`w ≈ 0.05` on the G): at a
-  firm stop two-thirds up the G, bowed over the fingerboard, a point contact
-  locks the octave (2f holds ~0.69 of the f+2f energy, near deterministically)
-  and half-length 4 pulls it back to ~0.4–0.55. But **half-length 4 is also
-  where the costs bite**, all on the low strings whose window is widest:
-  ponticello darkens, the attack softens, and — leaned on hard near the bridge —
-  a low open string can tip into a surface whistle (the over-smoothed friction
-  loses the fundamental's corner and locks a higher mode; the smoke test's
-  mid-stroke G switch caught exactly this). Half-length 3 (`w ≲ 0.04`) is clean
-  everywhere but barely suppresses. There is no single width that both suppresses
-  well and leaves the low G untouched, so the default is point contact and the
-  slider lets a player flatten the hair when they want the steadier, rounder
-  sound and can live with the trade. `test/stringsim.test.ts` pins the mechanism
-  at `w = 0.06` (point > 0.55, flattened at least 0.08 below).
+- **How it stays passive (fix: the bow that never let go).** The friction force
+  is computed from the patch-averaged relative velocity `vBow − vhBar` and
+  applied to the *true* point velocity, `vJ = vh + e`. These notes used to claim
+  that was passive because the friction curve still bounded `e`. It wasn't: a
+  bound on the *size* of the force says nothing about its *phase*. With the bow
+  at rest, stick gives `vJ = (1 − W)·vh`, where `W = A(ω)·e^{−jω(L−1)}` is the
+  causal averager (`A` the triangle's magnitude), and the junction absorbs
+  `2|vh|²(Re W − |W|²)`, which is negative wherever `cos ω(L−1) < A(ω)` — at
+  EVERY frequency for `L = 2`, below ~18 kHz for `L = 3` and ~12 kHz for
+  `L = 4`. So a motionless bow drove the string: with the Hair control up it
+  sounded forever at 0.02–0.1 rms (reachable in the app by holding the pointer
+  still). The slip branch had the same flaw, and both ran during ordinary
+  strokes too: at `w = 0.08` they added ~+11 dB of spurious 4–16 kHz to the low
+  strings, *brightening* a control meant to round the tone.
+  - *The bound.* Friction can pull the string point toward the bow's speed,
+    never past it and never away from it. So `vJ − vh` is held between 0 and
+    `vBow − vh`, in stick and slip alike, which makes the contact's power
+    relative to the bow, `2(vJ − vh)·(vJ − vBow)`, ≤ 0 on every sample. No special case
+    for a still bow: a creeping one had the same trouble and gets the same cure.
+    The bound is applied to the friction and again after the low-passed
+    torsional reduction, whose lag could otherwise carry `vJ` slightly outside.
+    That second leak is tiny (≤ 0.005% of the bow's work) and exists at width 0
+    too, where it is left alone to keep the default sound bit-identical.
+    `test/stringsim.test.ts` checks the power sample by sample.
+  - *The centring.* The waves about to reach the bow are already in the delay
+    lines, so the averager reads them early by its own `L − 1` sample delay.
+    `W` is then real, between 0 and 1, and the stick branch passive without
+    help; the bound covers the slip branch and the shortest segments, where
+    there is not room for the full lead. The bound alone, on the lagging
+    average, also stops the pumping, but double-slips the open low strings in
+    ordinary strokes. Taking back only half the lag does weaken the octave
+    partial on high stops (D at 0.7: 48% -> 10%) and takes ~1 dB more off the
+    top, but pulls those notes up to 34 cents flat and costs light, fast strokes
+    (open G at force 0.3, speed 0.25 locks 65% of the time, against 98% centred
+    and 100% at width 0).
+  - *What it does to the sound.* Attacks are about as reliable as at width 0
+    (86% over a wide force/speed/position grid at `w = 0.08`; the pumping
+    junction managed 75%), and strokes on high stops, where it jumped to the
+    octave 17% (G) and 28% (D) of the time, now lock ≥ 99%. The top is rounder:
+    −3 to −5 dB at 4–8 kHz on the G and D at `w = 0.08`, where the pumping
+    junction added 10–16 dB.
+- **The trade, and why it's off by default.** The ribbon trades top for
+  roundness, and mostly on the low strings, whose window is widest: at boxcar
+  half-length 4 (`w ≈ 0.05` up on the G) ponticello darkens. A player who wants
+  the edge should not have to find a control to get it back, so the default is
+  point contact.
+  - *It is not an octave suppressor.* These notes used to say so, on the
+    evidence of 2f's share of the f+2f energy at a firm stop two-thirds up a
+    bare G, bowed over the fingerboard (0.69 -> 0.4–0.55 at half-length 4). That
+    drop came from the lag: it arrived with the pumping, erratic from stroke to
+    stroke and 5–20 cents flat. With the ribbon centred the share hardly moves
+    (shipped G, `w = 0.06`: 0.772 -> 0.763; D: 0.48 -> 0.46), and it was only
+    ever a strong 2nd partial: the string is locked at the fundamental in both.
+    Beware of measuring it at a fixed frequency: a loud G drifts sharp or flat
+    by enough to fake a 0.15 drop, so sum a band around each partial.
+  - `test/stringsim.test.ts` pins what is left: the rounder top, and no jump to
+    the octave on high stops.
 - **Reconciled with thermal friction (now shipped).** The pressure whistle above
   was the *hard* cost — the one that made flat hair genuinely risky rather than
   merely a tone change. Thermal friction (added since; per-string, always on)
   resists exactly that spurious high-mode lock, and it is measurably gone: the
   heavy near-bridge low-G stroke that whistles ~100% of the time with flat hair
   and the classic curve holds the fundamental ~100% of the time with thermal
-  engaged (pinned in `test/stringsim.test.ts`). So the forward reference this
+  engaged. (The bound above has since removed the whistle at its source: it was
+  the junction pumping, and the fundamental now holds ~100% with the classic
+  curve too, which is what `test/stringsim.test.ts` pins.) So the forward reference this
   section used to carry is confirmed — with thermal in, the pressure whistle is
   tamed and the width feature is no longer *needed* as a stabiliser. It stays off
   by default now for the softer reasons: the remaining costs are pure tone
-  (ponticello darkens, the attack softens at half-length 4), and its
-  double-slip-suppression job is largely covered by thermal and the torsional
-  shunt. The `MAX_HAIR_SAMPLES` cap stays put regardless: the half-length-5
+  (ponticello darkens), and double-slip suppression is the job of thermal and
+  the torsional shunt. The `MAX_HAIR_SAMPLES` cap stays put regardless: the half-length-5
   pseudo-flautando it guards against is an *averaging* artifact (the window
   rounding the fundamental's own corner away), not a friction one, so thermal
   does not touch it.
 - **Guardrail.** `MAX_HAIR_SAMPLES` caps the half-length at 4. Past 5 the
   over-smoothing becomes pathological on every string (a bright pseudo-flautando,
   ~0.99 octave), so no slider position, however far, can reach it.
-- **Still the #3 stabiliser — now more tone than stabiliser.** The model's attack
-  choreography (see below) already lands Helmholtz on ordinary strokes, so there
-  is little double-slip left to remove there; the gains show up in the
-  octave-prone corners (flautando nodes, light fast bow) — and those are now
-  handled by thermal friction, which widens the same wedge without the ponticello
-  cost. So with thermal shipped the Hair control is really a tone colour
-  (edge = focused/bright, flat = round/steady) that a player dials in, more than a
-  stabiliser the model relies on.
+- **A tone colour, not a stabiliser.** The model's attack choreography (see
+  below) already lands Helmholtz on ordinary strokes, and thermal friction
+  covers the octave-prone corners. The Hair control is a colour (edge =
+  focused/bright, flat = round) that a player dials in, not something the model
+  relies on.
 
 ## Firm stops on open-string nodes (added later than the notes below)
 
@@ -535,9 +573,50 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   neighbours that are not ringing (up to 27% of full bloom before, 0 now), and
   true resonances keep most of theirs (E5 unison 56% -> 53%; the largest drop is
   69% -> 51%, on the open A beside the hardest open E stroke).
-- **Not modelled yet:** the unplayed strings are always open (a latched
-  finger only stops the played string), and the bridge junction still
-  reflects each string through its own filter rather than one true bridge
+- **The finger left behind by a crossing.** `selectString` used to whisk the
+  finger off the string being left, which put the stopped note's energy into the
+  open string: it rang on, at the wrong pitch, under the next note. A violinist
+  leaves the finger down but stops pressing, so it now relaxes from pressure 0.6
+  to 0.1 over 0.35 s (`FINGER_RELAX_*`), then is gone. A slack finger soaks up
+  the string's motion (most at rf of about 1/tan(pi x) for a stop at fraction x,
+  so ~3-6 low on the string), so the old note fades under it. The second
+  polarisation needs nothing of its own, as it uses the same finger. Open pitch
+  on the string left, relative to the stopped note (0.4 s keyboard stroke, 0.2 s
+  window starting 0.15 s / 0.45 s after the crossing):
+
+  | string | stop | before | after |
+  |---|---|---|---|
+  | G | 1 semitone | -6 / -10 | -41 / -63 |
+  | G | 2 semitones | -10 / -14 | -73 / -121 |
+  | D | 2 semitones | -14 / -20 | -95 / -137 |
+  | A | 2 semitones | -23 / -33 | -124 / -147 |
+  | E | 2 semitones | -38 / -53 | -162 / -163 |
+
+  - *Alternatives tried.* A: firmly down for 0.2 s, then eased off over 0.15 s.
+    B: eased off at once over 0.15 s. A rang on beside the new note and B cut the
+    old one short. All of the string's vibration 50 / 100 / 150 / 250 ms after a
+    crossing from a G stopped 2 semitones up: A -3 / -4 / -6 / -27 dB, B -21 /
+    -43 / -52 / -64, this one -8 / -16 / -28 / -66.
+  - *When it lifts.* Only by itself, or when the hand returns to that string,
+    whose finger controls then apply at once. Lifting on the played string (Esc,
+    0, a flick) is unchanged and still lets it sound open. Changing string and
+    lifting in one go (the G/D/A/E buttons, a tap above the nut) plays the new
+    string open while the finger on the old one relaxes, as in any crossing. 0.35 s
+    is too short to need a control, or to be drawn. A pluck swipe that starts on
+    another string while a stop is held touches that string in passing, so it is
+    damped for that long too.
+  - *Sympathy.* While it is down that string cannot answer at its open pitch.
+    Playing E5 on the A after leaving a stopped E, the open E is down to 3 dB
+    under its usual bloom at 0.5 s and level with it by 0.7 s.
+  - *Attacks.* The recording test's Allemanda (branch claude/bach-recording, 541
+    judged notes, seeds 1-4) has 36 wrong notes in all before, 32 with this, 33
+    with A and 48 with B. The cost is in slurring back to a string within 0.6 s
+    at full bow speed: 280 of 576 such returns caught before, 297 with A, 223
+    with this. A full-speed bow arriving on a quiet string is unreliable anyway
+    (34 of 96 on a string never played), and any ring left on it helps.
+- **Not modelled yet:** fingers held down on the unplayed strings (beyond the
+  moment above, a latched finger only stops the played string), and the bridge
+  junction still reflects each string through its own filter rather than one true bridge
   admittance — a shared Y_B(ω) with the body's input impedance would be the
   next step toward wolf-note territory.
 
@@ -758,17 +837,17 @@ or noise. Open, +4 and +7 semitones on each string:
 
 | captured, before -> after | G | D | A | E |
 |---|---|---|---|---|
-| default settings, first stroke (180 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
+| default settings, first stroke (180 each) | 99 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
 | default settings, bow change (84 each) | 100 -> 100% | 100 -> 100% | 100 -> 100% | 100 -> 100% |
-| stress grid, first stroke (384 each) | 94 -> 96% | 97 -> 98% | 88 -> 95% | 82 -> 92% |
-| stress grid, bow change (384 each) | 92 -> 96% | 93 -> 94% | 92 -> 93% | 80 -> 89% |
+| stress grid, first stroke (384 each) | 96 -> 98% | 95 -> 98% | 89 -> 95% | 82 -> 91% |
+| stress grid, bow change (384 each) | 94 -> 95% | 92 -> 94% | 93 -> 95% | 80 -> 90% |
 
 The stress grid is speeds 0.1 (first strokes only), 0.22, 0.4 and 0.6 against
 pressures 0.25, 0.45, 0.8 and 1.2. Its averages hide some corners that got worse
-(27 strokes each, so roughly +-10 points): first strokes on the E at speed 0.4,
-pressure 0.25 (59 -> 30%), and on the G at pressure 0.45 at speeds 0.4
-(100 -> 70%) and 0.6 (100 -> 81%). Others gained more, e.g. the E at speed 0.6,
-pressure 0.25 (4 -> 93%).
+(first strokes, 27 each, so roughly +-10 points): at speed 0.4 and pressure 0.25
+the D and A (89 -> 70% each) and the E (67 -> 26%); at speed 0.6 and pressure
+0.45 the G (100 -> 78%) and the E (89 -> 74%). Others gained more, e.g. the E at
+speed 0.6, pressure 0.25 (0 -> 96%).
 
 At default settings the surge raises the level by 2.5-3 dB over mid-stroke and
 sharpens the pitch (tension modulation) by 8 cents on the G, 5 on the D, 3 on
@@ -804,12 +883,12 @@ reliability:
    the velocity curve locks in, and as a bonus tames the finite-hair
    pressure whistle, so that stabiliser is no longer needed for it.
 3. **Finite bow-hair width.** A ribbon of hair rather than a point contact
-   averages slip timing across the contact patch and suppresses double-slip.
+   averages slip timing across the contact patch, which was expected to suppress
+   double-slip.
    *Implemented as the opt-in "Hair" control* — see "Finite bow-hair width" at
-   the top. The lowest-impact of the three, as ranked: it trims the octave-prone
-   corners but leaves ordinary strokes (already choreographed into Helmholtz)
-   untouched, and its useful strength coincides with where it starts costing the
-   low strings — so it ships off, as bow tilt the player dials in.
+   the top. The lowest-impact of the three, as ranked: once its junction was
+   made passive it turned out to round the tone rather than suppress the octave,
+   so it ships off, as bow tilt the player dials in.
 
 ## Cheaper options, short of new physics
 

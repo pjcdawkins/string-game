@@ -93,7 +93,7 @@ describe("pointer bowing", () => {
   it("stays gestural: a steady drag gives a steady speed and pressure, no profile", () => {
     const sent: { vel: number; force: number }[] = [];
     const input = headlessInput((vel, force) => sent.push({ vel, force }));
-    (input as unknown as { view: { bowMeshScale: number } }).view.bowMeshScale = 1;
+    (input as unknown as { view: object }).view = { bowMeshScale: 1, visibleWidth: 4 };
     state.autoBow = false;
     state.bowForce = 0.45;
     input.bowEngaged = true;

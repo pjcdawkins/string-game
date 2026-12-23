@@ -33,13 +33,28 @@
  * The body is likewise shared: one modal filter bank driven by the SUM of
  * the bridge forces, because the top plate feels one bridge, not four.
  * Consequences that fall out for free, all real: switching strings leaves
- * the old string ringing until it decays; a lifted finger leaves the open
- * string sounding quietly; sympathetic ring-on is audible after the played
- * note stops; slightly detuned near-coincidences beat instead of blooming.
+ * the old string ringing until it decays (under the finger that stopped it,
+ * see FINGER_RELAX_S); a lifted finger leaves the open string sounding quietly;
+ * sympathetic ring-on is audible after the played note stops; slightly
+ * detuned near-coincidences beat instead of blooming.
  */
 
 import { BodyOutput, StringSim } from "./StringSim";
 import type { SimState, StringSpec } from "./StringSim";
+
+/**
+ * The finger left behind by a string crossing. Whisking it off at once drops
+ * the stopped note's energy into the open string, which then rings on under the
+ * next note. A player leaves the finger down but stops pressing: so it relaxes,
+ * from pressure FINGER_RELAX_FROM to FINGER_RELAX_TO (about a harmonic touch)
+ * over FINGER_RELAX_S, and is then gone. A slack finger soaks up the string's
+ * motion, so the old note fades under it instead of ringing on or being cut
+ * off, and the open string is soon free to ring in sympathy.
+ * See MODEL_NOTES "The finger left behind by a crossing".
+ */
+const FINGER_RELAX_S = 0.35;
+const FINGER_RELAX_FROM = 0.6;
+const FINGER_RELAX_TO = 0.1;
 
 /**
  * Bridge cross-transmission γ: the fraction of each string's loss-filtered
@@ -56,6 +71,8 @@ const BRIDGE_COUPLING = 0.0015;
 
 export class ViolinSim {
   readonly strings: StringSim[];
+  /** Seconds since the bow and hand left each string (unused on the played one). */
+  private sinceLeft: number[];
 
   // --- control inputs, mirroring StringSim's; they act on the played string
   bowOn = false;
@@ -84,15 +101,19 @@ export class ViolinSim {
       sim.setString(spec);
       return sim;
     });
+    this.sinceLeft = specs.map(() => Infinity);
     this.played = Math.min(this.strings.length - 1, Math.max(0, playedIdx));
     this.rWave = new Float64Array(this.strings.length);
     this.output = new BodyOutput(sampleRate);
   }
 
   /** Move the bow/finger to another string. Nothing is reset: the string
-   * just left keeps ringing and decays on its own, as on the instrument. */
+   * just left keeps ringing and decays on its own, as on the instrument, and
+   * a finger stopping it relaxes and lifts (FINGER_RELAX_S). */
   selectString(idx: number): void {
-    if (idx >= 0 && idx < this.strings.length) this.played = idx;
+    if (idx === this.played || !(idx >= 0 && idx < this.strings.length)) return;
+    this.sinceLeft[this.played] = 0;
+    this.played = idx;
   }
 
   get playedIndex(): number {
@@ -106,6 +127,7 @@ export class ViolinSim {
 
   /** Instantly silence the whole instrument. */
   reset(): void {
+    this.sinceLeft.fill(Infinity);
     for (const s of this.strings) s.reset();
     this.output.clear();
   }
@@ -142,15 +164,24 @@ export class ViolinSim {
         s.fingerPosition = this.fingerPosition;
         s.fingerPressure = this.fingerPressure;
       } else {
-        // nothing touches an unplayed string: no bow, no finger — and no
-        // inherited geometry either. Positions keep their last values (the
+        // nothing touches an unplayed string: no bow, no finger (but for the
+        // one still lifting off a string just left) — and no inherited
+        // geometry either. Positions keep their last values (the
         // transparent finger junction makes them acoustically moot), and
         // contact=false pins the bridge filter to the string's neutral
         // darkness so the played string's bow can't colour or retune a
         // string that is merely ringing.
         s.contact = false;
         s.bowOn = false;
-        s.fingerOn = false;
+        const relaxed = this.sinceLeft[k] / FINGER_RELAX_S;
+        if (relaxed >= 1) s.fingerOn = false;
+        else {
+          s.fingerPressure = Math.min(
+            s.fingerPressure,
+            FINGER_RELAX_FROM + (FINGER_RELAX_TO - FINGER_RELAX_FROM) * relaxed
+          );
+        }
+        this.sinceLeft[k] += out.length / s.fs;
       }
       s.beginBlock();
     }

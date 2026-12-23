@@ -44,8 +44,10 @@ readout dropped, matched to the pressure panel's width) so a bow stroke begun
 over it still reaches the string. On those same small screens the camera
 zooms in on the playable string — the nut-to-bridge stretch fills the height,
 cropping the body flanks and the belly below the bridge (`applyZoom` in
-`src/scene/scene.ts`); the screen↔string mapping and the bow scale follow the
-zoom automatically, so fingering and bowing stay accurate.
+`src/scene/scene.ts`); the screen↔string mapping follows the camera as it
+resizes. A 740 mm bow and 328 mm speaking string share one scale. The bow
+can run past either screen edge, especially in portrait. Pointer travel is
+scaled separately so a phone swipe can still cover the playing hair.
 
 The HUD and the WebGL scene both follow the system colour scheme
 (`prefers-color-scheme`, applied live — there is no in-app toggle): the CSS

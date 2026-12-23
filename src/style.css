@@ -759,12 +759,8 @@ body {
 /* ------------------------------------------------------------------ *
  * Narrow portrait (phones): keep the vertical string playable.
  *
- * The string is drawn down the centre of the viewport and — because the
- * camera is fixed — always projects to the same fractions of the height
- * (nut ≈ 4% from the top, bridge ≈ 85%). On a narrow screen the corner
- * panels overlap that centre column, so you can't finger the upper
- * positions. Dock every control into the left/right gutters and the strip
- * below the bridge instead, leaving the whole string clear.
+ * The nut and bridge fill the phone height. Dock the controls in the
+ * side gutters to leave the centre column clear for both hands.
  * ------------------------------------------------------------------ */
 @media (max-width: 600px) {
   .panel {
