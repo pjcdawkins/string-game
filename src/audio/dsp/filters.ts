@@ -4,6 +4,17 @@
  * can be unit-tested in Node.
  */
 
+/** State below this (-600 dB) counts as silence. A decaying recursion otherwise
+ * ends up stuck on denormal numbers, which many CPUs compute several times more
+ * slowly. The owners of these blocks flush once per metering period, not per
+ * sample; the limit leaves ample room above float32's denormals (~1e-38). */
+const NEGLIGIBLE = 1e-30;
+
+/** `v`, or exactly 0 once it has decayed to nothing (see NEGLIGIBLE). */
+export function flushed(v: number): number {
+  return Math.abs(v) < NEGLIGIBLE ? 0 : v;
+}
+
 /** Ring-buffer delay line with linear-interpolated fractional read. */
 export class DelayLine {
   private buf: Float32Array;
@@ -42,6 +53,15 @@ export class DelayLine {
    */
   addAt(delay: number, x: number): void {
     this.buf[(this.writeIdx - delay) & this.mask] += x;
+  }
+
+  /** True if nothing but negligible samples is left. Stops at the first sample
+   * that isn't, so asking a sounding line costs next to nothing. */
+  isSilent(): boolean {
+    for (let i = 0; i < this.buf.length; i++) {
+      if (flushed(this.buf[i]) !== 0) return false;
+    }
+    return true;
   }
 
   clear(): void {
@@ -126,6 +146,13 @@ export class BiquadBP {
     return this.gain * y;
   }
 
+  flush(): void {
+    if (flushed(this.y1) === 0 && flushed(this.y2) === 0) this.y1 = this.y2 = 0;
+    // the input can still be loud (at Nyquist it cancels), so it is judged apart
+    this.x1 = flushed(this.x1);
+    this.x2 = flushed(this.x2);
+  }
+
   clear(): void {
     this.x1 = this.x2 = this.y1 = this.y2 = 0;
   }
@@ -141,6 +168,10 @@ export class DCBlocker {
     this.x1 = x;
     this.y1 = y;
     return y;
+  }
+
+  flush(): void {
+    this.y1 = flushed(this.y1); // x1 is just the last input: it may be steady
   }
 
   clear(): void {
@@ -238,5 +269,9 @@ export class Smoother {
 
   jump(v: number): void {
     this.value = v;
+  }
+
+  flush(): void {
+    this.value = flushed(this.value);
   }
 }

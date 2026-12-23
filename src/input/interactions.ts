@@ -28,6 +28,7 @@ import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
+import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import { readPull } from "./pluck";
 import { snapFinger } from "./snap";
 import { EDGE_S, strokeSpeed } from "./strokeProfile";
@@ -165,14 +166,13 @@ const KEY_BOW_SPEED = 0.32;
 const BOW_SPEED_DEFAULT = 0.22;
 const KEY_BOW_XRATE = 2.1;
 const KEY_CONTACT_RATE = 0.35;
-// Attack of a keyboard stroke: speed rises from rest over KEY_ATTACK_S while
-// an extra-heavy bite (KEY_BITE_AMP, which the auto-bow shares; pointer strokes
-// use 0.4) holds the force up. This pairing captures the Helmholtz fundamental ~99% of the time
-// across cold, ringing and finger-landing attacks; the measurements and the
-// alternatives (including the model upgrades that would allow real-violin
-// attack speeds) are written up in MODEL_NOTES.md.
-const KEY_ATTACK_S = 0.15;
-const KEY_BITE_AMP = 0.8;
+// The attack of a keyboard stroke (ramp and bite) lives in ./keyAttack.ts.
+// Bite when a moving bow crosses to another string. The new string is met at
+// full bow speed, with no ramp to help it, so it takes more weight to catch the
+// fundamental (MODEL_NOTES "Slurs that lock onto a harmonic"). A slow or heavy bow
+// needs less, and would choke the string: the bite scales with speed ÷ force
+// from this value at the default keyboard stroke, which is also its ceiling.
+const CROSS_BITE_AMP = 2;
 
 // How long the implement's flick lingers after a keyboard pluck (seconds).
 const KEY_PLUCK_ANIM_S = 0.13;
@@ -250,6 +250,11 @@ export class Interactions {
   // reliably pulls the string into the fundamental Helmholtz regime instead
   // of the double-slip octave
   private biteTimer = 999;
+  // the heavier bite of a string crossing fades on its own clock, so that quick
+  // finger changes after it cannot keep renewing it
+  private crossBite = 0;
+  private crossTimer = 0;
+  private bowedString = state.stringIdx; // the string under the bow last frame
   private wasAutoBow = false;
   private prevKeyBowDir = 0;
   private wasKeyBowing = false;
@@ -391,7 +396,7 @@ export class Interactions {
       this.pointerRawX = c.x;
       this.gestureDx = 0;
       this.bowVel = 0;
-      this.biteTimer = 0;
+      this.startStroke();
     } else {
       // Grab the active string wherever the touch lands and bend it toward the
       // finger (displacement measured from the string's own lane — the selected
@@ -643,6 +648,12 @@ export class Interactions {
     if (this.bowEngaged || this.keyBowing || state.autoBow) this.biteTimer = 0;
   }
 
+  /** A new stroke takes its own bite, whatever was left of a crossing's. */
+  private startStroke(): void {
+    this.biteTimer = 0;
+    this.crossBite = 0;
+  }
+
   /** Per-frame: ramps, auto-bow, and pushing state into the audio engine. */
   update(dt: number): void {
     // decay the keyboard-pluck flick (see keyPluck / main.ts)
@@ -661,8 +672,9 @@ export class Interactions {
       }
     }
 
-    // finger pressure ramp (fast but not instant — like a real finger landing)
-    const rate = this.pressureTarget > this.fingerPressure ? 14 : 22;
+    // finger pressure ramp: a landing finger is firm within a frame or two. Any
+    // slower and it lingers as a light touch, which can start a harmonic
+    const rate = this.pressureTarget > this.fingerPressure ? 30 : 22;
     this.fingerPressure +=
       (this.pressureTarget * (state.fingerOn ? 1 : 0) - this.fingerPressure) *
       Math.min(1, dt * rate);
@@ -709,8 +721,23 @@ export class Interactions {
 
     const force = this.effectiveForce();
 
+    // a string crossing under a moving bow (a new stroke resets this below)
+    if (state.stringIdx !== this.bowedString) {
+      this.bowedString = state.stringIdx;
+      if (this.bowEngaged || this.keyBowing || state.autoBow) {
+        const need = (Math.abs(this.bowVel) / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
+        this.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+        this.crossTimer = 0;
+        this.biteTimer = 0;
+      }
+    }
     this.biteTimer += dt;
-    const bite = 1 + 0.4 * Math.max(0, 1 - this.biteTimer / 0.25);
+    this.crossTimer += dt;
+    const biteOf = (stroke: number): number =>
+      Math.max(
+        keyBite(this.biteTimer, { ...KEY_ATTACK, bite: stroke }),
+        keyBite(this.crossTimer, { ...KEY_ATTACK, bite: this.crossBite })
+      );
 
     if (this.bowEngaged) {
       // Map the accelerated gesture onto the available stroke. Audio
@@ -722,11 +749,11 @@ export class Interactions {
       this.bowX = clamp(this.bowX + (dxWorld * gain) / this.bowWorldGain(), -BOW_END, BOW_END);
       const target = clamp(raw * gain * 0.06, -0.75, 0.75);
       this.bowVel += (target - this.bowVel) * Math.min(1, dt * 12);
-      engine.setBow(true, this.bowVel, force * bite, this.bowPos);
+      engine.setBow(true, this.bowVel, force * biteOf(0.4), this.bowPos);
     } else if (this.keyBowing) {
       if (this.keyBowDir !== this.prevKeyBowDir) {
         // a fresh stroke or a bow change gets the starting "bite"
-        this.biteTimer = 0;
+        this.startStroke();
         this.keyStrokeTime = 0;
       }
       this.keyStrokeTime += dt;
@@ -741,14 +768,14 @@ export class Interactions {
         // linear attack: force held up (the bite) while speed rises gently
         // from zero reliably captures the Helmholtz fundamental instead of
         // a higher slip regime
-        const ramp = Math.min(1, this.keyStrokeTime / KEY_ATTACK_S);
+        const ramp = keyRamp(this.keyStrokeTime);
         // scale the tuned default speed by the shared bow-speed setting, so
         // , / . slow down / speed up the arrow-key strokes too, live
         const speed = KEY_BOW_SPEED * (state.autoBowSpeed / BOW_SPEED_DEFAULT);
         this.bowVel = this.keyBowDir * speed * ramp;
       }
       this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
-      const kbite = 1 + KEY_BITE_AMP * Math.max(0, 1 - this.biteTimer / 0.25);
+      const kbite = biteOf(KEY_ATTACK.bite);
       engine.setBow(true, this.bowVel, force * kbite, this.bowPos);
     } else if (state.autoBow) {
       // the détaché's stroke length tracks its speed setting, so a faster
@@ -765,7 +792,7 @@ export class Interactions {
         this.autoBowDir = this.autoBowActive ? -this.autoBowDir : this.bowX > 0 ? -1 : 1;
         this.autoBowSpan = Math.abs(this.autoBowDir * BOW_END - this.bowX) / (2 * BOW_END);
         this.autoBowPhase = 0;
-        this.biteTimer = 0;
+        this.startStroke();
       }
       const stroke = fullStroke * this.autoBowSpan;
       this.autoBowPhase = Math.min(1, this.autoBowPhase + dt / stroke);
@@ -787,9 +814,10 @@ export class Interactions {
       // the bow change); never ease off below the setting, which would thin
       // out the attack
       const lean = Math.max(1, shape);
-      // starting from rest wants the keyboard strokes' heavier bite
-      const kbite = 1 + KEY_BITE_AMP * Math.max(0, 1 - this.biteTimer / 0.25);
-      engine.setBow(true, this.bowVel, state.bowForce * kbite * lean, this.bowPos);
+      // Starting from rest wants the keyboard strokes' heavier bite. The two
+      // don't multiply: a string crossing's bite already allows for the speed.
+      const weight = Math.max(biteOf(KEY_ATTACK.bite), lean);
+      engine.setBow(true, this.bowVel, state.bowForce * weight, this.bowPos);
     }
     // releasing the last stroke key or switching auto-bow off ends the stroke
     const bowingNow = this.bowEngaged || this.keyBowing || state.autoBow;

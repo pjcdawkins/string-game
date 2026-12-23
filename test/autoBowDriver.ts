@@ -69,7 +69,7 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
   const input = headlessInput((vel, force, pos) => {
     sim.bowOn = true;
     sim.bowVelocity = vel;
-    sim.bowForce = Math.min(2, force); // the worklet parameter's range
+    sim.bowForce = Math.min(4, force); // the worklet parameter's range
     sim.bowPosition = pos;
   });
   input.bowPos = s.contact ?? 0.88;
