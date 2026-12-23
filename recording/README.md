@@ -22,6 +22,8 @@ seeds rather than one run. `--seeds 20` plays the first seed in the browser, and
 replays its controls in Node with the others. It gives each count as a mean with
 its standard error, and lists the notes that fail repeatedly. Only the first seed
 gets a WAV, a browser-to-Node check and a check of the level after the limiter.
+In the report's `Level` line, heard is about 6 dB below dry: a 5 dB step down before
+the limiter, and what the limiter takes off the loudest notes.
 
 ## How it works
 

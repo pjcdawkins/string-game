@@ -5,8 +5,6 @@
  * overshoots, so nothing can clip.
  */
 
-/** Loudness given back after the limiter (+1 dB). */
-export const MAKEUP_GAIN = 1.12;
 /** Linear up to here... */
 const KNEE = 0.8;
 /** ...and never beyond this: 1 dB of room, as resampling in the device can overshoot
@@ -26,5 +24,5 @@ export function catchPeak(x: number): number {
 export function peakCatcher(points = 8193): { inputGain: number; curve: Float32Array<ArrayBuffer> } {
   const curve = new Float32Array(points);
   for (let i = 0; i < points; i++) curve[i] = catchPeak(((2 * i) / (points - 1) - 1) * RANGE);
-  return { inputGain: MAKEUP_GAIN / RANGE, curve };
+  return { inputGain: 1 / RANGE, curve };
 }

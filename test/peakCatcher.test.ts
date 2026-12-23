@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catchPeak, MAKEUP_GAIN, PEAK_CEILING, peakCatcher } from "../src/audio/peakCatcher";
+import { catchPeak, PEAK_CEILING, peakCatcher } from "../src/audio/peakCatcher";
 
 describe("peakCatcher", () => {
   it("leaves settled levels alone and never lets a peak reach full scale", () => {
@@ -24,6 +24,6 @@ describe("peakCatcher", () => {
       return curve[i] + (at - i) * (curve[i + 1] - curve[i]);
     };
     expect(shape(0)).toBe(0);
-    for (const x of [0.001, 0.3, -0.7, 0.9, 1.3, 50]) expect(shape(x)).toBeCloseTo(catchPeak(x * MAKEUP_GAIN), 4);
+    for (const x of [0.001, 0.3, -0.7, 0.9, 1.3, 50]) expect(shape(x)).toBeCloseTo(catchPeak(x), 4);
   });
 });
