@@ -87,7 +87,7 @@ export class Hud {
     <div class="right-station">
       <div class="panel pressure-panel">
         <label>Pressure <input type="range" id="force" min="0.05" max="1.2" step="0.01"></label>
-        <label title="Bow tilt — how flat the hair lies on the string. On the edge (left, the default): focused and bright, quick to speak, and it keeps the glassy sul&#8209;ponticello top. Flatter (right): fuller and rounder with steadier attacks, but darker — and leaned on hard near the bridge a low string can choke.">Hair <input type="range" id="hair" min="0" max="${BOW_HAIR_UI_MAX}" step="0.005"></label>
+        <label title="Bow tilt — how flat the hair lies on the string. On the edge (left, the default): bright and focused, with the glassy sul&#8209;ponticello top. Flatter (right): rounder and darker, most of all on the low strings.">Hair <input type="range" id="hair" min="0" max="${BOW_HAIR_UI_MAX}" step="0.005"></label>
       </div>
       <div class="panel tools-panel">
         <div class="row seg-group" id="tools">
@@ -113,8 +113,8 @@ export class Hud {
         (<i>sul&nbsp;ponticello</i>: glassy, rich in harmonics). The <b>Pressure</b> slider
         (or pen/touch pressure) sets bow weight: too little skates on the surface, too
         much chokes and crunches. The <b>Hair</b> slider tilts the bow — from the edge of
-        the hair (focused and bright, keeping the ponticello glass) to flat (fuller and
-        rounder, with steadier attacks). With <b>Pick</b>/<b>Pizz</b>, grab the string below the
+        the hair (focused and bright, keeping the ponticello glass) to flat (rounder
+        and darker, most of all on the low strings). With <b>Pick</b>/<b>Pizz</b>, grab the string below the
         fingerboard, or reach in from either side of the board, bend it sideways and
         release — so you can pluck an open string sul tasto, anywhere up its length; how
         far you pull sets the attack, and <b>Pressure</b> scales it too. Pull diagonally to
