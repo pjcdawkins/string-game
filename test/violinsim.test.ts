@@ -194,6 +194,100 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expect(rms(after, 0.05, 0.3)).toBeGreaterThan(1e-4);
   });
 
+  describe("the finger left behind by a crossing", () => {
+    /** 0.4 s of the app's keyboard stroke on a stopped note, `semis` up. */
+    const stoppedNote = (string: number, semis: number): ViolinSim => {
+      const v = makeViolin(string);
+      stopAt(v, SPECS[string].f0, SPECS[string].f0 * Math.pow(2, semis / 12));
+      render(v, 0.1);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      return v;
+    };
+    /** What one string alone sends to the bridge over the next `seconds`. */
+    const listen = (v: ViolinSim, string: number, seconds: number): Float32Array => {
+      const s = v.strings[string];
+      const heard: number[] = [];
+      const complete = s.tickComplete.bind(s);
+      s.tickComplete = (x) => {
+        complete(x);
+        heard.push(s.bridgeForce);
+      };
+      render(v, seconds);
+      s.tickComplete = complete;
+      return Float32Array.from(heard);
+    };
+
+    it.each([
+      [G, 2],
+      [G, 5],
+      [D, 2],
+      [A, 2],
+      [E, 2],
+    ])("does not leave string %i ringing open after a stop %i semitones up", (string, semis) => {
+      const v = stoppedNote(string, semis);
+      const open = SPECS[string].f0;
+      v.selectString(string === E ? A : string + 1);
+      const left = listen(v, string, 0.8);
+      const note = level(left, open * Math.pow(2, semis / 12), 0); // under the finger
+      // was 32 to 53 dB ABOVE it, the finger having vanished at the crossing
+      expect(level(left, open, 0) - note).toBeLessThan(-35);
+      expect(level(left, open, 0.4) - note).toBeLessThan(-35);
+    });
+
+    it("still lets a finger be lifted to a ringing open string", () => {
+      const v = stoppedNote(G, 2);
+      v.fingerOn = false;
+      const out = listen(v, G, 0.4);
+      expect(level(out, SPECS[G].f0, 0.1) - level(out, SPECS[G].f0 * Math.pow(2, 2 / 12), 0.1)).toBeGreaterThan(20);
+      expect(v.strings[G].amplitude()).toBeGreaterThan(0.01);
+    });
+
+    it("leaves an open string ringing through a crossing", () => {
+      const v = makeViolin(G);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      const before = v.strings[G].amplitude();
+      v.selectString(D);
+      render(v, 0.35);
+      expect(v.strings[G].amplitude()).toBeGreaterThan(0.3 * before);
+    });
+
+    it("is gone in time for the open string to ring in sympathy", () => {
+      // leave a stopped G5 on the E, then play its open pitch (E5) on the A
+      const v = stoppedNote(E, 3);
+      v.selectString(A);
+      stopAt(v, SPECS[A].f0, SPECS[E].f0);
+      bowRamped(v, 0.15, 0.4, 1.0);
+      const fresh = makeViolin(A);
+      stopAt(fresh, SPECS[A].f0, SPECS[E].f0);
+      render(fresh, 0.1);
+      bowRamped(fresh, 0.15, 0.4, 1.0);
+      expect(v.strings[E].amplitude()).toBeGreaterThan(0.8 * fresh.strings[E].amplitude());
+    });
+
+    it("is firm again when the hand returns with the finger down", () => {
+      const v = stoppedNote(D, 2);
+      v.selectString(A);
+      render(v, 0.2); // the finger on the D is slack by now
+      expect(v.strings[D].fingerPressure).toBeLessThan(0.5);
+      v.selectString(D);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      expect(v.strings[D].fingerPressure).toBe(1);
+      const out = listen(v, D, 0.3);
+      expect(level(out, SPECS[D].f0 * Math.pow(2, 2 / 12), 0) - level(out, SPECS[D].f0, 0)).toBeGreaterThan(20);
+    });
+
+    it("lifts at once when the hand returns open", () => {
+      const v = stoppedNote(D, 2);
+      v.selectString(A);
+      render(v, 0.05); // still down on the D
+      v.selectString(D);
+      v.fingerOn = false;
+      render(v, 0.05);
+      const out = listen(v, D, 0.3);
+      expect(level(out, SPECS[D].f0, 0) - level(out, SPECS[D].f0 * Math.pow(2, 2 / 12), 0)).toBeGreaterThan(20);
+    });
+  });
+
   it("moving bow/finger over the played string leaves a ringing string untouched", () => {
     // regression (review finding): unplayed strings used to inherit the
     // played string's bow/finger positions, so its bridge filter — and, via
@@ -280,4 +374,91 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expectNoNaN(out);
     expect(rms(out, 0.1, 0.3)).toBeLessThan(1e-6);
   });
+});
+
+describe("a still or barely moving bow with the hair laid flat", () => {
+  // Regression: the finite-hair junction applied a friction force worked out
+  // from a lagging average of the string's velocity to the velocity itself, so
+  // it pumped the string. With the Hair control up, a motionless bow resting on
+  // a string kept it sounding forever (rms 0.02-0.1, ordinary bowing being
+  // 0.1-0.35). A bow at rest has no energy to give: it can only damp.
+  const WIDTHS = [0.02, 0.05, 0.08];
+
+  /** Bow string `k` until it speaks, change the bow speed to `vel`, and return
+   * the level `seconds` later (the bow stays on the string throughout). */
+  const levelAfter = (k: number, width: number, node: number, vel: number, seconds: number): number => {
+    const v = makeViolin(k);
+    v.bowHairWidth = width;
+    if (node > 0) {
+      v.fingerOn = true;
+      v.fingerPosition = node - FINGER_RADIUS;
+      v.fingerPressure = 1;
+    }
+    v.bowOn = true; // default force 0.3 and position 0.88
+    v.bowVelocity = 0.2;
+    render(v, 1);
+    expect(v.getState().rms).toBeGreaterThan(0.05);
+    v.bowVelocity = vel;
+    expectNoNaN(render(v, seconds));
+    return v.getState().rms;
+  };
+
+  it("lets every string die away under a still bow, open and stopped", () => {
+    for (const width of WIDTHS)
+      for (const k of [G, D, A, E])
+        for (const node of [0, 0.33])
+          expect(levelAfter(k, width, node, 0, 2.5), `string ${k} node ${node} hair ${width}`).toBeLessThan(1e-3);
+  }, 60000);
+
+  it("sounds a creeping bow no louder than a point contact does", () => {
+    for (const k of [G, D])
+      for (const vel of [0.0005, 0.002]) {
+        const point = levelAfter(k, 0, 0, vel, 2.5);
+        expect(levelAfter(k, 0.08, 0, vel, 2.5), `string ${k} speed ${vel}`).toBeLessThan(point * 2.5);
+      }
+  }, 60000);
+
+  it("damps a string plucked at an angle, in both its directions", () => {
+    // stringAmplitudes() counts the second polarisation as well as the bowed
+    // direction, so neither may keep ringing under a still bow.
+    const ring = (k: number, node: number, width: number, bow: boolean): number => {
+      const v = makeViolin(k);
+      v.bowHairWidth = width;
+      if (node > 0) {
+        v.fingerOn = true;
+        v.fingerPosition = node - FINGER_RADIUS;
+        v.fingerPressure = 1;
+        render(v, 0.05);
+      }
+      v.pluck(0.7, PLUCK_CONTACT, Math.PI / 4);
+      render(v, 0.1);
+      v.bowOn = bow; // default force and position, velocity 0
+      render(v, 1.5);
+      return v.stringAmplitudes()[k];
+    };
+    for (const k of [G, D, A, E])
+      for (const node of [0, 0.33]) {
+        const lifted = ring(k, node, 0, false);
+        for (const width of [0, ...WIDTHS])
+          expect(ring(k, node, width, true), `string ${k} node ${node} hair ${width}`).toBeLessThan(
+            Math.max(1e-4, lifted * 0.1),
+          );
+      }
+  }, 60000);
+
+  it("damps a plucked string in the slip branch too", () => {
+    // so light a bow that the ringing string keeps breaking away and slipping
+    const ring = (width: number, bow: boolean): number => {
+      const v = makeViolin(G);
+      v.bowHairWidth = width;
+      v.bowForce = 0.004;
+      v.pluck(0.7, PLUCK_CONTACT);
+      v.bowOn = bow;
+      render(v, 0.2);
+      if (bow) expect(v.getState().slipRatio).toBeGreaterThan(0.2);
+      render(v, 0.6);
+      return v.stringAmplitudes()[G];
+    };
+    for (const width of WIDTHS) expect(ring(width, true)).toBeLessThan(ring(width, false) * 0.8);
+  }, 30000);
 });

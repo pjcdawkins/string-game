@@ -83,7 +83,6 @@ export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "ra
       continue;
     }
     const stop = now.fingerOn > 0.5 ? now.fingerPosition + FINGER_RADIUS : 0;
-    // against the planned stop, not the target pitch: an open string cannot be retuned
     if (Math.abs(1200 * Math.log2((1 - stop) / (1 - n.stop))) > 1) add(`${noteAt(n)}: the finger was in the wrong place`);
     if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n)}: the bow was not moving`);
   }

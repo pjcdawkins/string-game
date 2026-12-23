@@ -51,6 +51,10 @@ describe("MusicXML", () => {
   it("refuses what it cannot represent", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<tie/>")}</measure></score>`;
     expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<tie>/);
+    for (const jump of ['<barline><ending number="1" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
+      const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
+      expect(() => convertMusicXml(bars, 0, 1)).toThrow(/ending|dacapo/);
+    }
   });
 });
 
@@ -105,6 +109,10 @@ describe("planning", () => {
     expect(plan.notes.map((n) => n.string)).toEqual([0, 1, 2, 3, 1]);
     expect(plan.notes.map((n) => n.rolled)).toEqual([true, true, true, false, false]);
     expect(plan.compromises).toHaveLength(2);
+    // however short the chord, time only runs forward
+    const fast = planPerformance(tiny("1 | [A3 E4 C#5 A5]/16 D4/16 r/8 r/4 r/2"), { tempo: 120 });
+    for (const n of fast.notes) expect(n.end).toBeGreaterThan(n.start);
+    fast.actions.slice(1).forEach((a, i) => expect(a.time).toBeGreaterThan(fast.actions[i].time));
   });
 
   it("selects bars, with the upbeat that leads into them", () => {
@@ -205,8 +213,9 @@ describe("listening", () => {
     const base = { plan, player: { maxDrift: 0, outOfBow: 0 }, rate, quantum: 128 };
     expect(checkPlayer({ ...base, log: log(0) })).toEqual([]);
     expect(checkPlayer({ ...base, log: log(0.2) })[0].text).toMatch(/finger/);
-    // equal temperament asks for an E5 the open string is 2 cents sharp of
+    // the open E is 2 cents sharp of equal temperament, and cannot be retuned
     const [e] = planPerformance(tiny("1 | E5/1"), { tuning: "equal" }).notes;
+    expect(e.freq).toBe(OPEN_FREQ[3]);
     const onE = { ...log(0), messages: [{ block: 0, data: { type: "selectString", index: 3 } }] };
     expect(checkPlayer({ ...base, plan: { ...plan, notes: [e] }, log: onE })).toEqual([]);
   });

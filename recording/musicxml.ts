@@ -64,6 +64,11 @@ function readMeasure(xml: string, divisions: number, where: string): Item[] {
 export function convertMusicXml(xml: string, from: number, count: number): Section[] {
   const divisions = Number(text(xml, "divisions"));
   const measures = elements(xml, "measure").slice(from, from + count);
+  measures.forEach((m, i) => {
+    // bars played in another order than written; a tempo in <sound> is ignored
+    const jump = /<(ending|segno|coda)[\s/>]|<sound[^>]*\b(segno|coda|dacapo|dalsegno|tocoda|fine)=/.exec(m);
+    if (jump) throw new Error(`measure ${from + i + 1}: <${jump[1] ?? jump[2]}> is not supported`);
+  });
   const sections: Section[] = [];
   let number = 0;
   let open = false;

@@ -79,7 +79,7 @@ const FORCE = state.bowForce;
 const CONTACT = 0.88;
 const DOWNBEAT_SPEED = 1.08;
 const HALF_BAR_SPEED = 1.04;
-/** Time given to each lower note of a broken chord. */
+/** Time given to each lower note of a broken chord, if the chord is long enough. */
 const ROLL_S = 0.09;
 /** Extra length of the last bar's four quarters. */
 const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
@@ -182,6 +182,7 @@ interface Voice {
   slurred: boolean;
   rolled: boolean;
   offset: number; // seconds into the event (broken chords)
+  roll: number; // seconds each lower chord note gets
 }
 
 /** The cheapest string for every note (dynamic programming over strings). */
@@ -257,13 +258,17 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (event.start) inSlur = false;
     const joined = inSlur;
     pitches.sort((a, b) => midi(a) - midi(b));
+    // the held note gets at least half of a short chord
+    const written = seconds(event.tick + item.length) - seconds(event.tick);
+    const roll = Math.min(ROLL_S, written / 2 / Math.max(1, pitches.length - 1));
     pitches.forEach((pitch, i) => {
       voices.push({
         event,
         pitch,
         slurred: joined || i > 0,
         rolled: i < pitches.length - 1,
-        offset: i * ROLL_S,
+        offset: i * roll,
+        roll,
       });
     });
     if (item.slurEnd) inSlur = false;
@@ -280,17 +285,18 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const notes = voices.map((v, i): PlannedNote => {
     const start = seconds(v.event.tick) + v.offset;
-    const freq = noteFrequency(v.pitch, tuning);
-    const semis = midi(v.pitch) - OPEN_MIDI[strings[i]];
+    // an open string sounds as it is tuned, whatever the temperament
+    const open = midi(v.pitch) === OPEN_MIDI[strings[i]];
+    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning);
     return {
       bar: v.event.bar,
       beat: v.event.beat,
       name: pitchName(v.pitch),
       freq,
       string: strings[i],
-      stop: semis === 0 ? 0 : 1 - OPEN_FREQ[strings[i]] / freq,
+      stop: open ? 0 : 1 - OPEN_FREQ[strings[i]] / freq,
       start,
-      end: v.rolled ? start + ROLL_S : seconds(v.event.tick + v.event.item.length),
+      end: v.rolled ? start + v.roll : seconds(v.event.tick + v.event.item.length),
       slurred: v.slurred,
       rolled: v.rolled,
     };
