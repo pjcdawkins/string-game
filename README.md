@@ -51,6 +51,15 @@ For the smoke test and the recording, run `npx playwright install chromium` firs
 
 ## How it works
 
+The player and the violin are separate. [Gestures](src/input/interactions.ts) and
+[keys](src/input/keyboard.ts) say what to play: stop a finger here, bow that way.
+The [player](src/player/player.ts) decides how: the attack, bow changes, string
+crossings, how a finger lands or slides. It sends the violin only what a real one
+would get: bow speed, force, position and hair width, the finger's place and
+pressure, plucks, and which string. The violin does the rest, and the scene draws
+both. Neither the player nor the violin model needs a browser, so tests can put
+the two together directly.
+
 [Each string](src/audio/dsp/StringSim.ts) uses a digital waveguide to simulate
 waves travelling between the nut and bridge. The bow grips and releases the
 string. A pluck starts with a bent string, and the width of the pick or

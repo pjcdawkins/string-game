@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { detectPitch } from "../src/audio/pitch";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { FINGER_RADIUS, STRINGS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
 

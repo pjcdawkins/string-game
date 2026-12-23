@@ -31,7 +31,7 @@ Implements the top item under "Why the model is more capture-prone" below: a
 simplified lossy torsional impedance at the bow junction. It lives in the
 bow's stick–slip solver in `src/audio/dsp/StringSim.ts` (`tickComplete`), with a
 per-string `torsional` amount in `StringSpec` (default 0 = off) set in
-`state.ts`.
+`instrument.ts`.
 
 **The physics, and the one design choice that matters.** The bow rides on the
 string *surface*, which twists as well as translates. During a slip the sudden
@@ -72,7 +72,7 @@ many stochastic strokes):
 - *Cost.* A slight rounding of the Helmholtz corner sul tasto (a real
   Cremer-style effect), and steady level a hair lower — both small.
 
-**Chosen amounts** (`state.ts`): G3 0.55, D4 0.5, A4 0.45, E5 0.4 — more on the
+**Chosen amounts** (`instrument.ts`): G3 0.55, D4 0.5, A4 0.45, E5 0.4 — more on the
 thicker, wound low strings, which twist more freely relative to their transverse
 impedance. All sit at the top of the useful range found above.
 
@@ -162,7 +162,7 @@ Implements the second item under "Why the model is more capture-prone" below:
 the friction coefficients are modulated by a lumped contact temperature instead
 of held constant. It lives in the same bow stick–slip solver
 (`src/audio/dsp/StringSim.ts`, `tickComplete`), with a per-string `thermal`
-amount in `StringSpec` (default 0 = off) set in `state.ts`.
+amount in `StringSpec` (default 0 = off) set in `instrument.ts`.
 
 **The physics, and the one design choice that matters.** Real rosin friction is
 set by contact *temperature*, not sliding speed (Smith & Woodhouse 2000): the
@@ -220,7 +220,7 @@ stochastic strokes):
   extreme-tasto subharmonic survives intact. Ponticello brightness on the high
   strings is unchanged (measured).
 
-**Chosen amounts** (`state.ts`): G3 0.4, D4 0.35, A4 0.3, E5 0.25 — graded down
+**Chosen amounts** (`instrument.ts`): G3 0.4, D4 0.35, A4 0.3, E5 0.25 — graded down
 like the torsional shunt. The win concentrates on the low strings, where the
 hardest attacks (and the flat-hair whistle) live; the high strings are already
 reliable on ordinary attacks and carry a smaller amount that leaves their tone
@@ -489,7 +489,7 @@ below by 0.2–0.3 s. What it should do there is hit the board, not rub along it
 would be the one-sided contact above rather than this friction.
 
 **Reaching it from the UI.** The *Half* finger mode (`B` on the keyboard) holds
-pressure 0.45 (`LEFT_PRESSURE` in state.ts); Press and Touch still settle at 1
+pressure 0.45 (`LEFT_PRESSURE` in player/player.ts); Press and Touch still settle at 1
 and 0.13. A half-pressed finger flattens less, so its node lies
 nearer the centre. The guide lines, snapping and digit keys allow for that (0.55 of a
 FINGER_RADIUS bridge-ward of the Press positions; without it Half read 14 cents flat
@@ -785,7 +785,7 @@ settled on its octave or a higher partial. Playing Bach's D minor Allemanda
 (541 judged notes, 24 noise seeds), 9.2 notes a run failed, 7.8 of them slurred.
 There were three causes, with one fix each.
 
-**Method.** `Interactions` drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
+**Method.** The player drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
 one note, the change, 0.4 s on the next, with the pitch judged from 0.12 s on.
 Default stroke unless stated. `test/slur.test.ts` is the small version kept in
 the suite. The same method replays the whole piece and matches the browser.
@@ -890,7 +890,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   1/(1−ρ) ≈ 130–160, so the unison halo lands ~13% of the played note
   (−17.5 dB) — and the coupled loop-gain penalty, (N−1)·γ, keeps the system
   comfortably passive.
-- **Pure-fifth tuning** (state.ts): open strings at exact 3:2 fifths from
+- **Pure-fifth tuning** (instrument.ts): open strings at exact 3:2 fifths from
   A440. In 12-EDO every cross-string coincidence is ~2 cents off — outside
   the receiving mode's half-power bandwidth (≈1/Q ≈ 7–10 cents), so
   coincidences beat instead of blooming. Pure fifths make them exact.
@@ -906,7 +906,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   below every string's ordinary level — so every bowed note carried detune: a
   few cents to ~+9c sharp of nominal, worst on the low strings (an open A tuned
   to 440 sounded ~441 under an ordinary bow). The reference is now PER STRING
-  (`StringSpec.nlAmp2Ref` in state.ts, each set to its measured ordinario amp²:
+  (`StringSpec.nlAmp2Ref` in instrument.ts, each set to its measured ordinario amp²:
   G 0.21, D 0.25, A 0.23, E 0.23; span NL_AMP2_SPAN 0.2, gain NL_AMP2_GAIN 0.165
   — same window width/scale as before, just re-anchored). So an ordinary bow
   reads exactly f0 and only louder-than-ordinario amplitude sharpens — a hard
@@ -924,7 +924,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   is unrelated to this amplitude-referencing; it is consistent across strings so
   the pure-fifth partial coincidences stay aligned.)
 - **Relative string tension** (`StringSpec.tension`, one global `STRING_TENSION`
-  in state.ts). The geometric drift coefficient is ~EA/T₀ (axial stiffness over
+  in instrument.ts). The geometric drift coefficient is ~EA/T₀ (axial stiffness over
   rest tension), so a tighter string drifts less: the effective nonlinearity is
   `nonlinearity / tension`, and since the cents of drift are ~linear in that
   coefficient, tension scales the whole drift as 1/tension (tension = 2 halves
@@ -999,7 +999,7 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   its first null lies at harmonic 2/width and a width cannot exceed the whole
   string, so the fundamental is structurally out of reach where the old pulse's
   null walked straight past it. `PICK_CONTACT`/`PIZZ_CONTACT` and
-  `PICK_HOOK`/`PIZZ_HOOK` in input/interactions.ts set the pair. Honest caveat:
+  `PICK_HOOK`/`PIZZ_HOOK` in player/player.ts set the pair. Honest caveat:
   0.16 for the fingertip is well above a real fingertip's ~8 mm contact patch,
   which on its own would leave pizz and pick nearly indistinguishable — the
   truthful reading of the physics being that a real pizzicato is a bright
@@ -1145,7 +1145,7 @@ A string moves two ways: along the bow, and toward the instrument. The bridge
 rocks easily the first way (that is how it drives the body) and hardly yields
 the second, so the two die at different rates, and a pluck at an angle sounds
 as a prompt note plus a quieter, longer aftersound. `SecondPolarisation.ts` adds
-the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
+the second direction; `PLUCK_POLARISATION` in instrument.ts sets the amount (ships at
 1; 0 restores the single-direction string exactly).
 
 - **What was missing.** Each partial used to have one rate: open-G fundamental
@@ -1225,7 +1225,7 @@ the second direction; `PLUCK_POLARISATION` in state.ts sets the amount (ships at
   model overstating it: the split is real, a bridge deaf to one direction is
   not. It is one-way (they never drive the second line), so it adds no feedback
   loop. (The bowing counts and CPU figures here predate it.)
-- **The angle is the player's** (`src/input/pluck.ts`). The contact point is set
+- **The angle is the player's** (`src/player/pluck.ts`). The contact point is set
   where the grab lands; the pull from there gives the bend (its length) and the
   angle (its slope), 15 degrees for a level pull to 65 for one straight along
   the string, linear and with no dead zone. Not 0, because a real pluck is
@@ -1310,17 +1310,42 @@ to the octave — that contact point is a third of the *speaking* length from
 the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
-Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes; pointer
+Current tuning lives in `src/player/keyAttack.ts` for keyboard strokes; pointer
 gestures keep the original +40% bite. The auto-bow has its own speed profile and
 shares the keyboard's bite; see "Stroke speed profiles" below. A later attempt to
 improve on the keyboard attack is under "Attack maps" at the end.
+
+## The player, and what could move into it next
+
+The technique lives in `src/player`, apart from the violin model
+(`src/audio/dsp`), the input devices and the scene. `Player` takes intentions and
+drives a `Violin`: the engine in the app (`src/audio/engineViolin.ts`), or
+`ViolinSim` itself in a test. `test/imports.test.ts` keeps the two free of
+everything else. The move changed no sound: the control log and audio of the whole
+Allemanda, and the engine calls of `test/playing.test.ts`, were identical before
+and after. Two steps were left out because they would change it:
+
+- **A finer clock.** The player still advances once per drawn frame, about 30
+  times a second, so a 0.15 s attack is five steps, smoothed inside the model, and
+  timing shifts with the frame rate. Nothing in `Player.update(dt)` depends on the
+  frame loop now, so it could run at a fixed rate of a few hundred steps a second,
+  in the worklet or ahead of the audio. The smoothing rates written as
+  `Math.min(1, dt * rate)` would settle a little differently, so the bites and
+  ramps need measuring again (`npm run attack-maps`, `npm run recording`).
+- **The finger left behind by a crossing** (`FINGER_RELAX_*` in `ViolinSim`) is
+  technique too. Moving it means the violin taking a finger per string rather than
+  one for the played string. It now eases in every audio block; the player can only
+  match that exactly from inside the worklet, so it belongs after the finer clock.
+
+The HUD still sets the shared `state` directly, and its string buttons call the
+engine themselves.
 
 ## Stroke speed profiles (the automatic détaché)
 
 Held `Space` used to draw every stroke at a level speed with 90 ms ramps. It now
 follows the shapes motion capture finds in violinists (the bow-speed figure in
 <https://www.virtu.is/p/simulated-violin>), read off the plot into
-`src/input/strokeProfile.ts` and blended by stroke duration: a single swell
+`src/player/strokeProfile.ts` and blended by stroke duration: a single swell
 peaking two thirds through for the shortest, a level middle and a surge into the
 bow change for longer ones. The profile averages 1, so a stroke covers the same
 distance as before.

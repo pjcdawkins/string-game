@@ -5,7 +5,7 @@
  */
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { roomImpulse } from "./reverb";
-import { STRINGS } from "../state";
+import { STRINGS } from "../instrument";
 import type { AudioMeter } from "../state";
 import { peakCatcher } from "./peakCatcher";
 

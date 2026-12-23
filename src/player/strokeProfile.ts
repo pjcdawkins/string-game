@@ -8,7 +8,7 @@
  * settle to a steady speed and then surge into the bow change. The curves
  * below are read off that plot, blended by duration.
  *
- * Pure functions, so the shape can be tested away from the input layer.
+ * Pure functions, so the shape can be tested on its own.
  */
 
 /** Fastest the bow may gather speed from rest: seconds per unit of (speed /

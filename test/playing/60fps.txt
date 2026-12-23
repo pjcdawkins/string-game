@@ -1,0 +1,2247 @@
+# pointer strokes
+finger false 0.3 0 hair 0 | x 0
+pointerdown 1 0.9 0.2 finger hair bow true 0 0.618 0.9 | x 0.2
+finger hair bow true 0.0336 0.606 0.899167 | x 0.224561
+finger hair bow true 0.06048 0.594 0.898333 | x 0.249123
+finger hair bow true 0.081984 0.582 0.8975 | x 0.273684
+finger hair bow true 0.099187 0.57 0.896667 | x 0.298246
+finger hair bow true 0.11295 0.558 0.895833 | x 0.322807
+finger hair bow true 0.12396 0.546 0.895 | x 0.347368
+finger hair bow true 0.132768 0.534 0.894167 | x 0.37193
+finger hair bow true 0.139814 0.522 0.893333 | x 0.396491
+finger hair bow true 0.145451 0.51 0.8925 | x 0.421053
+finger hair bow true 0.149961 0.498 0.891667 | x 0.445614
+finger hair bow true 0.153569 0.486 0.890833 | x 0.470175
+finger hair bow true 0.156455 0.474 0.89 | x 0.494737
+finger hair bow true 0.158764 0.462 0.889167 | x 0.519298
+finger hair bow true 0.160611 0.45 0.888333 | x 0.54386
+finger hair bow true 0.162089 0.45 0.8875 | x 0.568421
+finger hair bow true 0.163271 0.45 0.886667 | x 0.592982
+finger hair bow true 0.164217 0.45 0.885833 | x 0.617544
+finger hair bow true 0.164974 0.45 0.885 | x 0.642105
+finger hair bow true 0.165579 0.45 0.884167 | x 0.666667
+finger hair bow true 0.166063 0.45 0.883333 | x 0.691228
+finger hair bow true 0.16645 0.45 0.8825 | x 0.715789
+finger hair bow true 0.16676 0.45 0.881667 | x 0.740351
+finger hair bow true 0.167008 0.45 0.880833 | x 0.764912
+finger hair bow true 0.167207 0.45 0.88 | x 0.789474
+finger hair bow true 0.045459 0.45 0.882917 | x 0.724923
+finger hair bow true -0.051938 0.45 0.885833 | x 0.660372
+finger hair bow true -0.129857 0.45 0.88875 | x 0.59582
+finger hair bow true -0.192191 0.45 0.891667 | x 0.531269
+finger hair bow true -0.242059 0.45 0.894583 | x 0.466718
+finger hair bow true -0.281953 0.45 0.8975 | x 0.402167
+finger hair bow true -0.313868 0.45 0.900417 | x 0.337616
+finger hair bow true -0.3394 0.45 0.903333 | x 0.273065
+finger hair bow true -0.359826 0.45 0.90625 | x 0.208514
+finger hair bow true -0.376167 0.45 0.909167 | x 0.143963
+finger hair bow true -0.389239 0.45 0.912083 | x 0.079412
+finger hair bow true -0.399697 0.45 0.915 | x 0.014861
+finger hair bow true -0.408064 0.45 0.917917 | x -0.04969
+finger hair bow true -0.414757 0.45 0.920833 | x -0.114241
+finger hair bow true -0.420111 0.45 0.92375 | x -0.178793
+finger hair bow true -0.424395 0.45 0.926667 | x -0.243344
+finger hair bow true -0.427822 0.45 0.929583 | x -0.307895
+finger hair bow true -0.430563 0.45 0.9325 | x -0.372446
+finger hair bow true -0.432757 0.45 0.935417 | x -0.436997
+finger hair bow true -0.434511 0.45 0.938333 | x -0.501548
+finger hair bow true -0.435915 0.45 0.94125 | x -0.566099
+finger hair bow true -0.437038 0.45 0.944167 | x -0.63065
+finger hair bow true -0.437936 0.45 0.947083 | x -0.695201
+finger hair bow true -0.438655 0.45 0.95 | x -0.759752
+finger hair bow true -0.200924 0.45 0.970833 | x -0.569062
+finger hair bow true -0.010739 0.45 0.977957 | x -0.378371
+finger hair bow true 0.141409 0.45 0.977957 | x -0.187681
+finger hair bow true 0.263127 0.45 0.977957 | x 0.003009
+finger hair bow true 0.360502 0.45 0.977957 | x 0.1937
+finger hair bow true 0.438401 0.45 0.977957 | x 0.38439
+finger hair bow true 0.500721 0.45 0.977957 | x 0.575081
+finger hair bow true 0.550577 0.45 0.977957 | x 0.765771
+finger hair bow true 0.590461 0.45 0.977957 | x 0.956462
+finger hair bow true 0.622369 0.45 0.977957 | x 1.147152
+finger hair bow true 0.647895 0.45 0.977957 | x 1.2
+finger hair bow true 0.668316 0.45 0.977957 |
+finger hair bow true 0.534653 0.45 0.977957 |
+finger hair bow true 0.427722 0.45 0.977957 |
+finger hair bow true 0.342178 0.45 0.977957 |
+finger hair bow true 0.273742 0.45 0.977957 |
+finger hair bow true 0.218994 0.45 0.977957 |
+finger hair bow true 0.175195 0.45 0.977957 |
+finger hair bow true 0.140156 0.45 0.977957 |
+finger hair bow true 0.112125 0.45 0.977957 |
+finger hair bow true 0.0897 0.45 0.977957 |
+finger hair bow true 0.07176 0.45 0.977957 |
+finger hair bow true 0.057408 0.45 0.977957 |
+finger hair bow true 0.045926 0.45 0.977957 |
+pointerup 1 0 0 bowOn false finger hair |
+finger hair | x5
+pointerdown 2 0.3 0.7 finger hair bow true -0.092185 0.927 0.48 | x 0.632614
+finger hair bow true -0.165932 0.909 0.48 | x 0.565227
+finger hair bow true -0.22493 0.891 0.48 | x 0.497841
+finger hair bow true -0.272129 0.873 0.48 | x 0.430454
+finger hair bow true -0.309888 0.855 0.48 | x 0.363068
+finger hair bow true -0.340095 0.837 0.48 | x 0.295682
+finger hair bow true -0.364261 0.819 0.48 | x 0.228295
+finger hair bow true -0.383593 0.801 0.48 | x 0.160909
+finger hair bow true -0.399059 0.783 0.48 | x 0.093522
+finger hair bow true -0.411432 0.765 0.48 | x 0.026136
+finger hair bow true -0.42133 0.747 0.483333 | x -0.041251
+finger hair bow true -0.429249 0.729 0.5 | x -0.108637
+finger hair bow true -0.435584 0.711 0.516667 | x -0.176023
+finger hair bow true -0.440651 0.693 0.533333 | x -0.24341
+finger hair bow true -0.444706 0.675 0.55 | x -0.310796
+finger hair bow true -0.447949 0.675 0.566667 | x -0.378183
+finger hair bow true -0.450544 0.675 0.583333 | x -0.445569
+finger hair bow true -0.45262 0.675 0.6 | x -0.512955
+finger hair bow true -0.296576 0.45 0.6 | x -0.465061
+finger hair bow true -0.171741 0.45 0.6 | x -0.417166
+finger hair bow true -0.071873 0.45 0.6 | x -0.369271
+finger hair bow true 0.008022 0.45 0.6 | x -0.321377
+finger hair bow true 0.071938 0.45 0.6 | x -0.273482
+finger hair bow true 0.12307 0.45 0.6 | x -0.225587
+finger hair bow true 0.163976 0.45 0.6 | x -0.177692
+finger hair bow true 0.196701 0.45 0.6 | x -0.129798
+finger hair bow true 0.222881 0.45 0.6 | x -0.081903
+finger hair bow true 0.243825 0.45 0.6 | x -0.034008
+finger hair bow true 0.26058 0.45 0.6 | x 0.013887
+finger hair bow true 0.273984 0.45 0.6 | x 0.061781
+pointerup 2 0 0 bowOn finger hair |
+finger hair | x5
+pointerdown 1 0.92 -0.5 finger hair bow true 0.061818 0.5562 0.92 | x -0.424242
+finger hair bow true 0.111273 0.5454 0.92 | x -0.348485
+finger hair bow true 0.150836 0.5346 0.92 | x -0.272727
+finger hair bow true 0.182487 0.5238 0.92 | x -0.19697
+finger hair bow true 0.207808 0.513 0.92 | x -0.121212
+finger hair bow true 0.228065 0.5022 0.92 | x -0.045455
+finger hair bow true 0.24427 0.4914 0.92 | x 0.030303
+finger hair bow true 0.257234 0.4806 0.92 | x 0.106061
+finger hair bow true 0.267605 0.4698 0.92 | x 0.181818
+finger hair bow true 0.275903 0.459 0.92 | x 0.257576
+finger hair bow true 0.28254 0.4482 0.92 | x 0.333333
+finger hair bow true 0.28785 0.4374 0.92 | x 0.409091
+finger hair bow true 0.292098 0.4266 0.92 | x 0.484848
+finger hair bow true 0.295497 0.4158 0.92 | x 0.560606
+finger hair bow true 0.298216 0.405 0.92 | x 0.636364
+finger hair bow true 0.300391 0.405 0.92 | x 0.712121
+finger hair bow true 0.302131 0.405 0.92 | x 0.787879
+finger hair bow true 0.303523 0.405 0.92 | x 0.863636
+pointerup 1 0 0 bowOn finger hair |
+finger hair | x5
+
+# arrow strokes
+keydown ArrowRight finger false 0.3 0 hair 0 bow true 0.035556 0.81 0.88 | x 0.001244
+finger hair bow true 0.071111 0.786 0.88 | x 0.003733
+finger hair bow true 0.106667 0.762 0.88 | x 0.007467
+finger hair bow true 0.142222 0.738 0.88 | x 0.012444
+finger hair bow true 0.177778 0.714 0.88 | x 0.018667
+finger hair bow true 0.213333 0.69 0.88 | x 0.026133
+finger hair bow true 0.248889 0.666 0.88 | x 0.034844
+finger hair bow true 0.284444 0.642 0.88 | x 0.0448
+finger hair bow true 0.32 0.618 0.88 | x 0.056
+finger hair bow true 0.32 0.594 0.88 | x 0.0672
+finger hair bow true 0.32 0.57 0.88 | x 0.0784
+finger hair bow true 0.32 0.546 0.88 | x 0.0896
+finger hair bow true 0.32 0.522 0.88 | x 0.1008
+finger hair bow true 0.32 0.498 0.88 | x 0.112
+finger hair bow true 0.32 0.474 0.88 | x 0.1232
+finger hair bow true 0.32 0.45 0.88 | x 0.1344
+finger hair bow | x 0.1456
+finger hair bow | x 0.1568
+finger hair bow | x 0.168
+finger hair bow | x 0.1792
+finger hair bow | x 0.1904
+finger hair bow | x 0.2016
+finger hair bow | x 0.2128
+finger hair bow | x 0.224
+keydown ArrowLeft finger hair bowOn false |
+finger hair | x5
+keyup ArrowRight finger hair bow true -0.035556 0.81 0.88 | x 0.222756
+finger hair bow true -0.071111 0.786 0.88 | x 0.220267
+finger hair bow true -0.106667 0.762 0.88 | x 0.216533
+finger hair bow true -0.142222 0.738 0.88 | x 0.211556
+finger hair bow true -0.177778 0.714 0.88 | x 0.205333
+finger hair bow true -0.213333 0.69 0.88 | x 0.197867
+finger hair bow true -0.248889 0.666 0.88 | x 0.189156
+finger hair bow true -0.284444 0.642 0.88 | x 0.1792
+finger hair bow true -0.32 0.618 0.88 | x 0.168
+finger hair bow true -0.32 0.594 0.88 | x 0.1568
+finger hair bow true -0.32 0.57 0.88 | x 0.1456
+finger hair bow true -0.32 0.546 0.88 | x 0.1344
+finger hair bow true -0.32 0.522 0.88 | x 0.1232
+finger hair bow true -0.32 0.498 0.88 | x 0.112
+finger hair bow true -0.32 0.474 0.88 | x 0.1008
+finger hair bow true -0.32 0.45 0.88 | x 0.0896
+finger hair bow | x 0.0784
+finger hair bow | x 0.0672
+finger hair bow | x 0.056
+finger hair bow | x 0.0448
+finger hair bow | x 0.0336
+finger hair bow | x 0.0224
+finger hair bow | x 0.0112
+finger hair bow | x 0
+keyup ArrowLeft finger hair bowOn |
+finger hair | x5
+keydown ArrowUp finger hair |
+finger hair | x17
+keydown ArrowRight finger hair bow true 0.035556 0.81 0.769167 | x 0.001244
+finger hair bow true 0.071111 0.786 0.763333 | x 0.003733
+finger hair bow true 0.106667 0.762 0.7575 | x 0.007467
+finger hair bow true 0.142222 0.738 0.751667 | x 0.012444
+finger hair bow true 0.177778 0.714 0.745833 | x 0.018667
+finger hair bow true 0.213333 0.69 0.74 | x 0.026133
+finger hair bow true 0.248889 0.666 0.734167 | x 0.034844
+finger hair bow true 0.284444 0.642 0.728333 | x 0.0448
+finger hair bow true 0.32 0.618 0.7225 | x 0.056
+finger hair bow true 0.32 0.594 0.716667 | x 0.0672
+finger hair bow true 0.32 0.57 0.710833 | x 0.0784
+finger hair bow true 0.32 0.546 0.705 | x 0.0896
+finger hair bow true 0.32 0.522 0.699167 | x 0.1008
+finger hair bow true 0.32 0.498 0.693333 | x 0.112
+finger hair bow true 0.32 0.474 0.6875 | x 0.1232
+finger hair bow true 0.32 0.45 0.681667 | x 0.1344
+finger hair bow true 0.32 0.45 0.675833 | x 0.1456
+finger hair bow true 0.32 0.45 0.67 | x 0.1568
+keyup ArrowUp keydown ArrowDown keydown Period keydown Period keydown Period keydown Period finger hair bow true 0.494545 0.45 0.675833 | x 0.174109
+finger hair bow true 0.494545 0.45 0.681667 | x 0.191418
+finger hair bow true 0.494545 0.45 0.6875 | x 0.208727
+finger hair bow true 0.494545 0.45 0.693333 | x 0.226036
+finger hair bow true 0.494545 0.45 0.699167 | x 0.243345
+finger hair bow true 0.494545 0.45 0.705 | x 0.260655
+finger hair bow true 0.494545 0.45 0.710833 | x 0.277964
+finger hair bow true 0.494545 0.45 0.716667 | x 0.295273
+finger hair bow true 0.494545 0.45 0.7225 | x 0.312582
+finger hair bow true 0.494545 0.45 0.728333 | x 0.329891
+finger hair bow true 0.494545 0.45 0.734167 | x 0.3472
+finger hair bow true 0.494545 0.45 0.74 | x 0.364509
+finger hair bow true 0.494545 0.45 0.745833 | x 0.381818
+finger hair bow true 0.494545 0.45 0.751667 | x 0.399127
+finger hair bow true 0.494545 0.45 0.7575 | x 0.416436
+finger hair bow true 0.494545 0.45 0.763333 | x 0.433745
+finger hair bow true 0.494545 0.45 0.769167 | x 0.451055
+finger hair bow true 0.494545 0.45 0.775 | x 0.468364
+finger hair bow true 0.494545 0.45 0.780833 | x 0.485673
+finger hair bow true 0.494545 0.45 0.786667 | x 0.502982
+finger hair bow true 0.494545 0.45 0.7925 | x 0.520291
+finger hair bow true 0.494545 0.45 0.798333 | x 0.5376
+finger hair bow true 0.494545 0.45 0.804167 | x 0.554909
+finger hair bow true 0.494545 0.45 0.81 | x 0.572218
+finger hair bow true 0.494545 0.45 0.815833 | x 0.589527
+finger hair bow true 0.494545 0.45 0.821667 | x 0.606836
+finger hair bow true 0.494545 0.45 0.8275 | x 0.624145
+finger hair bow true 0.494545 0.45 0.833333 | x 0.641455
+finger hair bow true 0.494545 0.45 0.839167 | x 0.658764
+finger hair bow true 0.494545 0.45 0.845 | x 0.676073
+finger hair bow true 0.494545 0.45 0.850833 | x 0.693382
+finger hair bow true 0.494545 0.45 0.856667 | x 0.710691
+finger hair bow true 0.494545 0.45 0.8625 | x 0.728
+finger hair bow true 0.494545 0.45 0.868333 | x 0.745309
+finger hair bow true 0.494545 0.45 0.874167 | x 0.762618
+finger hair bow true 0.494545 0.45 0.88 | x 0.779927
+finger hair bow true 0.494545 0.45 0.885833 | x 0.797236
+finger hair bow true 0.494545 0.45 0.891667 | x 0.814545
+finger hair bow true 0.494545 0.45 0.8975 | x 0.831855
+finger hair bow true 0.494545 0.45 0.903333 | x 0.849164
+finger hair bow true 0.494545 0.45 0.909167 | x 0.866473
+finger hair bow true 0.494545 0.45 0.915 | x 0.883782
+finger hair bow true 0.494545 0.45 0.920833 | x 0.901091
+finger hair bow true 0.494545 0.45 0.926667 | x 0.9184
+finger hair bow true 0.494545 0.45 0.9325 | x 0.935709
+finger hair bow true 0.494545 0.45 0.938333 | x 0.953018
+finger hair bow true 0.494545 0.45 0.944167 | x 0.970327
+finger hair bow true 0.494545 0.45 0.95 | x 0.987636
+finger hair bow true 0.494545 0.45 0.955833 | x 1.004945
+finger hair bow true 0.494545 0.45 0.961667 | x 1.022255
+finger hair bow true 0.494545 0.45 0.9675 | x 1.039564
+finger hair bow true 0.494545 0.45 0.973333 | x 1.056873
+finger hair bow true 0.494545 0.45 0.977957 | x 1.074182
+finger hair bow | x 1.091491
+finger hair bow | x 1.1088
+finger hair bow | x 1.126109
+finger hair bow | x 1.143418
+finger hair bow | x 1.160727
+finger hair bow | x 1.178036
+finger hair bow | x 1.195345
+finger hair bow | x 1.2
+finger hair bow true 0.412121 0.45 0.977957 |
+finger hair bow true 0.343434 0.45 0.977957 |
+finger hair bow true 0.286195 0.45 0.977957 |
+finger hair bow true 0.238496 0.45 0.977957 |
+finger hair bow true 0.198747 0.45 0.977957 |
+finger hair bow true 0.165622 0.45 0.977957 |
+finger hair bow true 0.138019 0.45 0.977957 |
+finger hair bow true 0.115015 0.45 0.977957 |
+finger hair bow true 0.095846 0.45 0.977957 |
+finger hair bow true 0.079872 0.45 0.977957 |
+finger hair bow true 0.06656 0.45 0.977957 |
+finger hair bow true 0.055467 0.45 0.977957 |
+finger hair bow true 0.046222 0.45 0.977957 |
+finger hair bow true 0.038518 0.45 0.977957 |
+finger hair bow true 0.032099 0.45 0.977957 |
+finger hair bow true 0.026749 0.45 0.977957 |
+finger hair bow true 0.022291 0.45 0.977957 |
+finger hair bow true 0.018576 0.45 0.977957 |
+finger hair bow true 0.01548 0.45 0.977957 |
+finger hair bow true 0.0129 0.45 0.977957 |
+finger hair bow true 0.01075 0.45 0.977957 |
+finger hair bow true 0.008958 0.45 0.977957 |
+finger hair bow true 0.007465 0.45 0.977957 |
+finger hair bow true 0.006221 0.45 0.977957 |
+finger hair bow true 0.005184 0.45 0.977957 |
+finger hair bow true 0.00432 0.45 0.977957 |
+finger hair bow true 0.0036 0.45 0.977957 |
+finger hair bow true 0.003 0.45 0.977957 |
+finger hair bow true 0.0025 0.45 0.977957 |
+finger hair bow true 0.002083 0.45 0.977957 |
+finger hair bow true 0.001736 0.45 0.977957 |
+finger hair bow true 0.001447 0.45 0.977957 |
+finger hair bow true 0.001206 0.45 0.977957 |
+finger hair bow true 0.001005 0.45 0.977957 |
+finger hair bow true 0.000837 0.45 0.977957 |
+finger hair bow true 0.000698 0.45 0.977957 |
+finger hair bow true 0.000581 0.45 0.977957 |
+finger hair bow true 0.000485 0.45 0.977957 |
+finger hair bow true 0.000404 0.45 0.977957 |
+finger hair bow true 0.000336 0.45 0.977957 |
+finger hair bow true 0.00028 0.45 0.977957 |
+finger hair bow true 0.000234 0.45 0.977957 |
+finger hair bow true 0.000195 0.45 0.977957 |
+finger hair bow true 0.000162 0.45 0.977957 |
+finger hair bow true 0.000135 0.45 0.977957 |
+finger hair bow true 0.000113 0.45 0.977957 |
+finger hair bow true 0.000094 0.45 0.977957 |
+finger hair bow true 0.000078 0.45 0.977957 |
+finger hair bow true 0.000065 0.45 0.977957 |
+finger hair bow true 0.000054 0.45 0.977957 |
+finger hair bow true 0.000045 0.45 0.977957 |
+finger hair bow true 0.000038 0.45 0.977957 |
+finger hair bow true 0.000031 0.45 0.977957 |
+finger hair bow true 0.000026 0.45 0.977957 |
+finger hair bow true 0.000022 0.45 0.977957 |
+finger hair bow true 0.000018 0.45 0.977957 |
+finger hair bow true 0.000015 0.45 0.977957 |
+finger hair bow true 0.000013 0.45 0.977957 |
+finger hair bow true 0.000011 0.45 0.977957 |
+finger hair bow true 0.000009 0.45 0.977957 |
+finger hair bow true 0.000007 0.45 0.977957 |
+finger hair bow true 0.000006 0.45 0.977957 |
+finger hair bow true 0.000005 0.45 0.977957 |
+finger hair bow true 0.000004 0.45 0.977957 |
+finger hair bow |
+finger hair bow true 0.000003 0.45 0.977957 |
+finger hair bow true 0.000002 0.45 0.977957 |
+finger hair bow | x2
+finger hair bow true 0.000001 0.45 0.977957 |
+finger hair bow |
+keyup ArrowRight keyup ArrowDown keydown ArrowRight finger hair bow |
+finger hair bow | x3
+finger hair bow true 0 0.45 0.977957 |
+finger hair bow | x7
+keyup ArrowRight finger hair bowOn |
+finger hair | x5
+
+# auto-bow speeds
+keydown Space finger false 0.3 0 hair 0 bow true 0.117159 0.81 0.88 | x 0.010144
+finger hair bow true 0.234318 0.786 0.88 | x 0.030431
+finger hair bow true 0.351478 0.762 0.88 | x 0.060862
+finger hair bow true 0.381555 0.738 0.88 | x 0.093897
+finger hair bow true 0.410403 0.714 0.88 | x 0.12943
+finger hair bow true 0.438891 0.69 0.88 | x 0.167429
+finger hair bow true 0.463464 0.666 0.88 | x 0.207556
+finger hair bow true 0.480552 0.642 0.88 | x 0.249162
+finger hair bow true 0.491938 0.618 0.88 | x 0.291754
+finger hair bow true 0.501247 0.594 0.88 | x 0.335152
+finger hair bow true 0.509384 0.57 0.88 | x 0.379254
+finger hair bow true 0.517475 0.546 0.88 | x 0.424057
+finger hair bow true 0.526636 0.522 0.88 | x 0.469654
+finger hair bow true 0.537185 0.498 0.88 | x 0.516163
+finger hair bow true 0.548358 0.507409 0.88 | x 0.56364
+finger hair bow true 0.559365 0.517594 0.88 | x 0.61207
+finger hair bow true 0.569418 0.526897 0.88 | x 0.66137
+finger hair bow true 0.5799 0.536596 0.88 | x 0.711578
+finger hair bow true 0.592218 0.547994 0.88 | x 0.762852
+finger hair bow true 0.604128 0.559015 0.88 | x 0.815158
+finger hair bow true 0.614859 0.568944 0.88 | x 0.868392
+finger hair bow true 0.62458 0.577939 0.88 | x 0.922468
+finger hair bow true 0.633715 0.586392 0.88 | x 0.977336
+finger hair bow true 0.64608 0.597834 0.88 | x 1.033273
+finger hair bow true 0.649728 0.601209 0.88 | x 1.089527
+finger hair bow true 0.619175 0.572938 0.88 | x 1.143135
+finger hair bow true 0.483962 0.45 0.88 | x 1.185036
+finger hair bow true 0.182997 0.45 0.88 | x 1.2
+finger hair bow true 0 0.45 0.88 |
+finger hair bow true -0.10426 0.81 0.88 | x 1.191918
+finger hair bow true -0.20852 0.786 0.88 | x 1.175754
+finger hair bow true -0.31278 0.762 0.88 | x 1.151507
+finger hair bow true -0.41704 0.738 0.88 | x 1.119178
+finger hair bow true -0.442696 0.714 0.88 | x 1.084861
+finger hair bow true -0.459879 0.69 0.88 | x 1.049211
+finger hair bow true -0.473929 0.666 0.88 | x 1.012473
+finger hair bow true -0.486246 0.642 0.88 | x 0.974779
+finger hair bow true -0.498238 0.618 0.88 | x 0.936156
+finger hair bow true -0.510648 0.594 0.88 | x 0.896571
+finger hair bow true -0.522992 0.57 0.88 | x 0.856029
+finger hair bow true -0.534674 0.546 0.88 | x 0.814581
+finger hair bow true -0.545101 0.522 0.88 | x 0.772325
+finger hair bow true -0.553678 0.498 0.88 | x 0.729405
+finger hair bow true -0.559813 0.474 0.88 | x 0.686008
+finger hair bow true -0.562749 0.466231 0.88 | x 0.642384
+finger hair bow true -0.562626 0.466129 0.88 | x 0.59877
+finger hair bow true -0.560799 0.464616 0.88 | x 0.555297
+finger hair bow true -0.55799 0.462288 0.88 | x 0.512042
+finger hair bow true -0.554918 0.459743 0.88 | x 0.469025
+finger hair bow true -0.552303 0.457577 0.88 | x 0.426211
+finger hair bow true -0.550866 0.456386 0.88 | x 0.383508
+finger hair bow true -0.551277 0.456727 0.88 | x 0.340774
+finger hair bow true -0.552438 0.457688 0.88 | x 0.297949
+finger hair bow true -0.553669 0.458708 0.88 | x 0.255029
+finger hair bow true -0.555003 0.459813 0.88 | x 0.212005
+finger hair bow true -0.556231 0.460831 0.88 | x 0.168887
+finger hair bow true -0.557342 0.461751 0.88 | x 0.125682
+finger hair bow true -0.558404 0.462631 0.88 | x 0.082395
+finger hair bow true -0.559486 0.463527 0.88 | x 0.039024
+finger hair bow true -0.560653 0.464495 0.88 | x -0.004438
+finger hair bow true -0.561975 0.46559 0.88 | x -0.048002
+finger hair bow true -0.563519 0.466869 0.88 | x -0.091685
+finger hair bow true -0.565352 0.468387 0.88 | x -0.135511
+finger hair bow true -0.565535 0.46854 0.88 | x -0.179351
+finger hair bow true -0.56131 0.465039 0.88 | x -0.222863
+finger hair bow true -0.555028 0.459835 0.88 | x -0.265889
+finger hair bow true -0.549186 0.454994 0.88 | x -0.308461
+finger hair bow true -0.546276 0.452583 0.88 | x -0.350808
+finger hair bow true -0.548772 0.454651 0.88 | x -0.393349
+finger hair bow true -0.555821 0.460492 0.88 | x -0.436436
+finger hair bow true -0.565439 0.46846 0.88 | x -0.480268
+finger hair bow true -0.577113 0.478132 0.88 | x -0.525006
+finger hair bow true -0.590332 0.489083 0.88 | x -0.570768
+finger hair bow true -0.604584 0.500891 0.88 | x -0.617635
+finger hair bow true -0.620355 0.513957 0.88 | x -0.665724
+keyup Space finger hair bowOn false |
+finger hair | x5
+keydown Space finger hair bow true 0.070434 0.81 0.88 | x -0.660345
+finger hair bow true 0.140868 0.786 0.88 | x -0.649585
+finger hair bow true 0.211301 0.762 0.88 | x -0.633446
+finger hair bow true 0.281735 0.738 0.88 | x -0.611926
+finger hair bow true 0.298504 0.714 0.88 | x -0.589126
+finger hair bow true 0.311456 0.69 0.88 | x -0.565337
+finger hair bow true 0.322088 0.666 0.88 | x -0.540736
+finger hair bow true 0.330915 0.642 0.88 | x -0.51546
+finger hair bow true 0.338455 0.618 0.88 | x -0.489609
+finger hair bow true 0.345224 0.594 0.88 | x -0.46324
+finger hair bow true 0.351873 0.57 0.88 | x -0.436364
+finger hair bow true 0.358531 0.546 0.88 | x -0.408979
+finger hair bow true 0.364973 0.522 0.88 | x -0.381102
+finger hair bow true 0.370975 0.498 0.88 | x -0.352766
+finger hair bow true 0.376313 0.474 0.88 | x -0.324023
+finger hair bow true 0.380762 0.466236 0.88 | x -0.29494
+finger hair bow true 0.384098 0.470321 0.88 | x -0.265602
+finger hair bow true 0.386097 0.472768 0.88 | x -0.236112
+finger hair bow true 0.386288 0.473002 0.88 | x -0.206607
+finger hair bow true 0.385027 0.471458 0.88 | x -0.177198
+finger hair bow true 0.382809 0.468743 0.88 | x -0.147959
+finger hair bow true 0.380028 0.465338 0.88 | x -0.118932
+finger hair bow true 0.377078 0.461726 0.88 | x -0.09013
+finger hair bow true 0.374354 0.458389 0.88 | x -0.061537
+finger hair bow true 0.372248 0.455811 0.88 | x -0.033104
+finger hair bow true 0.371156 0.454474 0.88 | x -0.004755
+finger hair bow true 0.371326 0.454682 0.88 | x 0.023607
+finger hair bow true 0.371774 0.45523 0.88 | x 0.052004
+finger hair bow true 0.372245 0.455807 0.88 | x 0.080436
+finger hair bow true 0.372754 0.456431 0.88 | x 0.108907
+finger hair bow true 0.373247 0.457034 0.88 | x 0.137416
+finger hair bow true 0.373693 0.45758 0.88 | x 0.165959
+finger hair bow true 0.37411 0.458091 0.88 | x 0.194534
+finger hair bow true 0.374517 0.45859 0.88 | x 0.22314
+finger hair bow true 0.374934 0.4591 0.88 | x 0.251778
+finger hair bow true 0.375381 0.459647 0.88 | x 0.28045
+finger hair bow true 0.375875 0.460252 0.88 | x 0.30916
+finger hair bow true 0.376436 0.460939 0.88 | x 0.337912
+finger hair bow true 0.377083 0.461732 0.88 | x 0.366714
+finger hair bow true 0.377802 0.462612 0.88 | x 0.395571
+finger hair bow true 0.376089 0.460514 0.88 | x 0.424297
+finger hair bow true 0.371394 0.454765 0.88 | x 0.452664
+finger hair bow true 0.365155 0.45 0.88 | x 0.480555
+finger hair bow true 0.35881 0.45 0.88 | x 0.507961
+finger hair bow true 0.353797 0.45 0.88 | x 0.534985
+finger hair bow true 0.351551 0.45 0.88 | x 0.561837
+finger hair bow true 0.353144 0.45 0.88 | x 0.58881
+finger hair bow true 0.356935 0.45 0.88 | x 0.616073
+finger hair bow true 0.362277 0.45 0.88 | x 0.643744
+finger hair bow true 0.368897 0.451708 0.88 | x 0.671921
+finger hair bow true 0.376524 0.461047 0.88 | x 0.70068
+finger hair bow true 0.384887 0.471287 0.88 | x 0.730078
+finger hair bow true 0.393712 0.482094 0.88 | x 0.76015
+finger hair bow true 0.404959 0.495865 0.88 | x 0.791081
+finger hair bow true 0.421615 0.51626 0.88 | x 0.823285
+finger hair bow true 0.441835 0.541019 0.88 | x 0.857033
+finger hair bow true 0.463666 0.567751 0.88 | x 0.892448
+finger hair bow true 0.485156 0.594065 0.88 | x 0.929505
+finger hair bow true 0.505811 0.619357 0.88 | x 0.968139
+finger hair bow true 0.530221 0.649246 0.88 | x 1.008638
+finger hair bow true 0.549208 0.672496 0.88 | x 1.050587
+finger hair bow true 0.556645 0.681602 0.88 | x 1.093104
+finger hair bow true 0.549336 0.672651 0.88 | x 1.135063
+finger hair bow true 0.474893 0.581498 0.88 | x 1.171335
+finger hair bow true 0.294184 0.45 0.88 | x 1.193805
+finger hair bow true 0.084986 0.45 0.88 | x 1.2
+finger hair bow true 0 0.45 0.88 |
+finger hair bow true -0.0717 0.81 0.88 | x 1.194629
+finger hair bow true -0.143401 0.786 0.88 | x 1.183888
+finger hair bow true -0.215101 0.762 0.88 | x 1.167775
+finger hair bow true -0.281368 0.738 0.88 | x 1.146699
+finger hair bow true -0.299596 0.714 0.88 | x 1.124257
+finger hair bow true -0.314092 0.69 0.88 | x 1.10073
+finger hair bow true -0.326673 0.666 0.88 | x 1.07626
+finger hair bow true -0.337524 0.642 0.88 | x 1.050977
+finger hair bow true -0.346829 0.618 0.88 | x 1.024997
+finger hair bow true -0.354772 0.594 0.88 | x 0.998423
+finger hair bow true -0.361536 0.57 0.88 | x 0.971341
+finger hair bow true -0.367306 0.546 0.88 | x 0.943828
+finger hair bow true -0.372276 0.522 0.88 | x 0.915942
+finger hair bow true -0.376975 0.498 0.88 | x 0.887704
+finger hair bow true -0.381566 0.474 0.88 | x 0.859122
+finger hair bow true -0.385964 0.463482 0.88 | x 0.830211
+finger hair bow true -0.390084 0.468429 0.88 | x 0.800991
+finger hair bow true -0.393841 0.472941 0.88 | x 0.77149
+finger hair bow true -0.397151 0.476916 0.88 | x 0.741741
+finger hair bow true -0.399929 0.480252 0.88 | x 0.711784
+finger hair bow true -0.402091 0.482848 0.88 | x 0.681665
+finger hair bow true -0.403551 0.484602 0.88 | x 0.651436
+finger hair bow true -0.404226 0.485412 0.88 | x 0.621157
+finger hair bow true -0.403819 0.484923 0.88 | x 0.590908
+finger hair bow true -0.402191 0.482969 0.88 | x 0.560782
+finger hair bow true -0.399621 0.479882 0.88 | x 0.530847
+finger hair bow true -0.396366 0.475974 0.88 | x 0.501157
+finger hair bow true -0.392683 0.47155 0.88 | x 0.471743
+finger hair bow true -0.388828 0.466921 0.88 | x 0.442617
+finger hair bow true -0.385058 0.462394 0.88 | x 0.413774
+finger hair bow true -0.38163 0.458277 0.88 | x 0.385187
+finger hair bow true -0.3788 0.454879 0.88 | x 0.356813
+finger hair bow true -0.376826 0.452509 0.88 | x 0.328586
+finger hair bow true -0.375964 0.451474 0.88 | x 0.300424
+finger hair bow true -0.375995 0.451511 0.88 | x 0.272259
+finger hair bow true -0.376055 0.451583 0.88 | x 0.244091
+keyup Space finger hair bowOn |
+finger hair | x5
+keydown Space finger hair bow true -0.03862 0.81 0.88 | x 0.241214
+finger hair bow true -0.079279 0.786 0.88 | x 0.23531
+finger hair bow true -0.118919 0.762 0.88 | x 0.226454
+finger hair bow true -0.149953 0.738 0.88 | x 0.215286
+finger hair bow true -0.163324 0.714 0.88 | x 0.203122
+finger hair bow true -0.171288 0.69 0.88 | x 0.190366
+finger hair bow true -0.178321 0.666 0.88 | x 0.177085
+finger hair bow true -0.184496 0.642 0.88 | x 0.163345
+finger hair bow true -0.189884 0.618 0.88 | x 0.149203
+finger hair bow true -0.194558 0.594 0.88 | x 0.134714
+finger hair bow true -0.19859 0.57 0.88 | x 0.119923
+finger hair bow true -0.202053 0.546 0.88 | x 0.104876
+finger hair bow true -0.205019 0.522 0.88 | x 0.089607
+finger hair bow true -0.20756 0.498 0.88 | x 0.074149
+finger hair bow true -0.209888 0.474 0.88 | x 0.058517
+finger hair bow true -0.212164 0.46056 0.88 | x 0.042717
+finger hair bow true -0.214354 0.465314 0.88 | x 0.026753
+finger hair bow true -0.216425 0.46981 0.88 | x 0.010634
+finger hair bow true -0.218343 0.473974 0.88 | x -0.005627
+finger hair bow true -0.220074 0.477731 0.88 | x -0.022017
+finger hair bow true -0.221585 0.48101 0.88 | x -0.038519
+finger hair bow true -0.22284 0.483736 0.88 | x -0.055115
+finger hair bow true -0.223808 0.485837 0.88 | x -0.071783
+finger hair bow true -0.224454 0.487238 0.88 | x -0.0885
+finger hair bow true -0.224743 0.487867 0.88 | x -0.105237
+finger hair bow true -0.224571 0.487494 0.88 | x -0.121962
+finger hair bow true -0.2238 0.485819 0.88 | x -0.13863
+finger hair bow true -0.222533 0.483068 0.88 | x -0.155203
+finger hair bow true -0.220884 0.47949 0.88 | x -0.171653
+finger hair bow true -0.218969 0.475333 0.88 | x -0.187961
+finger hair bow true -0.216901 0.470844 0.88 | x -0.204115
+finger hair bow true -0.214795 0.466272 0.88 | x -0.220111
+finger hair bow true -0.212765 0.461865 0.88 | x -0.235957
+finger hair bow true -0.210925 0.457871 0.88 | x -0.251666
+finger hair bow true -0.20939 0.454539 0.88 | x -0.26726
+finger hair bow true -0.208274 0.452115 0.88 | x -0.282771
+finger hair bow true -0.20769 0.450849 0.88 | x -0.298239
+finger hair bow true -0.207632 0.450722 0.88 | x -0.313702
+finger hair bow | x -0.329166
+finger hair bow | x -0.344629
+finger hair bow | x -0.360092
+finger hair bow | x -0.375556
+finger hair bow | x -0.391019
+finger hair bow | x -0.406483
+finger hair bow | x -0.421946
+finger hair bow | x -0.437409
+finger hair bow | x -0.452873
+finger hair bow | x -0.468336
+finger hair bow | x -0.483799
+finger hair bow | x -0.499263
+finger hair bow | x -0.514726
+finger hair bow | x -0.53019
+finger hair bow | x -0.545653
+finger hair bow | x -0.561116
+finger hair bow | x -0.57658
+finger hair bow | x -0.592043
+finger hair bow true -0.20689 0.45 0.88 | x -0.607451
+finger hair bow true -0.204495 0.45 0.88 | x -0.622681
+finger hair bow true -0.200869 0.45 0.88 | x -0.637641
+finger hair bow true -0.196453 0.45 0.88 | x -0.652272
+finger hair bow true -0.191685 0.45 0.88 | x -0.666547
+finger hair bow true -0.187006 0.45 0.88 | x -0.680475
+finger hair bow true -0.182854 0.45 0.88 | x -0.694093
+finger hair bow true -0.179668 0.45 0.88 | x -0.707473
+finger hair bow true -0.17789 0.45 0.88 | x -0.720722
+finger hair bow true -0.177769 0.45 0.88 | x -0.733961
+finger hair bow true -0.17852 0.45 0.88 | x -0.747256
+finger hair bow true -0.179932 0.45 0.88 | x -0.760657
+finger hair bow true -0.181927 0.45 0.88 | x -0.774206
+finger hair bow true -0.184429 0.45 0.88 | x -0.787941
+finger hair bow true -0.187362 0.45 0.88 | x -0.801895
+finger hair bow true -0.19065 0.45 0.88 | x -0.816093
+finger hair bow true -0.194216 0.45 0.88 | x -0.830558
+finger hair bow true -0.197984 0.45 0.88 | x -0.845302
+finger hair bow true -0.20191 0.45 0.88 | x -0.86034
+finger hair bow true -0.207292 0.45 0.88 | x -0.875778
+finger hair bow true -0.214539 0.465716 0.88 | x -0.891756
+finger hair bow true -0.22324 0.484605 0.88 | x -0.908381
+finger hair bow true -0.232987 0.505763 0.88 | x -0.925733
+finger hair bow true -0.24337 0.528302 0.88 | x -0.943858
+finger hair bow true -0.253979 0.551331 0.88 | x -0.962773
+finger hair bow true -0.264405 0.573963 0.88 | x -0.982465
+finger hair bow true -0.275366 0.597757 0.88 | x -1.002972
+finger hair bow true -0.289211 0.627812 0.88 | x -1.024511
+finger hair bow true -0.304394 0.66077 0.88 | x -1.047181
+finger hair bow true -0.31911 0.692715 0.88 | x -1.070947
+finger hair bow true -0.331554 0.71973 0.88 | x -1.095639
+finger hair bow true -0.339924 0.737898 0.88 | x -1.120955
+finger hair bow true -0.341888 0.742162 0.88 | x -1.146417
+finger hair bow true -0.306795 0.665982 0.88 | x -1.169266
+finger hair bow true -0.231954 0.50352 0.88 | x -1.18654
+finger hair bow true -0.137454 0.45 0.88 | x -1.196777
+finger hair bow true -0.043381 0.45 0.88 | x -1.2
+finger hair bow true 0 0.45 0.88 |
+finger hair bow true 0.023808 0.81 0.88 | x -1.198269
+finger hair bow true 0.050227 0.786 0.88 | x -1.194618
+finger hair bow true 0.077516 0.762 0.88 | x -1.188982
+finger hair bow true 0.103934 0.738 0.88 | x -1.181426
+finger hair bow true 0.127742 0.714 0.88 | x -1.172139
+finger hair bow true 0.1472 0.69 0.88 | x -1.161438
+finger hair bow true 0.160567 0.666 0.88 | x -1.149764
+finger hair bow true 0.167176 0.642 0.88 | x -1.13761
+finger hair bow true 0.172385 0.618 0.88 | x -1.125078
+finger hair bow true 0.177212 0.594 0.88 | x -1.112194
+finger hair bow true 0.181675 0.57 0.88 | x -1.098986
+finger hair bow true 0.185793 0.546 0.88 | x -1.085479
+finger hair bow true 0.189582 0.522 0.88 | x -1.071696
+finger hair bow true 0.193062 0.498 0.88 | x -1.057661
+finger hair bow true 0.196249 0.474 0.88 | x -1.043393
+finger hair bow true 0.199162 0.45 0.88 | x -1.028914
+finger hair bow true 0.201819 0.45 0.88 | x -1.014242
+finger hair bow true 0.204237 0.45 0.88 | x -0.999393
+finger hair bow true 0.206435 0.45 0.88 | x -0.984385
+finger hair bow true 0.208431 0.45 0.88 | x -0.969232
+finger hair bow true 0.210242 0.45 0.88 | x -0.953947
+finger hair bow true 0.211887 0.45 0.88 | x -0.938543
+finger hair bow true 0.213399 0.452207 0.88 | x -0.923029
+finger hair bow true 0.214883 0.455351 0.88 | x -0.907406
+finger hair bow true 0.216346 0.458451 0.88 | x -0.891678
+finger hair bow true 0.217781 0.461492 0.88 | x -0.875845
+finger hair bow true 0.219179 0.464454 0.88 | x -0.859911
+finger hair bow true 0.220531 0.46732 0.88 | x -0.843878
+finger hair bow true 0.22183 0.470072 0.88 | x -0.827751
+finger hair bow true 0.223067 0.472693 0.88 | x -0.811533
+finger hair bow true 0.224233 0.475164 0.88 | x -0.795232
+finger hair bow true 0.22532 0.477468 0.88 | x -0.778851
+finger hair bow true 0.22632 0.479587 0.88 | x -0.762397
+finger hair bow true 0.227225 0.481503 0.88 | x -0.745877
+finger hair bow true 0.228025 0.483199 0.88 | x -0.7293
+finger hair bow true 0.228713 0.484657 0.88 | x -0.712672
+finger hair bow true 0.22928 0.485858 0.88 | x -0.696003
+finger hair bow true 0.229717 0.486786 0.88 | x -0.679303
+finger hair bow true 0.230017 0.487422 0.88 | x -0.66258
+finger hair bow true 0.230172 0.487748 0.88 | x -0.645847
+finger hair bow true 0.230157 0.487718 0.88 | x -0.629114
+finger hair bow true 0.229896 0.487164 0.88 | x -0.6124
+finger hair bow true 0.2294 0.486114 0.88 | x -0.595723
+finger hair bow true 0.228699 0.484628 0.88 | x -0.579096
+finger hair bow true 0.22782 0.482766 0.88 | x -0.562534
+finger hair bow true 0.226793 0.480588 0.88 | x -0.546046
+finger hair bow true 0.225644 0.478155 0.88 | x -0.529641
+finger hair bow true 0.224404 0.475526 0.88 | x -0.513327
+finger hair bow true 0.223099 0.472761 0.88 | x -0.497107
+finger hair bow true 0.221759 0.469922 0.88 | x -0.480985
+finger hair bow true 0.220412 0.467068 0.88 | x -0.464961
+finger hair bow true 0.219086 0.464258 0.88 | x -0.449033
+finger hair bow true 0.21781 0.461554 0.88 | x -0.433198
+finger hair bow true 0.216612 0.459015 0.88 | x -0.41745
+finger hair bow true 0.215521 0.456702 0.88 | x -0.401782
+finger hair bow true 0.214564 0.454675 0.88 | x -0.386183
+finger hair bow true 0.21377 0.452993 0.88 | x -0.370641
+finger hair bow true 0.213168 0.451718 0.88 | x -0.355144
+finger hair bow true 0.212786 0.450908 0.88 | x -0.339674
+finger hair bow true 0.212653 0.450625 0.88 | x -0.324214
+finger hair bow | x -0.308754
+finger hair bow | x -0.293294
+finger hair bow | x -0.277834
+finger hair bow | x -0.262374
+finger hair bow | x -0.246914
+finger hair bow | x -0.231454
+finger hair bow | x -0.215994
+finger hair bow | x -0.200534
+finger hair bow | x -0.185074
+finger hair bow | x -0.169614
+finger hair bow | x -0.154154
+finger hair bow | x -0.138694
+finger hair bow | x -0.123234
+finger hair bow | x -0.107774
+finger hair bow | x -0.092314
+finger hair bow | x -0.076854
+finger hair bow | x -0.061394
+finger hair bow | x -0.045933
+finger hair bow | x -0.030473
+keyup Space finger hair bowOn |
+finger hair | x5
+keydown Space finger hair bow true 0.005515 0.81 0.88 | x -0.03008
+finger hair bow true 0.011635 0.786 0.88 | x -0.029251
+finger hair bow true 0.017956 0.762 0.88 | x -0.027971
+finger hair bow true 0.024076 0.738 0.88 | x -0.026255
+finger hair bow true 0.029591 0.714 0.88 | x -0.024146
+finger hair bow true 0.034098 0.69 0.88 | x -0.021716
+finger hair bow true 0.037195 0.666 0.88 | x -0.019065
+finger hair bow true 0.038726 0.642 0.88 | x -0.016305
+finger hair bow true 0.039932 0.618 0.88 | x -0.013459
+finger hair bow true 0.041051 0.594 0.88 | x -0.010533
+finger hair bow true 0.042085 0.57 0.88 | x -0.007534
+finger hair bow true 0.043038 0.546 0.88 | x -0.004466
+finger hair bow true 0.043916 0.522 0.88 | x -0.001336
+finger hair bow true 0.044722 0.498 0.88 | x 0.001851
+finger hair bow true 0.04546 0.474 0.88 | x 0.005092
+finger hair bow true 0.046135 0.45 0.88 | x 0.00838
+finger hair bow true 0.046751 0.45 0.88 | x 0.011712
+finger hair bow true 0.047311 0.45 0.88 | x 0.015084
+finger hair bow true 0.04782 0.45 0.88 | x 0.018492
+finger hair bow true 0.048282 0.45 0.88 | x 0.021933
+finger hair bow true 0.048702 0.45 0.88 | x 0.025404
+finger hair bow true 0.049083 0.45 0.88 | x 0.028903
+finger hair bow true 0.049433 0.451857 0.88 | x 0.032426
+finger hair bow true 0.049777 0.454998 0.88 | x 0.035974
+finger hair bow true 0.050116 0.458097 0.88 | x 0.039546
+finger hair bow true 0.050448 0.461135 0.88 | x 0.043141
+finger hair bow true 0.050772 0.464095 0.88 | x 0.04676
+finger hair bow true 0.051085 0.466958 0.88 | x 0.050401
+finger hair bow true 0.051386 0.469708 0.88 | x 0.054063
+finger hair bow true 0.051673 0.472327 0.88 | x 0.057746
+finger hair bow true 0.051943 0.474796 0.88 | x 0.061448
+finger hair bow true 0.052195 0.477099 0.88 | x 0.065168
+finger hair bow true 0.052426 0.479216 0.88 | x 0.068905
+finger hair bow true 0.052636 0.481131 0.88 | x 0.072656
+finger hair bow true 0.052821 0.482826 0.88 | x 0.076421
+finger hair bow true 0.052981 0.484282 0.88 | x 0.080197
+finger hair bow true 0.053112 0.485482 0.88 | x 0.083983
+finger hair bow true 0.053213 0.486409 0.88 | x 0.087775
+finger hair bow true 0.053283 0.487045 0.88 | x 0.091573
+finger hair bow true 0.053318 0.487371 0.88 | x 0.095373
+finger hair bow true 0.053315 0.487341 0.88 | x 0.099173
+finger hair bow true 0.053255 0.486787 0.88 | x 0.102969
+finger hair bow true 0.05314 0.485738 0.88 | x 0.106756
+finger hair bow true 0.052977 0.484253 0.88 | x 0.110532
+finger hair bow true 0.052774 0.482392 0.88 | x 0.114293
+finger hair bow true 0.052536 0.480216 0.88 | x 0.118038
+finger hair bow true 0.05227 0.477785 0.88 | x 0.121763
+finger hair bow true 0.051982 0.475158 0.88 | x 0.125468
+finger hair bow true 0.05168 0.472396 0.88 | x 0.129151
+finger hair bow true 0.05137 0.469558 0.88 | x 0.132813
+finger hair bow true 0.051058 0.466706 0.88 | x 0.136452
+finger hair bow true 0.050751 0.463899 0.88 | x 0.140069
+finger hair bow true 0.050455 0.461197 0.88 | x 0.143665
+finger hair bow true 0.050178 0.45866 0.88 | x 0.147241
+finger hair bow true 0.049925 0.456349 0.88 | x 0.150799
+finger hair bow true 0.049703 0.454323 0.88 | x 0.154342
+finger hair bow true 0.049519 0.452643 0.88 | x 0.157871
+finger hair bow true 0.04938 0.451368 0.88 | x 0.161391
+finger hair bow true 0.049291 0.450559 0.88 | x 0.164904
+finger hair bow true 0.04926 0.450276 0.88 | x 0.168415
+keyup Space finger hair bowOn |
+finger hair | x5
+keydown Space keydown Period keyup Period finger hair bow true -0.008766 0.81 0.88 | x 0.167786
+finger hair bow true -0.018493 0.786 0.88 | x 0.166459
+finger hair bow true -0.028541 0.762 0.88 | x 0.16441
+finger hair bow true -0.038268 0.738 0.88 | x 0.161664
+finger hair bow true -0.047034 0.714 0.88 | x 0.158289
+finger hair bow true -0.054198 0.69 0.88 | x 0.154399
+keydown Period keyup Period finger hair bow true -0.067995 0.666 0.88 | x 0.149478
+finger hair bow true -0.076754 0.642 0.88 | x 0.143922
+finger hair bow true -0.082137 0.618 0.88 | x 0.137977
+finger hair bow true -0.084918 0.594 0.88 | x 0.131831
+finger hair bow true -0.087462 0.57 0.88 | x 0.1255
+finger hair bow true -0.089819 0.546 0.88 | x 0.118999
+keydown Period keyup Period finger hair bow true -0.111851 0.522 0.88 | x 0.110833
+finger hair bow true -0.114925 0.498 0.88 | x 0.102443
+finger hair bow true -0.117744 0.474 0.88 | x 0.093847
+finger hair bow true -0.120322 0.45 0.88 | x 0.085063
+finger hair bow true -0.122673 0.45 0.88 | x 0.076107
+finger hair bow true -0.124811 0.45 0.88 | x 0.066995
+keydown Period keyup Period finger hair bow true -0.153053 0.45 0.88 | x 0.055724
+finger hair bow true -0.155537 0.45 0.88 | x 0.04427
+finger hair bow true -0.157731 0.45 0.88 | x 0.032654
+finger hair bow true -0.159664 0.45 0.88 | x 0.020896
+finger hair bow true -0.161367 0.45 0.88 | x 0.009013
+finger hair bow true -0.162887 0.452473 0.88 | x -0.002983
+keydown Period keyup Period finger hair bow true -0.191983 0.457288 0.88 | x -0.017245
+finger hair bow true -0.193951 0.461977 0.88 | x -0.031654
+finger hair bow true -0.195839 0.466473 0.88 | x -0.046203
+finger hair bow true -0.197619 0.470713 0.88 | x -0.060884
+finger hair bow true -0.199264 0.474632 0.88 | x -0.075687
+finger hair bow true -0.200748 0.478165 0.88 | x -0.090601
+keydown Period keyup Period finger hair bow true -0.228671 0.477835 0.88 | x -0.107739
+finger hair bow true -0.230154 0.480933 0.88 | x -0.124989
+finger hair bow true -0.231255 0.483233 0.88 | x -0.142321
+finger hair bow true -0.231923 0.48463 0.88 | x -0.159704
+finger hair bow true -0.232086 0.484971 0.88 | x -0.177099
+finger hair bow true -0.231521 0.483789 0.88 | x -0.194451
+keydown Period keyup Period finger hair bow true -0.255319 0.476184 0.88 | x -0.213758
+finger hair bow true -0.253606 0.472988 0.88 | x -0.232936
+finger hair bow true -0.251521 0.469101 0.88 | x -0.251956
+finger hair bow true -0.249277 0.464915 0.88 | x -0.270806
+finger hair bow true -0.247084 0.460825 0.88 | x -0.289491
+finger hair bow true -0.245153 0.457224 0.88 | x -0.308029
+keydown Period keyup Period finger hair bow true -0.269745 0.45512 0.88 | x -0.328612
+finger hair bow true -0.269226 0.454244 0.88 | x -0.349154
+finger hair bow true -0.269486 0.454682 0.88 | x -0.369717
+finger hair bow true -0.269798 0.455209 0.88 | x -0.390304
+finger hair bow true -0.27013 0.455769 0.88 | x -0.410915
+finger hair bow true -0.270485 0.456368 0.88 | x -0.431554
+keydown Period keyup Period finger hair bow true -0.297596 0.459185 0.88 | x -0.454469
+finger hair bow true -0.298077 0.459927 0.88 | x -0.47742
+finger hair bow true -0.298534 0.460633 0.88 | x -0.500407
+finger hair bow true -0.298992 0.461339 0.88 | x -0.523429
+finger hair bow true -0.299477 0.462087 0.88 | x -0.546488
+finger hair bow true -0.300013 0.462915 0.88 | x -0.569589
+keydown Period keyup Period finger hair bow true -0.328114 0.467138 0.88 | x -0.595086
+finger hair bow true -0.329184 0.468661 0.88 | x -0.620666
+finger hair bow true -0.330118 0.469991 0.88 | x -0.646318
+finger hair bow true -0.328633 0.467877 0.88 | x -0.671855
+finger hair bow true -0.325509 0.463429 0.88 | x -0.69715
+finger hair bow true -0.32222 0.458746 0.88 | x -0.722188
+keyup Space finger hair bowOn |
+finger hair | x5
+
+# auto-bow overridden
+keydown Space finger false 0.3 0 hair 0 bow true 0.039189 0.81 0.88 | x 0.002955
+finger hair bow true 0.078378 0.786 0.88 | x 0.008866
+finger hair bow true 0.117568 0.762 0.88 | x 0.017733
+finger hair bow true 0.155774 0.738 0.88 | x 0.02948
+finger hair bow true 0.164839 0.714 0.88 | x 0.041912
+finger hair bow true 0.172585 0.69 0.88 | x 0.054927
+finger hair bow true 0.179164 0.666 0.88 | x 0.068439
+finger hair bow true 0.184725 0.642 0.88 | x 0.08237
+finger hair bow true 0.189421 0.618 0.88 | x 0.096655
+finger hair bow true 0.193403 0.594 0.88 | x 0.11124
+finger hair bow true 0.196821 0.57 0.88 | x 0.126083
+finger hair bow true 0.199847 0.546 0.88 | x 0.141155
+finger hair bow true 0.202797 0.522 0.88 | x 0.156449
+finger hair bow true 0.205689 0.498 0.88 | x 0.171961
+finger hair bow true 0.208455 0.474 0.88 | x 0.187681
+finger hair bow true 0.211028 0.463875 0.88 | x 0.203596
+finger hair bow true 0.21334 0.468957 0.88 | x 0.219685
+finger hair bow true 0.215323 0.473316 0.88 | x 0.235923
+finger hair bow true 0.216909 0.476802 0.88 | x 0.252281
+finger hair bow true 0.21803 0.479267 0.88 | x 0.268724
+finger hair bow true 0.218619 0.480562 0.88 | x 0.285211
+finger hair bow true 0.218465 0.480223 0.88 | x 0.301687
+finger hair bow true 0.217589 0.478298 0.88 | x 0.318096
+finger hair bow true 0.21619 0.475223 0.88 | x 0.3344
+finger hair bow true 0.214436 0.471367 0.88 | x 0.350572
+finger hair bow true 0.212495 0.4671 0.88 | x 0.366597
+finger hair bow true 0.210535 0.462791 0.88 | x 0.382475
+finger hair bow true 0.208723 0.45881 0.88 | x 0.398215
+finger hair bow true 0.207229 0.455525 0.88 | x 0.413843
+finger hair bow true 0.206219 0.453305 0.88 | x 0.429395
+keydown ArrowLeft finger hair bow true -0.035556 0.81 0.88 | x 0.428151
+finger hair bow true -0.071111 0.786 0.88 | x 0.425662
+finger hair bow true -0.106667 0.762 0.88 | x 0.421929
+finger hair bow true -0.142222 0.738 0.88 | x 0.416951
+finger hair bow true -0.177778 0.714 0.88 | x 0.410729
+finger hair bow true -0.213333 0.69 0.88 | x 0.403262
+finger hair bow true -0.248889 0.666 0.88 | x 0.394551
+finger hair bow true -0.284444 0.642 0.88 | x 0.384595
+finger hair bow true -0.32 0.618 0.88 | x 0.373395
+finger hair bow true -0.32 0.594 0.88 | x 0.362195
+finger hair bow true -0.32 0.57 0.88 | x 0.350995
+finger hair bow true -0.32 0.546 0.88 | x 0.339795
+finger hair bow true -0.32 0.522 0.88 | x 0.328595
+finger hair bow true -0.32 0.498 0.88 | x 0.317395
+finger hair bow true -0.32 0.474 0.88 | x 0.306195
+finger hair bow true -0.32 0.45 0.88 | x 0.294995
+finger hair bow | x 0.283795
+finger hair bow | x 0.272595
+keyup ArrowLeft finger hair bow true -0.037853 0.81 0.88 | x 0.26978
+finger hair bow true -0.079362 0.786 0.88 | x 0.263876
+finger hair bow true -0.118646 0.762 0.88 | x 0.255051
+finger hair bow true -0.148357 0.738 0.88 | x 0.244015
+finger hair bow true -0.162671 0.714 0.88 | x 0.231914
+finger hair bow true -0.17059 0.69 0.88 | x 0.219225
+finger hair bow true -0.177605 0.666 0.88 | x 0.206013
+finger hair bow true -0.183784 0.642 0.88 | x 0.192342
+finger hair bow true -0.189196 0.618 0.88 | x 0.178268
+finger hair bow true -0.193908 0.594 0.88 | x 0.163844
+finger hair bow true -0.197988 0.57 0.88 | x 0.149117
+finger hair bow true -0.201506 0.546 0.88 | x 0.134127
+finger hair bow true -0.204529 0.522 0.88 | x 0.118913
+finger hair bow true -0.207125 0.498 0.88 | x 0.103506
+finger hair bow true -0.209434 0.474 0.88 | x 0.087926
+finger hair bow true -0.211687 0.458981 0.88 | x 0.07218
+finger hair bow true -0.213868 0.463709 0.88 | x 0.056271
+finger hair bow true -0.215944 0.468211 0.88 | x 0.040207
+pointerdown 1 0.9 0.3 finger hair bow true 0.06552 0.618 0.9 | x 0.347895
+finger hair bow true 0.117936 0.606 0.9 | x 0.395789
+finger hair bow true 0.159869 0.594 0.9 | x 0.443684
+finger hair bow true 0.193415 0.582 0.9 | x 0.491579
+finger hair bow true 0.220252 0.57 0.9 | x 0.539474
+finger hair bow true 0.241722 0.558 0.9 | x 0.587368
+finger hair bow true 0.258897 0.546 0.9 | x 0.635263
+finger hair bow true 0.272638 0.534 0.9 | x 0.683158
+finger hair bow true 0.28363 0.522 0.9 | x 0.731053
+finger hair bow true 0.292424 0.51 0.9 | x 0.778947
+finger hair bow true 0.299459 0.498 0.9 | x 0.826842
+finger hair bow true 0.305087 0.486 0.9 | x 0.874737
+pointerup 1 0 0 finger hair bow true -0.026627 0.81 0.9 | x 0.87279
+finger hair bow true -0.056238 0.786 0.9 | x 0.868678
+finger hair bow true -0.086425 0.762 0.9 | x 0.862359
+finger hair bow true -0.114784 0.738 0.9 | x 0.853967
+finger hair bow true -0.138906 0.714 0.9 | x 0.843811
+finger hair bow true -0.156386 0.69 0.9 | x 0.832377
+finger hair bow true -0.16523 0.666 0.9 | x 0.820297
+finger hair bow true -0.171068 0.642 0.9 | x 0.80779
+finger hair bow true -0.176432 0.618 0.9 | x 0.79489
+finger hair bow true -0.181345 0.594 0.9 | x 0.781631
+finger hair bow true -0.185834 0.57 0.9 | x 0.768044
+finger hair bow true -0.189922 0.546 0.9 | x 0.754159
+finger hair bow true -0.193635 0.522 0.9 | x 0.740001
+finger hair bow true -0.196997 0.498 0.9 | x 0.725598
+finger hair bow true -0.200034 0.474 0.9 | x 0.710973
+finger hair bow true -0.20277 0.45 0.9 | x 0.696148
+finger hair bow true -0.205229 0.45 0.9 | x 0.681143
+finger hair bow true -0.207437 0.45 0.9 | x 0.665976
+pointerdown 1 0.9 0.3 keyup Space finger hair bow true -0.054514 0.618 0.9 | x 0.26015
+finger hair bow true -0.098126 0.606 0.9 | x 0.220301
+finger hair bow true -0.133015 0.594 0.9 | x 0.180451
+finger hair bow true -0.160926 0.582 0.9 | x 0.140602
+finger hair bow true -0.183255 0.57 0.9 | x 0.100752
+finger hair bow true -0.201118 0.558 0.9 | x 0.060902
+finger hair bow true -0.215409 0.546 0.9 | x 0.021053
+finger hair bow true -0.226842 0.534 0.9 | x -0.018797
+finger hair bow true -0.235988 0.522 0.9 | x -0.058647
+finger hair bow true -0.243304 0.51 0.9 | x -0.098496
+finger hair bow true -0.249158 0.498 0.9 | x -0.138346
+finger hair bow true -0.25384 0.486 0.9 | x -0.178195
+keydown ArrowRight finger hair bow true -0.203072 0.474 0.9 |
+pointerup 1 0 0 bowOn false finger hair bow true 0.035556 0.81 0.9 | x -0.176951
+finger hair bow true 0.071111 0.786 0.9 | x -0.174462
+finger hair bow true 0.106667 0.762 0.9 | x -0.170729
+finger hair bow true 0.142222 0.738 0.9 | x -0.165751
+finger hair bow true 0.177778 0.714 0.9 | x -0.159529
+finger hair bow true 0.213333 0.69 0.9 | x -0.152062
+finger hair bow true 0.248889 0.666 0.9 | x -0.143351
+finger hair bow true 0.284444 0.642 0.9 | x -0.133395
+finger hair bow true 0.32 0.618 0.9 | x -0.122195
+finger hair bow true 0.32 0.594 0.9 | x -0.110995
+finger hair bow true 0.32 0.57 0.9 | x -0.099795
+finger hair bow true 0.32 0.546 0.9 | x -0.088595
+blur  finger hair bowOn |
+finger hair | x5
+
+# crossings in mid-stroke
+keydown ArrowRight finger false 0.3 0 hair 0 bow true 0.035556 0.81 0.88 | x 0.001244
+finger hair bow true 0.071111 0.786 0.88 | x 0.003733
+finger hair bow true 0.106667 0.762 0.88 | x 0.007467
+finger hair bow true 0.142222 0.738 0.88 | x 0.012444
+finger hair bow true 0.177778 0.714 0.88 | x 0.018667
+finger hair bow true 0.213333 0.69 0.88 | x 0.026133
+finger hair bow true 0.248889 0.666 0.88 | x 0.034844
+finger hair bow true 0.284444 0.642 0.88 | x 0.0448
+finger hair bow true 0.32 0.618 0.88 | x 0.056
+finger hair bow true 0.32 0.594 0.88 | x 0.0672
+finger hair bow true 0.32 0.57 0.88 | x 0.0784
+finger hair bow true 0.32 0.546 0.88 | x 0.0896
+finger hair bow true 0.32 0.522 0.88 | x 0.1008
+finger hair bow true 0.32 0.498 0.88 | x 0.112
+finger hair bow true 0.32 0.474 0.88 | x 0.1232
+finger hair bow true 0.32 0.45 0.88 | x 0.1344
+finger hair bow | x 0.1456
+finger hair bow | x 0.1568
+finger hair bow | x 0.168
+finger hair bow | x 0.1792
+finger hair bow | x 0.1904
+finger hair bow | x 0.2016
+finger hair bow | x 0.2128
+finger hair bow | x 0.224
+keydown KeyD selectString 1 keyup KeyD finger hair bow true 0.32 1.29 0.88 | x 0.2352
+finger hair bow true 0.32 1.23 0.88 | x 0.2464
+finger hair bow true 0.32 1.17 0.88 | x 0.2576
+finger hair bow true 0.32 1.11 0.88 | x 0.2688
+finger hair bow true 0.32 1.05 0.88 | x 0.28
+finger hair bow true 0.32 0.99 0.88 | x 0.2912
+finger hair bow true 0.32 0.93 0.88 | x 0.3024
+finger hair bow true 0.32 0.87 0.88 | x 0.3136
+finger hair bow true 0.32 0.81 0.88 | x 0.3248
+finger hair bow true 0.32 0.75 0.88 | x 0.336
+finger hair bow true 0.32 0.69 0.88 | x 0.3472
+finger hair bow true 0.32 0.63 0.88 | x 0.3584
+finger hair bow true 0.32 0.57 0.88 | x 0.3696
+finger hair bow true 0.32 0.51 0.88 | x 0.3808
+finger hair bow true 0.32 0.45 0.88 | x 0.392
+finger hair bow | x 0.4032
+finger hair bow | x 0.4144
+finger hair bow | x 0.4256
+keydown PageUp selectString 2 keyup PageUp keydown PageUp selectString 3 keyup PageUp finger hair bow true 0.32 1.29 0.88 | x 0.4368
+finger hair bow true 0.32 1.23 0.88 | x 0.448
+finger hair bow true 0.32 1.17 0.88 | x 0.4592
+finger hair bow true 0.32 1.11 0.88 | x 0.4704
+finger hair bow true 0.32 1.05 0.88 | x 0.4816
+finger hair bow true 0.32 0.99 0.88 | x 0.4928
+finger hair bow true 0.32 0.93 0.88 | x 0.504
+finger hair bow true 0.32 0.87 0.88 | x 0.5152
+finger hair bow true 0.32 0.81 0.88 | x 0.5264
+finger hair bow true 0.32 0.75 0.88 | x 0.5376
+finger hair bow true 0.32 0.69 0.88 | x 0.5488
+finger hair bow true 0.32 0.63 0.88 | x 0.56
+keydown ArrowLeft keyup ArrowRight keydown KeyG selectString 0 keyup KeyG finger hair bow true -0.035556 0.81 0.88 | x 0.558756
+finger hair bow true -0.071111 0.786 0.88 | x 0.556267
+finger hair bow true -0.106667 0.762 0.88 | x 0.552533
+finger hair bow true -0.142222 0.738 0.88 | x 0.547556
+finger hair bow true -0.177778 0.714 0.88 | x 0.541333
+finger hair bow true -0.213333 0.69 0.88 | x 0.533867
+finger hair bow true -0.248889 0.666 0.88 | x 0.525156
+finger hair bow true -0.284444 0.642 0.88 | x 0.5152
+finger hair bow true -0.32 0.618 0.88 | x 0.504
+finger hair bow true -0.32 0.594 0.88 | x 0.4928
+finger hair bow true -0.32 0.57 0.88 | x 0.4816
+finger hair bow true -0.32 0.546 0.88 | x 0.4704
+finger hair bow true -0.32 0.522 0.88 | x 0.4592
+finger hair bow true -0.32 0.498 0.88 | x 0.448
+finger hair bow true -0.32 0.474 0.88 | x 0.4368
+finger hair bow true -0.32 0.45 0.88 | x 0.4256
+finger hair bow | x 0.4144
+finger hair bow | x 0.4032
+keyup ArrowLeft finger hair bowOn false |
+keydown ArrowRight finger hair bow true 0.012929 1.62 0.88 | x 0.403653
+finger hair bow true 0.025859 1.572 0.88 | x 0.404558
+finger hair bow true 0.038788 1.524 0.88 | x 0.405915
+finger hair bow true 0.051717 1.476 0.88 | x 0.407725
+finger hair bow true 0.064646 1.428 0.88 | x 0.409988
+finger hair bow true 0.077576 1.38 0.88 | x 0.412703
+finger hair bow true 0.090505 1.332 0.88 | x 0.415871
+finger hair bow true 0.103434 1.284 0.88 | x 0.419491
+finger hair bow true 0.116364 1.236 0.88 | x 0.423564
+finger hair bow true 0.116364 1.188 0.88 | x 0.427636
+finger hair bow true 0.116364 1.14 0.88 | x 0.431709
+finger hair bow true 0.116364 1.092 0.88 | x 0.435782
+finger hair bow true 0.116364 1.044 0.88 | x 0.439855
+finger hair bow true 0.116364 0.996 0.88 | x 0.443927
+finger hair bow true 0.116364 0.948 0.88 | x 0.448
+finger hair bow true 0.116364 0.9 0.88 | x 0.452073
+finger hair bow | x 0.456145
+finger hair bow | x 0.460218
+keydown KeyA selectString 2 keyup KeyA finger hair bow true 0.116364 1.572 0.88 | x 0.464291
+finger hair bow true 0.116364 1.524 0.88 | x 0.468364
+finger hair bow true 0.116364 1.476 0.88 | x 0.472436
+finger hair bow true 0.116364 1.428 0.88 | x 0.476509
+finger hair bow true 0.116364 1.38 0.88 | x 0.480582
+finger hair bow true 0.116364 1.332 0.88 | x 0.484655
+finger hair bow true 0.116364 1.284 0.88 | x 0.488727
+finger hair bow true 0.116364 1.236 0.88 | x 0.4928
+finger hair bow true 0.116364 1.188 0.88 | x 0.496873
+finger hair bow true 0.116364 1.14 0.88 | x 0.500945
+finger hair bow true 0.116364 1.092 0.88 | x 0.505018
+finger hair bow true 0.116364 1.044 0.88 | x 0.509091
+keyup ArrowRight keydown KeyE selectString 3 keyup KeyE finger hair bowOn |
+finger hair | x5
+keydown Space finger hair bow true -0.053596 0.81 0.88 | x 0.505062
+finger hair bow true -0.107192 0.786 0.88 | x 0.497004
+finger hair bow true -0.160788 0.762 0.88 | x 0.484916
+finger hair bow true -0.212307 0.738 0.88 | x 0.468956
+finger hair bow true -0.224791 0.714 0.88 | x 0.452057
+finger hair bow true -0.235515 0.69 0.88 | x 0.434352
+finger hair bow true -0.244715 0.666 0.88 | x 0.415955
+finger hair bow true -0.252562 0.642 0.88 | x 0.396968
+finger hair bow true -0.259229 0.618 0.88 | x 0.377481
+finger hair bow true -0.264887 0.594 0.88 | x 0.357568
+finger hair bow true -0.269709 0.57 0.88 | x 0.337292
+finger hair bow true -0.273867 0.546 0.88 | x 0.316704
+finger hair bow true -0.277671 0.522 0.88 | x 0.29583
+finger hair bow true -0.281423 0.498 0.88 | x 0.274673
+finger hair bow true -0.285052 0.474 0.88 | x 0.253244
+finger hair bow true -0.28848 0.463554 0.88 | x 0.231558
+finger hair bow true -0.291628 0.468613 0.88 | x 0.209634
+finger hair bow true -0.29442 0.473099 0.88 | x 0.187501
+finger hair bow true -0.296777 0.476887 0.88 | x 0.16519
+finger hair bow true -0.298621 0.47985 0.88 | x 0.142741
+finger hair bow true -0.299874 0.481863 0.88 | x 0.120198
+finger hair bow true -0.300457 0.4828 0.88 | x 0.097611
+finger hair bow true -0.300081 0.482195 0.88 | x 0.075052
+finger hair bow true -0.298779 0.480104 0.88 | x 0.052591
+finger hair bow true -0.296789 0.476906 0.88 | x 0.03028
+finger hair bow true -0.294322 0.472942 0.88 | x 0.008154
+finger hair bow true -0.291591 0.468554 0.88 | x -0.013767
+finger hair bow true -0.288807 0.46408 0.88 | x -0.035478
+finger hair bow true -0.286183 0.459863 0.88 | x -0.056992
+finger hair bow true -0.28393 0.456242 0.88 | x -0.078337
+keydown KeyA selectString 2 keyup KeyA finger hair bow true -0.282259 1.195315 0.88 | x -0.099556
+finger hair bow true -0.281384 1.142078 0.88 | x -0.12071
+finger hair bow true -0.281358 1.088841 0.88 | x -0.141861
+finger hair bow true -0.281452 1.035605 0.88 | x -0.163019
+finger hair bow true -0.28155 0.982368 0.88 | x -0.184185
+finger hair bow true -0.281654 0.929131 0.88 | x -0.205359
+finger hair bow true -0.281764 0.875894 0.88 | x -0.226541
+finger hair bow true -0.281866 0.822657 0.88 | x -0.24773
+finger hair bow true -0.28196 0.769421 0.88 | x -0.268927
+finger hair bow true -0.282049 0.716184 0.88 | x -0.29013
+finger hair bow true -0.282136 0.662947 0.88 | x -0.31134
+finger hair bow true -0.282223 0.60971 0.88 | x -0.332556
+finger hair bow true -0.282312 0.556474 0.88 | x -0.35378
+finger hair bow true -0.282408 0.503237 0.88 | x -0.37501
+finger hair bow true -0.282512 0.453964 0.88 | x -0.396248
+finger hair bow true -0.282627 0.454149 0.88 | x -0.417495
+finger hair bow true -0.282756 0.454356 0.88 | x -0.438751
+finger hair bow true -0.282901 0.45459 0.88 | x -0.460018
+keyup Space pointerdown 1 0.9 -0.5 finger hair bow true 0.06552 0.618 0.9 | x -0.452105
+finger hair bow true 0.117936 0.606 0.9 | x -0.404211
+finger hair bow true 0.159869 0.594 0.9 | x -0.356316
+finger hair bow true 0.193415 0.582 0.9 | x -0.308421
+finger hair bow true 0.220252 0.57 0.9 | x -0.260526
+finger hair bow true 0.241722 0.558 0.9 | x -0.212632
+finger hair bow true 0.258897 0.546 0.9 | x -0.164737
+finger hair bow true 0.272638 0.534 0.9 | x -0.116842
+finger hair bow true 0.28363 0.522 0.9 | x -0.068947
+finger hair bow true 0.292424 0.51 0.9 | x -0.021053
+finger hair bow true 0.299459 0.498 0.9 | x 0.026842
+finger hair bow true 0.305087 0.486 0.9 | x 0.074737
+pointerdown 2 0.4 -0.0442 selectString 1 finger true 0.392441 0.5 hair bow true 0.30959 1.250855 0.9 | x 0.122632
+finger true 0.392441 0.75 hair bow true 0.313192 1.193651 0.9 | x 0.170526
+finger true 0.392441 0.875 hair bow true 0.316074 1.136447 0.9 | x 0.218421
+finger true 0.392441 0.9375 hair bow true 0.318379 1.079243 0.9 | x 0.266316
+finger true 0.392441 0.96875 hair bow true 0.320223 1.022039 0.9 | x 0.314211
+finger true 0.392441 0.984375 hair bow true 0.321698 0.964835 0.9 | x 0.362105
+finger true 0.392441 0.992188 hair bow true 0.322879 0.907631 0.9 | x 0.41
+finger true 0.392441 0.996094 hair bow true 0.323823 0.850427 0.9 | x 0.457895
+finger true 0.392441 0.998047 hair bow true 0.324578 0.793223 0.9 | x 0.505789
+finger true 0.392441 0.999023 hair bow true 0.325183 0.73602 0.9 | x 0.553684
+finger true 0.392441 0.999512 hair bow true 0.325666 0.678816 0.9 | x 0.601579
+finger true 0.392441 0.999756 hair bow true 0.326053 0.621612 0.9 | x 0.649474
+pointerup 2 0 0 pointerup 1 0 0 bowOn finger true 0.392441 0.999878 hair |
+finger true 0.392441 0.999939 hair |
+finger true 0.392441 0.999969 hair |
+finger true 0.392441 0.999985 hair |
+finger true 0.392441 0.999992 hair |
+finger true 0.392441 0.999996 hair |
+
+# slurs and chords of digits
+keydown ArrowRight keydown Digit2 finger true 0.094101 0.5 hair 0 bow true 0.035556 0.81 0.88 | x 0.001244
+finger true 0.094101 0.75 hair bow true 0.071111 0.786 0.88 | x 0.003733
+finger true 0.094101 0.875 hair bow true 0.106667 0.762 0.88 | x 0.007467
+finger true 0.094101 0.9375 hair bow true 0.142222 0.738 0.88 | x 0.012444
+finger true 0.094101 0.96875 hair bow true 0.177778 0.714 0.88 | x 0.018667
+finger true 0.094101 0.984375 hair bow true 0.213333 0.69 0.88 | x 0.026133
+finger true 0.094101 0.992188 hair bow true 0.248889 0.666 0.88 | x 0.034844
+finger true 0.094101 0.996094 hair bow true 0.284444 0.642 0.88 | x 0.0448
+finger true 0.094101 0.998047 hair bow true 0.32 0.618 0.88 | x 0.056
+finger true 0.094101 0.999023 hair bow true 0.32 0.594 0.88 | x 0.0672
+finger true 0.094101 0.999512 hair bow true 0.32 0.57 0.88 | x 0.0784
+finger true 0.094101 0.999756 hair bow true 0.32 0.546 0.88 | x 0.0896
+finger true 0.094101 0.999878 hair bow true 0.32 0.522 0.88 | x 0.1008
+finger true 0.094101 0.999939 hair bow true 0.32 0.498 0.88 | x 0.112
+finger true 0.094101 0.999969 hair bow true 0.32 0.474 0.88 | x 0.1232
+finger true 0.094101 0.999985 hair bow true 0.32 0.45 0.88 | x 0.1344
+finger true 0.094101 0.999992 hair bow | x 0.1456
+finger true 0.094101 0.999996 hair bow | x 0.1568
+keydown Digit3 finger true 0.235846 0.999998 hair bow true 0.32 0.786 0.88 | x 0.168
+finger true 0.235846 0.999999 hair bow true 0.32 0.762 0.88 | x 0.1792
+finger true 0.235846 1 hair bow true 0.32 0.738 0.88 | x 0.1904
+finger hair bow true 0.32 0.714 0.88 | x 0.2016
+finger hair bow true 0.32 0.69 0.88 | x 0.2128
+finger hair bow true 0.32 0.666 0.88 | x 0.224
+finger hair bow true 0.32 0.642 0.88 | x 0.2352
+finger hair bow true 0.32 0.618 0.88 | x 0.2464
+finger hair bow true 0.32 0.594 0.88 | x 0.2576
+finger hair bow true 0.32 0.57 0.88 | x 0.2688
+finger hair bow true 0.32 0.546 0.88 | x 0.28
+finger hair bow true 0.32 0.522 0.88 | x 0.2912
+keyup Digit3 finger hair bow true 0.32 0.498 0.88 | x 0.3024
+finger hair bow true 0.32 0.474 0.88 | x 0.3136
+finger hair bow true 0.32 0.45 0.88 | x 0.3248
+finger hair bow | x 0.336
+finger true 0.094101 1 hair bow true 0.32 0.786 0.88 | x 0.3472
+finger hair bow true 0.32 0.762 0.88 | x 0.3584
+finger hair bow true 0.32 0.738 0.88 | x 0.3696
+finger hair bow true 0.32 0.714 0.88 | x 0.3808
+finger hair bow true 0.32 0.69 0.88 | x 0.392
+finger hair bow true 0.32 0.666 0.88 | x 0.4032
+finger hair bow true 0.32 0.642 0.88 | x 0.4144
+finger hair bow true 0.32 0.618 0.88 | x 0.4256
+keydown Digit5 finger true 0.31758 1 hair bow true 0.32 0.786 0.88 | x 0.4368
+finger hair bow true 0.32 0.762 0.88 | x 0.448
+finger hair bow true 0.32 0.738 0.88 | x 0.4592
+finger hair bow true 0.32 0.714 0.88 | x 0.4704
+finger hair bow true 0.32 0.69 0.88 | x 0.4816
+finger hair bow true 0.32 0.666 0.88 | x 0.4928
+keyup Digit2 keyup Digit5 finger hair bow true 0.32 0.642 0.88 | x 0.504
+finger hair bow true 0.32 0.618 0.88 | x 0.5152
+finger hair bow true 0.32 0.594 0.88 | x 0.5264
+finger hair bow true 0.32 0.57 0.88 | x 0.5376
+finger hair bow true 0.32 0.546 0.88 | x 0.5488
+finger hair bow true 0.32 0.522 0.88 | x 0.56
+finger hair bow true 0.32 0.498 0.88 | x 0.5712
+finger hair bow true 0.32 0.474 0.88 | x 0.5824
+finger hair bow true 0.32 0.45 0.88 | x 0.5936
+finger hair bow | x 0.6048
+finger hair bow | x 0.616
+finger hair bow | x 0.6272
+keydown Digit0 keyup Digit0 finger false 0.31758 0.633333 hair bow true 0.32 0.786 0.88 | x 0.6384
+finger false 0.31758 0.401111 hair bow true 0.32 0.762 0.88 | x 0.6496
+finger false 0.31758 0.254037 hair bow true 0.32 0.738 0.88 | x 0.6608
+finger false 0.31758 0.16089 hair bow true 0.32 0.714 0.88 | x 0.672
+finger false 0.31758 0.101897 hair bow true 0.32 0.69 0.88 | x 0.6832
+finger false 0.31758 0.064535 hair bow true 0.32 0.666 0.88 | x 0.6944
+finger false 0.31758 0.040872 hair bow true 0.32 0.642 0.88 | x 0.7056
+finger false 0.31758 0.025886 hair bow true 0.32 0.618 0.88 | x 0.7168
+finger false 0.31758 0.016394 hair bow true 0.32 0.594 0.88 | x 0.728
+finger false 0.31758 0.010383 hair bow true 0.32 0.57 0.88 | x 0.7392
+finger false 0.31758 0.006576 hair bow true 0.32 0.546 0.88 | x 0.7504
+finger false 0.31758 0.004165 hair bow true 0.32 0.522 0.88 | x 0.7616
+keydown Digit7 finger true 0.31758 0.502082 hair bow true 0.32 0.786 0.88 | x 0.7728
+finger true 0.31758 0.751041 hair bow true 0.32 0.762 0.88 | x 0.784
+finger true 0.31758 0.875521 hair bow true 0.32 0.738 0.88 | x 0.7952
+finger true 0.31758 0.93776 hair bow true 0.32 0.714 0.88 | x 0.8064
+finger true 0.31758 0.96888 hair bow true 0.32 0.69 0.88 | x 0.8176
+finger true 0.31758 0.98444 hair bow true 0.32 0.666 0.88 | x 0.8288
+keydown KeyE selectString 3 keyup KeyE finger true 0.31758 0.99222 hair bow true 0.32 1.29 0.88 | x 0.84
+finger true 0.31758 0.99611 hair bow true 0.32 1.23 0.88 | x 0.8512
+finger true 0.31758 0.998055 hair bow true 0.32 1.17 0.88 | x 0.8624
+finger true 0.31758 0.999028 hair bow true 0.32 1.11 0.88 | x 0.8736
+finger true 0.31758 0.999514 hair bow true 0.32 1.05 0.88 | x 0.8848
+finger true 0.31758 0.999757 hair bow true 0.32 0.99 0.88 | x 0.896
+finger true 0.31758 0.999878 hair bow true 0.32 0.93 0.88 | x 0.9072
+finger true 0.31758 0.999939 hair bow true 0.32 0.87 0.88 | x 0.9184
+finger true 0.31758 0.99997 hair bow true 0.32 0.81 0.88 | x 0.9296
+finger true 0.31758 0.999985 hair bow true 0.32 0.75 0.88 | x 0.9408
+finger true 0.31758 0.999992 hair bow true 0.32 0.69 0.88 | x 0.952
+finger true 0.31758 0.999996 hair bow true 0.32 0.63 0.88 | x 0.9632
+keyup Digit7 keyup ArrowRight finger true 0.31758 0.999998 hair bowOn false |
+finger true 0.31758 0.999999 hair |
+finger true 0.31758 1 hair |
+finger hair | x3
+
+# glides
+keydown ArrowRight keydown Digit2 finger true 0.094101 0.5 hair 0 bow true 0.035556 0.81 0.88 | x 0.001244
+finger true 0.094101 0.75 hair bow true 0.071111 0.786 0.88 | x 0.003733
+finger true 0.094101 0.875 hair bow true 0.106667 0.762 0.88 | x 0.007467
+finger true 0.094101 0.9375 hair bow true 0.142222 0.738 0.88 | x 0.012444
+finger true 0.094101 0.96875 hair bow true 0.177778 0.714 0.88 | x 0.018667
+finger true 0.094101 0.984375 hair bow true 0.213333 0.69 0.88 | x 0.026133
+keydown ShiftLeft keydown Digit5 finger true 0.123898 0.992188 hair bow true 0.248889 0.666 0.88 | x 0.034844
+finger true 0.149723 0.996094 hair bow true 0.284444 0.642 0.88 | x 0.0448
+finger true 0.172104 0.998047 hair bow true 0.32 0.618 0.88 | x 0.056
+finger true 0.191501 0.999023 hair bow true 0.32 0.594 0.88 | x 0.0672
+finger true 0.208311 0.999512 hair bow true 0.32 0.57 0.88 | x 0.0784
+finger true 0.22288 0.999756 hair bow true 0.32 0.546 0.88 | x 0.0896
+finger true 0.235507 0.999878 hair bow true 0.32 0.522 0.88 | x 0.1008
+finger true 0.24645 0.999939 hair bow true 0.32 0.498 0.88 | x 0.112
+finger true 0.255934 0.999969 hair bow true 0.32 0.474 0.88 | x 0.1232
+finger true 0.264154 0.999985 hair bow true 0.32 0.45 0.88 | x 0.1344
+finger true 0.271277 0.999992 hair bow | x 0.1456
+finger true 0.277451 0.999996 hair bow | x 0.1568
+finger true 0.282801 0.999998 hair bow | x 0.168
+finger true 0.287439 0.999999 hair bow | x 0.1792
+finger true 0.291457 1 hair bow | x 0.1904
+finger true 0.29494 1 hair bow | x 0.2016
+finger true 0.297959 1 hair bow | x 0.2128
+finger true 0.300575 1 hair bow | x 0.224
+keyup Digit5 finger true 0.302842 1 hair bow | x 0.2352
+finger true 0.304808 1 hair bow | x 0.2464
+finger true 0.306511 1 hair bow | x 0.2576
+finger true 0.307986 1 hair bow | x 0.2688
+finger true 0.279468 1 hair bow | x 0.28
+finger true 0.254753 1 hair bow | x 0.2912
+finger true 0.233333 1 hair bow | x 0.3024
+finger true 0.214768 1 hair bow | x 0.3136
+finger true 0.198679 1 hair bow | x 0.3248
+finger true 0.184736 1 hair bow | x 0.336
+finger true 0.172651 1 hair bow | x 0.3472
+finger true 0.162178 1 hair bow | x 0.3584
+keydown KeyB keyup KeyB finger true 0.154201 1 hair bow | x 0.3696
+finger true 0.147288 0.798333 hair bow | x 0.3808
+finger true 0.141296 0.670611 hair bow | x 0.392
+finger true 0.136103 0.58972 hair bow | x 0.4032
+finger true 0.131603 0.53849 hair bow | x 0.4144
+finger true 0.127703 0.506043 hair bow | x 0.4256
+finger true 0.124323 0.485494 hair bow | x 0.4368
+finger true 0.121393 0.47248 hair bow | x 0.448
+finger true 0.118854 0.464237 hair bow | x 0.4592
+finger true 0.116654 0.459017 hair bow | x 0.4704
+finger true 0.114747 0.455711 hair bow | x 0.4816
+finger true 0.113094 0.453617 hair bow | x 0.4928
+keydown Digit9 finger true 0.159817 0.452291 hair bow | x 0.504
+finger true 0.200311 0.451451 hair bow | x 0.5152
+finger true 0.235405 0.450919 hair bow | x 0.5264
+finger true 0.26582 0.450582 hair bow | x 0.5376
+finger true 0.29218 0.450369 hair bow | x 0.5488
+finger true 0.315025 0.450233 hair bow | x 0.56
+keydown Digit0 keyup Digit0 finger false 0.315025 0.285148 hair bow true 0.32 0.786 0.88 | x 0.5712
+finger false 0.315025 0.180594 hair bow true 0.32 0.762 0.88 | x 0.5824
+finger false 0.315025 0.114376 hair bow true 0.32 0.738 0.88 | x 0.5936
+finger false 0.315025 0.072438 hair bow true 0.32 0.714 0.88 | x 0.6048
+finger false 0.315025 0.045877 hair bow true 0.32 0.69 0.88 | x 0.616
+finger false 0.315025 0.029056 hair bow true 0.32 0.666 0.88 | x 0.6272
+finger false 0.315025 0.018402 hair bow true 0.32 0.642 0.88 | x 0.6384
+finger false 0.315025 0.011655 hair bow true 0.32 0.618 0.88 | x 0.6496
+finger false 0.315025 0.007381 hair bow true 0.32 0.594 0.88 | x 0.6608
+finger false 0.315025 0.004675 hair bow true 0.32 0.57 0.88 | x 0.672
+finger false 0.315025 0.002961 hair bow true 0.32 0.546 0.88 | x 0.6832
+finger false 0.315025 0.001875 hair bow true 0.32 0.522 0.88 | x 0.6944
+keyup Digit2 keyup Digit9 keyup ShiftLeft keyup ArrowRight keydown KeyS keyup KeyS pointerdown 1 0.35 0.04255 finger true 0.354912 0.500938 hair bowOn false |
+finger true 0.354912 0.750469 hair |
+finger true 0.354912 0.875234 hair |
+finger true 0.354912 0.937617 hair |
+finger true 0.354912 0.968809 hair |
+finger true 0.354912 0.984404 hair |
+finger true 0.366304 0.992202 hair |
+finger true 0.390396 0.996101 hair |
+finger true 0.413837 0.998051 hair |
+finger true 0.425057 0.999025 hair |
+finger true 0.45445 0.999513 hair |
+finger true 0.469775 0.999756 hair |
+finger true 0.485865 0.999878 hair |
+finger true 0.512832 0.999939 hair |
+finger true 0.534072 0.99997 hair |
+finger true 0.547255 0.999985 hair |
+finger true 0.566016 0.999992 hair |
+finger true 0.588237 0.999996 hair |
+finger true 0.610422 0.999998 hair |
+finger true 0.631397 0.999999 hair |
+finger true 0.65125 1 hair |
+finger true 0.67002 1 hair |
+finger true 0.687956 1 hair |
+finger true 0.707545 1 hair |
+finger true 0.732452 1 hair |
+finger true 0.749068 1 hair |
+finger true 0.771753 1 hair |
+finger true 0.788074 1 hair |
+finger true 0.808533 1 hair |
+finger true 0.828449 1 hair |
+finger true 0.851326 1 hair |
+finger true 0.869517 1 hair |
+finger true 0.890957 1 hair |
+finger true 0.910585 1 hair |
+finger true 0.917957 1 hair |
+finger hair |
+finger true 0.914848 1 hair |
+finger true 0.879888 1 hair |
+finger true 0.844696 1 hair |
+finger true 0.808533 1 hair |
+finger true 0.774777 1 hair |
+finger true 0.737811 1 hair |
+finger true 0.704393 1 hair |
+finger true 0.67002 1 hair |
+finger true 0.632067 1 hair |
+finger true 0.60111 1 hair |
+finger true 0.564554 1 hair |
+finger true 0.534072 1 hair |
+finger true 0.490622 1 hair |
+finger true 0.455944 1 hair |
+finger true 0.423785 1 hair |
+finger true 0.390396 1 hair |
+finger true 0.355039 1 hair |
+finger true 0.317655 1 hair |
+finger true 0.279134 1 hair |
+finger true 0.24307 1 hair |
+finger true 0.217219 1 hair |
+finger true 0.188068 1 hair |
+finger true 0.144107 1 hair |
+finger true 0.101466 1 hair |
+finger true 0.083144 1 hair |
+finger true 0.041121 1 hair |
+finger true -0.003755 1 hair |
+finger true -0.015 1 hair |
+finger hair | x2
+pointerup 1 0 0 finger hair |
+finger hair | x5
+pointerdown 1 0.35 0.04255 finger true 0.3625 1 hair |
+finger true 0.375 1 hair |
+finger true 0.3875 1 hair |
+finger true 0.4 1 hair |
+finger true 0.4125 1 hair |
+finger true 0.425 1 hair |
+finger true 0.4375 1 hair |
+finger true 0.45 1 hair |
+finger true 0.4625 1 hair |
+finger true 0.475 1 hair |
+finger true 0.4875 1 hair |
+finger true 0.5 1 hair |
+pointerup 1 0 0 finger hair |
+finger hair | x5
+
+# press, half and touch
+keydown Space pointerdown 1 0.27 0.03991 finger true 0.277385 0.5 hair 0 bow true 0.039189 0.81 0.88 | x 0.002955
+finger true 0.277385 0.75 hair bow true 0.078378 0.786 0.88 | x 0.008866
+finger true 0.277385 0.875 hair bow true 0.117568 0.762 0.88 | x 0.017733
+finger true 0.277385 0.9375 hair bow true 0.155774 0.738 0.88 | x 0.02948
+finger true 0.277385 0.96875 hair bow true 0.164839 0.714 0.88 | x 0.041912
+finger true 0.277385 0.984375 hair bow true 0.172585 0.69 0.88 | x 0.054927
+pointerup 1 0.27 0.03991 finger true 0.277385 0.992188 hair bow true 0.179164 0.666 0.88 | x 0.068439
+finger true 0.277385 0.996094 hair bow true 0.184725 0.642 0.88 | x 0.08237
+finger true 0.277385 0.998047 hair bow true 0.189421 0.618 0.88 | x 0.096655
+finger true 0.277385 0.999023 hair bow true 0.193403 0.594 0.88 | x 0.11124
+finger true 0.277385 0.999512 hair bow true 0.196821 0.57 0.88 | x 0.126083
+finger true 0.277385 0.999756 hair bow true 0.199847 0.546 0.88 | x 0.141155
+keydown KeyB keyup KeyB finger true 0.278485 0.999878 hair bow true 0.202797 0.522 0.88 | x 0.156449
+finger true 0.279438 0.798256 hair bow true 0.205689 0.498 0.88 | x 0.171961
+finger true 0.280265 0.670562 hair bow true 0.208455 0.474 0.88 | x 0.187681
+finger true 0.280981 0.589689 hair bow true 0.211028 0.463875 0.88 | x 0.203596
+finger true 0.281601 0.53847 hair bow true 0.21334 0.468957 0.88 | x 0.219685
+finger true 0.282139 0.506031 hair bow true 0.215323 0.473316 0.88 | x 0.235923
+finger true 0.282605 0.485486 hair bow true 0.216909 0.476802 0.88 | x 0.252281
+finger true 0.283009 0.472475 hair bow true 0.21803 0.479267 0.88 | x 0.268724
+finger true 0.283359 0.464234 hair bow true 0.218619 0.480562 0.88 | x 0.285211
+finger true 0.283663 0.459015 hair bow true 0.218465 0.480223 0.88 | x 0.301687
+finger true 0.285635 0.455709 hair bow true 0.217589 0.478298 0.88 | x 0.318096
+finger true 0.285635 0.453616 hair bow true 0.21619 0.475223 0.88 | x 0.3344
+finger true 0.285635 0.45229 hair bow true 0.214436 0.471367 0.88 | x 0.350572
+finger true 0.285635 0.45145 hair bow true 0.212495 0.4671 0.88 | x 0.366597
+finger true 0.285635 0.450919 hair bow true 0.210535 0.462791 0.88 | x 0.382475
+keydown KeyS keyup KeyS finger true 0.284535 0.450582 hair bow true 0.208723 0.45881 0.88 | x 0.398215
+finger true 0.283582 0.725291 hair bow true 0.207229 0.455525 0.88 | x 0.413843
+finger true 0.282756 0.862645 hair bow true 0.206219 0.453305 0.88 | x 0.429395
+finger true 0.282039 0.931323 hair bow true 0.205863 0.452521 0.88 | x 0.444921
+finger true 0.281419 0.965661 hair bow true 0.205961 0.452736 0.88 | x 0.460453
+finger true 0.280881 0.982831 hair bow true 0.206065 0.452965 0.88 | x 0.475993
+finger true 0.280415 0.991415 hair bow true 0.206174 0.453206 0.88 | x 0.491542
+finger true 0.280011 0.995708 hair bow true 0.206292 0.453464 0.88 | x 0.507099
+finger true 0.279661 0.997854 hair bow true 0.206407 0.453717 0.88 | x 0.522666
+finger true 0.279357 0.998927 hair bow true 0.206512 0.453949 0.88 | x 0.53824
+finger true 0.277385 0.999463 hair bow true 0.20661 0.454164 0.88 | x 0.553821
+finger true 0.277385 0.999732 hair bow true 0.206705 0.454372 0.88 | x 0.56941
+finger true 0.277385 0.999866 hair bow true 0.206799 0.454578 0.88 | x 0.585005
+finger true 0.277385 0.999933 hair bow true 0.206895 0.454791 0.88 | x 0.600608
+finger true 0.277385 0.999966 hair bow true 0.206998 0.455016 0.88 | x 0.616219
+keydown KeyH keyup KeyH finger true 0.277385 0.999983 hair bow true 0.207109 0.455261 0.88 | x 0.631838
+finger true 0.277385 0.680989 hair bow true 0.207233 0.455534 0.88 | x 0.647467
+finger true 0.277385 0.47896 hair bow true 0.207373 0.455841 0.88 | x 0.663106
+finger true 0.277385 0.351008 hair bow true 0.207531 0.456189 0.88 | x 0.678756
+finger true 0.277385 0.269972 hair bow true 0.207555 0.45624 0.88 | x 0.694409
+finger true 0.277385 0.218649 hair bow true 0.205908 0.452621 0.88 | x 0.709938
+finger true 0.277385 0.186144 hair bow true 0.202702 0.45 0.88 | x 0.725224
+finger true 0.277385 0.165558 hair bow true 0.198568 0.45 0.88 | x 0.740199
+finger true 0.277385 0.15252 hair bow true 0.194141 0.45 0.88 | x 0.75484
+finger true 0.277385 0.144263 hair bow true 0.190052 0.45 0.88 | x 0.769173
+finger true 0.277385 0.139033 hair bow true 0.186934 0.45 0.88 | x 0.783271
+finger true 0.277385 0.135721 hair bow true 0.185421 0.45 0.88 | x 0.797254
+finger true 0.277385 0.133623 hair bow true 0.18585 0.45 0.88 | x 0.81127
+finger true 0.277385 0.132295 hair bow true 0.18729 0.45 0.88 | x 0.825394
+finger true 0.277385 0.131453 hair bow true 0.189507 0.45 0.88 | x 0.839686
+keydown KeyB keyup KeyB finger true 0.277385 0.13092 hair bow true 0.192387 0.45 0.88 | x 0.854195
+finger true 0.277385 0.29046 hair bow true 0.195817 0.45 0.88 | x 0.868962
+finger true 0.277385 0.37023 hair bow true 0.199683 0.45 0.88 | x 0.884022
+finger true 0.277385 0.410115 hair bow true 0.203872 0.45 0.88 | x 0.899397
+finger true 0.277385 0.430058 hair bow true 0.208269 0.45781 0.88 | x 0.915103
+finger true 0.277385 0.440029 hair bow true 0.213733 0.469821 0.88 | x 0.931222
+finger true 0.277385 0.445014 hair bow true 0.221714 0.487366 0.88 | x 0.947942
+finger true 0.277385 0.447507 hair bow true 0.231572 0.509034 0.88 | x 0.965406
+finger true 0.277385 0.448754 hair bow true 0.242612 0.533302 0.88 | x 0.983703
+finger true 0.277385 0.449377 hair bow true 0.254142 0.558647 0.88 | x 1.002869
+finger true 0.277385 0.449688 hair bow true 0.26547 0.583547 0.88 | x 1.022889
+finger true 0.277385 0.449844 hair bow true 0.276933 0.608746 0.88 | x 1.043774
+finger true 0.277385 0.449922 hair bow true 0.291219 0.64015 0.88 | x 1.065736
+finger true 0.277385 0.449961 hair bow true 0.305403 0.671327 0.88 | x 1.088768
+finger true 0.277385 0.449981 hair bow true 0.316559 0.69585 0.88 | x 1.112641
+keydown KeyH keyup KeyH finger true 0.277385 0.44999 hair bow true 0.322544 0.709006 0.88 | x 1.136966
+finger true 0.277385 0.33266 hair bow true 0.320329 0.704137 0.88 | x 1.161123
+finger true 0.277385 0.258352 hair bow true 0.270851 0.595377 0.88 | x 1.18155
+finger true 0.277385 0.211289 hair bow true 0.176649 0.45 0.88 | x 1.194871
+finger true 0.277385 0.181483 hair bow true 0.068957 0.45 0.88 | x 1.2
+finger true 0.277385 0.162606 hair bow true 0 0.45 0.88 |
+finger true 0.277385 0.150651 hair bow true -0.023808 0.81 0.88 | x 1.198269
+finger true 0.277385 0.143079 hair bow true -0.050227 0.786 0.88 | x 1.194618
+finger true 0.277385 0.138283 hair bow true -0.077516 0.762 0.88 | x 1.188982
+finger true 0.277385 0.135246 hair bow true -0.103934 0.738 0.88 | x 1.181426
+finger true 0.277385 0.133322 hair bow true -0.127742 0.714 0.88 | x 1.172139
+finger true 0.277385 0.132104 hair bow true -0.1472 0.69 0.88 | x 1.161438
+finger true 0.277385 0.131333 hair bow true -0.160567 0.666 0.88 | x 1.149764
+finger true 0.277385 0.130844 hair bow true -0.167176 0.642 0.88 | x 1.13761
+finger true 0.277385 0.130535 hair bow true -0.172385 0.618 0.88 | x 1.125078
+keydown KeyS keyup KeyS finger true 0.277385 0.130339 hair bow true -0.177212 0.594 0.88 | x 1.112194
+finger true 0.277385 0.565169 hair bow true -0.181675 0.57 0.88 | x 1.098986
+finger true 0.277385 0.782585 hair bow true -0.185793 0.546 0.88 | x 1.085479
+finger true 0.277385 0.891292 hair bow true -0.189582 0.522 0.88 | x 1.071696
+finger true 0.277385 0.945646 hair bow true -0.193062 0.498 0.88 | x 1.057661
+finger true 0.277385 0.972823 hair bow true -0.196249 0.474 0.88 | x 1.043393
+finger true 0.277385 0.986412 hair bow true -0.199162 0.45 0.88 | x 1.028914
+finger true 0.277385 0.993206 hair bow true -0.201819 0.45 0.88 | x 1.014242
+finger true 0.277385 0.996603 hair bow true -0.204237 0.45 0.88 | x 0.999393
+finger true 0.277385 0.998301 hair bow true -0.206435 0.45 0.88 | x 0.984385
+finger true 0.277385 0.999151 hair bow true -0.208431 0.45 0.88 | x 0.969232
+finger true 0.277385 0.999575 hair bow true -0.210242 0.45 0.88 | x 0.953947
+finger true 0.277385 0.999788 hair bow true -0.211887 0.45 0.88 | x 0.938543
+finger true 0.277385 0.999894 hair bow true -0.213399 0.452207 0.88 | x 0.923029
+finger true 0.277385 0.999947 hair bow true -0.214883 0.455351 0.88 | x 0.907406
+keydown KeyH keyup KeyH pointerdown 1 0.49 0.04717 finger true 0.499717 0.680966 hair bow true -0.216346 0.786 0.88 | x 0.891678
+finger true 0.499717 0.478945 hair bow true -0.217781 0.762 0.88 | x 0.875845
+finger true 0.499717 0.350999 hair bow true -0.219179 0.738 0.88 | x 0.859911
+finger true 0.499717 0.269966 hair bow true -0.220531 0.714 0.88 | x 0.843878
+finger true 0.499717 0.218645 hair bow true -0.22183 0.69 0.88 | x 0.827751
+finger true 0.499717 0.186142 hair bow true -0.223067 0.666 0.88 | x 0.811533
+pointerup 1 0.49 0.04717 keydown Digit7 keyup Digit7 finger true 0.333333 0.165557 hair bow true -0.224233 0.786 0.88 | x 0.795232
+finger true 0.333333 0.152519 hair bow true -0.22532 0.762 0.88 | x 0.778851
+finger true 0.333333 0.144262 hair bow true -0.22632 0.738 0.88 | x 0.762397
+finger true 0.333333 0.139033 hair bow true -0.227225 0.714 0.88 | x 0.745877
+finger true 0.333333 0.135721 hair bow true -0.228025 0.69 0.88 | x 0.7293
+finger true 0.333333 0.133623 hair bow true -0.228713 0.666 0.88 | x 0.712672
+finger true 0.333333 0.132295 hair bow true -0.22928 0.642 0.88 | x 0.696003
+finger true 0.333333 0.131453 hair bow true -0.229717 0.618 0.88 | x 0.679303
+finger true 0.333333 0.13092 hair bow true -0.230017 0.594 0.88 | x 0.66258
+finger true 0.333333 0.130583 hair bow true -0.230172 0.57 0.88 | x 0.645847
+finger true 0.333333 0.130369 hair bow true -0.230157 0.546 0.88 | x 0.629114
+finger true 0.333333 0.130234 hair bow true -0.229896 0.522 0.88 | x 0.6124
+keydown KeyB keyup KeyB keydown Digit4 keyup Digit4 finger true 0.199549 0.290117 hair bow true -0.2294 0.786 0.88 | x 0.595723
+finger true 0.199549 0.370058 hair bow true -0.228699 0.762 0.88 | x 0.579096
+finger true 0.199549 0.410029 hair bow true -0.22782 0.738 0.88 | x 0.562534
+finger true 0.199549 0.430015 hair bow true -0.226793 0.714 0.88 | x 0.546046
+finger true 0.199549 0.440007 hair bow true -0.225644 0.69 0.88 | x 0.529641
+finger true 0.199549 0.445004 hair bow true -0.224404 0.666 0.88 | x 0.513327
+finger true 0.199549 0.447502 hair bow true -0.223099 0.642 0.88 | x 0.497107
+finger true 0.199549 0.448751 hair bow true -0.221759 0.618 0.88 | x 0.480985
+finger true 0.199549 0.449375 hair bow true -0.220412 0.594 0.88 | x 0.464961
+finger true 0.199549 0.449688 hair bow true -0.219086 0.57 0.88 | x 0.449033
+finger true 0.199549 0.449844 hair bow true -0.21781 0.546 0.88 | x 0.433198
+finger true 0.199549 0.449922 hair bow true -0.216612 0.522 0.88 | x 0.41745
+finger false 0.199549 0.224961 hair bow true -0.215521 0.498 0.88 | x 0.401782
+finger false 0.199549 0.11248 hair bow true -0.214564 0.474 0.88 | x 0.386183
+finger false 0.199549 0.05624 hair bow true -0.21377 0.452993 0.88 | x 0.370641
+finger false 0.199549 0.02812 hair bow true -0.213168 0.451718 0.88 | x 0.355144
+finger false 0.199549 0.01406 hair bow true -0.212786 0.450908 0.88 | x 0.339674
+finger false 0.199549 0.00703 hair bow true -0.212653 0.450625 0.88 | x 0.324214
+finger false 0.199549 0.003515 hair bow | x 0.308754
+finger false 0.199549 0.001758 hair bow | x 0.293294
+finger false 0.199549 0.000879 hair bow | x 0.277834
+finger false 0.199549 0.000439 hair bow | x 0.262374
+finger false 0.199549 0.00022 hair bow | x 0.246914
+finger false 0.199549 0.00011 hair bow | x 0.231454
+keydown KeyS keyup KeyS finger false 0.199549 0.000055 hair bow | x 0.215994
+finger false 0.199549 0.000027 hair bow | x 0.200534
+finger false 0.199549 0.000014 hair bow | x 0.185074
+finger false 0.199549 0.000007 hair bow | x 0.169614
+finger false 0.199549 0.000003 hair bow | x 0.154154
+finger false 0.199549 0.000002 hair bow | x 0.138694
+keyup Space finger false 0.199549 0.000001 hair bowOn false |
+finger false 0.199549 0 hair |
+finger hair | x4
+
+# plucks by pointer
+pointerdown 1 0.88 0.06004 finger false 0.3 0 hair 0 | x 0 pull 0.05666 along 0
+finger hair | x 0 pull 0.11332 along 0
+finger hair | x 0 pull 0.16998 along 0
+finger hair | x 0 pull 0.18 along 0
+finger hair | x2
+pointerup 1 0 0 pluck 0.88 0.96 0.16 0.261799 pluckVisual 0.88 0.18 0 finger hair | x 0
+finger hair | x5
+pointerdown 1 0.9 0 finger hair | x 0 pull -0.064033 along -0.0186
+finger hair | x 0 pull -0.067367 along -0.0372
+finger hair | x 0 pull -0.0707 along -0.0558
+finger hair | x 0 pull -0.074033 along -0.0744
+finger hair | x 0 pull -0.077367 along -0.093
+finger hair | x 0 pull -0.0807 along -0.1116
+pointerup 1 0 0 pluck 0.9 0.734512 0.16 0.786645 pluckVisual 0.9 -0.097262 0 pointerdown 1 0.9 0.06004 finger hair | x 0 pull -0.00066 along -0.062
+finger hair | x 0 pull -0.00066 along -0.124
+finger hair | x 0 pull -0.000639 along -0.179999
+finger hair | x 0 pull -0.000479 along -0.179999
+finger hair | x 0 pull -0.000383 along -0.18
+finger hair | x 0 pull -0.000319 along -0.18
+pointerup 1 0 0 pluck 0.9 0.96 0.16 1.133478 pluckVisual 0.9 -0.076232 0 pointerdown 1 0.88 0.06004 pointerup 1 0 0 finger hair | x 0
+finger hair | x5
+pointerdown 1 0.4 0 finger true 0.392441 0.5 hair |
+finger true 0.392441 0.75 hair |
+finger false 0.3 0.475 hair | x 0 pull 0.07816 along 0
+finger false 0.3 0.300833 hair | x 0 pull 0.119827 along 0
+finger false 0.3 0.190528 hair | x 0 pull 0.161493 along 0
+finger false 0.3 0.120668 hair | x 0 pull 0.18 along 0
+pointerup 1 0 0 pluck 0.48 0.96 0.16 0.261799 pluckVisual 0.48 0.18 0 finger false 0.3 0.076423 hair | x 0
+finger false 0.3 0.048401 hair |
+finger false 0.3 0.030654 hair |
+finger false 0.3 0.019414 hair |
+finger false 0.3 0.012296 hair |
+finger false 0.3 0.007787 hair |
+pointerdown 1 0.25 -0.03925 selectString 1 finger true 0.240521 0.503894 hair |
+finger true 0.240521 0.751947 hair |
+finger true 0.240521 0.875973 hair |
+finger true 0.240521 0.937987 hair |
+finger true 0.240521 0.968993 hair |
+finger true 0.240521 0.984497 hair |
+pointerup 1 0.25 -0.03925 pointerdown 1 0.4 0.1326 selectString 3 finger true 0.392441 0.992248 hair |
+selectString 1 finger true 0.240521 0.996124 hair | x 0 pull -0.15212 along 0
+finger true 0.240521 0.998062 hair | x 0 pull -0.03686 along 0
+finger true 0.240521 0.999031 hair | x 0 pull -0.10896 along 0
+finger true 0.240521 0.999516 hair | x 0 pull -0.18 along 0
+finger true 0.240521 0.999758 hair |
+pointerup 1 0 0 pluck pluckVisual 0.48 -0.18 0.255517 finger true 0.240521 0.999879 hair | x 0
+finger true 0.240521 0.999939 hair |
+finger true 0.240521 0.99997 hair |
+finger true 0.240521 0.999985 hair |
+finger true 0.240521 0.999992 hair |
+finger true 0.240521 0.999996 hair |
+pointerdown 1 0.25 -0.03925 pointerdown 2 0.5 0 finger true 0.240521 0.999998 hair | x 0 pull 0.064167 along 0
+finger true 0.240521 0.999999 hair | x 0 pull 0.080833 along 0
+finger true 0.240521 1 hair | x 0 pull 0.0975 along 0
+finger hair | x 0 pull 0.114167 along 0
+finger hair | x 0 pull 0.130833 along 0
+finger hair | x 0 pull 0.1475 along 0
+keydown KeyB keyup KeyB finger true 0.241621 1 hair |
+finger true 0.242574 0.798333 hair |
+finger true 0.2434 0.670611 hair |
+finger true 0.244116 0.58972 hair |
+finger true 0.244737 0.53849 hair |
+finger true 0.245275 0.506043 hair |
+pointerup 2 0 0 pluck 0.5 0.786667 0.16 0.261799 pluckVisual 0.5 0.1475 0.252865 pointerup 1 0 0 keydown Digit0 keyup Digit0 keydown KeyS keyup KeyS keydown KeyA selectString 2 keyup KeyA finger false 0.245275 0.320494 hair | x 0
+finger false 0.245275 0.20298 hair |
+finger false 0.245275 0.128554 hair |
+finger false 0.245275 0.081417 hair |
+finger false 0.245275 0.051564 hair |
+finger false 0.245275 0.032657 hair |
+pointerdown 1 0.88 0.06004 finger false 0.245275 0.020683 hair | x 0 pull 0.05666 along 0
+finger false 0.245275 0.013099 hair | x 0 pull 0.11332 along 0
+finger false 0.245275 0.008296 hair | x 0 pull 0.16998 along 0
+finger false 0.245275 0.005254 hair | x 0 pull 0.18 along 0
+finger false 0.245275 0.003328 hair |
+finger false 0.245275 0.002108 hair |
+pointerup 1 0 0 pluck 0.88 1.2 0.006 0.261799 pluckVisual 0.88 0.18 0 finger false 0.245275 0.001335 hair | x 0
+finger false 0.245275 0.000845 hair |
+finger false 0.245275 0.000535 hair |
+finger false 0.245275 0.000339 hair |
+finger false 0.245275 0.000215 hair |
+finger false 0.245275 0.000136 hair |
+pointerdown 1 0.9 0 finger false 0.245275 0.000086 hair | x 0 pull -0.064033 along -0.0186
+finger false 0.245275 0.000055 hair | x 0 pull -0.067367 along -0.0372
+finger false 0.245275 0.000035 hair | x 0 pull -0.0707 along -0.0558
+finger false 0.245275 0.000022 hair | x 0 pull -0.074033 along -0.0744
+finger false 0.245275 0.000014 hair | x 0 pull -0.077367 along -0.093
+finger false 0.245275 0.000009 hair | x 0 pull -0.0807 along -0.1116
+pointerup 1 0 0 pluck 0.9 0.918139 0.006 0.786645 pluckVisual 0.9 -0.097262 0 pointerdown 1 0.9 0.06004 finger false 0.245275 0.000006 hair | x 0 pull -0.00066 along -0.062
+finger false 0.245275 0.000004 hair | x 0 pull -0.00066 along -0.124
+finger false 0.245275 0.000002 hair | x 0 pull -0.000639 along -0.179999
+finger false 0.245275 0.000001 hair | x 0 pull -0.000479 along -0.179999
+finger hair | x 0 pull -0.000383 along -0.18
+finger hair | x 0 pull -0.000319 along -0.18
+pointerup 1 0 0 pluck 0.9 1.2 0.006 1.133478 pluckVisual 0.9 -0.076232 0 pointerdown 1 0.88 0.06004 pointerup 1 0 0 finger false 0.245275 0 hair | x 0
+finger hair | x5
+pointerdown 1 0.4 0 finger true 0.392441 0.5 hair |
+finger true 0.392441 0.75 hair |
+finger false 0.245275 0.475 hair | x 0 pull 0.07816 along 0
+finger false 0.245275 0.300833 hair | x 0 pull 0.119827 along 0
+finger false 0.245275 0.190528 hair | x 0 pull 0.161493 along 0
+finger false 0.245275 0.120668 hair | x 0 pull 0.18 along 0
+pointerup 1 0 0 pluck 0.48 1.2 0.006 0.261799 pluckVisual 0.48 0.18 0 finger false 0.245275 0.076423 hair | x 0
+finger false 0.245275 0.048401 hair |
+finger false 0.245275 0.030654 hair |
+finger false 0.245275 0.019414 hair |
+finger false 0.245275 0.012296 hair |
+finger false 0.245275 0.007787 hair |
+pointerdown 1 0.25 -0.03925 selectString 1 finger true 0.240521 0.503894 hair |
+finger true 0.240521 0.751947 hair |
+finger true 0.240521 0.875973 hair |
+finger true 0.240521 0.937987 hair |
+finger true 0.240521 0.968993 hair |
+finger true 0.240521 0.984497 hair |
+pointerup 1 0.25 -0.03925 pointerdown 1 0.4 0.1326 selectString 3 finger true 0.392441 0.992248 hair |
+selectString 1 finger true 0.240521 0.996124 hair | x 0 pull -0.15212 along 0
+finger true 0.240521 0.998062 hair | x 0 pull -0.03686 along 0
+finger true 0.240521 0.999031 hair | x 0 pull -0.10896 along 0
+finger true 0.240521 0.999516 hair | x 0 pull -0.18 along 0
+finger true 0.240521 0.999758 hair |
+pointerup 1 0 0 pluck pluckVisual 0.48 -0.18 0.255517 finger true 0.240521 0.999879 hair | x 0
+finger true 0.240521 0.999939 hair |
+finger true 0.240521 0.99997 hair |
+finger true 0.240521 0.999985 hair |
+finger true 0.240521 0.999992 hair |
+finger true 0.240521 0.999996 hair |
+pointerdown 1 0.25 -0.03925 pointerdown 2 0.5 0 finger true 0.240521 0.999998 hair | x 0 pull 0.064167 along 0
+finger true 0.240521 0.999999 hair | x 0 pull 0.080833 along 0
+finger true 0.240521 1 hair | x 0 pull 0.0975 along 0
+finger hair | x 0 pull 0.114167 along 0
+finger hair | x 0 pull 0.130833 along 0
+finger hair | x 0 pull 0.1475 along 0
+keydown KeyB keyup KeyB finger true 0.241621 1 hair |
+finger true 0.242574 0.798333 hair |
+finger true 0.2434 0.670611 hair |
+finger true 0.244116 0.58972 hair |
+finger true 0.244737 0.53849 hair |
+finger true 0.245275 0.506043 hair |
+pointerup 2 0 0 pluck 0.5 0.983333 0.006 0.261799 pluckVisual 0.5 0.1475 0.252865 pointerup 1 0 0 keydown Digit0 keyup Digit0 keydown KeyS keyup KeyS keydown KeyA selectString 2 keyup KeyA finger false 0.245275 0.320494 hair | x 0
+finger false 0.245275 0.20298 hair |
+finger false 0.245275 0.128554 hair |
+finger false 0.245275 0.081417 hair |
+finger false 0.245275 0.051564 hair |
+finger false 0.245275 0.032657 hair |
+
+# plucks by key
+keydown KeyP keyup KeyP keydown Space pluck 0.88 0.768 0.16 0.785398 pluckVisual 0.88 -0.144 0 keyup Space finger false 0.3 0 hair 0 | x 0 flick 0.871795
+finger hair | x 0 flick 0.74359
+finger hair | x 0 flick 0.615385
+finger hair | x 0 flick 0.487179
+finger hair | x 0 flick 0.358974
+finger hair | x 0 flick 0.230769
+finger hair | x 0 flick 0.102564
+finger hair | x 0
+finger hair | x4
+keydown Space pluck pluckVisual 0.88 0.144 0 keyup Space finger hair | x 0 flick 0.871795
+finger hair | x 0 flick 0.74359
+finger hair | x 0 flick 0.615385
+keydown ArrowRight pluck pluckVisual 0.88 0.144 0 keyup ArrowRight keydown Digit5 keyup Digit5 finger true 0.235846 0.5 hair | x 0 flick 0.871795
+finger true 0.235846 0.75 hair | x 0 flick 0.74359
+finger true 0.235846 0.875 hair | x 0 flick 0.615385
+finger true 0.235846 0.9375 hair | x 0 flick 0.487179
+finger true 0.235846 0.96875 hair | x 0 flick 0.358974
+finger true 0.235846 0.984375 hair | x 0 flick 0.230769
+keydown ArrowUp keydown BracketRight finger true 0.235846 0.992188 hair | x 0 flick 0.102564
+finger true 0.235846 0.996094 hair | x 0
+finger true 0.235846 0.998047 hair |
+finger true 0.235846 0.999023 hair |
+finger true 0.235846 0.999512 hair |
+finger true 0.235846 0.999756 hair |
+finger true 0.235846 0.999878 hair |
+finger true 0.235846 0.999939 hair |
+finger true 0.235846 0.999969 hair |
+finger true 0.235846 0.999985 hair |
+finger true 0.235846 0.999992 hair |
+finger true 0.235846 0.999996 hair |
+finger true 0.235846 0.999998 hair |
+finger true 0.235846 0.999999 hair |
+finger true 0.235846 1 hair |
+finger hair | x9
+keyup ArrowUp keyup BracketRight keydown ArrowLeft pluck 0.74 1.006933 0.16 0.785398 pluckVisual 0.74 -0.18 0.250846 keyup ArrowLeft finger hair | x 0 flick 0.871795
+finger hair | x 0 flick 0.74359
+finger hair | x 0 flick 0.615385
+finger hair | x 0 flick 0.487179
+finger hair | x 0 flick 0.358974
+finger hair | x 0 flick 0.230769
+finger hair | x 0 flick 0.102564
+finger hair | x 0
+finger hair | x4
+keydown Digit0 keyup Digit0 keydown KeyP keyup KeyP finger false 0.235846 0.633333 hair |
+finger false 0.235846 0.401111 hair |
+finger false 0.235846 0.254037 hair |
+finger false 0.235846 0.16089 hair |
+finger false 0.235846 0.101897 hair |
+finger false 0.235846 0.064535 hair |
+keydown Backslash keyup Backslash keydown Space pluck 0.74 1.258667 0.006 0.261799 pluckVisual 0.74 -0.18 0 keyup Space finger false 0.235846 0.040872 hair | x 0 flick 0.871795
+finger false 0.235846 0.025886 hair | x 0 flick 0.74359
+finger false 0.235846 0.016394 hair | x 0 flick 0.615385
+finger false 0.235846 0.010383 hair | x 0 flick 0.487179
+finger false 0.235846 0.006576 hair | x 0 flick 0.358974
+finger false 0.235846 0.004165 hair | x 0 flick 0.230769
+finger false 0.235846 0.002638 hair | x 0 flick 0.102564
+finger false 0.235846 0.001671 hair | x 0
+finger false 0.235846 0.001058 hair |
+finger false 0.235846 0.00067 hair |
+finger false 0.235846 0.000424 hair |
+finger false 0.235846 0.000269 hair |
+keydown Space pluck pluckVisual 0.74 0.18 0 keyup Space finger false 0.235846 0.00017 hair | x 0 flick 0.871795
+finger false 0.235846 0.000108 hair | x 0 flick 0.74359
+finger false 0.235846 0.000068 hair | x 0 flick 0.615385
+keydown ArrowRight pluck pluckVisual 0.74 0.18 0 keyup ArrowRight keydown Digit5 keyup Digit5 finger true 0.235846 0.500034 hair | x 0 flick 0.871795
+finger true 0.235846 0.750017 hair | x 0 flick 0.74359
+finger true 0.235846 0.875009 hair | x 0 flick 0.615385
+finger true 0.235846 0.937504 hair | x 0 flick 0.487179
+finger true 0.235846 0.968752 hair | x 0 flick 0.358974
+finger true 0.235846 0.984376 hair | x 0 flick 0.230769
+keydown ArrowUp keydown BracketRight finger true 0.235846 0.992188 hair | x 0 flick 0.102564
+finger true 0.235846 0.996094 hair | x 0
+finger true 0.235846 0.998047 hair |
+finger true 0.235846 0.999024 hair |
+finger true 0.235846 0.999512 hair |
+finger true 0.235846 0.999756 hair |
+finger true 0.235846 0.999878 hair |
+finger true 0.235846 0.999939 hair |
+finger true 0.235846 0.999969 hair |
+finger true 0.235846 0.999985 hair |
+finger true 0.235846 0.999992 hair |
+finger true 0.235846 0.999996 hair |
+finger true 0.235846 0.999998 hair |
+finger true 0.235846 0.999999 hair |
+finger true 0.235846 1 hair |
+finger hair | x9
+keyup ArrowUp keyup BracketRight keydown ArrowLeft pluck 0.6 1.4 0.006 0.261799 pluckVisual 0.6 -0.18 0.250846 keyup ArrowLeft finger hair | x 0 flick 0.871795
+finger hair | x 0 flick 0.74359
+finger hair | x 0 flick 0.615385
+finger hair | x 0 flick 0.487179
+finger hair | x 0 flick 0.358974
+finger hair | x 0 flick 0.230769
+finger hair | x 0 flick 0.102564
+finger hair | x 0
+finger hair | x4
+keydown Digit0 keyup Digit0 keydown Backslash keyup Backslash finger false 0.235846 0.633333 hair |
+finger false 0.235846 0.401111 hair |
+finger false 0.235846 0.254037 hair |
+finger false 0.235846 0.16089 hair |
+finger false 0.235846 0.101897 hair |
+finger false 0.235846 0.064535 hair |
+
+# pressure and hair keys
+keydown ArrowRight keydown BracketRight keydown Quote finger false 0.3 0 hair 0 bow true 0.035556 0.8205 0.88 | x 0.001244
+finger hair 0.0005 bow true 0.071111 0.806378 0.88 | x 0.003733
+finger hair 0.001 bow true 0.106667 0.791633 0.88 | x 0.007467
+finger hair 0.0015 bow true 0.142222 0.776267 0.88 | x 0.012444
+finger hair 0.002 bow true 0.177778 0.760278 0.88 | x 0.018667
+finger hair 0.0025 bow true 0.213333 0.743667 0.88 | x 0.026133
+finger hair 0.003 bow true 0.248889 0.726433 0.88 | x 0.034844
+finger hair 0.0035 bow true 0.284444 0.708578 0.88 | x 0.0448
+finger hair 0.004 bow true 0.32 0.6901 0.88 | x 0.056
+finger hair 0.0045 bow true 0.32 0.671 0.88 | x 0.0672
+finger hair 0.005 bow true 0.32 0.651278 0.88 | x 0.0784
+finger hair 0.0055 bow true 0.32 0.630933 0.88 | x 0.0896
+finger hair 0.006 bow true 0.32 0.609967 0.88 | x 0.1008
+finger hair 0.0065 bow true 0.32 0.588378 0.88 | x 0.112
+finger hair 0.007 bow true 0.32 0.566167 0.88 | x 0.1232
+finger hair 0.0075 bow true 0.32 0.543333 0.88 | x 0.1344
+finger hair 0.008 bow true 0.32 0.549167 0.88 | x 0.1456
+finger hair 0.0085 bow true 0.32 0.555 0.88 | x 0.1568
+finger hair 0.009 bow true 0.32 0.560833 0.88 | x 0.168
+finger hair 0.0095 bow true 0.32 0.566667 0.88 | x 0.1792
+finger hair 0.01 bow true 0.32 0.5725 0.88 | x 0.1904
+finger hair 0.0105 bow true 0.32 0.578333 0.88 | x 0.2016
+finger hair 0.011 bow true 0.32 0.584167 0.88 | x 0.2128
+finger hair 0.0115 bow true 0.32 0.59 0.88 | x 0.224
+finger hair 0.012 bow true 0.32 0.595833 0.88 | x 0.2352
+finger hair 0.0125 bow true 0.32 0.601667 0.88 | x 0.2464
+finger hair 0.013 bow true 0.32 0.6075 0.88 | x 0.2576
+finger hair 0.0135 bow true 0.32 0.613333 0.88 | x 0.2688
+finger hair 0.014 bow true 0.32 0.619167 0.88 | x 0.28
+finger hair 0.0145 bow true 0.32 0.625 0.88 | x 0.2912
+keydown BracketLeft finger hair 0.015 bow | x 0.3024
+finger hair 0.0155 bow | x 0.3136
+finger hair 0.016 bow | x 0.3248
+finger hair 0.0165 bow | x 0.336
+finger hair 0.017 bow | x 0.3472
+finger hair 0.0175 bow | x 0.3584
+keyup BracketRight keyup Quote keydown Semicolon finger hair 0.018 bow true 0.32 0.619167 0.88 | x 0.3696
+finger hair 0.0175 bow true 0.32 0.613333 0.88 | x 0.3808
+finger hair 0.017 bow true 0.32 0.6075 0.88 | x 0.392
+finger hair 0.0165 bow true 0.32 0.601667 0.88 | x 0.4032
+finger hair 0.016 bow true 0.32 0.595833 0.88 | x 0.4144
+finger hair 0.0155 bow true 0.32 0.59 0.88 | x 0.4256
+finger hair 0.015 bow true 0.32 0.584167 0.88 | x 0.4368
+finger hair 0.0145 bow true 0.32 0.578333 0.88 | x 0.448
+finger hair 0.014 bow true 0.32 0.5725 0.88 | x 0.4592
+finger hair 0.0135 bow true 0.32 0.566667 0.88 | x 0.4704
+finger hair 0.013 bow true 0.32 0.560833 0.88 | x 0.4816
+finger hair 0.0125 bow true 0.32 0.555 0.88 | x 0.4928
+finger hair 0.012 bow true 0.32 0.549167 0.88 | x 0.504
+finger hair 0.0115 bow true 0.32 0.543333 0.88 | x 0.5152
+finger hair 0.011 bow true 0.32 0.5375 0.88 | x 0.5264
+finger hair 0.0105 bow true 0.32 0.531667 0.88 | x 0.5376
+finger hair 0.01 bow true 0.32 0.525833 0.88 | x 0.5488
+finger hair 0.0095 bow true 0.32 0.52 0.88 | x 0.56
+finger hair 0.009 bow true 0.32 0.514167 0.88 | x 0.5712
+finger hair 0.0085 bow true 0.32 0.508333 0.88 | x 0.5824
+finger hair 0.008 bow true 0.32 0.5025 0.88 | x 0.5936
+finger hair 0.0075 bow true 0.32 0.496667 0.88 | x 0.6048
+finger hair 0.007 bow true 0.32 0.490833 0.88 | x 0.616
+finger hair 0.0065 bow true 0.32 0.485 0.88 | x 0.6272
+keyup ArrowRight finger hair 0.006 bowOn false |
+finger hair 0.0055 |
+finger hair 0.005 |
+finger hair 0.0045 |
+finger hair 0.004 |
+finger hair 0.0035 |
+finger hair 0.003 |
+finger hair 0.0025 |
+finger hair 0.002 |
+finger hair 0.0015 |
+finger hair 0.001 |
+finger hair 0.0005 |
+finger hair 0 |
+finger hair | x59
+keyup BracketLeft keyup Semicolon keydown Quote keydown BracketRight finger hair |
+finger hair 0.0005 |
+finger hair 0.001 |
+finger hair 0.0015 |
+finger hair 0.002 |
+finger hair 0.0025 |
+finger hair 0.003 |
+finger hair 0.0035 |
+finger hair 0.004 |
+finger hair 0.0045 |
+finger hair 0.005 |
+finger hair 0.0055 |
+finger hair 0.006 |
+finger hair 0.0065 |
+finger hair 0.007 |
+finger hair 0.0075 |
+finger hair 0.008 |
+finger hair 0.0085 |
+finger hair 0.009 |
+finger hair 0.0095 |
+finger hair 0.01 |
+finger hair 0.0105 |
+finger hair 0.011 |
+finger hair 0.0115 |
+finger hair 0.012 |
+finger hair 0.0125 |
+finger hair 0.013 |
+finger hair 0.0135 |
+finger hair 0.014 |
+finger hair 0.0145 |
+finger hair 0.015 |
+finger hair 0.0155 |
+finger hair 0.016 |
+finger hair 0.0165 |
+finger hair 0.017 |
+finger hair 0.0175 |
+finger hair 0.018 |
+finger hair 0.0185 |
+finger hair 0.019 |
+finger hair 0.0195 |
+finger hair 0.02 |
+finger hair 0.0205 |
+finger hair 0.021 |
+finger hair 0.0215 |
+finger hair 0.022 |
+finger hair 0.0225 |
+finger hair 0.023 |
+finger hair 0.0235 |
+finger hair 0.024 |
+finger hair 0.0245 |
+finger hair 0.025 |
+finger hair 0.0255 |
+finger hair 0.026 |
+finger hair 0.0265 |
+finger hair 0.027 |
+finger hair 0.0275 |
+finger hair 0.028 |
+finger hair 0.0285 |
+finger hair 0.029 |
+finger hair 0.0295 |
+finger hair 0.03 |
+finger hair 0.0305 |
+finger hair 0.031 |
+finger hair 0.0315 |
+finger hair 0.032 |
+finger hair 0.0325 |
+finger hair 0.033 |
+finger hair 0.0335 |
+finger hair 0.034 |
+finger hair 0.0345 |
+finger hair 0.035 |
+finger hair 0.0355 |
+finger hair 0.036 |
+finger hair 0.0365 |
+finger hair 0.037 |
+finger hair 0.0375 |
+finger hair 0.038 |
+finger hair 0.0385 |
+finger hair 0.039 |
+finger hair 0.0395 |
+finger hair 0.04 |
+finger hair 0.0405 |
+finger hair 0.041 |
+finger hair 0.0415 |
+finger hair 0.042 |
+finger hair 0.0425 |
+finger hair 0.043 |
+finger hair 0.0435 |
+finger hair 0.044 |
+finger hair 0.0445 |
+finger hair 0.045 |
+finger hair 0.0455 |
+finger hair 0.046 |
+finger hair 0.0465 |
+finger hair 0.047 |
+finger hair 0.0475 |
+finger hair 0.048 |
+finger hair 0.0485 |
+finger hair 0.049 |
+finger hair 0.0495 |
+finger hair 0.05 |
+finger hair 0.0505 |
+finger hair 0.051 |
+finger hair 0.0515 |
+finger hair 0.052 |
+finger hair 0.0525 |
+finger hair 0.053 |
+finger hair 0.0535 |
+finger hair 0.054 |
+finger hair 0.0545 |
+finger hair 0.055 |
+finger hair 0.0555 |
+finger hair 0.056 |
+finger hair 0.0565 |
+finger hair 0.057 |
+finger hair 0.0575 |
+finger hair 0.058 |
+finger hair 0.0585 |
+finger hair 0.059 |
+finger hair 0.0595 |
+finger hair 0.06 |
+finger hair 0.0605 |
+finger hair 0.061 |
+finger hair 0.0615 |
+finger hair 0.062 |
+finger hair 0.0625 |
+finger hair 0.063 |
+finger hair 0.0635 |
+finger hair 0.064 |
+finger hair 0.0645 |
+finger hair 0.065 |
+finger hair 0.0655 |
+finger hair 0.066 |
+finger hair 0.0665 |
+finger hair 0.067 |
+finger hair 0.0675 |
+finger hair 0.068 |
+finger hair 0.0685 |
+finger hair 0.069 |
+finger hair 0.0695 |
+finger hair 0.07 |
+finger hair 0.0705 |
+finger hair 0.071 |
+finger hair 0.0715 |
+finger hair 0.072 |
+finger hair 0.0725 |
+finger hair 0.073 |
+finger hair 0.0735 |
+finger hair 0.074 |
+finger hair 0.0745 |
+finger hair 0.075 |
+finger hair 0.0755 |
+finger hair 0.076 |
+finger hair 0.0765 |
+finger hair 0.077 |
+finger hair 0.0775 |
+finger hair 0.078 |
+finger hair 0.0785 |
+finger hair 0.079 |
+finger hair 0.0795 |
+finger hair 0.08 |
+finger hair | x31
+keydown KeyP keyup KeyP keyup Quote keydown Semicolon finger hair |
+finger hair | x5
+keyup Semicolon keyup BracketRight finger hair |
+finger hair | x5
+
+# lifts and Esc
+keydown Space pointerdown 1 0.27 0.03991 finger true 0.277385 0.5 hair 0 bow true 0.039189 0.81 0.88 | x 0.002955
+finger true 0.277385 0.75 hair bow true 0.078378 0.786 0.88 | x 0.008866
+finger true 0.277385 0.875 hair bow true 0.117568 0.762 0.88 | x 0.017733
+finger true 0.277385 0.9375 hair bow true 0.155774 0.738 0.88 | x 0.02948
+finger true 0.277385 0.96875 hair bow true 0.164839 0.714 0.88 | x 0.041912
+finger true 0.277385 0.984375 hair bow true 0.172585 0.69 0.88 | x 0.054927
+pointerup 1 0.27 0.03991 finger true 0.277385 0.992188 hair bow true 0.179164 0.666 0.88 | x 0.068439
+finger true 0.277385 0.996094 hair bow true 0.184725 0.642 0.88 | x 0.08237
+finger true 0.277385 0.998047 hair bow true 0.189421 0.618 0.88 | x 0.096655
+finger true 0.277385 0.999023 hair bow true 0.193403 0.594 0.88 | x 0.11124
+finger true 0.277385 0.999512 hair bow true 0.196821 0.57 0.88 | x 0.126083
+finger true 0.277385 0.999756 hair bow true 0.199847 0.546 0.88 | x 0.141155
+pointerdown 1 0.27 0.03991 finger true 0.277385 0.999878 hair bow true 0.202797 0.786 0.88 | x 0.156449
+finger true 0.277385 0.999939 hair bow true 0.205689 0.762 0.88 | x 0.171961
+finger true 0.277385 0.999969 hair bow true 0.208455 0.738 0.88 | x 0.187681
+finger true 0.277385 0.999985 hair bow true 0.211028 0.714 0.88 | x 0.203596
+finger true 0.277385 0.999992 hair bow true 0.21334 0.69 0.88 | x 0.219685
+finger true 0.277385 0.999996 hair bow true 0.215323 0.666 0.88 | x 0.235923
+pointerup 1 0.27 0.03991 pointerdown 1 0.27 0.05 finger true 0.277385 0.999998 hair bow true 0.216909 0.786 0.88 | x 0.252281
+finger true 0.277385 0.999999 hair bow true 0.21803 0.762 0.88 | x 0.268724
+finger false 0.277385 0.633333 hair bow true 0.218619 0.786 0.88 | x 0.285211
+finger false 0.277385 0.401111 hair bow true 0.218465 0.762 0.88 | x 0.301687
+finger false 0.277385 0.254037 hair bow true 0.217589 0.738 0.88 | x 0.318096
+finger false 0.277385 0.16089 hair bow true 0.21619 0.714 0.88 | x 0.3344
+pointerup 1 0 0 finger false 0.277385 0.101897 hair bow true 0.214436 0.69 0.88 | x 0.350572
+finger false 0.277385 0.064535 hair bow true 0.212495 0.666 0.88 | x 0.366597
+finger false 0.277385 0.040872 hair bow true 0.210535 0.642 0.88 | x 0.382475
+finger false 0.277385 0.025886 hair bow true 0.208723 0.618 0.88 | x 0.398215
+finger false 0.277385 0.016394 hair bow true 0.207229 0.594 0.88 | x 0.413843
+finger false 0.277385 0.010383 hair bow true 0.206219 0.57 0.88 | x 0.429395
+pointerdown 1 0.27 0.03991 finger true 0.277385 0.505192 hair bow true 0.205863 0.786 0.88 | x 0.444921
+finger true 0.277385 0.752596 hair bow true 0.205961 0.762 0.88 | x 0.460453
+finger true 0.277385 0.876298 hair bow true 0.206065 0.738 0.88 | x 0.475993
+finger true 0.277385 0.938149 hair bow true 0.206174 0.714 0.88 | x 0.491542
+finger true 0.277385 0.969074 hair bow true 0.206292 0.69 0.88 | x 0.507099
+finger true 0.277385 0.984537 hair bow true 0.206407 0.666 0.88 | x 0.522666
+pointerup 1 0.27 0.03991 finger true 0.277385 0.992269 hair bow true 0.206512 0.642 0.88 | x 0.53824
+finger true 0.277385 0.996134 hair bow true 0.20661 0.618 0.88 | x 0.553821
+finger true 0.277385 0.998067 hair bow true 0.206705 0.594 0.88 | x 0.56941
+finger true 0.277385 0.999034 hair bow true 0.206799 0.57 0.88 | x 0.585005
+finger true 0.277385 0.999517 hair bow true 0.206895 0.546 0.88 | x 0.600608
+finger true 0.277385 0.999758 hair bow true 0.206998 0.522 0.88 | x 0.616219
+pointerdown 1 0.1 -0.8 finger false 0.277385 0.63318 hair bow true 0.207109 0.786 0.88 | x 0.631838
+finger false 0.277385 0.401014 hair bow true 0.207233 0.762 0.88 | x 0.647467
+finger false 0.277385 0.253976 hair bow true 0.207373 0.738 0.88 | x 0.663106
+finger false 0.277385 0.160851 hair bow true 0.207531 0.714 0.88 | x 0.678756
+finger false 0.277385 0.101872 hair bow true 0.207555 0.69 0.88 | x 0.694409
+finger false 0.277385 0.064519 hair bow true 0.205908 0.666 0.88 | x 0.709938
+pointerup 1 0.1 -0.8 pointerdown 1 0.27 0.03991 finger true 0.277385 0.53226 hair bow true 0.202702 0.786 0.88 | x 0.725224
+finger true 0.277385 0.76613 hair bow true 0.198568 0.762 0.88 | x 0.740199
+finger true 0.277385 0.883065 hair bow true 0.194141 0.738 0.88 | x 0.75484
+finger true 0.277385 0.941532 hair bow true 0.190052 0.714 0.88 | x 0.769173
+finger true 0.277385 0.970766 hair bow true 0.186934 0.69 0.88 | x 0.783271
+finger true 0.277385 0.985383 hair bow true 0.185421 0.666 0.88 | x 0.797254
+pointerup 1 0.27 0.03991 finger true 0.277385 0.992692 hair bow true 0.18585 0.642 0.88 | x 0.81127
+finger true 0.277385 0.996346 hair bow true 0.18729 0.618 0.88 | x 0.825394
+finger true 0.277385 0.998173 hair bow true 0.189507 0.594 0.88 | x 0.839686
+finger true 0.277385 0.999086 hair bow true 0.192387 0.57 0.88 | x 0.854195
+finger true 0.277385 0.999543 hair bow true 0.195817 0.546 0.88 | x 0.868962
+finger true 0.277385 0.999772 hair bow true 0.199683 0.522 0.88 | x 0.884022
+pointerdown 1 -0.02 0 finger false 0.277385 0.633189 hair bow true 0.203872 0.786 0.88 | x 0.899397
+finger false 0.277385 0.40102 hair bow true 0.208269 0.762 0.88 | x 0.915103
+finger false 0.277385 0.253979 hair bow true 0.213733 0.738 0.88 | x 0.931222
+finger false 0.277385 0.160853 hair bow true 0.221714 0.714 0.88 | x 0.947942
+finger false 0.277385 0.101874 hair bow true 0.231572 0.69 0.88 | x 0.965406
+finger false 0.277385 0.06452 hair bow true 0.242612 0.666 0.88 | x 0.983703
+pointerup 1 -0.02 0 pointerdown 1 0.27 0.03991 finger true 0.277385 0.53226 hair bow true 0.254142 0.786 0.88 | x 1.002869
+finger true 0.277385 0.76613 hair bow true 0.26547 0.762 0.88 | x 1.022889
+finger true 0.277385 0.883065 hair bow true 0.276933 0.738 0.88 | x 1.043774
+finger true 0.277385 0.941533 hair bow true 0.291219 0.714 0.88 | x 1.065736
+finger true 0.277385 0.970766 hair bow true 0.305403 0.69 0.88 | x 1.088768
+finger true 0.277385 0.985383 hair bow true 0.316559 0.69585 0.88 | x 1.112641
+pointerup 1 0.27 0.03991 finger true 0.277385 0.992692 hair bow true 0.322544 0.709006 0.88 | x 1.136966
+finger true 0.277385 0.996346 hair bow true 0.320329 0.704137 0.88 | x 1.161123
+finger true 0.277385 0.998173 hair bow true 0.270851 0.595377 0.88 | x 1.18155
+finger true 0.277385 0.999086 hair bow true 0.176649 0.57 0.88 | x 1.194871
+finger true 0.277385 0.999543 hair bow true 0.068957 0.546 0.88 | x 1.2
+finger true 0.277385 0.999772 hair bow true 0 0.522 0.88 |
+keydown Digit4 keydown Escape keyup Escape finger false 0.191299 0.633189 hair bow true -0.023808 0.81 0.88 | x 1.198269
+finger false 0.191299 0.40102 hair bow true -0.050227 0.786 0.88 | x 1.194618
+finger false 0.191299 0.253979 hair bow true -0.077516 0.762 0.88 | x 1.188982
+finger false 0.191299 0.160853 hair bow true -0.103934 0.738 0.88 | x 1.181426
+finger false 0.191299 0.101874 hair bow true -0.127742 0.714 0.88 | x 1.172139
+finger false 0.191299 0.06452 hair bow true -0.1472 0.69 0.88 | x 1.161438
+keyup Digit4 keyup Space keydown KeyP keyup KeyP pointerdown 1 0.3 0 keydown Escape keyup Escape finger false 0.305056 0.040863 hair bowOn false |
+finger false 0.305056 0.02588 hair |
+finger false 0.305056 0.01639 hair |
+finger false 0.305056 0.010381 hair | x 1.161438 pull 0.10316 along 0
+finger false 0.305056 0.006574 hair | x 1.161438 pull 0.15316 along 0
+finger false 0.305056 0.004164 hair | x 1.161438 pull 0.18 along 0
+finger false 0.305056 0.002637 hair |
+pointerup 1 0 0 pluck 0.48 1.2 0.006 0.261799 pluckVisual 0.48 0.18 0 finger false 0.305056 0.00167 hair | x 1.161438
+finger false 0.305056 0.001058 hair |
+finger false 0.305056 0.00067 hair |
+finger false 0.305056 0.000424 hair |
+finger false 0.305056 0.000269 hair |
+finger false 0.305056 0.00017 hair |
+keydown Digit3 blur  finger false 0.144104 0.000108 hair |
+finger false 0.144104 0.000068 hair |
+finger false 0.144104 0.000043 hair |
+finger false 0.144104 0.000027 hair |
+finger false 0.144104 0.000017 hair |
+finger false 0.144104 0.000011 hair |
+
+# nudging a held finger
+pointerdown 1 0.27 0.03991 finger true 0.277385 0.5 hair 0 | x 0
+finger true 0.277385 0.75 hair |
+finger true 0.277385 0.875 hair |
+finger true 0.277385 0.9375 hair |
+finger true 0.277385 0.96875 hair |
+finger true 0.277385 0.984375 hair |
+pointerup 1 0.27 0.03991 pointerdown 1 0.27 0.05 finger true 0.277385 0.992188 hair |
+finger true 0.277385 0.996094 hair |
+finger true 0.277385 0.998047 hair |
+finger true 0.277385 0.999023 hair |
+finger true 0.277385 0.999512 hair |
+finger true 0.277385 0.999756 hair |
+finger true 0.278278 0.999878 hair |
+finger true 0.279134 0.999939 hair |
+finger true 0.280692 0.999969 hair |
+finger true 0.28312 0.999985 hair |
+finger true 0.28657 0.999992 hair |
+finger true 0.291186 0.999996 hair |
+finger true 0.297104 0.999998 hair |
+finger true 0.303271 0.999999 hair |
+finger true 0.308123 1 hair |
+finger true 0.311783 1 hair |
+finger true 0.314393 1 hair |
+finger true 0.316104 1 hair |
+pointerup 1 0 0 finger hair |
+finger hair | x5
+
+# choosing strings
+keydown PageUp selectString 3 keyup PageUp keydown PageUp keyup PageUp finger false 0.3 0 hair 0 | x 0
+keydown PageDown selectString 2 keyup PageDown keydown PageDown selectString 1 keyup PageDown keydown PageDown selectString 0 keyup PageDown keydown PageDown keyup PageDown finger hair |
+keydown KeyE selectString 3 keyup KeyE keydown KeyE keyup KeyE keydown KeyD selectString 1 keyup KeyD finger hair |
+pointerdown 1 0.5 -0.1425 selectString 0 finger true 0.502371 0.5 hair |
+finger true 0.502371 0.75 hair |
+finger true 0.502371 0.875 hair |
+pointerup 1 0.5 -0.1425 pointerdown 1 0.5 -0.0475 selectString 1 finger true 0.502371 0.9375 hair |
+finger true 0.502371 0.96875 hair |
+finger true 0.502371 0.984375 hair |
+pointerup 1 0.5 -0.0475 pointerdown 1 0.5 0.0475 selectString 2 finger true 0.502371 0.992188 hair |
+finger true 0.502371 0.996094 hair |
+finger true 0.502371 0.998047 hair |
+pointerup 1 0.5 0.0475 pointerdown 1 0.5 0.1425 selectString 3 finger true 0.502371 0.999023 hair |
+finger true 0.502371 0.999512 hair |
+finger true 0.502371 0.999756 hair |
+pointerup 1 0.5 0.1425 pointerdown 1 0.5 0.095 finger true 0.502371 0.999878 hair |
+finger true 0.502371 0.999939 hair |
+finger true 0.502371 0.999969 hair |
+pointerup 1 0.5 0.095 pointerdown 1 -0.02 -0.093 selectString 0 finger false 0.502371 0.633314 hair |
+finger false 0.502371 0.401099 hair |
+finger false 0.502371 0.254029 hair |
+pointerup 1 -0.02 -0.093 finger false 0.502371 0.160885 hair |
+finger false 0.502371 0.101894 hair |
+finger false 0.502371 0.064533 hair |
+finger false 0.502371 0.040871 hair |
+finger false 0.502371 0.025885 hair |
+finger false 0.502371 0.016394 hair |
+
+# both hands on the board
+pointerdown 1 0.3 0.05 finger true 0.305056 0.5 hair 0 | x 0
+finger true 0.305056 0.75 hair |
+finger true 0.305056 0.875 hair |
+finger true 0.305056 0.9375 hair |
+finger true 0.305056 0.96875 hair |
+finger true 0.305056 0.984375 hair |
+pointerdown 2 0.35 0 finger true 0.305056 0.992188 hair |
+pointerup 2 0 0 pointerdown 2 0.5 0 finger true 0.305056 0.996094 hair bow true 0.054514 0.618 0.483333 | x 0.03985
+finger true 0.305056 0.998047 hair bow true 0.098126 0.606 0.48 | x 0.079699
+finger true 0.305056 0.999023 hair bow true 0.133015 0.594 0.48 | x 0.119549
+finger true 0.305056 0.999512 hair bow true 0.160926 0.582 0.48 | x 0.159398
+finger true 0.305056 0.999756 hair bow true 0.183255 0.57 0.48 | x 0.199248
+finger true 0.305056 0.999878 hair bow true 0.201118 0.558 0.48 | x 0.239098
+finger true 0.305056 0.999939 hair bow true 0.215409 0.546 0.48 | x 0.278947
+finger true 0.305056 0.999969 hair bow true 0.226842 0.534 0.48 | x 0.318797
+finger true 0.305056 0.999985 hair bow true 0.235988 0.522 0.48 | x 0.358647
+finger true 0.305056 0.999992 hair bow true 0.243304 0.51 0.48 | x 0.398496
+finger true 0.305056 0.999996 hair bow true 0.249158 0.498 0.48 | x 0.438346
+finger true 0.305056 0.999998 hair bow true 0.25384 0.486 0.48 | x 0.478195
+finger true 0.329318 0.999999 hair bow true 0.203072 0.474 0.48 |
+finger true 0.360743 1 hair bow true 0.162458 0.462 0.48 |
+finger true 0.394151 1 hair bow true 0.129966 0.45 0.48 |
+finger true 0.427865 1 hair bow true 0.103973 0.45 0.487865 |
+finger true 0.462525 1 hair bow true 0.083178 0.45 0.522525 |
+finger true 0.501496 1 hair bow true 0.066543 0.45 0.561496 |
+finger true 0.537832 1 hair bow true 0.053234 0.45 0.597832 |
+finger true 0.564666 1 hair bow true 0.042587 0.45 0.624666 |
+finger true 0.60111 1 hair bow true 0.03407 0.45 0.66111 |
+finger true 0.631559 1 hair bow true 0.027256 0.45 0.691559 |
+finger true 0.669435 1 hair bow true 0.021805 0.45 0.729435 |
+finger true 0.702916 1 hair bow true 0.017444 0.45 0.762916 |
+pointerdown 3 0.9 0 finger hair bow true 0.013955 0.45 0.762916 |
+finger hair bow true 0.011164 0.45 0.762916 |
+finger hair bow true 0.008931 0.45 0.762916 |
+finger hair bow true 0.007145 0.45 0.762916 |
+finger hair bow true 0.005716 0.45 0.762916 |
+finger hair bow true 0.004573 0.45 0.762916 |
+pointerup 1 0 0 pointerup 2 0 0 bowOn false finger hair |
+finger hair | x5
+keydown ArrowRight finger hair bow true 0.035556 0.81 0.762916 | x 0.47944
+finger hair bow true 0.071111 0.786 0.762916 | x 0.481929
+finger hair bow true 0.106667 0.762 0.762916 | x 0.485662
+finger hair bow true 0.142222 0.738 0.762916 | x 0.49064
+finger hair bow true 0.177778 0.714 0.762916 | x 0.496862
+finger hair bow true 0.213333 0.69 0.762916 | x 0.504329
+pointerdown 1 0.9 0 finger hair bow true 0.248889 1.0989 0.762916 | x 0.51304 pull -0.0607 along 0
+finger hair bow true 0.284444 1.0593 0.762916 | x 0.522995 pull -0.0607 along 0
+finger hair bow true 0.32 1.0197 0.762916 | x 0.534195 pull -0.0607 along 0
+finger hair bow true 0.32 0.9801 0.762916 | x 0.545395 pull -0.0607 along 0
+finger hair bow true 0.32 0.9405 0.762916 | x 0.556595 pull -0.0607 along 0
+finger hair bow true 0.32 0.9009 0.762916 | x 0.567795 pull -0.0607 along 0
+pointerup 1 0 0 pluck 0.9 0.323733 0.16 0.261799 pluckVisual 0.9 -0.0607 0.717916 finger hair bow true 0.32 0.522 0.762916 | x 0.578995
+finger hair bow true 0.32 0.498 0.762916 | x 0.590195
+finger hair bow true 0.32 0.474 0.762916 | x 0.601395
+finger hair bow true 0.32 0.45 0.762916 | x 0.612595
+finger hair bow | x 0.623795
+finger hair bow | x 0.634995
+keyup ArrowRight finger hair bowOn |
+finger hair | x5
+

@@ -1,15 +1,14 @@
 /**
  * Plays the automatic détaché offline, exactly as the app does: the real
- * `Interactions.update` at the render loop's ~30 fps, its engine calls applied
+ * `Player.update` at the render loop's ~30 fps, its controls applied
  * to the real four-string `ViolinSim` in 128-sample blocks. Shared by
  * autoBow.test.ts and by ad-hoc measurement scripts (see "Stroke speed
  * profiles" in MODEL_NOTES.md).
  */
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { engine } from "../src/audio/engine";
-import { Interactions } from "../src/input/interactions";
-import type { SceneView } from "../src/scene/scene";
-import { fingerStop, state, STRINGS } from "../src/state";
+import { fingerStop, STRINGS } from "../src/instrument";
+import { Player } from "../src/player/player";
+import { state } from "../src/state";
 
 export const FS = 48000;
 export const FRAME_S = 1 / 30;
@@ -44,12 +43,16 @@ export interface Take {
   f0: number;
 }
 
-/** An `Interactions` with no page behind it, its engine calls handed to `onBow`. */
-export function headlessInput(onBow: (vel: number, force: number, pos: number) => void): Interactions {
-  // the constructor listens for keys on the window
-  (globalThis as { window?: unknown }).window ??= { addEventListener: () => {} };
-  engine.setBow = (_on, vel, force, pos) => onBow(vel, force, pos);
-  return new Interactions({} as SceneView, { addEventListener: () => {} } as unknown as HTMLCanvasElement);
+/** A player whose bow is handed to `onBow`; the rest of the violin is not there. */
+export function playerOf(onBow: (vel: number, force: number, pos: number) => void): Player {
+  return new Player(state, {
+    setBow: (_on, vel, force, pos) => onBow(vel, force, pos),
+    setBowOn: () => {},
+    setBowHairWidth: () => {},
+    setFinger: () => {},
+    pluck: () => {},
+    selectString: () => {},
+  });
 }
 
 export function playAutoBow(s: Setup, withAudio = true): Take {
@@ -66,14 +69,14 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
     sim.fingerPosition = stop - fingerStop(0);
     sim.fingerPressure = 1;
   }
-  const input = headlessInput((vel, force, pos) => {
+  const player = playerOf((vel, force, pos) => {
     sim.bowOn = true;
     sim.bowVelocity = vel;
     sim.bowForce = Math.min(4, force); // the worklet parameter's range
     sim.bowPosition = pos;
   });
-  input.bowPos = s.contact ?? 0.88;
-  input.bowX = s.bowX ?? 0;
+  player.bowPos = s.contact ?? 0.88;
+  player.bowX = s.bowX ?? 0;
   state.autoBow = true;
 
   const audio = new Float32Array(withAudio ? Math.ceil(s.seconds * FS) : 0);
@@ -82,12 +85,12 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
   let done = 0;
   let dir = 0;
   for (let i = 0; i * FRAME_S < s.seconds; i++) {
-    input.update(FRAME_S);
-    if (input.bowVel !== 0 && Math.sign(input.bowVel) !== dir) {
-      dir = Math.sign(input.bowVel);
+    player.update(FRAME_S);
+    if (player.bowVel !== 0 && Math.sign(player.bowVel) !== dir) {
+      dir = Math.sign(player.bowVel);
       strokes.push(i);
     }
-    frames.push({ t: i * FRAME_S, vel: input.bowVel, force: sim.bowForce, bowX: input.bowX });
+    frames.push({ t: i * FRAME_S, vel: player.bowVel, force: sim.bowForce, bowX: player.bowX });
     while (done < Math.min(audio.length, (i + 1) * FRAME_S * FS)) {
       sim.process(audio.subarray(done, Math.min(done + BLOCK, audio.length)));
       done += BLOCK;

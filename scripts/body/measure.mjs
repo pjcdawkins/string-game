@@ -17,7 +17,7 @@ const server = await createServer({ server: { middlewareMode: true, hmr: false, 
 const { ViolinSim } = await server.ssrLoadModule("/src/audio/dsp/ViolinSim.ts");
 const { BodyOutput } = await server.ssrLoadModule("/src/audio/dsp/StringSim.ts");
 const { CLASSIC_BODY, MEASURED_BODY } = await server.ssrLoadModule("/src/audio/dsp/bodyModes.ts");
-const { STRINGS, FINGER_RADIUS } = await server.ssrLoadModule("/src/state.ts");
+const { STRINGS, FINGER_RADIUS } = await server.ssrLoadModule("/src/instrument.ts");
 await server.close();
 
 const FS = 48000;

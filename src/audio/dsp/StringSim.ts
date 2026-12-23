@@ -45,7 +45,7 @@ import { MEASURED_BODY } from "./bodyModes";
 import type { BodyModel } from "./bodyModes";
 import { ModalBank } from "./ModalBank";
 import { SecondPolarisation } from "./SecondPolarisation";
-import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
+import { FINGER_RADIUS, MAX_STOP_NODE } from "../../instrument";
 
 export interface StringSpec {
   /** Open-string fundamental in Hz. */
@@ -289,7 +289,7 @@ const RF_FIRM = fingerRf(1); // while it grips, a half-press holds like a firm s
 //
 // NL_AMP2_REF_DEFAULT is the historical knee (0.1), used when a spec omits
 // nlAmp2Ref — a bare spec (the unit tests) keeps the original curve. The four
-// real strings (state.ts) set nlAmp2Ref to their MEASURED ordinario amp²
+// real strings (instrument.ts) set nlAmp2Ref to their MEASURED ordinario amp²
 // (~0.20–0.25), which sat WELL ABOVE this old knee — so every ordinary bow
 // carried detune, a few to ~+9 cents sharp, worst on the low strings: an open A
 // tuned to 440 sounded ~441 under an ordinary bow. Referencing each string to

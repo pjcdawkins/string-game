@@ -27,7 +27,7 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 1. `score.ts` reads a small text score from `scores/`.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
-   `OfflineAudioContext`. It drives the app's own `Interactions` on a virtual
+   `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
    finger landing are the app's, as are the worklet, limiter and reverb.
 4. The same control log is replayed through `ViolinSim` in Node. The two agree
@@ -40,7 +40,7 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 Not covered: real-time scheduling, the mouse, touch and key events themselves,
 and the drawn scene.
 
-It uses `window.__debug`, the public fields of `Interactions`, and the
+It uses `window.__debug`, the methods and public fields of `Player`, and the
 `bridgeForce`, `playedIndex` and `output` members of `ViolinSim`. A branch that
 renames those needs the script updated.
 

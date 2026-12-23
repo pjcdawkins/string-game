@@ -8,7 +8,7 @@
  * visualisation.
  */
 import { ViolinSim } from "./dsp/ViolinSim";
-import { STRINGS } from "../state";
+import { STRINGS } from "../instrument";
 
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {

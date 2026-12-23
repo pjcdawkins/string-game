@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { LEVEL_ANGLE, readPull, STEEPEST_ANGLE } from "../src/input/pluck";
-import { STRINGS } from "../src/state";
+import { LEVEL_ANGLE, readPull, STEEPEST_ANGLE } from "../src/player/pluck";
+import { STRINGS } from "../src/instrument";
 
 const FS = 48000;
 const PIZZ = 0.16;

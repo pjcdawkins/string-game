@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BiquadBP } from "../src/audio/dsp/filters";
 import { BodyOutput } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { STRINGS } from "../src/state";
+import { STRINGS } from "../src/instrument";
 
 const FS = 48000;
 const MIN_NORMAL_64 = 2.2250738585072014e-308;

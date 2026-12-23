@@ -2,7 +2,7 @@
  * Lateral geometry of the four string lanes.
  *
  * The instrument is strung as standard — on a violin G, D, A, E from left
- * to right — and indexed 0..3 in that order, matching STRINGS in ../state.
+ * to right — and indexed 0..3 in that order, matching STRINGS in ../instrument.
  * Classical naming counts the other way, from the highest string down:
  * I = E, II = A, III = D, IV = G ("the fourth string" is the G on a violin,
  * the C on a viola). STRINGS carries each string's numeral so a future

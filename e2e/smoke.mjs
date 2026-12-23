@@ -101,14 +101,14 @@ else ok(`keyboard-bowed open A at ${res.freq.toFixed(1)} Hz`);
 // arrow) is what recovers travel and speaks again.
 await page.keyboard.down("ArrowRight");
 // run the whole bow out (a full stroke takes ~3.5 s at the default speed)
-await page.waitForFunction(() => window.__debug.input.bowX >= 1.19, null, { timeout: 8000 });
+await page.waitForFunction(() => window.__debug.player.bowX >= 1.19, null, { timeout: 8000 });
 await page.keyboard.up("ArrowRight");
 await page.waitForTimeout(250);
 await page.keyboard.down("ArrowRight"); // same direction again: no travel left
 await page.waitForTimeout(500);
 res = await page.evaluate(() => ({
-  bowX: window.__debug.input.bowX,
-  bowVel: window.__debug.input.bowVel,
+  bowX: window.__debug.player.bowX,
+  bowVel: window.__debug.player.bowVel,
 }));
 await page.keyboard.up("ArrowRight");
 if (res.bowX < 1.19)
@@ -128,12 +128,12 @@ else ok(`bow change recovers travel and sounds, rms=${res.rms.toFixed(4)}`);
 // the bow keeps sounding while sul tasto/ponticello changes
 await page.keyboard.down("ArrowRight");
 await page.waitForTimeout(300);
-const posBefore = await page.evaluate(() => window.__debug.input.bowPos);
+const posBefore = await page.evaluate(() => window.__debug.player.bowPos);
 await page.keyboard.down("ArrowUp");
 await page.waitForTimeout(350);
 await page.keyboard.up("ArrowUp");
 res = await page.evaluate(() => ({
-  pos: window.__debug.input.bowPos,
+  pos: window.__debug.player.bowPos,
   rms: window.__debug.state.meter.rms,
 }));
 await page.keyboard.up("ArrowRight");
@@ -369,9 +369,9 @@ await page.screenshot({ path: "e2e/pluck.png" });
 // 10a. a diagonal pull tilts the pluck without moving its contact point
 await page.mouse.move(pl.clientX, pl.clientY);
 await page.mouse.down();
-const start = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+const start = await page.evaluate(() => ({ ...window.__debug.player.grabbed }));
 await page.mouse.move(pl.clientX + 40, pl.clientY - 40, { steps: 8 });
-const tilted = await page.evaluate(() => ({ ...window.__debug.input.grabbed }));
+const tilted = await page.evaluate(() => ({ ...window.__debug.player.grabbed }));
 await page.mouse.up();
 if (tilted.p !== start.p || Math.abs(tilted.along) < 0.02 || Math.abs(tilted.dx) < 0.02)
   fail(`diagonal pull misread: ${JSON.stringify({ start, tilted })}`);
@@ -529,9 +529,9 @@ await page.waitForTimeout(900);
 const pressNote = await stopNote();
 // a mode change and a new finger inside one frame must not shift it twice
 const sameFrame = await page.evaluate(async () => {
-  const { state, input } = window.__debug;
+  const { state, player } = window.__debug;
   state.leftMode = "half";
-  input.placeFingerAt(state.fingerPos);
+  player.stopFinger(state.fingerPos);
   const placed = state.fingerPos;
   await new Promise((r) => setTimeout(r, 600));
   return Math.abs(state.fingerPos - placed);
@@ -574,7 +574,7 @@ const flicked = await page.evaluate(
     new Promise((res) => {
       const t0 = performance.now();
       const tick = () => {
-        if (window.__debug.view.tools.rightFinger.visible || window.__debug.input.pluckAnim)
+        if (window.__debug.view.tools.rightFinger.visible || window.__debug.player.pluckAnim)
           return res(true);
         if (performance.now() - t0 > 300) return res(false);
         requestAnimationFrame(tick);
@@ -751,7 +751,7 @@ await page.waitForTimeout(150); // let the sim's delay-line glide settle
 const sw = await page.evaluate(() => ({
   idx: window.__debug.state.stringIdx,
   engineF0: window.__debug.engine.meter.freq,
-  bowEngaged: window.__debug.input.bowEngaged,
+  bowEngaged: window.__debug.player.bowEngaged,
 }));
 if (sw.idx !== 0) fail(`second-finger tap did not switch strings (stringIdx=${sw.idx})`);
 else ok("second-finger tap switched to G3 mid-stroke");

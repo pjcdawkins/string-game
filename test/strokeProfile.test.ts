@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EDGE_S, strokeSpeed } from "../src/input/strokeProfile";
+import { EDGE_S, strokeSpeed } from "../src/player/strokeProfile";
 
 const N = 4000;
 const samples = (duration: number): number[] =>

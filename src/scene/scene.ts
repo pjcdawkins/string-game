@@ -22,7 +22,8 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
 import { makeTools, ToolSet, BOW_LENGTH } from "./tools";
-import { FINGERBOARD_END, FINGER_RADIUS, GuideMode, STRINGS, state } from "../state";
+import { BOW_MAX, FINGERBOARD_END, FINGER_RADIUS, STRINGS } from "../instrument";
+import { GuideMode, state } from "../state";
 import { guidePositions } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
 import { laneX, N_LANES, LANE_LINEWIDTH } from "./lanes";
@@ -102,9 +103,9 @@ const BRIDGE_SQUASH = 0.23;
 // to keep it clear of the bottom controls. Purely visual: STRING_BOT and the
 // s<->y mapping are untouched (fingering and pitch are unaffected); the string
 // breaks over the lifted crown and the afterlength runs on to the tail. The
-// bow's bridge-side limit is derived from this rise (see BOW_MAX) so the hair
-// stops at the lifted crown, not down at STRING_BOT.
-export const BRIDGE_RISE = 0.082;
+// rise puts the crown where the bow's travel ends (BOW_MAX), so the hair meets
+// the top of the bridge. Rounding drops the float error: it is 0.082.
+export const BRIDGE_RISE = Number(((1 - BOW_MAX) * STRING_LEN).toFixed(9));
 const BODY_LEN = 3.9; // outline design length (see OUTLINE_HALF)
 const BRIDGE_AT = 0.54; // bridge at 54% of the body, as measured on the photo
 const BODY_TOP_S = 0.4; // body top edge at 40% of the string, as on a violin

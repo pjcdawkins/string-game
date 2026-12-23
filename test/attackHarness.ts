@@ -17,12 +17,12 @@
  * (hundreds of ms on the open G). `pitchOk` reports the looser classification
  * by autocorrelation of the settled bridge wave, as the older notes used.
  */
-export { KEY_ATTACK } from "../src/input/keyAttack";
+export { KEY_ATTACK } from "../src/player/keyAttack";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { KEY_ATTACK, keyBite, keyRamp } from "../src/input/keyAttack";
-import type { KeyAttack } from "../src/input/keyAttack";
-import { FINGER_RADIUS, STRINGS } from "../src/state";
+import { KEY_ATTACK, keyBite, keyRamp } from "../src/player/keyAttack";
+import type { KeyAttack } from "../src/player/keyAttack";
+import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
 const BLOCK = 128; // AudioWorklet quantum: parameters are read once per block
@@ -37,7 +37,7 @@ const STROKE_S = 1.0; // measured length of the stroke
 const LATEST_S = 0.8; // clean later than this counts as a failure
 const PITCH_FROM_S = 0.6; // where the settled pitch is classified
 
-/** Finger pressure approach rate in interactions.ts (a landing finger). */
+/** Finger pressure approach rate in player/player.ts (a landing finger). */
 const FINGER_LAND_RATE = 30;
 const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
 
@@ -122,7 +122,7 @@ function prng(seed: number): () => number {
   };
 }
 
-/** The keyboard stroke exactly as interactions.ts steps it: on the frame of
+/** The keyboard stroke exactly as player/player.ts steps it: on the frame of
  * the key press the bite clock reads 0 and the stroke clock one frame. */
 export function keyDrive(attack: KeyAttack, speed = 0.32, force = 0.45): Drive {
   return (t) => {

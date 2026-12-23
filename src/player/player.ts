@@ -1,0 +1,671 @@
+/**
+ * The player: the technique that turns musical intentions into violin controls.
+ *
+ * Its callers (pointer gestures, the keyboard, the recording script) say what to
+ * play: stop a finger here, start a stroke, bow that way. The player works out
+ * how: the attack and its bite, bow changes and string crossings, the auto-bow's
+ * speed profile, how a finger lands and glides, how far the bow can travel. It
+ * plays a `Violin`, which is the audio engine in the app and can be the violin
+ * model itself in a test, and shows what the scene needs to draw the hands.
+ *
+ * It knows nothing of the screen, the scene or the browser, and advances only
+ * when `update(dt)` is called. Finger positions are taken as given: snapping
+ * them to a guide is the input layer's business.
+ */
+import { BOW_MAX, FINGER_RADIUS, STOP_PRESSURE, fingerStop } from "../instrument";
+import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
+import { readPull } from "./pluck";
+import { EDGE_S, strokeSpeed } from "./strokeProfile";
+
+export type Tool = "bow" | "pick" | "finger";
+export type LeftMode = "press" | "half" | "touch";
+
+/** Finger pressure each left-hand mode settles at: a firm stop, a half-press
+ * in the middle of the zone where the string buzzes against the finger (see
+ * HALF_* in audio/dsp/StringSim.ts), and a harmonic touch. */
+export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: 0.13 };
+
+/** UI range for the bow-hair "Hair" control (the `bowHairWidth` slider and the
+ * `;` / `'` keys): a fraction of the open-string length. 0 = on the edge of the
+ * hair (point contact, the default); the top is where the low strings' patch
+ * averaging saturates — see StringSim.MAX_HAIR_SAMPLES. Shared so the slider and
+ * the keyboard ramp clamp to the same maximum. */
+export const BOW_HAIR_UI_MAX = 0.08;
+
+/** What the player plays: the controls of the violin model. */
+export interface Violin {
+  setBow(on: boolean, velocity: number, force: number, position: number): void;
+  setBowOn(on: boolean): void;
+  setBowHairWidth(width: number): void;
+  setFinger(on: boolean, position: number, pressure: number): void;
+  /** `angle` is out of the bowing plane, in radians: see StringSim.pluck. */
+  pluck(position: number, force: number, contactWidth: number, angle: number): void;
+  selectString(index: number): void;
+}
+
+/** How the player is asked to play, and where its left hand is. The app's
+ * controls write these directly (its `state` is one of these objects) and the
+ * player follows from its next update; it changes some of them itself. */
+export interface PlayerState {
+  tool: Tool;
+  stringIdx: number;
+  leftMode: LeftMode;
+  autoBow: boolean;
+  bowForce: number;
+  bowHairWidth: number;
+  autoBowSpeed: number;
+  fingerOn: boolean;
+  fingerPos: number;
+  fingerPressure: number;
+}
+
+export interface PlayerEvents {
+  /** The player changed its state. */
+  changed?(): void;
+  /** The string was let go at `p`, from `dx` aside; it is stopped at `stoppedAt`. */
+  plucked?(p: number, dx: number, stoppedAt: number): void;
+}
+
+/** A string held aside for a pluck. */
+export interface Grab {
+  p: number; // 0..1 from nut
+  dx: number; // world-unit lateral displacement
+  along: number; // world-unit displacement along the string (the pluck angle)
+}
+
+/** A held control: one way, the other, or neither. */
+export type Direction = -1 | 0 | 1;
+
+/** Bow and plucks alike may reach well over the fingerboard (sul tasto). */
+export const BOW_MIN = 0.48;
+// Minimum gap kept between a stopped finger and the bow contact: the bow always
+// sits on the bridge side of the finger, with at least this much string between
+// them (see implementMin) — roughly the width the bow itself needs.
+const BOW_CLEARANCE = 0.06;
+// fingerPos is the fingertip CENTRE; letting it slide a radius up onto the nut
+// puts the note's terminating edge on the nut, i.e. the open string
+const FINGER_MIN = -FINGER_RADIUS;
+// A tap only ever lands on the fingerboard (s < FINGERBOARD_END), but a drag
+// may carry the finger on past the board's end toward the bridge — as far up as
+// a bow can still fit between it and the bridge, i.e. one bow-clearance short of
+// the bow's own bridge-side limit (about a bow-width from the bridge).
+const FINGER_DRAG_MAX = BOW_MAX - BOW_CLEARANCE;
+// Furthest the string can be pulled aside for a pluck (world units), and the
+// displacement at which the pluck reaches full force. Kept within a few lane
+// widths (the lanes sit 0.062..0.128 apart, see scene/lanes.ts) so the bend
+// and the ring-down that starts from it read as one string among four — the
+// same reasoning as the bowed swing's VIB_AMP_MAX in scene/visualString.ts.
+// Everything downstream scales with it consistently: the grab clamps here,
+// the release seeds the visual ring-down at the held displacement, and the
+// audio force maps off the same range.
+const MAX_BEND = 0.18;
+// The span over which the held string leaves each implement, as a fraction of
+// the vibrating length — the length that rounds the corner of the released
+// triangle (see StringSim.pluck). This is the implement's whole tone control:
+// wider rounds the corner more and darkens the attack. Over the range used
+// here it is a plain roll-off, and it can never reach the fundamental however
+// wide it goes, which is exactly what the duration-based pulse it replaced
+// could not promise.
+//
+// A plectrum touches the string over about a millimetre of a ~330 mm string,
+// so it releases an almost ideal corner: 0.006 is generous for one.
+//
+// The fingertip figure is NOT the geometric contact patch, which is only ~8 mm
+// (0.025) and on its own would leave pizz and pick all but indistinguishable —
+// the honest reading of the physics being that a real pizzicato is a bright
+// sound. It is a lumped effective width, in the same spirit as the torsional
+// and thermal contact models elsewhere in the DSP: the flesh deforms and the
+// string peels off it over an arc, and the finger goes on damping the string
+// as it leaves, both of which soften the corner. Set by ear against the
+// plectrum, not measured off a fingertip. Modelling the damping separately
+// would let this drop back toward the geometric width.
+const PICK_CONTACT = 0.006;
+const PIZZ_CONTACT = 0.16;
+
+// How much of the gesture's pull actually reaches the string. A plectrum is
+// rigid and delivers the measured bend whole; a fingertip is the compliant
+// half of the pair (the same softness that widens its release above), so part
+// of the pull goes into squashing flesh rather than displacing string.
+//
+// Between this and the corner rounding — which spends a little level of its
+// own — pizz lands ~2.5 dB under pick, A-weighted, with pick left at the level
+// it already had. A bit under, not far under.
+const PICK_HOOK = 1.0;
+const PIZZ_HOOK = 0.8;
+
+// Pluck angle out of the bowing plane for keyboard plucks, which have no pull
+// to read one from (radians): a pick crosses the string, a finger lifts it.
+const PICK_KEY_ANGLE = (15 * Math.PI) / 180;
+const PIZZ_KEY_ANGLE = (45 * Math.PI) / 180;
+
+/** How far the bow may travel laterally (in bowX units) before it runs out of
+ * hair — shared by steady strokes and pointer strokes alike. */
+export const BOW_END = 1.2;
+
+// Pointer acceleration feeds both stroke travel and the audio model.
+const ACCEL_MAX = 2.2; // gesture gain at very fast speeds
+const ACCEL_REF = 4.0; // gesture speed (world units/s) giving half the extra gain
+
+// Steady strokes (the arrow keys, see input/keyboard.ts, and the recording):
+// model bow speed while the stroke is held, and how fast that sweeps the bow's
+// normalised travel. The travel rate is tuned for a ~3.5 s full-length stroke —
+// a singing medium détaché that sits in the same speed band as an unhurried
+// pointer stroke, so the keyboard and the mouse feel like the same bow. (The
+// duration is fixed; the *visible* speed scales with the bow's on-screen size,
+// faster on a wide desktop bow, so a held arrow no longer crawls across a stubby
+// bow.) Also how fast the up/down arrows slide the contact point along the
+// string. KEY_BOW_SPEED is the manual stroke speed at the *default* bow-speed
+// setting; arrow strokes scale with the shared setting (autoBowSpeed, nudged by
+// , / .) about that default, so one control governs both the manual and the
+// auto bow and it responds live even mid-stroke. BOW_SPEED_DEFAULT mirrors the
+// app state's initial autoBowSpeed.
+const KEY_BOW_SPEED = 0.32;
+const BOW_SPEED_DEFAULT = 0.22;
+const KEY_BOW_XRATE = 2.1;
+const KEY_CONTACT_RATE = 0.35;
+// The attack of a steady stroke (ramp and bite) lives in ./keyAttack.ts.
+// A pointer stroke, whose speed is the hand's own, gets a lighter bite.
+const POINTER_BITE = 0.4;
+// Bite when a moving bow crosses to another string. The new string is met at
+// full bow speed, with no ramp to help it, so it takes more weight to catch the
+// fundamental (MODEL_NOTES "Slurs that lock onto a harmonic"). A slow or heavy bow
+// needs less, and would choke the string: the bite scales with speed ÷ force
+// from this value at the default keyboard stroke, which is also its ceiling.
+const CROSS_BITE_AMP = 2;
+
+// How long the implement's flick lingers after a keyboard pluck (seconds).
+const KEY_PLUCK_ANIM_S = 0.13;
+
+// Pluck strength scales with the shared Pressure control (bowForce),
+// normalised about PRESSURE_DEFAULT so that setting reproduces the original
+// bend-only feel. KEY_PLUCK_BEND is the nominal pull a keyboard pluck stands
+// in for (a mouse pluck measures the real bend); MAX_BEND maps to 1.
+const PRESSURE_DEFAULT = 0.45; // mirrors the app state's initial bowForce
+const KEY_PLUCK_BEND = 0.8;
+
+// [ / ] ramp the bow pressure while held, over the HUD slider's range.
+const KEY_FORCE_RATE = 0.35;
+const FORCE_MIN = 0.05;
+const FORCE_MAX = 1.2;
+
+// ; / ' ramp the bow-hair width (tilt) while held, over the Hair slider's range
+// (a full sweep in ~2.5 s, matching the pressure feel scaled to the range).
+const KEY_HAIR_RATE = 0.03;
+
+// Portamento (Shift + a finger key): exponential approach rate of the finger
+// toward its target position — fast at first, easing in, like a real slide.
+const FINGER_GLIDE_RATE = 8;
+
+export class Player {
+  // --- held intentions, consumed in update
+
+  /** A steady stroke: down bow, up bow, or none. A pointer stroke overrides it. */
+  bowDir: Direction = 0;
+  /** Slide the contact point toward the bridge (1) or the nut (-1). */
+  contactDir: Direction = 0;
+  /** Lean into the string (1) or ease off (-1). */
+  forceDir: Direction = 0;
+  /** Flatten the bow hair (1) or tilt it onto its edge (-1). */
+  hairDir: Direction = 0;
+  /** Pen or touch pressure, scaling the bow weight live; -1 if there is none. */
+  penPressure = -1;
+
+  // --- what the scene draws
+
+  /** True during a pointer stroke (startStroke to endStroke). */
+  bowEngaged = false;
+  bowPos = 0.88;
+  bowVel = 0; // smoothed, model units
+  bowX = 0; // lateral bow travel in [-BOW_END, BOW_END], drives the bow mesh
+  grabbed: Grab | null = null;
+  fingerPressure = 0; // ramped actual pressure
+  // a keyboard pluck has no held gesture to show the implement, so it leaves a
+  // brief flick (read by main.ts): `life` runs 1 -> 0 as the implement retracts
+  // from its bent offset `dx` at contact point `p` back to rest.
+  pluckAnim: { p: number; dx: number; life: number } | null = null;
+
+  private pressureTarget = 0;
+  private strokeDx = 0; // pointer movement accumulated since last update (world units)
+  private worldPerTravel = 1; // pointer movement that makes one unit of bowX
+  private autoBowDir = 1;
+  private autoBowPhase = 0; // fraction of the way through the current stroke
+  private autoBowSpan = 1; // the share of the full hair the current stroke uses
+  // whether the auto-bow actually drove the bow last frame (false while a
+  // pointer or steady stroke overrides it, even though state.autoBow is
+  // still on) — resuming starts a new stroke from the bow's real position
+  private autoBowActive = false;
+  private keyPluckDir: -1 | 1 = 1; // alternates the snap of successive key plucks
+  // every stroke starts with a little extra bow weight (the "bite") which
+  // reliably pulls the string into the fundamental Helmholtz regime instead
+  // of the double-slip octave
+  private biteTimer = 999;
+  // the heavier bite of a string crossing fades on its own clock, so that quick
+  // finger changes after it cannot keep renewing it
+  private crossBite = 0;
+  private crossTimer = 0;
+  private bowedString: number; // the string under the bow last frame
+  private wasAutoBow = false;
+  private prevBowDir: Direction = 0;
+  private wasSteadyBowing = false;
+  private strokeTime = 0; // seconds since the current steady stroke began
+  private fingerGlideTarget: number | null = null;
+  private prevLeftMode: LeftMode;
+
+  constructor(
+    private state: PlayerState,
+    private violin: Violin,
+    private events: PlayerEvents = {}
+  ) {
+    this.bowedString = state.stringIdx;
+    this.prevLeftMode = state.leftMode;
+  }
+
+  /** True while `bowDir` is driving a stroke (a pointer stroke always wins). */
+  get steadyBowing(): boolean {
+    return this.bowDir !== 0 && !this.bowEngaged;
+  }
+
+  /** True while the bow is on the string, whatever moves it. */
+  get bowing(): boolean {
+    return this.bowEngaged || this.steadyBowing || this.state.autoBow;
+  }
+
+  /** Bow weight actually applied to the string: the shared Pressure setting,
+   * scaled live by pen/touch pressure when the pointer reports it. */
+  private effectiveForce(): number {
+    const { bowForce } = this.state;
+    return this.penPressure > 0 ? bowForce * (0.3 + 1.5 * this.penPressure) : bowForce;
+  }
+
+  /** The applied bow weight as a 0..1 fraction of the Pressure range, read by
+   * the render loop to flex the drawn stick (see tools.setBowFlex). */
+  get bowPressure01(): number {
+    return clamp(this.effectiveForce() / FORCE_MAX, 0, 1);
+  }
+
+  /** Lowest position the bow/pluck may take: always on the bridge side of a
+   * stopped finger — the nut-side portion of the string is not modelled. */
+  implementMin(): number {
+    const { fingerOn, fingerPos } = this.state;
+    return fingerOn ? Math.max(BOW_MIN, fingerPos + BOW_CLEARANCE) : BOW_MIN;
+  }
+
+  // --- the left hand
+
+  /** Switch the sounding string: the finger and the bow go to it together. */
+  selectString(idx: number): void {
+    this.state.stringIdx = idx;
+    this.violin.selectString(idx);
+    this.events.changed?.();
+  }
+
+  /** Put the finger down with its centre at `position`, or move it there. With
+   * `glide`, a finger already down slides there (portamento) instead of jumping. */
+  stopFinger(position: number, glide = false): void {
+    const { state } = this;
+    const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    this.prevLeftMode = state.leftMode; // placed for this mode: nothing to roll
+    if (glide && state.fingerOn) {
+      this.fingerGlideTarget = p;
+    } else {
+      state.fingerPos = p;
+      this.fingerGlideTarget = null;
+      this.rearticulate();
+    }
+    state.fingerOn = true;
+    this.pressureTarget = LEFT_PRESSURE[state.leftMode];
+    this.events.changed?.();
+  }
+
+  /** Carry the finger along the string by hand: a glissando, with no new attack. */
+  slideFinger(position: number): void {
+    this.state.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    this.prevLeftMode = this.state.leftMode;
+    this.fingerGlideTarget = null; // the hand takes over from any glide
+    this.events.changed?.();
+  }
+
+  liftFinger(): void {
+    this.state.fingerOn = false;
+    this.pressureTarget = 0;
+    this.fingerGlideTarget = null;
+    this.rearticulate();
+    this.events.changed?.();
+  }
+
+  /** Put the finger back as it was before a stop that turned out not to be
+   * meant, with no new attack. */
+  restoreFinger(on: boolean, position: number): void {
+    const { state } = this;
+    state.fingerOn = on;
+    state.fingerPos = position;
+    this.fingerGlideTarget = null;
+    this.pressureTarget = !on ? 0 : LEFT_PRESSURE[state.leftMode];
+    this.events.changed?.();
+  }
+
+  // --- pointer strokes: the hand moves the bow
+
+  /** Set the bow on the string at `position`, with `bowX` of its travel there. */
+  startStroke(position: number, bowX: number): void {
+    this.bowEngaged = true;
+    this.bowPos = clamp(position, this.implementMin(), BOW_MAX);
+    this.bowX = clamp(bowX, -BOW_END, BOW_END);
+    this.strokeDx = 0;
+    this.bowVel = 0;
+    this.newBite();
+  }
+
+  /** Move the bow `dx` world units across the string, `worldPerTravel` of them
+   * to a unit of bowX. The travel does not affect the sounding speed. */
+  moveStroke(position: number, dx: number, worldPerTravel: number): void {
+    this.strokeDx += dx;
+    this.worldPerTravel = worldPerTravel;
+    this.bowPos = clamp(position, this.implementMin(), BOW_MAX);
+  }
+
+  endStroke(): void {
+    this.bowEngaged = false;
+    if (!this.state.autoBow) this.violin.setBowOn(false);
+  }
+
+  // --- plucks
+
+  /** Take hold of the string at `position`. */
+  grab(position: number): void {
+    this.grabbed = { p: clamp(position, this.implementMin(), BOW_MAX), dx: 0, along: 0 };
+  }
+
+  /** Bend the grabbed string, by world units across and along it. The contact
+   * point stays where it was grabbed; moving along the string tilts the pull. */
+  pull(dx: number, along: number): void {
+    if (!this.grabbed) return;
+    const pull = readPull(dx, along, MAX_BEND);
+    this.grabbed.dx = pull.dx;
+    this.grabbed.along = pull.along;
+  }
+
+  /** Let the grabbed string go. */
+  release(): void {
+    const g = this.grabbed;
+    if (!g) return;
+    this.grabbed = null;
+    const pull = readPull(g.dx, g.along, MAX_BEND);
+    const bend = pull.bend / MAX_BEND;
+    // a steep pull still sets the string swinging sideways, by its share
+    // of the bend, though it was barely held aside
+    const swing = Math.max(Math.abs(g.dx), pull.bend * Math.cos(pull.angle));
+    if (bend > 0.015) this.doPluck(g.p, this.pluckForce(bend), g.dx < 0 ? -swing : swing, pull.angle);
+  }
+
+  /** Pluck the active string in one go, with no pull to measure (Space / arrow
+   * keys in the pick or pizz tool). The contact point is the current bow
+   * position — moved by the up/down arrows — and the strength follows the
+   * bow-pressure keys ([ / ]), the same control that sets bow weight. `dir`
+   * bends the string that way for the snap animation; omit it to alternate, so a
+   * run of plucks flicks side to side like repeated strokes. */
+  pluck(dir?: -1 | 1): void {
+    const p = clamp(this.bowPos, this.implementMin(), BOW_MAX);
+    if (dir === undefined) dir = this.keyPluckDir = (-this.keyPluckDir as -1 | 1);
+    // no real bend to measure, so stand in a nominal pull; Pressure scales it
+    const force = this.pluckForce(KEY_PLUCK_BEND);
+    const dx = dir * MAX_BEND * Math.min(1, force / 1.2);
+    this.doPluck(p, force, dx, this.state.tool === "pick" ? PICK_KEY_ANGLE : PIZZ_KEY_ANGLE);
+    // show the plectrum/fingertip flicking off the string (mouse plucks show it
+    // via `grabbed`; a key pluck is instantaneous, so animate the retract)
+    this.pluckAnim = { p, dx, life: 1 };
+  }
+
+  /** Pluck force for a string pulled to `bend01` of the maximum, scaled by the
+   * shared Pressure control so the slider/[ ] keys drive pluck strength as well
+   * as bow weight (default Pressure reproduces the old bend-only force). */
+  private pluckForce(bend01: number): number {
+    return clamp(bend01 * 1.2 * (this.state.bowForce / PRESSURE_DEFAULT), 0.02, 1.4);
+  }
+
+  /** Excite the active string and report its release, for its ring-down to be
+   * drawn. `dx` is the bend for the visual snap, `angle` the pull's tilt out of
+   * the bowing plane. */
+  private doPluck(p: number, force: number, dx: number, angle: number): void {
+    // the string is released from the bend it is holding; each implement sets
+    // how much of the pull reaches it and how sharp a corner it leaves behind
+    // — a plectrum releases an almost ideal one (bright), a fingertip a
+    // rounded one (mellow). See StringSim.pluck.
+    const { tool, fingerOn, fingerPos } = this.state;
+    if (tool === "pick") this.violin.pluck(p, force * PICK_HOOK, PICK_CONTACT, angle);
+    else this.violin.pluck(p, force * PIZZ_HOOK, PIZZ_CONTACT, angle);
+    // vibration starts at the fingertip's bridge-side edge (the node)
+    const stopped =
+      fingerOn && this.fingerPressure > STOP_PRESSURE ? fingerStop(fingerPos, this.fingerPressure) : 0;
+    this.events.plucked?.(p, dx, stopped);
+  }
+
+  // --- the attack
+
+  /** A finger landing or lifting under a live stroke re-triggers the bow
+   * "bite" (as a player re-articulates with a touch of extra weight), so the
+   * new string length recaptures Helmholtz instead of choking to a whisper. */
+  private rearticulate(): void {
+    if (this.bowing) this.biteTimer = 0;
+  }
+
+  /** A new stroke takes its own bite, whatever was left of a crossing's. */
+  private newBite(): void {
+    this.biteTimer = 0;
+    this.crossBite = 0;
+  }
+
+  /** Force multiplier now, for a stroke whose own bite is `stroke`. */
+  private bite(stroke: number): number {
+    return Math.max(
+      keyBite(this.biteTimer, { ...KEY_ATTACK, bite: stroke }),
+      keyBite(this.crossTimer, { ...KEY_ATTACK, bite: this.crossBite })
+    );
+  }
+
+  // --- playing on
+
+  /** Advance by `dt` seconds and set the violin's controls. */
+  update(dt: number): void {
+    // decay the keyboard-pluck flick (see pluck / main.ts)
+    if (this.pluckAnim) {
+      this.pluckAnim.life -= dt / KEY_PLUCK_ANIM_S;
+      if (this.pluckAnim.life <= 0) this.pluckAnim = null;
+    }
+    this.updateFinger(dt);
+    // bow-hair width / tilt: a bow property, pushed continuously so a slider
+    // move takes effect whether or not a stroke is in progress
+    this.violin.setBowHairWidth(this.state.bowHairWidth);
+    this.updateHeldControls(dt);
+    this.updateBow(dt);
+  }
+
+  private updateFinger(dt: number): void {
+    const { state } = this;
+    // Press <-> Half under a held finger: the flesh flattens more or less, so
+    // the finger rolls that far the other way and the note stays put
+    if (state.leftMode !== this.prevLeftMode) {
+      if (state.fingerOn && state.leftMode !== "touch" && this.prevLeftMode !== "touch") {
+        const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
+        const from = this.fingerGlideTarget ?? state.fingerPos;
+        this.fingerGlideTarget = clamp(from + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
+      }
+      this.prevLeftMode = state.leftMode;
+    }
+    // portamento: the finger slides toward its target position
+    if (this.fingerGlideTarget !== null && state.fingerOn) {
+      const d = this.fingerGlideTarget - state.fingerPos;
+      if (Math.abs(d) < 0.002) {
+        state.fingerPos = this.fingerGlideTarget;
+        this.fingerGlideTarget = null;
+      } else {
+        state.fingerPos += d * Math.min(1, dt * FINGER_GLIDE_RATE);
+      }
+    }
+
+    // finger pressure ramp: a landing finger is firm within a frame or two. Any
+    // slower and it lingers as a light touch, which can start a harmonic
+    const rate = this.pressureTarget > this.fingerPressure ? 30 : 22;
+    this.fingerPressure +=
+      (this.pressureTarget * (state.fingerOn ? 1 : 0) - this.fingerPressure) *
+      Math.min(1, dt * rate);
+    if (state.fingerOn) this.pressureTarget = LEFT_PRESSURE[state.leftMode];
+    state.fingerPressure = this.fingerPressure;
+    this.violin.setFinger(state.fingerOn, state.fingerPos, this.fingerPressure);
+  }
+
+  /** The contact point, pressure and hair width, as their keys are held. */
+  private updateHeldControls(dt: number): void {
+    const { state } = this;
+    // a finger sliding up under a held bow/stroke pushes it toward the bridge
+    this.bowPos = clamp(this.bowPos, this.implementMin(), BOW_MAX);
+
+    // slide the bow's contact point toward the nut/bridge
+    if (this.contactDir !== 0 && !this.bowEngaged) {
+      this.bowPos = clamp(
+        this.bowPos + this.contactDir * KEY_CONTACT_RATE * dt,
+        this.implementMin(),
+        BOW_MAX
+      );
+    }
+
+    // lean into / ease off the string, live even mid-stroke
+    if (this.forceDir !== 0) {
+      state.bowForce = clamp(
+        state.bowForce + this.forceDir * KEY_FORCE_RATE * dt,
+        FORCE_MIN,
+        FORCE_MAX
+      );
+      this.events.changed?.();
+    }
+
+    // tilt the bow-hair flatter / onto the edge — a bow property, so only
+    // while bowing (the Hair control greys out in the pluck tools)
+    if (this.hairDir !== 0 && state.tool === "bow") {
+      state.bowHairWidth = clamp(
+        state.bowHairWidth + this.hairDir * KEY_HAIR_RATE * dt,
+        0,
+        BOW_HAIR_UI_MAX
+      );
+      this.events.changed?.();
+    }
+  }
+
+  private updateBow(dt: number): void {
+    const { state } = this;
+    const force = this.effectiveForce();
+
+    // a string crossing under a moving bow (a new stroke resets this below)
+    if (state.stringIdx !== this.bowedString) {
+      this.bowedString = state.stringIdx;
+      if (this.bowing) {
+        const need = (Math.abs(this.bowVel) / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
+        this.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+        this.crossTimer = 0;
+        this.biteTimer = 0;
+      }
+    }
+    this.biteTimer += dt;
+    this.crossTimer += dt;
+
+    if (this.bowEngaged) this.pointerStroke(dt, force);
+    else if (this.steadyBowing) this.steadyStroke(dt, force);
+    else if (state.autoBow) this.autoStroke(dt);
+
+    // letting go of a steady stroke or switching auto-bow off lifts the bow
+    if (!this.bowing && (this.wasSteadyBowing || this.wasAutoBow)) this.violin.setBowOn(false);
+    this.wasSteadyBowing = this.steadyBowing;
+    this.prevBowDir = this.steadyBowing ? this.bowDir : 0;
+    this.wasAutoBow = state.autoBow;
+    this.autoBowActive = !this.bowEngaged && !this.steadyBowing && state.autoBow;
+  }
+
+  private pointerStroke(dt: number, force: number): void {
+    // Map the accelerated gesture onto the available stroke. Audio
+    // velocity depends only on the gesture, independent of framing.
+    const dxWorld = this.strokeDx;
+    this.strokeDx = 0;
+    const raw = dxWorld / Math.max(1e-3, dt);
+    const gain = 1 + (ACCEL_MAX - 1) * (Math.abs(raw) / (Math.abs(raw) + ACCEL_REF));
+    this.bowX = clamp(this.bowX + (dxWorld * gain) / this.worldPerTravel, -BOW_END, BOW_END);
+    const target = clamp(raw * gain * 0.06, -0.75, 0.75);
+    this.bowVel += (target - this.bowVel) * Math.min(1, dt * 12);
+    this.violin.setBow(true, this.bowVel, force * this.bite(POINTER_BITE), this.bowPos);
+  }
+
+  private steadyStroke(dt: number, force: number): void {
+    if (this.bowDir !== this.prevBowDir) {
+      // a fresh stroke or a bow change gets the starting "bite"
+      this.newBite();
+      this.strokeTime = 0;
+    }
+    this.strokeTime += dt;
+    // the bow simply meets its limit and stops: the stroke dies away when it
+    // runs out of hair at either end, and pressing the same direction again
+    // stays put — flipping direction (a bow change) is what recovers travel
+    // and keeps the sound going
+    const atEnd = this.bowDir > 0 ? this.bowX >= BOW_END : this.bowX <= -BOW_END;
+    if (atEnd) {
+      this.bowVel += (0 - this.bowVel) * Math.min(1, dt * 10);
+    } else {
+      // linear attack: force held up (the bite) while speed rises gently
+      // from zero reliably captures the Helmholtz fundamental instead of
+      // a higher slip regime
+      const ramp = keyRamp(this.strokeTime);
+      // scale the tuned default speed by the shared bow-speed setting, so
+      // , / . slow down / speed up the arrow-key strokes too, live
+      const speed = KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
+      this.bowVel = this.bowDir * speed * ramp;
+    }
+    this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
+    this.violin.setBow(true, this.bowVel, force * this.bite(KEY_ATTACK.bite), this.bowPos);
+  }
+
+  private autoStroke(dt: number): void {
+    const { autoBowSpeed, bowForce } = this.state;
+    // the détaché's stroke length tracks its speed setting, so a faster
+    // auto-bow visibly sweeps faster (and a slow one lingers), landing in the
+    // same fast→slow band as the manual strokes rather than a fixed tempo.
+    const fullStroke = clamp(0.57 / Math.max(0.02, autoBowSpeed), 0.6, 40);
+    if (!this.autoBowActive || this.autoBowPhase >= 1) {
+      // a new stroke. Taking over (a fresh Space, or resuming after a
+      // pointer/arrow override) it heads for the far end of the hair;
+      // otherwise the last one is out of hair and this is the bow change.
+      // Either way it starts from rest, wherever the bow actually is, and is
+      // as long as the hair it has left — so the bow never jumps, and never
+      // hits the string already at speed.
+      this.autoBowDir = this.autoBowActive ? -this.autoBowDir : this.bowX > 0 ? -1 : 1;
+      this.autoBowSpan = Math.abs(this.autoBowDir * BOW_END - this.bowX) / (2 * BOW_END);
+      this.autoBowPhase = 0;
+      this.newBite();
+    }
+    const stroke = fullStroke * this.autoBowSpan;
+    this.autoBowPhase = Math.min(1, this.autoBowPhase + dt / stroke);
+    // speed follows a player's profile through the stroke, starting and
+    // ending at rest: keeping the force up while speed gathers avoids kicking
+    // the string into the double-slip (octave) regime. The profile averages
+    // 1, so it moves bow about within the stroke without using more of it.
+    const shape = strokeSpeed(this.autoBowPhase, stroke);
+    this.bowVel = this.autoBowDir * autoBowSpeed * (1 - EDGE_S / stroke) * shape;
+    // the drawn bow travels at the speed that is sounding (positive bowVel
+    // sweeps frog -> tip, as for pointer/arrow strokes)
+    this.bowX = clamp(
+      this.bowX + this.autoBowDir * ((2 * BOW_END) / fullStroke) * shape * dt,
+      -BOW_END,
+      BOW_END
+    );
+    // lean in as the bow runs faster than its average, keeping the force
+    // the string can take in step with the speed (measurably steadier into
+    // the bow change); never ease off below the setting, which would thin
+    // out the attack
+    const lean = Math.max(1, shape);
+    // Starting from rest wants the keyboard strokes' heavier bite. The two
+    // don't multiply: a string crossing's bite already allows for the speed.
+    const weight = Math.max(this.bite(KEY_ATTACK.bite), lean);
+    this.violin.setBow(true, this.bowVel, bowForce * weight, this.bowPos);
+  }
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}

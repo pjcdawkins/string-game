@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { FRAME_S, headlessInput, playAutoBow, regimeAt } from "./autoBowDriver";
-import { BOW_END } from "../src/input/interactions";
-import { EDGE_S } from "../src/input/strokeProfile";
-import { state, STRINGS } from "../src/state";
+import { FRAME_S, playerOf, playAutoBow, regimeAt } from "./autoBowDriver";
+import { BOW_END } from "../src/player/player";
+import { EDGE_S } from "../src/player/strokeProfile";
+import { STRINGS } from "../src/instrument";
+import { state } from "../src/state";
 
 describe("automatic détaché", () => {
   it("uses the same bow per stroke as a level stroke at the speed setting", () => {
@@ -55,15 +56,15 @@ describe("automatic détaché", () => {
   it("a speed change mid-stroke doesn't throw the bow along its hair", () => {
     state.tool = "bow";
     state.autoBowSpeed = 0.1;
-    const input = headlessInput(() => {});
+    const player = playerOf(() => {});
     state.autoBow = true;
-    let prev = input.bowX;
+    let prev = player.bowX;
     for (let i = 0; i < 240; i++) {
       if (i === 40) state.autoBowSpeed = 0.6;
       if (i === 100) state.autoBowSpeed = 0.1;
-      input.update(FRAME_S);
-      expect(Math.abs(input.bowX - prev)).toBeLessThan(0.2);
-      prev = input.bowX;
+      player.update(FRAME_S);
+      expect(Math.abs(player.bowX - prev)).toBeLessThan(0.2);
+      prev = player.bowX;
     }
     state.autoBow = false;
     state.autoBowSpeed = 0.22;
@@ -92,15 +93,13 @@ describe("automatic détaché", () => {
 describe("pointer bowing", () => {
   it("stays gestural: a steady drag gives a steady speed and pressure, no profile", () => {
     const sent: { vel: number; force: number }[] = [];
-    const input = headlessInput((vel, force) => sent.push({ vel, force }));
-    (input as unknown as { view: object }).view = { bowMeshScale: 1, visibleWidth: 4 };
+    const player = playerOf((vel, force) => sent.push({ vel, force }));
     state.autoBow = false;
     state.bowForce = 0.45;
-    input.bowEngaged = true;
-    const drag = input as unknown as { gestureDx: number };
+    player.startStroke(0.88, 0);
     for (let i = 0; i < 60; i++) {
-      drag.gestureDx = 0.02;
-      input.update(FRAME_S);
+      player.moveStroke(0.88, 0.02, 1);
+      player.update(FRAME_S);
     }
     const settled = sent.slice(30);
     for (const f of settled) {
@@ -108,7 +107,7 @@ describe("pointer bowing", () => {
       expect(f.force).toBeCloseTo(0.45, 5);
     }
     // and stopping the hand stops the bow
-    for (let i = 0; i < 30; i++) input.update(FRAME_S);
+    for (let i = 0; i < 30; i++) player.update(FRAME_S);
     expect(sent[sent.length - 1].vel).toBeLessThan(0.001);
   });
 });

@@ -14,7 +14,7 @@ export const BOW_LENGTH = 1.5 - (-1.662);
 // Playable hair span in the bow's own (unscaled) coordinates: the tip end sits
 // at the head's hair mortise, the frog end just past the ferrule. A bow stroke
 // sweeps the string's contact point across exactly this range, so these bound
-// how far the contact travels (see main.ts / interactions.ts). They are pulled
+// how far the contact travels (see main.ts / player/player.ts). They are pulled
 // a touch inside the drawn hair ribbon so the contact sits on hair, not on the
 // head wood or the ferrule.
 export const BOW_HAIR_TIP = -1.5;
