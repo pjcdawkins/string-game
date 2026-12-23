@@ -8,6 +8,9 @@ function flat(color: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
 }
 
+// Tip plate to adjuster, including the non-playing ends.
+export const BOW_LENGTH = 1.5 - (-1.662);
+
 // Playable hair span in the bow's own (unscaled) coordinates: the tip end sits
 // at the head's hair mortise, the frog end just past the ferrule. A bow stroke
 // sweeps the string's contact point across exactly this range, so these bound
@@ -47,9 +50,7 @@ interface BowFlex {
  * brings it closest to the hair mid-bow, a Tourte swan head whose forward-
  * leaning face drops to an ivory-plated beak at the hair line, a compact
  * ebony frog with a pearl eye and silver ferrule, and a
- * short silver winding and leather thumb grip near the frog. (The whole group
- * is uniformly scaled to size on screen — see SceneView.applyBowScale — so
- * these proportions hold at every size.)
+ * short silver winding and leather thumb grip near the frog.
  */
 export function makeBow(): THREE.Group {
   const g = new THREE.Group();

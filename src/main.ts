@@ -152,7 +152,8 @@ function updateTools(dt: number): void {
     const s = atHover ? Math.max(input.implementMin(), Math.min(BOW_MAX, hover!.s)) : input.bowPos;
     const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x)) : input.bowX;
     const gx = bowGroupX(view, bx, s);
-    t.bow.position.set(gx, view.sToY(s), engaged ? 0.01 : 0.12);
+    // Keep the hair on the same projected contact line when pressing.
+    t.bow.position.set(gx, view.sToY(s), 0.01);
     setToolOpacity(t.bow, engaged ? 1 : 0.78);
     // on the string, the stick flexes toward the hair under the applied
     // weight — deepest under the contact, most when the contact is mid-hair.

@@ -21,7 +21,7 @@ import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
-import { makeTools, ToolSet, BOW_HAIR_SPAN } from "./tools";
+import { makeTools, ToolSet, BOW_LENGTH } from "./tools";
 import { FINGERBOARD_END, FINGER_RADIUS, GuideMode, STRINGS, state } from "../state";
 import { guidePositions } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
@@ -41,7 +41,8 @@ export const BOARD_SURFACE_Z = -0.08;
 // across it. Widths follow the reference photograph: ≈24 mm across at the
 // nut and ≈42 mm at the bridge end (1 world unit ≈ 88 mm), so the board
 // reads as slim as the real one against the body.
-const BOARD_TOP_Y = STRING_TOP + 0.08; // the board starts a little above the nut
+const NUT_HEIGHT = 0.05;
+const BOARD_TOP_Y = STRING_TOP + NUT_HEIGHT;
 const BOARD_HALF_W_TOP = 0.137;
 const BOARD_HALF_W_END = 0.24;
 
@@ -81,29 +82,8 @@ const SYMP_OPACITY_BOOST = 0.35;
 // follow a bloom, slow enough not to flicker with the 512-sample meter
 const SYMP_SMOOTH = 8;
 
-// The bow is drawn at the true proportion of a full-size bow to a full-size
-// violin: a violin's speaking string is ~328 mm and a bow's playing hair
-// ~650 mm, so the hair is very nearly 2× the string length. STRING_LEN is that
-// speaking length in world units, so a full-size bow's hair is BOW_HAIR_RATIO ×
-// STRING_LEN wide (see SceneView.applyBowScale). On a viewport too narrow to
-// fit that, the whole bow scales down to fit — but never below its own base
-// geometry size (BOW_HAIR_SPAN), which already overflows a phone screen and
-// reads well there. The stroke *duration* is held constant across viewports
-// (see interactions.ts); only the bow's visible size and world speed change.
-const BOW_HAIR_RATIO = 2.0;
-const BOW_FIT = 0.76; // leave room beyond the playable hair for the frog and button
-
-// On a small screen the camera zooms in on the playable string — the stretch
-// from the nut down to the bridge — cropping the wide body flanks and the belly
-// below the bridge so the string reads as large as the screen allows. Larger
-// screens keep the fuller portrait framing (zoom 1, centred on the origin). The
-// screen<->string mapping and the bow scale are both derived from the live
-// camera, so they follow the zoom automatically (see updateMapping /
-// applyBowScale). Mirrors the CSS narrow breakpoint in src/style.css.
-const SMALL_SCREEN_MAX = 600; // px viewport width
-const FRAME_TOP = 2.22; // world-y kept in view at the top (nut + board end)
-const FRAME_BOT = -1.7; // world-y kept in view at the bottom (below the bridge)
-const FRAME_HALF_W = 0.5; // world-x half-width kept in view (strings + finger reach)
+// Matches the phone control layout in style.css.
+const SMALL_SCREEN_MAX = 600;
 
 // The body is drawn in true proportions (an earlier below-bridge
 // foreshortening made the violin read as squashed) — the viewport simply
@@ -141,12 +121,11 @@ function bridgeBreakY(x: number): number {
 }
 
 // Afterlength: below the bridge the strings fan in again toward the
-// tailpiece, which hangs below the bottom of the view (the vertical FOV
-// puts the viewport edge at y ≈ -2.33), so the lines simply run off-screen
+// tailpiece, which hangs below both camera frames. The lines run off-screen
 // aimed at it. TAIL_GAP is the lane spacing at the lines' (off-screen) end:
 // the nut spacing, since the strings never sit closer together than at the
 // nut — everything visible stays wider than that.
-const TAIL_Y = STRING_BOT - 0.78;
+const TAIL_Y = STRING_BOT - 1.12;
 const TAIL_GAP = 0.062;
 
 function tailX(idx: number): number {
@@ -185,10 +164,9 @@ export class SceneView {
   readonly visual: VisualString;
   readonly tools: ToolSet;
 
-  // Uniform scale currently applied to the bow mesh (1 = base geometry size).
-  // Recomputed on resize from the viewport; read by the input/render layers to
-  // convert the normalised bow-travel coordinate into world units.
-  bowMeshScale = 1;
+  // A 740 mm bow alongside a 328 mm nut-to-bridge span. Both are in the
+  // same camera frame, even when the bow extends past the viewport edges.
+  readonly bowMeshScale = ((STRING_LEN - BRIDGE_RISE) * 740) / (328 * BOW_LENGTH);
 
   private nodeMarkers = new THREE.Group();
   // fret-like guide lines across the board: 1-px hairlines (LineBasicMaterial
@@ -234,6 +212,7 @@ export class SceneView {
     this.instrument.add(this.visual.group);
     this.setActiveString(state.stringIdx);
     this.tools = makeTools(this.instrument);
+    this.tools.bow.scale.set(this.bowMeshScale, this.bowMeshScale, 1);
 
     this.fingerContact = new THREE.Mesh(
       // sized with the finger circle in tools.ts: within one string lane
@@ -475,10 +454,10 @@ export class SceneView {
     // little more than a break line right at the top of the string — a finger
     // can stop all the way up to it (on it, the string is effectively open)
     const nut = new THREE.Mesh(
-      new THREE.ShapeGeometry(roundedRect(0.3, 0.07, 0.02)),
+      new THREE.ShapeGeometry(roundedRect(0.3, NUT_HEIGHT, 0.012)),
       this.flat(WOOD.nut)
     );
-    nut.position.set(0, STRING_TOP + 0.042, -0.02);
+    nut.position.set(0, STRING_TOP + NUT_HEIGHT / 2, -0.02);
     const nutEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.011), this.flat(WOOD.nutEdge));
     nutEdge.position.set(0, STRING_TOP + 0.008, -0.019);
     this.instrument.add(nut, nutEdge);
@@ -638,47 +617,26 @@ export class SceneView {
     this.applyZoom();
     this.visual.setResolution(w, h);
     for (const m of this.fatLineMats) m.resolution.set(w, h);
-    this.applyBowScale();
     this.updateMapping();
   }
 
-  /** Half the world-height visible at z = 0 with zoom 1: the perspective
-   * frustum's half-height at the instrument plane. The zoom framing and the
-   * bow fit both derive from this, so it lives in one place. */
-  private baseHalfHeight(): number {
-    return Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.z;
-  }
-
-  /** Zoom + recentre the camera to fill a small screen with the playable
-   * string (nut to bridge); larger screens keep the default framing. Updates
-   * the projection so the derived mapping/bow scale pick the change up. */
+  /** Frame the phone from the nut to the bridge feet. Leave a small
+   * margin above the nut and a little of the lower bout on larger screens.
+   * Uniform camera zoom keeps the lane fan and body in proportion. */
   private applyZoom(): void {
-    const halfHBase = this.baseHalfHeight();
-    if (window.innerWidth <= SMALL_SCREEN_MAX) {
-      const halfWBase = halfHBase * this.camera.aspect;
-      const zoomV = halfHBase / ((FRAME_TOP - FRAME_BOT) / 2);
-      const zoomH = halfWBase / FRAME_HALF_W;
-      // the tighter of the two fits, so the whole region stays in view; never
-      // below 1, so we only ever zoom in from the default framing
-      this.camera.zoom = Math.max(1, Math.min(zoomV, zoomH));
-      this.camera.position.y = (FRAME_TOP + FRAME_BOT) / 2;
-    } else {
-      this.camera.zoom = 1;
-      this.camera.position.y = 0;
-    }
+    const phone = window.innerWidth <= SMALL_SCREEN_MAX;
+    const top = BOARD_TOP_Y + (phone ? 0 : 0.055);
+    const bottom = phone ? STRING_BOT - 0.005 : -2.66;
+    const height = 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.position.z;
+    this.camera.zoom = height / (top - bottom);
+    this.camera.position.y = (top + bottom) / 2;
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(); // resize updates touch coordinates before the next render
   }
 
-  /** Size the bow to the true bow:violin ratio when there is room, scaling it
-   * down to fit a narrow viewport (but never below its base geometry, which
-   * already overflows a phone and reads well there). */
-  private applyBowScale(): void {
-    const halfH = this.baseHalfHeight() / this.camera.zoom;
-    const viewWidth = 2 * halfH * this.camera.aspect; // world units visible at z = 0
-    const hairFull = BOW_HAIR_RATIO * STRING_LEN; // full-size bow hair
-    const hairLen = Math.max(BOW_HAIR_SPAN, Math.min(hairFull, viewWidth * BOW_FIT));
-    this.bowMeshScale = hairLen / BOW_HAIR_SPAN;
-    this.tools.bow.scale.set(this.bowMeshScale, this.bowMeshScale, 1);
+  /** Width of the viewport at the strings, in world units. */
+  get visibleWidth(): number {
+    return window.innerWidth / this.mapVx.length();
   }
 
   /** Recompute the affine screen mapping from projected reference points. */
