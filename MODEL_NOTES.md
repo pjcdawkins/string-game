@@ -875,6 +875,45 @@ from a string stopped a fourth up. The ringing neighbour is not to blame:
 switching the bridge coupling off changes nothing. Light (force 0.25) or fast
 (speed x1.6) crossings fail 20-26% of the time.
 
+## Smoother bow changes: a trial, not in the player
+
+Every steady stroke starts from rest over 0.15 s (`KEY_ATTACK`), so the level dips by
+about 10 dB at each connected bow change, and strokes under 150 ms never reach full
+speed. A trial copy of the player turned the bow round faster. The user, by ear,
+preferred it for the Allemanda, and the present one for the Corrente and Giga, so it
+should be a setting the caller chooses. It is written down here to be built later.
+
+**What it changes.** Only `steadyStroke`, and only when the direction flips while the bow
+is already moving (`prevBowDir !== 0`). A stroke from a lift keeps today's attack.
+
+- `rampS` 0.035 if the string is the same as in the last stroke, 0.06 if it changed.
+- `bite` 2.6 instead of 0.8, with the same 0.25 s decay. Contact, speed and force
+  settings are the recording's (0.88, 0.22, 0.45).
+
+**Measured.** Player and `ViolinSim` in Node, 30 fps plus a frame on every note, noise
+seeds 1 to 12. The dip is from the loudest 12 ms of the note before to the quietest in
+the first 50 ms of the new one, at connected bow changes, seed 1.
+
+| | median dip, today -> trial | failed notes a run |
+|---|---|---|
+| Allemanda | 10 -> 5.5 dB | 4.5 -> 1.7 |
+| Corrente | 10.9 -> 4.9 dB | 2.8 -> 1.9 |
+| Giga | 10.0 -> 5 dB | 5.4 -> 6.0 |
+
+(The Allemanda, and the Giga's trial, are two halves played separately and summed.)
+
+**Dead ends.** Ramp / bite, failed notes a run, 12 seeds of the Giga's bars 1-8 (today
+0.3) unless marked:
+
+- *A quick ramp with a light bite*: 0.035 / 0.8 fails 5.3, 0.06 / 0.8 4.3, and less bite
+  is worse (0.06 / 0.4: 7.5). More bite cures it: 0.035 / 1.4 2.1, / 2.0 1.2, / 2.6 0.5.
+- *0.035 / 2.6 at string crossings too*: 8.2 in the whole Allemanda against 3.4 today,
+  nearly all at crossings (8 seeds: 5% of those downward).
+- *0.06 / 2.6 everywhere* is as safe (Allemanda 3.0, 8 seeds) but smooths less (dip 7.3 dB).
+
+**Not tested.** 60 fps, the Allegro assai, other speeds, forces and contact points, the
+auto-bow and the attack maps. `strokeTravel` in `recording/plan.ts` must follow the ramp.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
