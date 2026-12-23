@@ -150,34 +150,36 @@ export function planHeld(
   const strokes = new Set<number>(); // ticks
   const starts = new Map<number, "upbeat" | "bar">();
   const slurredFrom = new Set<number>();
-  for (const voice of [events, extra]) {
-    const tied: { note: Sounding; by: Event }[] = [];
-    let inSlur = false;
-    for (const event of voice) {
-      const { item } = event;
-      const end = event.tick + item.length;
-      if (event.start) inSlur = false;
-      if (voice === events && event.start) starts.set(event.tick, event.start);
-      let carried = 0;
-      for (const pitch of item.pitches) {
-        const before = tied.find((t) => t.note.end === event.tick && t.note.midi === midi(pitch));
-        if (before) {
-          before.note.end = end;
-          carried++;
-          if (item.tie) tied.push({ note: before.note, by: event });
-          continue;
-        }
-        const note = { pitch, midi: midi(pitch), start: event.tick, end, event };
-        notes.push(note);
-        if (item.tie) tied.push({ note, by: event });
-      }
-      if (voice === events && item.pitches.length > carried) {
-        (inSlur ? slurredFrom : strokes).add(event.tick);
-      }
-      if (item.slurEnd) inSlur = false;
-      if (item.slurStart) inSlur = true;
-      if (item.trill) compromises.push(`${where(event)}: trill on ${item.pitches.map(pitchName).join(" ")} played plain`);
+  // in time order through all the voices: a tie can lead into a chord of another voice
+  const main = new Set(events);
+  const tied: Sounding[] = [];
+  let inSlur = false;
+  for (const event of [...events, ...extra].sort((a, b) => a.tick - b.tick)) {
+    const { item } = event;
+    const end = event.tick + item.length;
+    if (event.start) {
+      inSlur = false;
+      starts.set(event.tick, event.start);
     }
+    let carried = 0;
+    for (const pitch of item.pitches) {
+      const before = tied.findIndex((n) => n.end === event.tick && n.midi === midi(pitch));
+      let note: Sounding;
+      if (before >= 0) {
+        [note] = tied.splice(before, 1); // that tie is used up
+        note.end = end;
+        carried++;
+      } else {
+        note = { pitch, midi: midi(pitch), start: event.tick, end, event };
+        notes.push(note);
+      }
+      if (item.tie) tied.push(note);
+    }
+    if (item.trill) compromises.push(`${where(event)}: trill on ${item.pitches.map(pitchName).join(" ")} played plain`);
+    if (!main.has(event)) continue;
+    if (item.pitches.length > carried) (inSlur ? slurredFrom : strokes).add(event.tick);
+    if (item.slurEnd) inSlur = false;
+    if (item.slurStart) inSlur = true;
   }
   const groups = new Map<number, number[]>();
   notes.forEach((n, i) => groups.set(n.start, [...(groups.get(n.start) ?? []), i]));

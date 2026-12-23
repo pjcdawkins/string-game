@@ -19,16 +19,18 @@ interface Timed {
   item: Item;
 }
 
-/** Rests filling `ticks`, longest first. */
+/** The fewest rests filling `ticks`, longest first. */
 function rests(ticks: number): Item[] {
-  const out: Item[] = [];
-  while (ticks > 0) {
-    const length = [WHOLE, WHOLE / 2, WHOLE / 4, WHOLE / 8, WHOLE / 16, WHOLE / 32].find((n) => n <= ticks);
-    if (!length) throw new Error(`cannot write a rest of ${ticks} ticks`);
-    out.push({ pitches: [], length, slurStart: false, slurEnd: false });
-    ticks -= length;
+  const best: (number[] | undefined)[] = [[]];
+  for (let t = 1; t <= ticks; t++) {
+    for (let length = t; length > 0; length--) {
+      const before = isWritable(length) ? best[t - length] : undefined;
+      if (before && before.length + 1 < (best[t]?.length ?? Infinity)) best[t] = [...before, length];
+    }
   }
-  return out;
+  const lengths = best[ticks];
+  if (!lengths) throw new Error(`cannot write a rest of ${ticks} ticks`);
+  return lengths.sort((a, b) => b - a).map((length) => ({ pitches: [], length, slurStart: false, slurEnd: false }));
 }
 
 /** One bar: the first voice's notes and rests with what joins them, and what is

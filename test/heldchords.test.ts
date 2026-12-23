@@ -37,6 +37,16 @@ describe("scores in several voices", () => {
     expect(() => convertMusicXml(xml.replace("trill-mark", "mordent"), 0, 2)).toThrow(/mordent/);
   });
 
+  it("pads a voice with any length the format can write", () => {
+    const note = (step: string, duration: number, voice: number): string =>
+      `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><voice>${voice}</voice></note>`;
+    for (const [wait, expected] of [[4, "r/8t D4/4t"], [8, "r/4t D4/8t"], [3, "r/16 D4/8."]] as [number, string][]) {
+      const xml = `<score><measure number="1"><attributes><divisions>12</divisions></attributes>${note("B", 12, 1)}
+        <backup><duration>${12 - wait}</duration></backup>${note("D", 12 - wait, 2)}</measure></score>`;
+      expect(formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 1) })).toContain(`+  | ${expected}\n`);
+    }
+  });
+
   it("plays a first ending only before going back", () => {
     const bars = (repeats: boolean): number => new Set(planPerformance(sarabanda, { repeats }).notes.map((n) => n.start)).size;
     const once = planPerformance(sarabanda);
@@ -106,6 +116,18 @@ describe("holding two strings", () => {
     const plan = held("1 | A4/2~ A4/4 B4/4");
     expect(plan.notes.map((n) => [n.name, n.end - n.start])).toEqual([["A4", 3], ["B4", 1]]);
     expect(plan.actions.filter((a) => a.bow)).toHaveLength(2);
+  });
+
+  it("uses a tie up once it has led to its note", () => {
+    const plan = held("1 | A4/2~ A4/4 A4/4");
+    expect(plan.notes.map((n) => n.end - n.start)).toEqual([3, 1]);
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(2);
+    expect(held("1 | A4/2~ A4/4~ A4/4").notes.map((n) => n.end - n.start)).toEqual([4]);
+  });
+
+  it("follows a tie from one voice into a chord of another", () => {
+    const plan = held("1 | E5/4 [A4 F5]/4 G5/2\n+ | A4/4~ r/2.");
+    expect(plan.notes.filter((n) => n.name === "A4").map((n) => n.end - n.start)).toEqual([2]);
   });
 
   it("needs its chords held", () => {

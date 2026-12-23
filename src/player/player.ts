@@ -68,6 +68,7 @@ interface SecondString {
   fingerOn: boolean;
   fingerPos: number;
   fingerPressure: number;
+  glideTarget: number | null;
   bite: Bite;
   fresh: boolean; // not yet met by the bow
 }
@@ -364,6 +365,7 @@ export class Player {
         fingerOn: false,
         fingerPos: 0,
         fingerPressure: 0,
+        glideTarget: null,
         bite: { biteTimer: 999, crossBite: 0, crossTimer: 0 },
         fresh: true,
       };
@@ -386,6 +388,7 @@ export class Player {
     if (on !== s.fingerOn || p !== s.fingerPos) s.bite.biteTimer = 0;
     s.fingerOn = on;
     s.fingerPos = p;
+    s.glideTarget = null;
     if (ready && on) s.fingerPressure = target;
     this.events.changed?.();
   }
@@ -399,12 +402,13 @@ export class Player {
       fingerOn: state.fingerOn,
       fingerPos: this.fingerGlideTarget ?? state.fingerPos,
       fingerPressure: this.fingerPressure,
+      glideTarget: null,
       bite: this.mainBite,
       fresh: this.bowedString !== state.stringIdx,
     };
     state.stringIdx = s.string;
     state.fingerOn = s.fingerOn;
-    state.fingerPos = s.fingerPos;
+    state.fingerPos = s.glideTarget ?? s.fingerPos;
     this.fingerPressure = s.fingerPressure;
     this.pressureTarget = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
     this.fingerGlideTarget = null;
@@ -628,6 +632,11 @@ export class Player {
         const from = this.fingerGlideTarget ?? state.fingerPos;
         this.fingerGlideTarget = clamp(from + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
       }
+      const s = this.second;
+      if (s?.fingerOn && state.leftMode !== "touch" && this.prevLeftMode !== "touch") {
+        const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
+        s.glideTarget = clamp((s.glideTarget ?? s.fingerPos) + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
+      }
       this.prevLeftMode = state.leftMode;
     }
     // portamento: the finger slides toward its target position
@@ -653,6 +662,12 @@ export class Player {
 
     const s = this.second;
     if (s) {
+      if (s.glideTarget !== null) {
+        const d = s.glideTarget - s.fingerPos;
+        const there = Math.abs(d) < 0.002;
+        s.fingerPos = there ? s.glideTarget : s.fingerPos + d * Math.min(1, dt * FINGER_GLIDE_RATE);
+        if (there) s.glideTarget = null;
+      }
       const target = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
       s.fingerPressure += (target - s.fingerPressure) * Math.min(1, dt * (target > s.fingerPressure ? 30 : 22));
       this.violin.setSecondFinger(s.fingerOn, s.fingerPos, s.fingerPressure);

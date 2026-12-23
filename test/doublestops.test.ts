@@ -231,6 +231,21 @@ describe("the player's double stops", () => {
     expect(p.sim.strings.map((s) => s.bowOn)).toEqual([false, false, true, true]);
   });
 
+  it("rolls both fingers when Press becomes Half, so both notes stay put", () => {
+    const p = player();
+    p.hands.doubleStop(semis(1, 2), semis(2, 5), true);
+    p.play(0.2);
+    const nodes = (): number[] => [
+      state.fingerPos + FINGER_RADIUS * p.hands.fingerPressure,
+      p.hands.secondString!.fingerPos + FINGER_RADIUS * p.hands.secondString!.fingerPressure,
+    ];
+    const before = nodes();
+    state.leftMode = "half";
+    p.play(1);
+    expect(p.hands.secondString!.fingerPressure).toBeCloseTo(0.45, 2);
+    nodes().forEach((node, i) => expect(node).toBeCloseTo(before[i], 4));
+  });
+
   it("keeps the bow clear of both fingers", () => {
     const p = player();
     p.hands.doubleStop({ string: 1, position: 0.2 }, { string: 2, position: 0.6 });
