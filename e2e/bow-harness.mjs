@@ -24,6 +24,8 @@ try {
     const scene = new THREE.Scene();
     const bow = makeBow();
     scene.add(bow);
+    renderer.setClearColor(0xffffff);
+    renderer.clear();
     renderer.setScissorTest(true);
     function draw(x, y, w, h, center, span, bg) {
       const half = span * h / w / 2;
@@ -37,7 +39,8 @@ try {
       renderer.render(scene, camera);
     }
     draw(0, 250, 500, 400, -1.595, 0.2, 0xeee7dd);
-    draw(500, 250, 1000, 400, 1.325, 0.4, 0xddd5c8);
+    // Leave a gutter between the two details so the cropped ends never meet.
+    draw(516, 250, 984, 400, 1.325, 0.3936, 0xeee7dd);
     draw(0, 125, 1500, 125, -0.08, 3.36, 0xece8df);
     setBowFlex(bow, 1, -0.15, 1);
     draw(0, 0, 1500, 125, -0.08, 3.36, 0x0b0e14);

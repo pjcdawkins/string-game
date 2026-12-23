@@ -70,53 +70,96 @@ export function makeBow(): THREE.Group {
     add(profile([[left, bottom, left, top], [right, bottom, right, top]], stops), z);
   }
 
-  // Straight horsehair, with a warm lower edge against the light theme.
-  band(-1.595, 1.27, -0.007, 0.007, [
-    [0, 0x896b4a], [0.22, 0xe4c691], [0.62, 0xfffce8], [1, 0xc8ab75],
-  ], 0);
+  type Station = [number, number, number, number];
 
-  // Sample the stick across its length so even the silver and leather
-  // sections follow the local curvature under pressure.
+  // The ribbon turns into the mortise under the tip plate, leaving the
+  // playable span straight and centred on the contact line.
+  const hair: Station[] = [];
+  for (let i = 0; i <= 16; i++) {
+    const angle = Math.PI * i / 32;
+    const x = Math.cos(angle), y = Math.sin(angle);
+    hair.push([-1.58 - 0.039 * x, 0.011 - 0.018 * y,
+      -1.58 - 0.013 * x, 0.011 - 0.004 * y]);
+  }
+  hair.push([1.27, -0.007, 1.27, 0.007]);
+  add(profile(hair, [
+    [0, 0x896b4a], [0.22, 0xe4c691], [0.62, 0xfffce8], [1, 0xc8ab75],
+  ]), 0);
+
+  // Follow the camber for every fitting, including the adjuster. Extra
+  // cross-sections at the ends of the leather and button round their edges.
+  function section(x: number, padding = 0): Station {
+    const y = 0.04 + 0.019 * (x + 0.16) ** 2;
+    const thickness = 0.018 + 0.003 * (x - FLEX_TIP);
+    return [x, y - padding, x, y + thickness + padding];
+  }
   const sticks: THREE.Mesh[] = [];
-  function shaft(start: number, end: number, padding: number, stops: [number, number][]): void {
-    const steps = Math.ceil((end - start) / 0.035);
-    const stations: [number, number, number, number][] = [];
-    for (let i = 0; i <= steps; i++) {
-      const x = start + (end - start) * i / steps;
-      const y = 0.04 + 0.019 * (x + 0.16) ** 2;
-      const thickness = 0.018 + 0.003 * (x - FLEX_TIP);
-      stations.push([x, y - padding, x, y + thickness + padding]);
-    }
+  function shaft(stations: Station[], stops: [number, number][]): THREE.Mesh {
     const mesh = profile(stations, stops);
     sticks.push(mesh);
     add(mesh, 0.02);
+    return mesh;
   }
   const wood: [number, number][] = [
     [0, 0x321415], [0.28, 0x732919], [0.66, 0xb94d25],
     [0.78, 0xe68b4d], [1, 0x56201a],
   ];
-  shaft(FLEX_TIP, 1.025, 0, wood);
-  shaft(1.025, 1.17, 0.002, silver);
-  shaft(1.17, FLEX_FROG, 0.005, [
-    [0, 0x09090c], [0.65, 0x565157], [1, ebony],
-  ]);
-  shaft(FLEX_FROG, 1.45, 0, wood);
 
-  // Rounded crest, swept nose and a deeply cut, almost vertical throat.
-  const head = new THREE.Shape();
-  head.moveTo(-1.56, 0.095);
-  head.bezierCurveTo(-1.604, 0.099, -1.61, 0.105, -1.619, 0.083);
-  head.bezierCurveTo(-1.628, 0.06, -1.633, 0.024, -1.66, 0.03);
-  head.lineTo(-1.661, 0.023);
-  head.quadraticCurveTo(-1.62, 0.009, -1.577, 0.006);
-  head.bezierCurveTo(-1.578, 0.053, -1.58, 0.078, -1.56, 0.077);
-  fill(head, 0x612219, 0.021);
-  const bevel = new THREE.Shape();
-  bevel.moveTo(-1.56, 0.092);
-  bevel.quadraticCurveTo(-1.606, 0.099, -1.609, 0.086);
-  bevel.lineTo(-1.626, 0.039);
-  bevel.quadraticCurveTo(-1.601, 0.081, -1.56, 0.084);
-  fill(bevel, 0xb84d27, 0.022);
+  // Sweep the very same wood and highlight around the crest into the head.
+  // Each pair runs from the inside of the throat to the outer face.
+  const contour: Station[] = [
+    [-1.577, 0.006, -1.661, 0.023],
+    [-1.578, 0.014, -1.66, 0.03],
+    [-1.5785, 0.022, -1.652, 0.029],
+    [-1.579, 0.03, -1.645, 0.031],
+    [-1.579, 0.039, -1.638, 0.036],
+    [-1.579, 0.047, -1.632, 0.045],
+    [-1.5785, 0.054, -1.627, 0.058],
+    [-1.5775, 0.061, -1.619, 0.084],
+    [-1.576, 0.066, -1.616, 0.091],
+    [-1.574, 0.07, -1.612, 0.096],
+    [-1.571, 0.0735, -1.607, 0.098],
+    [-1.568, 0.0757, -1.6, 0.0985],
+    [-1.564, 0.077, -1.582, 0.0965],
+    section(FLEX_TIP),
+  ];
+  // Interpolate both contours so the crest stays round in close-up.
+  const throat = new THREE.SplineCurve(contour.map(([x, y]) => new THREE.Vector2(x, y)));
+  const face = new THREE.SplineCurve(contour.map(([, , x, y]) => new THREE.Vector2(x, y)));
+  const head: Station[] = [];
+  for (let i = 0; i <= 64; i++) {
+    const inner = throat.getPoint(i / 64);
+    const outer = face.getPoint(i / 64);
+    head.push([inner.x, inner.y, outer.x, outer.y]);
+  }
+  const winding = 1.025;
+  const steps = Math.ceil((winding - FLEX_TIP) / 0.035);
+  for (let i = 1; i <= steps; i++) {
+    head.push(section(FLEX_TIP + (winding - FLEX_TIP) * i / steps));
+  }
+  // Let the bright reflection fade as the head broadens towards the nose.
+  const stick = shaft(head, wood);
+  const { position, color } = stick.geometry.attributes;
+  const shade = new THREE.Color(0x461916);
+  const tint = new THREE.Color();
+  for (let i = 0; i < position.count; i++) {
+    if (position.getX(i) >= FLEX_TIP) continue;
+    const fade = THREE.MathUtils.smoothstep(position.getY(i), 0.018, 0.086);
+    tint.fromBufferAttribute(color, i).lerp(shade, (1 - fade) * 0.92);
+    color.setXYZ(i, tint.r, tint.g, tint.b);
+  }
+
+  shaft([section(winding), section(1.027, 0.001), section(1.1, 0.001),
+    section(1.17, 0.001)], silver);
+  shaft([
+    section(1.17, 0.001), section(1.171, 0.0028), section(1.174, 0.004),
+    section(1.182, 0.0046), section(1.245, 0.0046), section(1.255, 0.004),
+    section(1.259, 0.0025), section(FLEX_FROG),
+  ], [
+    [0, 0x09090c], [0.65, 0x48464e], [1, ebony],
+  ]);
+  shaft([section(FLEX_FROG), section(1.35), section(1.45)], wood);
+
   const plate = new THREE.Shape();
   plate.moveTo(-1.661, 0.026);
   plate.quadraticCurveTo(-1.618, 0.012, -1.577, 0.009);
@@ -149,8 +192,13 @@ export function makeBow(): THREE.Group {
     eye.position.set(1.355, 0.038, z);
     g.add(eye);
   }
-  band(1.45, 1.499, 0.088, 0.119, silver, 0.022);
-  band(1.463, 1.485, 0.088, 0.119, [[0, ebony], [1, 0x32333b]], 0.023);
+  // Silver rings flank the ebony core, with a small bevel on the end cap.
+  const button = 0.0008;
+  shaft([section(1.45), section(1.452, button), section(1.463, button)], silver);
+  shaft([section(1.463, button), section(1.485, button)],
+    [[0, ebony], [0.65, 0x373842], [1, ebony]]);
+  shaft([section(1.485, button), section(1.494, button), section(1.497, -0.0006),
+    section(1.499, -0.003), section(1.5, -0.007)], silver);
 
   const flex: BowFlex = {
     strips: sticks.map(mesh => ({
