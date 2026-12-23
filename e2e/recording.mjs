@@ -62,7 +62,7 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
-  --articulation NAME how separate the bow strokes are (default: held):
+  --articulation NAME how separate the bow strokes are (default: the score's, or held):
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the

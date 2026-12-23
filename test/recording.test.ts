@@ -157,7 +157,7 @@ describe("planning", () => {
   });
 
   it("lifts the bow between strokes only when asked, never inside a slur", () => {
-    const score = tiny("1 | A4/4 B4/4( C5/4) D5/16 E5/16 r/8");
+    const score = tiny("1 | E4/4 B4/4( C5/4) F5/16 D5/16 r/8");
     const gaps = (articulation: "held" | "light" | "lifted"): number[] => {
       const { notes } = planPerformance(score, { articulation });
       return notes.slice(1).map((n, i) => n.start - notes[i].end);
@@ -168,6 +168,15 @@ describe("planning", () => {
     expect(lifted[0]).toBeGreaterThan(lifted[3]);
     expect(lifted[3]).toBeGreaterThan(gaps("light")[3]);
     expect(planPerformance(score, { articulation: "lifted" }).actions.filter((a) => a.bow === 0)).toHaveLength(4);
+  });
+
+  it("joins separate bows that move by step, and lifts for leaps, repeats and slur ends", () => {
+    const { notes } = planPerformance(parseScore("time: 4/4\narticulation: lifted\nsection A\n1 | D4/8 E4/8 G4/8 G4/8 A4/8( B4/8) C5/8 D5/8"));
+    expect(notes.slice(1).map((n, i) => n.start - notes[i].end > 0.01)).toEqual([false, true, true, false, false, true, false]);
+    const lifts = (text: string, articulation?: "held"): number =>
+      planPerformance(parseScore(text), { articulation }).actions.filter((a) => a.bow === 0).length;
+    expect(lifts(gigaText)).toBeGreaterThan(100);
+    expect(lifts(gigaText, "held")).toBe(1); // the end
   });
 
   it("counts beats by the metre", () => {

@@ -47,6 +47,7 @@ const PIECES = [
       key: "D minor",
       time: "3/4",
       tempo: "120",
+      articulation: "lifted",
     },
   },
   {
@@ -62,6 +63,7 @@ const PIECES = [
       key: "D minor",
       time: "12/8",
       tempo: "126", // dotted quarter = 84
+      articulation: "lifted",
     },
   },
   {

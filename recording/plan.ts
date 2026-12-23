@@ -12,8 +12,10 @@
  *   alternate, but for a second stroke the same way where that puts the
  *   strong beats back on down bows (see chooseBowing). Each section or bar
  *   range starts afresh: an upbeat up, a bar down.
- * - Lengths: every note is held until the next, unless an articulation is
- *   chosen that lifts the bow between strokes; a rest lifts it too.
+ * - Lengths: every note is held until the next, unless the score or an option
+ *   names an articulation that lifts the bow between strokes. That follows the
+ *   Baroque rule of thumb that steps are "on" and leaps "off": a note with its
+ *   own bow is still held if the next is a step away. A rest lifts the bow too.
  * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
  * - Contact: the bow stays at the app's default contact point.
  * - Phrasing: a slightly faster bow on the downbeat and the half bar, a slower
@@ -36,15 +38,15 @@ export interface PlanOptions {
   repeats?: boolean;
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
-  articulation?: Articulation; // default held
+  articulation?: Articulation; // default from the score, or held
 }
 
-/** How separate the bow strokes are: the share of a stroke's last note for
+/** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
  * which the bow is off the string, and the most that may be. */
 export const ARTICULATIONS = {
   held: { share: 0, max: 0, what: "every note held until the next" },
-  light: { share: 0.2, max: 0.06, what: "a small lift after each stroke" },
-  lifted: { share: 0.35, max: 0.14, what: "a clear lift after each stroke, longest on long notes" },
+  light: { share: 0.2, max: 0.06, what: "a small lift after slurs, and before a leap or a repeated note" },
+  lifted: { share: 0.35, max: 0.14, what: "the same with a clear lift, longest on long notes" },
 } as const;
 export type Articulation = keyof typeof ARTICULATIONS;
 export const isArticulation = (name: string): name is Articulation => Object.prototype.hasOwnProperty.call(ARTICULATIONS, name);
@@ -129,6 +131,8 @@ const BOWING = {
   hurried: 3, // more, straight after a note too short to do that in
 };
 const HURRIED_S = 0.15;
+/** The widest step, in semitones; anything more is a leap. */
+const STEP = 2;
 
 /** Where the bow may go, in the app's units (its hair runs out at 1.2). */
 const BOW_LIMIT = 1.1;
@@ -414,9 +418,16 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       start: voices[i].event.start,
     }))
   );
-  const { share: liftShare, max: liftMax } = ARTICULATIONS[opts.articulation ?? "held"];
-  for (const i of first.slice(1)) {
+  const articulation = opts.articulation ?? score.meta.articulation ?? "held";
+  if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
+  const { share: liftShare, max: liftMax } = ARTICULATIONS[articulation];
+  for (const [k, i] of first.entries()) {
+    if (k === 0) continue;
     const n = notes[i - 1];
+    // written alone under its bow (a chord or a trill is one note), and moving by step
+    const alone = voices[first[k - 1]].event === voices[i - 1].event;
+    const interval = Math.abs(midi(voices[i].pitch) - midi(voices[i - 1].pitch));
+    if (alone && interval > 0 && interval <= STEP) continue;
     n.end -= Math.min(liftMax, liftShare * (n.end - n.start));
   }
 
