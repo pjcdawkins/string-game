@@ -951,9 +951,9 @@ random stops, 0.4 s a note at the default stroke), wrong notes:
 | | slurred | new bow |
 |---|---|---|
 | one string: the finger moves / to the next string | 0 / 0% | 0 / 0.4% |
-| a string is added / dropped | 0.6 / 0.4% | 0.2 / 0% |
+| a string is added / dropped | 0.2 / 0.4% | 0.2 / 0% |
 | one finger of two moves / both | 0 / 0% | 0.2 / 0.2% |
-| to the next pair | 1.5% | 0.4% |
+| to the next pair | 0% | 0.4% |
 
 *Chords* are rolled: the lower pair first, then the upper pair with its fingers already down.
 The upper strings are met while the stroke is still gathering speed. The bite of a crossing,
@@ -965,6 +965,9 @@ At three quarters of the default speed, with 0.12 s on the lower pair:
 | contact point | 0.88 (default) | 0.86 | 0.84 |
 |---|---|---|---|
 | 3 / 4-note chords, upper notes wrong | 1.9 / 2.5% | 1.0 / 1.3% | 0.8 / 0.6% |
+
+That table is from before crossings met the string further from the bridge. With that, at the
+default speed and contact point, and 0.09 to 0.16 s on the lower pair, 0.2 to 0.8% are wrong.
 
 Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes never speak.
 
