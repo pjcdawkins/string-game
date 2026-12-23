@@ -11,7 +11,7 @@ import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
 import { FINGER_RADIUS } from "../instrument";
 import { BOW_END, Player } from "../player/player";
-import type { PlayerState, Violin } from "../player/player";
+import type { Direction, PlayerState, Violin } from "../player/player";
 import { PLAYER_DEFAULTS } from "../state";
 
 /** Silence before the first note. */
@@ -35,7 +35,7 @@ export interface Performance {
   track: Track;
   /** The hands after each of the player's frames. */
   frames: (Hands & { time: number })[];
-  /** When each bow stroke starts: the places to go on from after a pause. */
+  /** When each bow stroke starts. */
   strokes: number[];
   /** The furthest the bow was from where the plan had it, at the start of a stroke. */
   maxDrift: number;
@@ -43,7 +43,29 @@ export interface Performance {
   outOfBow: number;
 }
 
-export function perform(actions: Action[], end: number): Performance {
+/** A piece ready to be played, from any of its notes. */
+export interface PreparedPiece {
+  whole: Performance;
+  /** When each note starts, in order, but for the later notes of a chord or trill. */
+  starts: number[];
+  /** The performance with a new bow stroke at this start, if it was under a slur. */
+  startingAt(start: number): Performance;
+}
+
+const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
+
+export function prepare(actions: Action[], starts: number[], end: number): PreparedPiece {
+  const whole = perform(actions, end);
+  return {
+    whole,
+    starts,
+    // a string will not speak cleanly from the middle of a stroke
+    startingAt: (start) => (whole.strokes.some((t) => same(t, start)) ? whole : perform(actions, end, start)),
+  };
+}
+
+/** With `newStroke`, the bow also starts afresh at the note then. */
+export function perform(actions: Action[], end: number, newStroke?: number): Performance {
   const track: Track = { controls: [], strings: [], end };
   const frames: Performance["frames"] = [];
   const strokes: number[] = [];
@@ -66,6 +88,13 @@ export function perform(actions: Action[], end: number): Performance {
   let maxDrift = 0;
   let outOfBow = 0;
 
+  /** The same direction again: lift for an instant, so it is a new stroke. */
+  const again = (dir: Direction): void => {
+    player.bowDir = 0;
+    player.update(0);
+    player.bowDir = dir;
+  };
+
   const apply = (a: Action): void => {
     if (a.string !== undefined) player.selectString(a.string);
     // with a new stroke, or alone for a p or f under a slur
@@ -75,12 +104,12 @@ export function perform(actions: Action[], end: number): Performance {
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
+    if (a.bow === undefined && newStroke !== undefined && same(a.time, newStroke) && player.bowDir !== 0) {
+      again(player.bowDir);
+      strokes.push(a.time);
+    }
     if (a.bow !== undefined) {
-      if (a.bow === player.bowDir) {
-        // the same direction again: lift for an instant, so it is a new stroke
-        player.bowDir = 0;
-        player.update(0);
-      }
+      if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
         strokes.push(a.time);

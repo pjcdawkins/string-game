@@ -6,8 +6,8 @@ import { planPerformance } from "../../recording/plan";
 import type { Plan } from "../../recording/plan";
 import { parseScore } from "../../recording/score";
 import type { Score } from "../../recording/score";
-import { LEAD_S, TAIL_S, perform } from "./perform";
-import type { Performance } from "./perform";
+import { LEAD_S, TAIL_S, perform, prepare } from "./perform";
+import type { PreparedPiece } from "./perform";
 
 export { perform };
 
@@ -53,8 +53,11 @@ function planOf(piece: Piece): Plan {
 export const pieceLength = (piece: Piece): number => planOf(piece).duration;
 
 /** Everything the violin and the hands do in a piece. */
-export function preparePiece(piece: Piece): Performance {
+export function preparePiece(piece: Piece): PreparedPiece {
   const plan = planOf(piece);
   const actions = plan.actions.map((a) => ({ ...a, time: a.time + LEAD_S }));
-  return perform(actions, LEAD_S + plan.duration + TAIL_S);
+  const starts = plan.notes
+    .filter((n, i) => n.bar !== plan.notes[i - 1]?.bar || n.beat !== plan.notes[i - 1].beat)
+    .map((n) => n.start + LEAD_S);
+  return prepare(actions, starts, LEAD_S + plan.duration + TAIL_S);
 }

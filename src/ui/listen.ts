@@ -102,7 +102,7 @@ export class Listen {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (player.status === "stopped" || this.dialog.open || e.defaultPrevented) return;
+        if (!player.active || this.dialog.open || e.defaultPrevented) return;
         if (e.key === "Escape") {
           // only stops the piece: on its own instrument Esc would also reset the tools
           e.stopImmediatePropagation();
@@ -110,7 +110,8 @@ export class Listen {
           player.stop();
           return;
         }
-        const pressed = this.bar.contains(e.target as Node) && (e.key === " " || e.key === "Enter");
+        const onButton = this.bar.contains(e.target as Node) || e.target === this.button;
+        const pressed = onButton && (e.key === " " || e.key === "Enter");
         if (!pressed && !e.repeat && isPlayingKey(e)) player.stop();
       },
       true

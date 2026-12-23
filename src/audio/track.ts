@@ -22,7 +22,10 @@ export const CONTROLS = [
   { name: "bowShare", defaultValue: 0.5, minValue: 0, maxValue: 1, automationRate: "k-rate" },
 ] as const;
 export type ControlName = (typeof CONTROLS)[number]["name"];
-export type ControlValues = Record<ControlName, ArrayLike<number>>;
+export type ControlValues = Record<ControlName, Float32Array>;
+
+export const controlDefaults = (): ControlValues =>
+  Object.fromEntries(CONTROLS.map((c) => [c.name, Float32Array.of(c.defaultValue)])) as ControlValues;
 
 /** Turns the player's calls into control values, for the engine and for a track alike. */
 export function controlSetters(set: (name: ControlName, value: number) => void) {
@@ -84,8 +87,8 @@ export function packTrack({ controls, strings, end }: Track): PackedTrack {
 /** Reads a track one audio block at a time, starting anywhere in it. */
 export class TrackReader {
   /** The controls as they are now, in the form the worklet's parameters have. */
-  readonly controls: ControlValues;
-  private readonly values: Float32Array[];
+  readonly controls = controlDefaults();
+  private readonly values = CONTROLS.map((c) => this.controls[c.name]);
   private block: number;
   private nextControl = 0;
   private nextString = 0;
@@ -95,8 +98,6 @@ export class TrackReader {
     from: number,
     private readonly blocksPerSecond: number
   ) {
-    this.values = CONTROLS.map((c) => Float32Array.of(c.defaultValue));
-    this.controls = Object.fromEntries(CONTROLS.map((c, i) => [c.name, this.values[i]])) as unknown as ControlValues;
     this.block = this.blockAt(from);
     // of the strings already played, only the last matters
     while (this.due(track.strings[this.nextString + 1]?.time)) this.nextString++;

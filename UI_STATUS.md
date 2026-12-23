@@ -69,8 +69,8 @@ impossible until the bowing finger lifted.
   move to another place (on release, or with the arrow keys), and the
   user's own controls are hidden. A touch on the violin or a playing key stops the piece and
   acts at once on the user's own instrument, which kept all its settings; Esc only stops.
-  After a pause or a move it goes on from the start of the bow stroke
-  there, up to 3.5 s before, as a note joined in the middle may not speak. It plays on while the tab is
+  After a pause or a move it goes on from the start of the note there, with a
+  new bow stroke even if the note was under a slur. It plays on while the tab is
   hidden. The screen is kept awake while it plays, where the browser allows.
 - **String picker** — G / D / A / E (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the

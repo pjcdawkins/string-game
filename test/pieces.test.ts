@@ -34,14 +34,14 @@ describe("the catalog", () => {
   it("copes with a score that says little about itself", () => {
     const piece = readPiece("title: Tune\ntime: 4/4\nsection A\n1 | D4/1");
     expect(piece).toMatchObject({ work: "Tune", title: "Tune", source: undefined, sourceUrl: undefined });
-    expect(preparePiece(piece).strokes).toEqual([LEAD_S]);
+    expect(preparePiece(piece).whole.strokes).toEqual([LEAD_S]);
   });
 });
 
 describe("the performer", () => {
   it("puts every planned note on the violin at its time", () => {
     for (const piece of [corrente, sarabanda]) {
-      const { track, maxDrift, outOfBow } = preparePiece(piece);
+      const { track, maxDrift, outOfBow } = preparePiece(piece).whole;
       const reader = new TrackReader(packTrack(track), 0, RATE);
       let strings: number[] = [];
       let block = -1;
@@ -67,6 +67,24 @@ describe("the performer", () => {
     }
   });
 
+  it("can start afresh on any note, even under a slur, and plays on as planned", () => {
+    for (const piece of [corrente, sarabanda]) {
+      const { whole, starts, startingAt } = preparePiece(piece);
+      const slurred = starts.filter((t) => !whole.strokes.includes(t));
+      expect(slurred.length).toBeGreaterThan(20);
+      expect(startingAt(whole.strokes[5])).toBe(whole);
+      const at = slurred[10];
+      const again = startingAt(at);
+      expect(again.strokes.filter((t) => !whole.strokes.includes(t))).toEqual([at]);
+      const speed = (track: Track, time: number): number => Math.abs(track.controls.filter((c) => c.name === "bowVelocity" && c.time <= time).pop()!.value);
+      expect(speed(again.track, at + 0.001)).toBeLessThan(speed(whole.track, at + 0.001) / 4);
+      // from the next stroke on it is the same performance
+      const next = whole.strokes.find((t) => t > at)! + 1;
+      const rest = ({ track }: typeof whole) => track.controls.filter((c) => c.time > next && c.name !== "bowHairWidth");
+      expect(rest(again)).toEqual(rest(whole));
+    }
+  });
+
   it("neither follows nor touches the user's settings", () => {
     const plain = JSON.stringify(preparePiece(corrente));
     const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHairWidth: 0.05, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
@@ -83,7 +101,7 @@ describe("a track in the worklet", () => {
   const live0 = (name: string): number => Math.fround(CONTROLS.find((c) => c.name === name)!.defaultValue);
 
   it("can be joined anywhere, with the controls and string of that moment", () => {
-    const { track, strokes } = preparePiece(sarabanda);
+    const { track, strokes } = preparePiece(sarabanda).whole;
     const packed = packTrack(track);
     const from = strokes[Math.floor(strokes.length / 2)];
     const read = (start: number): [TrackReader, unknown[]] => {
@@ -122,7 +140,7 @@ describe("a track in the worklet", () => {
 
   it("jumps by fading out, a silence, and a fresh start in the new place", async () => {
     const { p, posted, send, block } = await worklet();
-    const { track, strokes } = preparePiece(sarabanda);
+    const { track, strokes } = preparePiece(sarabanda).whole;
     const run = (n: number): number[] => Array.from({ length: n }, () => Math.max(...block().map(Math.abs)));
     const play = (id: number, from: number, jump = true): void => send({ type: "play", id, track: packTrack(track), from, jump });
     play(1, strokes[10], false);
@@ -186,7 +204,11 @@ describe("a track in the worklet", () => {
     send({ type: "pause" });
     block();
     expect([p.sim.bowOn, p.sim.bowForce]).toEqual([false, 0.25]);
+    live.fingerPosition[0] = 0.25;
+    block();
     send({ type: "release" });
+    // before the next block, as a pluck right after would need it
+    expect([p.sim.bowForce, p.sim.fingerPosition]).toEqual([0.75, 0.25]);
     send({ type: "selectString", index: 3 });
     block();
     expect([p.sim.bowForce, p.sim.playedIndex, p.sim.secondIndex]).toEqual([0.75, 3, -1]);
@@ -209,12 +231,13 @@ describe("playing a piece", () => {
     const heard: string[] = [];
     return { engine, calls, heard, player: new PiecePlayer(engine, () => 3, (s) => heard.push(s)) };
   };
-  const performance = preparePiece(corrente);
+  const prepared = preparePiece(corrente);
+  const performance = prepared.whole;
 
   it("shows the hands of the moment, and hands back at the end", async () => {
     const { engine, calls, heard, player } = setUp();
     expect(player.update()).toBeNull();
-    await player.play(performance);
+    await player.play(prepared);
     expect(player.total).toBeCloseTo(pieceLength(corrente), 9);
     const { frames } = performance;
     for (const i of [500, 1500, 1000]) {
@@ -230,34 +253,34 @@ describe("playing a piece", () => {
     expect(heard).toEqual(["playing", "stopped"]);
   });
 
-  it("goes on after a pause from the start of the bow stroke", async () => {
+  it("goes on after a pause from the start of the note", async () => {
     const { engine, calls, player } = setUp();
-    await player.play(performance);
-    const [stroke, next] = performance.strokes.slice(20);
-    engine.trackTime = (stroke + next) / 2;
+    await player.play(prepared);
+    const [note, next] = prepared.starts.slice(20);
+    engine.trackTime = (note + next) / 2;
     player.pause();
     expect(player.update()?.player.bowing).toBe(false);
     await player.resume();
-    expect(calls).toEqual([["play", 0, false], ["pause"], ["play", stroke, true]]);
+    expect(calls).toEqual([["play", 0, false], ["pause"], ["play", note, true]]);
   });
 
-  it("jumps to the bow stroke at the time asked for, playing or paused", async () => {
+  it("jumps to the note at the time asked for, playing or paused", async () => {
     const { engine, calls, player } = setUp();
     player.seek(10); // nothing to seek in
-    await player.play(performance);
-    const { strokes, frames, track } = performance;
-    const [stroke, next] = strokes.slice(50);
-    player.seek((stroke + next) / 2 - LEAD_S);
-    expect(player.elapsed).toBeCloseTo(stroke - LEAD_S, 9);
+    await player.play(prepared);
+    const { starts } = prepared;
+    const i = starts.findIndex((t, k) => k > 50 && !performance.strokes.includes(t)); // under a slur
+    player.seek((starts[i] + starts[i + 1]) / 2 - LEAD_S);
+    expect(player.elapsed).toBeCloseTo(starts[i] - LEAD_S, 9);
     player.pause();
     player.seek(0);
     expect([player.status, player.elapsed]).toEqual(["paused", 0]);
-    expect(player.update()?.state).toEqual(frames.filter((f) => f.time <= strokes[0]).pop()!.state);
+    expect(player.update()?.state).toEqual(performance.frames.filter((f) => f.time <= starts[0]).pop()!.state);
     player.seek(player.total + 100);
     await player.resume();
-    const last = strokes[strokes.length - 1];
-    expect(calls).toEqual([["play", 0, false], ["play", stroke, true], ["pause"], ["play", last, true]]);
-    engine.trackTime = track.end;
+    const last = starts[starts.length - 1];
+    expect(calls).toEqual([["play", 0, false], ["play", starts[i], true], ["pause"], ["play", last, true]]);
+    engine.trackTime = performance.track.end;
     expect(player.update()).toBeNull();
     player.seek(5);
     expect(player.status).toBe("stopped");
@@ -265,8 +288,10 @@ describe("playing a piece", () => {
 
   it("does not start if it was stopped while the audio was loading", async () => {
     const { calls, player } = setUp();
-    const started = player.play(performance);
+    const started = player.play(prepared);
+    expect([player.active, player.status]).toEqual([true, "stopped"]);
     player.stop();
+    expect(player.active).toBe(false);
     await started;
     expect(player.status).toBe("stopped");
     expect(calls).toEqual([["release", 3]]);

@@ -8,7 +8,7 @@
  */
 import type { Track } from "../audio/track";
 import { LEAD_S, TAIL_S } from "./perform";
-import type { Hands, Performance } from "./perform";
+import type { Hands, Performance, PreparedPiece } from "./perform";
 
 /** The part of the audio engine this needs. */
 export interface TrackEngine {
@@ -23,6 +23,7 @@ export type Status = "stopped" | "playing" | "paused";
 
 export class PiecePlayer {
   status: Status = "stopped";
+  private piece: PreparedPiece | null = null;
   private performance: Performance | null = null;
   private pausedAt = 0;
   private cursor = 0; // the frame last shown
@@ -36,9 +37,10 @@ export class PiecePlayer {
   ) {}
 
   /** Play from the start. Call it from a tap or key press, which may have to unlock the audio. */
-  async play(performance: Performance): Promise<void> {
+  async play(piece: PreparedPiece): Promise<void> {
     this.stop();
-    this.performance = performance;
+    this.piece = piece;
+    this.performance = piece.whole;
     this.pausedAt = 0;
     await this.start();
   }
@@ -51,24 +53,38 @@ export class PiecePlayer {
     this.setStatus("paused");
   }
 
-  /** Go on from the bow stroke it was in. */
+  /** Is there a piece, even one still waiting for the audio to start? */
+  get active(): boolean {
+    return this.performance !== null;
+  }
+
+  /** Go on from the note it was in. */
   async resume(): Promise<void> {
-    if (this.status !== "paused" || !this.performance) return;
-    this.pausedAt = strokeAt(this.performance, this.pausedAt);
+    if (this.status !== "paused") return;
+    this.moveTo(this.pausedAt);
     await this.start();
   }
 
-  /** Go to the bow stroke at `elapsed` seconds of music. A paused piece stays paused. */
+  /** Go to the note at `elapsed` seconds of music. A paused piece stays paused. */
   seek(elapsed: number): void {
     if (this.status === "stopped" || !this.performance) return;
-    this.pausedAt = strokeAt(this.performance, elapsed + LEAD_S);
+    this.moveTo(elapsed + LEAD_S);
     if (this.status === "playing") this.engine.playTrack(this.performance.track, this.pausedAt, true);
+  }
+
+  /** To the start of the note at `time`, which gets a new bow stroke. */
+  private moveTo(time: number): void {
+    if (!this.piece) return;
+    const start = [...this.piece.starts].reverse().find((t) => t <= time + 1e-6) ?? this.piece.starts[0];
+    this.performance = this.piece.startingAt(start);
+    this.pausedAt = start;
+    this.cursor = 0;
   }
 
   /** Give the violin back. */
   stop(): void {
     if (!this.performance) return;
-    this.performance = null;
+    this.performance = this.piece = null;
     this.wakeLock.release();
     this.engine.releaseTrack(this.userString());
     this.setStatus("stopped");
@@ -125,10 +141,6 @@ export class PiecePlayer {
     this.changed(status);
   }
 }
-
-/** When the bow stroke under way at `time` began: a string will not speak cleanly from
- * the middle of one. */
-const strokeAt = ({ strokes }: Performance, time: number): number => [...strokes].reverse().find((t) => t <= time) ?? 0;
 
 /** Keeps the screen on, where the browser can. */
 class WakeLock {

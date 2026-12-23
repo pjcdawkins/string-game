@@ -11,7 +11,8 @@
  * visualisation.
  */
 import { ViolinSim } from "./dsp/ViolinSim";
-import { CONTROLS, TrackReader } from "./track";
+import { CONTROLS, TrackReader, controlDefaults } from "./track";
+import type { ControlValues } from "./track";
 import { STRINGS } from "../instrument";
 
 /** Jumping within a piece: the old place fades out over FADE blocks, then the hands get
@@ -34,6 +35,7 @@ class StringProcessor extends AudioWorkletProcessor {
   );
   private framesSinceState = 0;
   private piece: TrackReader | null = null;
+  private live = controlDefaults(); // the live controls as they last were, during a piece too
   private pieceMoving = false; // false while paused, and once it is over
   /** Under way to another place in a piece, or back to the live controls (null). */
   private jump: { to: TrackReader | null; id: number; age: number; paused: boolean } | null = null;
@@ -53,6 +55,8 @@ class StringProcessor extends AudioWorkletProcessor {
           return;
         case "release":
           this.piece = null;
+          // a pluck may follow before the next block, and needs the user's own finger
+          this.apply(this.live);
           // a fade has to finish before the strings are heard again
           if (this.jump) this.jump = this.jump.age < FADE ? { ...this.jump, to: null } : null;
           return;
@@ -109,20 +113,9 @@ class StringProcessor extends AudioWorkletProcessor {
     return jump.age++ >= FADE;
   }
 
-  private selectString = (index: number, second?: number): void => this.sim.selectString(index, second);
-
-  process(
-    _inputs: Float32Array[][],
-    outputs: Float32Array[][],
-    live: Record<string, Float32Array>
-  ): boolean {
-    const out = outputs[0][0];
-    const sim = this.sim;
-    const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
-    const settling = this.continueJump();
-    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString);
-    const parameters = this.piece?.controls ?? live;
-    sim.bowOn = parameters.bowOn[0] > 0.5 && !settling;
+  private apply(parameters: ControlValues): void {
+    const { sim } = this;
+    sim.bowOn = parameters.bowOn[0] > 0.5;
     sim.bowVelocity = parameters.bowVelocity[0];
     sim.bowForce = parameters.bowForce[0];
     sim.bowPosition = parameters.bowPosition[0];
@@ -134,6 +127,23 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.secondFingerPosition = parameters.secondFingerPosition[0];
     sim.secondFingerPressure = parameters.secondFingerPressure[0];
     sim.bowShare = parameters.bowShare[0];
+  }
+
+  private selectString = (index: number, second?: number): void => this.sim.selectString(index, second);
+
+  process(
+    _inputs: Float32Array[][],
+    outputs: Float32Array[][],
+    live: ControlValues
+  ): boolean {
+    const out = outputs[0][0];
+    const sim = this.sim;
+    const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
+    const settling = this.continueJump();
+    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString);
+    if (this.piece) for (const { name } of CONTROLS) this.live[name][0] = live[name][0];
+    this.apply(this.piece?.controls ?? live);
+    if (settling) sim.bowOn = false;
     sim.process(out);
     if (settling) out.fill(0);
     if (fading >= 0) {
