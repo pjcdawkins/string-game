@@ -70,7 +70,7 @@ function soundsAt(x: Float32Array, freq: number): boolean {
     }
     return ab / aa;
   };
-  return alike(1 / freq) > 0.8 && [2, 3, 4].every((k) => alike(1 / (k * freq)) < 0.8);
+  return alike(1 / freq) > 0.8 && [2, 3, 4, 5, 6, 7, 8].every((k) => alike(1 / (k * freq)) < 0.8);
 }
 
 beforeEach(() => {
@@ -83,6 +83,15 @@ afterEach(() => {
 });
 
 describe("slurs", () => {
+  it("the pitch check tells a note from its harmonics", () => {
+    const tone = (partials: number[]): Float32Array =>
+      Float32Array.from({ length: 0.2 * FS }, (_, i) =>
+        partials.reduce((sum, k) => sum + Math.sin((2 * Math.PI * k * 440 * i) / FS) / k, 0)
+      );
+    expect(soundsAt(tone([1, 2, 3, 4, 5, 6, 7, 8]), 440)).toBe(true);
+    for (const k of [2, 3, 4, 5, 6, 7, 8]) expect(soundsAt(tone([k]), 440)).toBe(false);
+  });
+
   it.each([1, 2, 3])("a finger lifted from the fifth leaves the open string sounding (string %i)", (idx) => {
     for (const frames of [9, 10, 11]) {
       const p = player();
@@ -116,6 +125,18 @@ describe("slurs", () => {
     p.input.update(1 / 60);
     p.input.update(1 / 60);
     expect(p.input.fingerPressure).toBeGreaterThan(0.7);
+  });
+
+  it("a fresh auto-bow stroke gets the ordinary bite, even while changing string", () => {
+    state.stringIdx = 2;
+    const p = player();
+    p.input.keyBowDir = 1;
+    for (let i = 0; i < 20; i++) p.input.update(1 / 60);
+    p.string(1);
+    p.input.keyBowDir = 0;
+    state.autoBow = true;
+    p.input.update(1 / 60);
+    expect(p.sim.bowForce / state.bowForce).toBeCloseTo(1.4, 5);
   });
 
   it("leans on the new string only when the bow is already moving, and less for a slow one", () => {

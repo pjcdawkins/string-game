@@ -737,7 +737,6 @@ export class Interactions {
     this.biteTimer += dt;
     const biteOf = (stroke: number): number =>
       1 + Math.max(stroke, this.crossBite) * Math.max(0, 1 - this.biteTimer / BITE_S);
-    const bite = biteOf(0.4);
 
     if (this.bowEngaged) {
       // Map the accelerated gesture onto the available stroke. Audio
@@ -749,7 +748,7 @@ export class Interactions {
       this.bowX = clamp(this.bowX + (dxWorld * gain) / this.bowWorldGain(), -BOW_END, BOW_END);
       const target = clamp(raw * gain * 0.06, -0.75, 0.75);
       this.bowVel += (target - this.bowVel) * Math.min(1, dt * 12);
-      engine.setBow(true, this.bowVel, force * bite, this.bowPos);
+      engine.setBow(true, this.bowVel, force * biteOf(0.4), this.bowPos);
     } else if (this.keyBowing) {
       if (this.keyBowDir !== this.prevKeyBowDir) {
         // a fresh stroke or a bow change gets the starting "bite"
@@ -810,7 +809,7 @@ export class Interactions {
       // (the sweep used to run the other way, so the drawn bow slid opposite
       // to the string's driven swing)
       this.bowX = Math.sin((this.autoBowPhase - 0.5) * Math.PI) * this.autoBowDir * BOW_END;
-      engine.setBow(true, this.bowVel, state.bowForce * bite, this.bowPos);
+      engine.setBow(true, this.bowVel, state.bowForce * biteOf(0.4), this.bowPos);
     }
     // releasing the last stroke key or switching auto-bow off ends the stroke
     const bowingNow = this.bowEngaged || this.keyBowing || state.autoBow;

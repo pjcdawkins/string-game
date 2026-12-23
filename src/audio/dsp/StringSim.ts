@@ -318,8 +318,7 @@ const fleshLoss = (rf: number): number =>
 // much quicker than a landing: while the damping fades, the finger is a light
 // touch, and one lingering at a simple ratio of the string plays that harmonic
 // (a fifth lifted to the open string locked onto the 3rd). See MODEL_NOTES
-// "Slurs that lock onto a harmonic". A string the bow has just left keeps the
-// slower release, which stops it ringing on loudly at its open pitch.
+// "Slurs that lock onto a harmonic".
 const FINGER_TAU_S = 0.003;
 const FINGER_LIFT_TAU_S = 0.0005;
 
@@ -882,8 +881,7 @@ export class StringSim {
     this.tgtB = tB;
     this.tgtC = tC;
     this.tgtRf = this.effectiveRf();
-    const lifting = this.contact && !this.fingerOn;
-    this.rfSm.setTimeConstant(this.fs * (lifting ? FINGER_LIFT_TAU_S : FINGER_TAU_S));
+    this.rfSm.setTimeConstant(this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S));
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c);

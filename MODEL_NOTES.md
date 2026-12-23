@@ -409,6 +409,9 @@ Failures, before -> after (112-144 trials a row):
 flageolet carries on.) New bows at force 0.25, speed x1.6 and contact 0.92 also
 improve, because the finger lands sooner.
 
+These figures predate the finger that relaxes after a crossing. With it, over 24
+seeds, slurred failures go from 8.1 to 3.4 a run and new-bow ones from 0.9 to 0.6.
+
 **What else changes.** Slurs that already worked used to sag after a lift (by
 4-5 dB) or a crossing (about 3 dB). The first dip is gone, the second about
 halved. There is no accent
@@ -425,7 +428,8 @@ found, which is why stopped-to-stopped slurs are safe.
 **Dead ends.**
 
 - *The quick release on a string the bow has left.* It then rings on 6 dB louder
-  at its open pitch. Only the string under the bow gets it.
+  at its open pitch. No longer an issue: the finger left behind by a crossing
+  now stays on and relaxes (see "The finger left behind by a crossing").
 - *Faster or slower gliding of the segment lengths* (1 or 15 ms): no effect on
   the fifth.
 - *No bite, or +120%, for all slurs*: no cure for the lift (100%, 81%), and
