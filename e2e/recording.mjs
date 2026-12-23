@@ -6,19 +6,14 @@
  *   npm run recording -- --bars 1-4       # a quick look
  *   npm run recording -- --help
  *
- * How it stays honest: the built page is loaded unchanged, and its own
- * player (attacks, bites, finger landing) and audio graph (worklet, limiter,
- * reverb) do the playing. Only the browser around them is substituted:
- *
- *  1. AudioContext builds an OfflineAudioContext, so the engine's graph renders
- *     faster than real time;
- *  2. the page's frame loop is stopped and `player.update()` is called on a
- *     virtual 30 fps clock, with a frame placed on every note, while the
- *     values it writes to the worklet's parameters are logged;
- *  3. that log is laid out as parameter automation and rendered.
+ * How it stays honest: the built page is loaded unchanged, and plays the piece the
+ * way it does for a listener. Its performer (src/pieces/perform.ts) runs the app's
+ * player over the plan, and its worklet plays the resulting track. Only the browser
+ * around them is substituted: AudioContext builds an OfflineAudioContext, so the
+ * engine's graph renders faster than real time, and the frame loop is stopped.
  *
  * Math.random is seeded in the page and in the worklet, so a run repeats
- * exactly. The same log is then replayed through ViolinSim in Node: if the two
+ * exactly. The same track is then replayed through ViolinSim in Node: if the two
  * signals agree, every control change landed on its intended sample.
  */
 import { chromium } from "playwright";
@@ -34,9 +29,6 @@ import path from "node:path";
 import { QUANTUM, RATE, load, outputCeiling, replay, seededRandom } from "./recording-replay.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-
-const LEAD_S = 0.2; // silence before the first note
-const TAIL_S = 3; // the last note's ring
 
 const { values: args } = parseArgs({
   options: {
@@ -57,6 +49,7 @@ const { values: args } = parseArgs({
   },
 });
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
+const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
 const { ARTICULATIONS, STRESSES, isArticulation, isStress, planPerformance } = await load("recording/plan.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
@@ -134,14 +127,12 @@ const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) *
 
 const seedScript = `Math.random = (${seededRandom})(${seed});`;
 
-/** Runs in the page before the app: swaps the browser's audio for an offline
- * context and logs what the app sends to its worklet. */
+/** Runs in the page before the app: swaps the browser's audio for an offline context. */
 function substituteBrowser({ frames, rate, seedScript }) {
   (0, eval)(seedScript);
-  // perform() calls player.update() itself; the app's own frame loop never runs
-  window.requestAnimationFrame = () => 0;
+  window.requestAnimationFrame = () => 0; // the app's own frame loop never runs
 
-  const rec = (window.__rec = { now: 0, params: [], messages: [], ctx: null, node: null });
+  const rec = (window.__rec = { ctx: null });
   const NativeNode = window.AudioWorkletNode;
   window.AudioContext = function () {
     const ctx = new OfflineAudioContext(3, frames, rate);
@@ -168,124 +159,26 @@ function substituteBrowser({ frames, rate, seedScript }) {
   window.AudioWorkletNode = class extends NativeNode {
     constructor(...a) {
       super(...a);
-      rec.node = this;
       rec.dry(this);
-      const last = new Map();
-      this.logged = {
-        get: (name) => ({
-          set value(v) {
-            if (last.get(name) === v) return;
-            last.set(name, v);
-            rec.params.push({ time: rec.now, name, value: v });
-          },
-        }),
-      };
-      this.loggedPort = {
-        postMessage: (data) => rec.messages.push({ time: rec.now, data }),
-      };
-    }
-    get parameters() {
-      return this.logged;
-    }
-    get port() {
-      return this.loggedPort;
-    }
-    get realParameters() {
-      return super.parameters;
-    }
-    get realPort() {
-      return super.port;
     }
   };
 }
 
-/** Has the app's own player play the plan, on a virtual clock. */
-async function perform({ actions, end }) {
-  const { state, engine, player, FINGER_RADIUS } = window.__debug;
-  const rec = window.__rec;
-  state.tool = "bow";
-  state.leftMode = "press";
-  let maxDrift = 0;
-  let outOfBow = 0;
-
-  const apply = async (a) => {
-    if (a.string !== undefined) {
-      player.selectString(a.string);
-      await engine.ensureStarted(); // which its message waits for: log it at this time
-    }
-    // with a new stroke, or alone for a p or f under a slur
-    if (a.speed !== undefined) state.autoBowSpeed = a.speed;
-    if (a.force !== undefined) state.bowForce = a.force;
-    if (a.hold) {
-      const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
-      player.doubleStop(low, high, a.ready);
-      await engine.ensureStarted();
-    }
-    if (a.bow !== undefined) {
-      if (a.bow === player.bowDir) {
-        // the same direction again: lift for an instant, so it is a new stroke
-        player.bowDir = 0;
-        player.update(0);
-      }
-      player.bowDir = a.bow;
-      if (a.bow !== 0) {
-        // check each stroke's travel on its own, then put the bow where the plan
-        // has it: small differences would otherwise add up over the piece
-        if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX));
-        player.bowX = a.bowX;
-      }
-    }
-    if (a.stop !== undefined) {
-      if (a.stop === 0) player.liftFinger();
-      else player.stopFinger(a.stop - FINGER_RADIUS);
-    }
-    if (a.contact !== undefined) player.bowPos = a.contact;
-  };
-
-  let t = 0;
-  for (const a of [...actions, { time: end }]) {
-    const gap = a.time - t;
-    const steps = Math.max(1, Math.ceil(gap * 30 - 1e-6));
-    for (let i = 1; i <= steps; i++) {
-      rec.now = t + (gap * i) / steps;
-      if (i === steps) await apply(a);
-      player.update(gap / steps);
-      if (Math.abs(player.bowX) >= 1.199) outOfBow++;
-    }
-    t = a.time;
-  }
-  return { maxDrift, outOfBow };
-}
-
-/** Lays the log out on the real worklet node and renders it. */
-async function render({ rate, quantum }) {
-  const { ctx, node, params, messages } = window.__rec;
-  const block = (time) => Math.round((time * rate) / quantum);
-  const log = { params: [], messages: [] };
-  for (const { time, name, value } of params) {
-    const p = node.realParameters.get(name);
-    // half a sample early, so rounding cannot push it into the next block
-    p.setValueAtTime(value, Math.max(0, (block(time) * quantum - 0.5) / rate));
-    log.params.push({ block: block(time), name, value: Math.fround(value) });
-  }
-  const byBlock = new Map();
-  for (const { time, data } of messages) {
-    const b = block(time);
-    log.messages.push({ block: b, data });
-    if (b === 0) node.realPort.postMessage(data);
-    else byBlock.set(b, [...(byBlock.get(b) ?? []), data]);
-  }
-  for (const [b, list] of byBlock) {
-    void ctx.suspend((b * quantum) / rate).then(async () => {
-      for (const data of list) node.realPort.postMessage(data);
-      await ctx.resume();
-    });
-  }
+/** Has the app perform the plan, and renders it. */
+async function perform({ actions, end, rate, quantum }) {
+  const { engine, loadPieces } = window.__debug;
+  const { ctx } = window.__rec;
+  const { track, maxDrift, outOfBow } = (await loadPieces()).perform(actions, end);
+  // while suspended, the message is sure to arrive before the next block
+  void ctx.suspend(quantum / rate).then(async () => {
+    engine.playTrack(track, quantum / rate);
+    await ctx.resume();
+  });
   const started = performance.now();
   const buffer = await ctx.startRendering();
   const ms = performance.now() - started;
   window.__out = [0, 1, 2].map((c) => new Uint8Array(buffer.getChannelData(c).slice().buffer));
-  return { ms, log };
+  return { ms, track, player: { maxDrift, outOfBow } };
 }
 
 /** One piece of a rendered channel as base64 (page.evaluate carries JSON). */
@@ -311,8 +204,13 @@ async function record() {
     await page.goto(server.resolvedUrls.local[0]);
     await page.waitForFunction(() => window.__debug !== undefined);
     await page.evaluate(() => window.__debug.engine.ensureStarted());
-    const player = await page.evaluate(perform, { actions: plan.actions, end: frames / RATE });
-    const { ms, log } = await page.evaluate(render, { rate: RATE, quantum: QUANTUM });
+    const { ms, track, player } = await page.evaluate(perform, { actions: plan.actions, end: frames / RATE, rate: RATE, quantum: QUANTUM });
+    const block = (time) => Math.round((time * RATE) / QUANTUM);
+    const messages = track.strings.map(({ time, ...string }) => ({ time, data: { type: "selectString", ...string } }));
+    const log = {
+      params: track.controls.map(({ time, name, value }) => ({ block: block(time), name, value: Math.fround(value) })),
+      messages: messages.map(({ time, data }) => ({ block: block(time), data })),
+    };
     const channels = [];
     const size = 3 * 2 ** 20;
     for (let channel = 0; channel < 3; channel++) {
@@ -323,8 +221,7 @@ async function record() {
       channels.push(new Float32Array(bytes.buffer, bytes.byteOffset, frames));
     }
     if (errors.length) throw new Error(`the page reported errors:\n${errors.join("\n")}`);
-    const sent = await page.evaluate(() => ({ params: window.__rec.params, messages: window.__rec.messages }));
-    return { player, log, sent, channels, renderMs: ms };
+    return { player, log, sent: { params: track.controls, messages }, channels, renderMs: ms };
   } finally {
     await browser.close();
     await server.close();

@@ -1,6 +1,6 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
 import { STRINGS, fingerStop } from "../instrument";
-import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode } from "../player/player";
+import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
@@ -39,7 +39,7 @@ export class Hud {
   private posNoteEl!: HTMLElement;
   private soundHintEl!: HTMLElement;
   private soundHintText = "";
-  private second: Held | null = null; // the other string of a double stop
+  private userSecond: number | undefined; // the other string of the user's double stop
 
   constructor(
     parent: HTMLElement,
@@ -143,6 +143,7 @@ export class Hud {
         <p>To play two strings at once, hold a note and put a second finger to its left or right.
         For an open string, tap its button instead.
         <span class="desktop-only">With a mouse, hold <kbd>Shift</kbd> and click the next string or its button.</span></p>
+        <p>Tap <b>Listen</b> to watch the violin play some Bach.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
         <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
@@ -391,16 +392,16 @@ export class Hud {
   /** Pointers holding down a string button. */
   private heldStrings = new Set<number>();
 
-  /** The other string of a double stop, or null: read each frame. */
-  setSecondString(second: Held | null): void {
-    const changed = second?.string !== this.second?.string;
-    this.second = second;
-    if (changed) this.sync();
+  /** The other string of the user's double stop, for the buttons: read each frame. */
+  setUserSecond(string: number | undefined): void {
+    if (string === this.userSecond) return;
+    this.userSecond = string;
+    this.sync();
   }
 
   /** The name and pitch of the note a string is held at. */
-  private stoppedNote(h: Held): { name: string; cents: number } | null {
-    return freqToNote(STRINGS[h.string].spec.f0 / (1 - (h.fingerOn ? stopAt(h.fingerPos) : 0)));
+  private stoppedNote(h: Held, mode: LeftMode): { name: string; cents: number } | null {
+    return freqToNote(STRINGS[h.string].spec.f0 / (1 - (h.fingerOn ? stopAt(h.fingerPos, mode) : 0)));
   }
 
   /** Reflect state into the controls. */
@@ -412,7 +413,7 @@ export class Hud {
       b.classList.toggle("on", b.dataset.lm === state.leftMode)
     );
     this.root.querySelectorAll<HTMLButtonElement>(".str").forEach((b) =>
-      b.classList.toggle("on", [state.stringIdx, this.second?.string].includes(Number(b.dataset.str)))
+      b.classList.toggle("on", [state.stringIdx, this.userSecond].includes(Number(b.dataset.str)))
     );
     (this.root.querySelector("#force") as HTMLInputElement).value = String(state.bowForce);
     // Hair (bow tilt) only applies to the bow, so grey it out in the pluck tools
@@ -443,8 +444,12 @@ export class Hud {
     snapNodes.setAttribute("aria-checked", String(state.snapNodes));
   }
 
-  /** Per-frame tuner + position readout update. */
-  updateMeters(): void {
+  /** Per-frame tuner + position readout update, for the user's hand or a piece's.
+   * `second` is the other string of a double stop. */
+  updateMeters(
+    hand: Pick<PlayerState, "stringIdx" | "fingerOn" | "fingerPos" | "leftMode">,
+    second: Held | null
+  ): void {
     // Audio-status pill: the engine prewarms at page load but the context
     // stays muted until the first user gesture (autoplay policy) — and on a
     // slow first visit the worklet itself may still be loading. Say which,
@@ -458,10 +463,10 @@ export class Hud {
     const f = state.detectedFreq;
     // Two notes have no one pitch to detect (a third reads as the note two
     // octaves below), so name the ones that are held, lower string first
-    const pair = this.second
-      ? [{ string: state.stringIdx, fingerOn: state.fingerOn, fingerPos: state.fingerPos }, this.second]
+    const pair = second
+      ? [{ string: hand.stringIdx, fingerOn: hand.fingerOn, fingerPos: hand.fingerPos }, second]
           .sort((a, b) => a.string - b.string)
-          .map((h) => this.stoppedNote(h)?.name)
+          .map((h) => this.stoppedNote(h, hand.leftMode)?.name)
           .join(" + ")
       : null;
     this.noteEl.classList.toggle("pair", pair !== null);
@@ -501,16 +506,16 @@ export class Hud {
     // note under the finger, or a guide for the hovered position. The finger
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
-    const f0 = STRINGS[state.stringIdx].spec.f0;
-    if (this.second) {
+    const f0 = STRINGS[hand.stringIdx].spec.f0;
+    if (second) {
       this.posNoteEl.innerHTML = "&nbsp;";
-    } else if (state.fingerOn) {
-      const n = freqToNote(f0 / (1 - stopAt(state.fingerPos)));
+    } else if (hand.fingerOn) {
+      const n = freqToNote(f0 / (1 - stopAt(hand.fingerPos, hand.leftMode)));
       if (n) this.posNoteEl.textContent = `stop: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else if (this.hoverS !== null && this.hoverS > 0.01) {
       // guide on the *hovered* lane: a touch there would catch that string
       const hf0 = STRINGS[this.hoverLane].spec.f0;
-      const n = freqToNote(hf0 / (1 - stopAt(this.hoverS)));
+      const n = freqToNote(hf0 / (1 - stopAt(this.hoverS, hand.leftMode)));
       if (n) this.posNoteEl.textContent = `here: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else {
       this.posNoteEl.innerHTML = "&nbsp;";
@@ -518,9 +523,9 @@ export class Hud {
   }
 }
 
-/** Where a finger centred here stops the string, in the current finger mode. */
-function stopAt(center: number): number {
-  return state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
+/** Where a finger centred here stops the string, in this finger mode. */
+function stopAt(center: number, mode: LeftMode): number {
+  return mode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[mode]);
 }
 
 /**
