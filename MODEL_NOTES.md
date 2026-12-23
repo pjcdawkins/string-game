@@ -975,7 +975,8 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 double stops it would be heard as beating.
 
 **What the recording uses** for held music is speed 0.28 at the default contact point. The whole
-Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error:
+Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
+The first three rows are in fixed places, the others tuned together:
 
 | speed, contact | wrong notes | on a new bow | slurred | interval, typical / 95% |
 |---|---|---|---|---|
