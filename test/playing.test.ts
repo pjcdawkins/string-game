@@ -324,6 +324,15 @@ const scenarios: Record<string, (r: Rig) => Promise<void>> = {
     await r.wait(0.1);
   },
 
+  "nudging a held finger": async (r) => {
+    await r.tap(1, 0.27, laneX(2, 0.27));
+    await r.down(1, 0.27, 0.05); // caught again: waits to see which way it goes
+    await r.drag(1, [0.27, 0.05], [0.28, 0.06], 0.1);
+    await r.drag(1, [0.28, 0.06], [0.31, 0.06], 0.2);
+    await r.up(1);
+    await r.wait(0.1);
+  },
+
   "choosing strings": async (r) => {
     await r.type("PageUp", "PageUp"); // stops at the top
     await r.frame();

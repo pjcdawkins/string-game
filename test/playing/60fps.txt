@@ -2127,6 +2127,34 @@ finger false 0.144104 0.000027 hair |
 finger false 0.144104 0.000017 hair |
 finger false 0.144104 0.000011 hair |
 
+# nudging a held finger
+pointerdown 1 0.27 0.03991 finger true 0.277385 0.5 hair 0 | x 0
+finger true 0.277385 0.75 hair |
+finger true 0.277385 0.875 hair |
+finger true 0.277385 0.9375 hair |
+finger true 0.277385 0.96875 hair |
+finger true 0.277385 0.984375 hair |
+pointerup 1 0.27 0.03991 pointerdown 1 0.27 0.05 finger true 0.277385 0.992188 hair |
+finger true 0.277385 0.996094 hair |
+finger true 0.277385 0.998047 hair |
+finger true 0.277385 0.999023 hair |
+finger true 0.277385 0.999512 hair |
+finger true 0.277385 0.999756 hair |
+finger true 0.278278 0.999878 hair |
+finger true 0.279134 0.999939 hair |
+finger true 0.280692 0.999969 hair |
+finger true 0.28312 0.999985 hair |
+finger true 0.28657 0.999992 hair |
+finger true 0.291186 0.999996 hair |
+finger true 0.297104 0.999998 hair |
+finger true 0.303271 0.999999 hair |
+finger true 0.308123 1 hair |
+finger true 0.311783 1 hair |
+finger true 0.314393 1 hair |
+finger true 0.316104 1 hair |
+pointerup 1 0 0 finger hair |
+finger hair | x5
+
 # choosing strings
 keydown PageUp selectString 3 keyup PageUp keydown PageUp keyup PageUp finger false 0.3 0 hair 0 | x 0
 keydown PageDown selectString 2 keyup PageDown keydown PageDown selectString 1 keyup PageDown keydown PageDown selectString 0 keyup PageDown keydown PageDown keyup PageDown finger hair |

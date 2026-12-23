@@ -1089,6 +1089,20 @@ finger false 0.305056 0.000002 hair |
 keydown Digit3 blur  finger false 0.144104 0 hair |
 finger hair | x2
 
+# nudging a held finger
+pointerdown 1 0.27 0.03991 finger true 0.277385 1 hair 0 | x 0
+finger hair | x2
+pointerup 1 0.27 0.03991 pointerdown 1 0.27 0.05 finger hair |
+finger hair | x2
+finger true 0.279134 1 hair |
+finger true 0.28312 1 hair |
+finger true 0.291186 1 hair |
+finger true 0.303271 1 hair |
+finger true 0.311783 1 hair |
+finger true 0.316104 1 hair |
+pointerup 1 0 0 finger hair |
+finger hair | x2
+
 # choosing strings
 keydown PageUp selectString 3 keyup PageUp keydown PageUp keyup PageUp finger false 0.3 0 hair 0 | x 0
 keydown PageDown selectString 2 keyup PageDown keydown PageDown selectString 1 keyup PageDown keydown PageDown selectString 0 keyup PageDown keydown PageDown keyup PageDown finger hair |
