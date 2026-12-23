@@ -31,6 +31,7 @@ export const TUNINGS = {
   "key-meantone": "quarter-comma meantone from the tonic",
   "anchored-meantone": "G D A E match the open strings, meantone fifths beyond them",
   "anchored-pure": "G D A E match the open strings, the rest are pure thirds from them",
+  "anchored-key": "G D A E match the open strings, the rest lean by key: pure major thirds, tighter minor ones",
 } as const;
 export type Tuning = keyof typeof TUNINGS;
 export const isTuning = (name: string): name is Tuning => Object.prototype.hasOwnProperty.call(TUNINGS, name);
@@ -38,8 +39,11 @@ export const isTuning = (name: string): name is Tuning => Object.prototype.hasOw
 export interface NoteContext {
   /** The string it is played on, 0 = G .. 3 = E. string-meantone needs it. */
   string?: number;
-  /** The tonic without its octave, such as "D" or "Bb". key-meantone needs it. */
+  /** The tonic without its octave, such as "D" or "Bb". key-meantone and
+   * anchored-key need it. */
   tonic?: string;
+  /** anchored-key needs it. */
+  mode?: "major" | "minor";
 }
 
 const SEMITONES: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -61,7 +65,7 @@ const OPEN_CHAIN = [-2, -1, 0, 1];
 
 function tonicChain(tonic: string | undefined): number {
   const m = /^([A-G])(#|b)?$/.exec(tonic ?? "");
-  if (!m) throw new Error(`key-meantone needs a tonic such as D or Bb, not "${tonic ?? ""}"`);
+  if (!m) throw new Error(`this tuning needs a tonic such as D or Bb, not "${tonic ?? ""}"`);
   return chainOf(m[1], m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
 }
 
@@ -121,7 +125,27 @@ export function candidates(p: Pick<Pitch, "letter" | "alter">): Candidate[] {
  *   favours the fifth that ties it to them (B is within 5.4 cents of a pure
  *   fourth below E, C of one above G); further out it favours the third (G# is
  *   a pure third above E). F# and C# are in between.
+ *
+ * anchored-key does the same by key; see keyOffset.
  */
+/**
+ * anchored-key. The open strings stay put, and the notes beyond them move as two
+ * groups, flats up and sharps down, each in pure fifths within itself: every F is in
+ * tune with every C. How far depends on the thirds the key makes with the strings:
+ *
+ * - major: a comma, so major thirds are pure (F# and C# in D major; F and C, under
+ *   the open A and E, in F major).
+ * - minor: half a comma, so minor thirds are 305 cents, tighter than a pure 316 and
+ *   wider than a Pythagorean 294 (F, C and Bb in D minor; B and F# in B minor). The
+ *   raised notes of a minor key, its leading note above all, are pure major thirds
+ *   above their own root instead (C# over A in D minor), so they are low.
+ */
+function keyOffset(chain: number, tonic: number, mode: "major" | "minor"): number {
+  if (OPEN_CHAIN.includes(chain)) return 0;
+  if (mode === "minor" && chain - tonic >= 3) return keyOffset(chain - 4, tonic, mode) - COMMA_CENTS;
+  return (mode === "major" ? -COMMA_CENTS : -COMMA_CENTS / 2) * Math.sign(chain);
+}
+
 function offset(p: Pitch, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): number {
   const chain = chainOf(p.letter, p.alter);
   const quarter = COMMA_CENTS / 4;
@@ -141,6 +165,9 @@ function offset(p: Pitch, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): n
       return -quarter * (chain > 1 ? chain - 1 : chain < -2 ? chain + 2 : 0); // fifths past E or G
     case "anchored-pure":
       return candidates(p)[0].cents;
+    case "anchored-key":
+      if (!ctx.mode) throw new Error("anchored-key needs to know whether the key is major or minor");
+      return keyOffset(chain, tonicChain(ctx.tonic), ctx.mode);
   }
 }
 

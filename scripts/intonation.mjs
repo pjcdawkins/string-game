@@ -84,7 +84,7 @@ async function ringNote([string, name]) {
   const steps = [];
   for (const c of STEPS) steps.push(await measure(string, base * 2 ** (c / 1200)));
   const tunings = [];
-  for (const t of NAMES) tunings.push(await measure(string, noteFrequency(p, t, { string, tonic: "D" })));
+  for (const t of NAMES) tunings.push(await measure(string, noteFrequency(p, t, { string, tonic: "D", mode: "minor" })));
   return { name: `${name} on ${"GDAE"[string]}`, steps, tunings };
 }
 

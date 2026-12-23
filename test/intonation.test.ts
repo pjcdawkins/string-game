@@ -8,7 +8,7 @@ const pitch = (s: string): Pitch => ({
   alter: s.includes("#") ? 1 : s.includes("b") ? -1 : 0,
   octave: Number(s[s.length - 1]),
 });
-const freq = (s: string, tuning: Tuning, ctx: NoteContext = { string: 0, tonic: "D" }): number =>
+const freq = (s: string, tuning: Tuning, ctx: NoteContext = { string: 0, tonic: "D", mode: "minor" }): number =>
   noteFrequency(pitch(s), tuning, ctx);
 const cents = (a: number, b: number): number => 1200 * Math.log2(b / a);
 const all = Object.keys(TUNINGS) as Tuning[];
@@ -26,7 +26,7 @@ describe("intonation", () => {
         for (const alter of [-1, 0, 1]) {
           const p = { letter, alter, octave: 5 };
           for (let string = 0; string < 4; string++) {
-            const f = noteFrequency(p, tuning, { string, tonic: "D" });
+            const f = noteFrequency(p, tuning, { string, tonic: "D", mode: "minor" });
             const off = cents(440 * 2 ** ((midi(p) - 69) / 12), f);
             expect(Math.abs(off)).toBeLessThan(50);
           }
@@ -92,6 +92,33 @@ describe("intonation", () => {
       expect(cents(freq(n, "pythagorean"), freq(n, "anchored-meantone"))).toBeCloseTo(((i + 1) * COMMA_CENTS) / 4, 9);
     });
     expect(cents(freq("C#5", "anchored-meantone"), freq("D5", "anchored-meantone"))).toBeCloseTo(106.35, 1);
+  });
+
+  it("leans by key in anchored-key: pure major thirds, 305-cent minor ones", () => {
+    const third = (low: string, high: string, tonic: string, mode: "major" | "minor"): number =>
+      cents(freq(low, "anchored-key", { tonic, mode }), freq(high, "anchored-key", { tonic, mode }));
+    const PURE_MAJOR = cents(4, 5);
+    const TIGHT = (cents(5, 6) + cents(27, 32)) / 2;
+    expect(TIGHT).toBeCloseTo(304.9, 1);
+    const minor = [["D", "D4", "F4"], ["D", "A4", "C5"], ["D", "G4", "Bb4"], ["G", "D4", "F4"], ["A", "A4", "C5"], ["B", "B3", "D4"]];
+    for (const [tonic, a, b] of minor) expect(third(a, b, tonic, "minor")).toBeCloseTo(TIGHT, 9);
+    expect(third("E4", "G4", "E", "minor")).toBeCloseTo(cents(27, 32), 9); // two open strings: nothing to move
+    // leading notes are low, a pure third above the dominant
+    for (const [tonic, a, b] of [["D", "A4", "C#5"], ["G", "D4", "F#4"], ["A", "E4", "G#4"], ["E", "B4", "D#5"], ["B", "F#4", "A#4"]]) {
+      expect(third(a, b, tonic, "minor")).toBeCloseTo(PURE_MAJOR, 9);
+    }
+    for (const [tonic, a, b] of [["D", "D4", "F#4"], ["D", "A4", "C#5"], ["G", "G4", "B4"], ["F", "F4", "A4"], ["C", "C4", "E4"]]) {
+      expect(third(a, b, tonic, "major")).toBeCloseTo(PURE_MAJOR, 9);
+    }
+    // every F and C agree, whatever the key, and the strings never move
+    for (const mode of ["major", "minor"] as const) {
+      for (const tonic of ["G", "D", "A", "E", "C", "F", "Bb", "B"]) {
+        const at = (n: string): number => freq(n, "anchored-key", { tonic, mode });
+        expect(at("C5") / at("F4")).toBeCloseTo(3 / 2, 9);
+        OPEN.forEach((n, i) => expect(at(n)).toBeCloseTo(OPEN_FREQ[i], 9));
+      }
+    }
+    expect(() => freq("F4", "anchored-key", { tonic: "D" })).toThrow(/major or minor/);
   });
 
   it("offers each place that is pure with an open string, the anchored-pure one first", () => {

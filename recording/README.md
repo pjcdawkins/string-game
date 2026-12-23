@@ -9,7 +9,7 @@ npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
-npm run recording -- --help            # every option, and the six tunings
+npm run recording -- --help            # every option, and the tunings
 ```
 
 `CHROMIUM_PATH` picks a browser, as for `npm run e2e`. Output goes to
@@ -60,7 +60,7 @@ On main at 7538f78, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
   40 of 142 did.
 - Tuning (seed 1): typical error 2 cents, 95% of notes within about 6.
 
-The notes are in Pythagorean tuning unless `--tuning` says otherwise. The six
+The notes are in Pythagorean tuning unless `--tuning` says otherwise. The
 tunings are defined in `src/intonation.ts` and compared in `MODEL_NOTES.md`,
 "Intonation".
 

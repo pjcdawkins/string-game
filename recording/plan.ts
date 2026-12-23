@@ -204,7 +204,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
   const tuning = opts.tuning ?? "pythagorean";
   // "D minor" -> "D"; only needed, and only checked, by a tuning that uses the key
-  const tonic = score.meta.key?.split(" ")[0];
+  const [tonic, named] = (score.meta.key ?? "").split(" ");
+  const mode = named === "major" || named === "minor" ? named : undefined;
   const events = unfold(score, opts);
   const compromises: string[] = [];
 
@@ -274,7 +275,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     const start = seconds(v.event.tick) + v.offset;
     // an open string sounds as it is tuned, whatever the temperament
     const open = midi(v.pitch) === OPEN_MIDI[strings[i]];
-    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning, { string: strings[i], tonic });
+    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning, { string: strings[i], tonic, mode });
     return {
       bar: v.event.bar,
       beat: v.event.beat,

@@ -1358,6 +1358,7 @@ Cents from Pythagorean (pure fifths, like the open strings), in D minor:
 | key-meantone | -11 to +5 | -22 | -27 | -16 | +16 | +22 | 117 |
 | anchored-meantone | 0 | -11 | -16 | -5 | +11 | +16 | 106 |
 | anchored-pure | 0 | -22 | -22 | -22 | +22 | +22 | 112 |
+| anchored-key | 0 | -22 | -22 | -22 | +11 | +11 | 112 |
 
 (G D A E are stopped notes; open strings always sound as tuned.)
 
@@ -1373,6 +1374,17 @@ Cents from Pythagorean (pure fifths, like the open strings), in D minor:
   fifth that ties them to E and G, and G# and Eb reach the pure third. No B
   suits both neighbours: a pure sixth above D and a pure fourth below E are a comma
   apart. anchored-pure takes the first, anchored-meantone is 5.4 cents from the second.
+
+- *anchored-key* came from listening. The user preferred anchored tunings to equal,
+  wanted low leading notes, and minor thirds "a little tighter than pure" (C over A, F
+  over D), with every F and C in tune with each other. So flats and sharps move as two
+  groups, each in pure fifths, and the key says how far. Major keys: a comma, for pure
+  major thirds with the strings. Minor keys: half a comma, for minor thirds of 305
+  cents, but the raised notes (leading note, raised sixth) are a pure major third above
+  their root. In D minor, D-F is then 305 and F-A 397. Only D minor has been listened
+  to; the other keys follow from the rule. Its costs: in C and F major C is a comma from
+  a pure fourth above open G, and in E and B minor B is half a comma from one below
+  open E. It follows the `key:` line of the score, not modulations.
 
 ### Measured
 
@@ -1413,6 +1425,7 @@ compare`):
 | key-meantone | 4.5 +- 0.5 | 1.8 | 4.3 | -0.7 dB |
 | anchored-meantone | 5.1 +- 0.4 | 1.9 | 4.4 | -0.3 dB |
 | anchored-pure | 4.3 +- 0.5 | 1.9 | 4.5 | -0.2 dB |
+| anchored-key | 3.1 +- 0.5 | 1.8 | 4.5 | -0.2 dB |
 
 - Wrong notes do not depend on the tuning, as far as this can tell. anchored-meantone's
   extra one was chance: over 40 more seeds it had 4.7 +- 0.3 against Pythagorean's
@@ -1469,7 +1482,9 @@ way to go is a matter of taste and is left open, so the default has not changed.
 
 ### Later
 
-- *Context.* Each note is now placed on its own. `candidates()` already lists every
+- *Context.* Each note is now placed on its own, and with one place per note name,
+  which keeps the notes in tune with each other; choosing by context gives that up, so it
+  can wait for double stops. `candidates()` already lists every
   place that is pure with an open string, and anchored-pure takes the first; what is
   missing is a step that picks by the notes around it. C# F# G# F Bb and Eb have only
   one place (so C# is always low), and G D A E have their open string's octave. That
@@ -1497,8 +1512,8 @@ way to go is a matter of taste and is left open, so the default has not changed.
   slide to it. It needs the half second measured above, so only for longer notes.
 - *Human error and vibrato.* The hand is exact now. A few cents of scatter per
   landing, and vibrato, would blur the smaller differences between tunings.
-- *Other scores.* Any piece in the text format works. key-meantone takes the tonic
-  from its `key:` line, and does not follow modulations.
+- *Other scores.* Any piece in the text format works. key-meantone and
+  anchored-key read its `key:` line, and do not follow modulations.
 - *The app's guides and snapping.* The measurements support matching G, D, A and E to
   the open strings: a guide 5 cents flat of the neighbour costs 8 dB or more of ring on
   a held note. The guides then depend on the string, not only on the scale. Which
