@@ -42,7 +42,7 @@ const PIECES = [
     meta: {
       title: "Sonata No. 3 in C major, BWV 1005: Allegro assai",
       composer: "J. S. Bach",
-      source: "https://musescore.com/musemeister, transcribed by Quasi Cantando",
+      source: "https://musescore.com/musemeister/bach_1005, transcribed by Quasi Cantando",
       licence: "CC0 1.0 Universal",
       key: "C major",
       time: "3/4",
