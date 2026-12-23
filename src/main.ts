@@ -234,4 +234,4 @@ function updateTools(dt: number): void {
 requestAnimationFrame(frame);
 
 // debug/automation hook (used by e2e checks)
-(window as unknown as Record<string, unknown>).__debug = { state, engine, view, player, FINGER_RADIUS };
+(window as unknown as Record<string, unknown>).__debug = { state, engine, view, player, FINGER_RADIUS, loadPieces: () => import("./pieces/catalog") };

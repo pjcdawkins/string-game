@@ -1,0 +1,140 @@
+/**
+ * Has the app's own player play a plan (recording/plan.ts) and writes down all it
+ * does. The app and `npm run recording` both use this, so they play alike.
+ *
+ * The player runs here on a clock of its own, much faster than the music, with its
+ * own settings. The result is a track for the audio worklet and, for the same
+ * times, what the scene should draw.
+ */
+import type { Action } from "../../recording/plan";
+import { controlSetters } from "../audio/track";
+import type { ControlName, Track } from "../audio/track";
+import { FINGER_RADIUS } from "../instrument";
+import { BOW_END, Player } from "../player/player";
+import type { PlayerState, Violin } from "../player/player";
+import { PLAYER_DEFAULTS } from "../state";
+
+/** Silence before the first note. */
+export const LEAD_S = 0.2;
+/** The last note's ring. */
+export const TAIL_S = 3;
+
+/** The player's frames a second, besides one on every action. */
+const FPS = 30;
+
+/** What the scene draws of a player: the app's own state and player are one of these too. */
+export interface Hands {
+  state: Pick<PlayerState, "tool" | "stringIdx" | "leftMode" | "fingerOn" | "fingerPos">;
+  player: Pick<
+    Player,
+    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "grabbed" | "pluckAnim" | "contactDir"
+  >;
+}
+
+export interface Performance {
+  track: Track;
+  /** The hands after each of the player's frames. */
+  frames: (Hands & { time: number })[];
+  /** When each bow stroke starts: the places to go on from after a pause. */
+  strokes: number[];
+  /** The furthest the bow was from where the plan had it, at the start of a stroke. */
+  maxDrift: number;
+  /** Frames for which the bow had run out of hair. */
+  outOfBow: number;
+}
+
+export function perform(actions: Action[], end: number): Performance {
+  const track: Track = { controls: [], strings: [], end };
+  const frames: Performance["frames"] = [];
+  const strokes: number[] = [];
+  let now = 0;
+
+  const last = new Map<ControlName, number>();
+  const violin: Violin = {
+    ...controlSetters((name, value) => {
+      if (last.get(name) === value) return;
+      last.set(name, value);
+      track.controls.push({ time: now, name, value });
+    }),
+    selectString: (index, second) => track.strings.push({ time: now, index, ...(second !== undefined && { second }) }),
+    pluck: () => {
+      throw new Error("a track cannot hold plucks yet");
+    },
+  };
+  const state: PlayerState = { ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press" };
+  const player = new Player(state, violin);
+  let maxDrift = 0;
+  let outOfBow = 0;
+
+  const apply = (a: Action): void => {
+    if (a.string !== undefined) player.selectString(a.string);
+    // with a new stroke, or alone for a p or f under a slur
+    if (a.speed !== undefined) state.autoBowSpeed = a.speed;
+    if (a.force !== undefined) state.bowForce = a.force;
+    if (a.hold) {
+      const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
+      player.doubleStop(low, high, a.ready);
+    }
+    if (a.bow !== undefined) {
+      if (a.bow === player.bowDir) {
+        // the same direction again: lift for an instant, so it is a new stroke
+        player.bowDir = 0;
+        player.update(0);
+      }
+      player.bowDir = a.bow;
+      if (a.bow !== 0) {
+        strokes.push(a.time);
+        // check each stroke's travel on its own, then put the bow where the plan
+        // has it: small differences would otherwise add up over the piece
+        if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX!));
+        player.bowX = a.bowX!;
+      }
+    }
+    if (a.stop !== undefined) {
+      if (a.stop === 0) player.liftFinger();
+      else player.stopFinger(a.stop - FINGER_RADIUS);
+    }
+    if (a.contact !== undefined) player.bowPos = a.contact;
+  };
+
+  let t = 0;
+  for (const a of [...actions, { time: end }]) {
+    const gap = a.time - t;
+    const steps = Math.max(1, Math.ceil(gap * FPS - 1e-6));
+    for (let i = 1; i <= steps; i++) {
+      now = t + (gap * i) / steps;
+      if (i === steps) apply(a);
+      player.update(gap / steps);
+      if (Math.abs(player.bowX) >= BOW_END - 0.001) outOfBow++;
+      frames.push({ time: now, ...look(state, player) });
+    }
+    t = a.time;
+  }
+  return { track, frames, strokes, maxDrift, outOfBow };
+}
+
+/** The hands as they are now. */
+function look(state: PlayerState, player: Player): Hands {
+  const { tool, stringIdx, leftMode, fingerOn, fingerPos } = state;
+  const { bowing, bowPos, bowVel, bowX, bowPressure01, fingerPressure, secondString: second } = player;
+  return {
+    state: { tool, stringIdx, leftMode, fingerOn, fingerPos },
+    player: {
+      bowing,
+      bowPos,
+      bowVel,
+      bowX,
+      bowPressure01,
+      fingerPressure,
+      secondString: second && {
+        string: second.string,
+        fingerOn: second.fingerOn,
+        fingerPos: second.fingerPos,
+        fingerPressure: second.fingerPressure,
+      },
+      grabbed: null,
+      pluckAnim: null,
+      contactDir: 0,
+    },
+  };
+}

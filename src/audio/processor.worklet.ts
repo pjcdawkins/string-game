@@ -5,30 +5,18 @@
  * sympathetically).
  * Continuous controls arrive as k-rate AudioParams (smoothed further inside
  * the sim); discrete events (plucks, string selection) arrive via the port.
+ * A piece arrives whole, as a track, and is then played from here in place of the
+ * live controls until it is released (see track.ts).
  * The processor periodically posts state (rms / slip / freq) back for the
  * visualisation.
  */
 import { ViolinSim } from "./dsp/ViolinSim";
+import { CONTROLS, TrackReader } from "./track";
 import { STRINGS } from "../instrument";
 
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
-    return [
-      { name: "bowOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowVelocity", defaultValue: 0, minValue: -1, maxValue: 1, automationRate: "k-rate" },
-      // room for the hardest string crossing, on two strings: full pressure, fastest bow (3.65 each)
-      { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 8, automationRate: "k-rate" },
-      { name: "bowPosition", defaultValue: 0.88, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowHairWidth", defaultValue: 0, minValue: 0, maxValue: 0.2, automationRate: "k-rate" },
-      { name: "fingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "fingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
-      { name: "fingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      // a double stop's other string: its finger, and its part of the bow's weight
-      { name: "secondFingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "secondFingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
-      { name: "secondFingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-      { name: "bowShare", defaultValue: 0.5, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-    ] as const;
+    return CONTROLS;
   }
 
   // played index 2 = the A string, matching the app's initial selection
@@ -39,11 +27,28 @@ class StringProcessor extends AudioWorkletProcessor {
     2
   );
   private framesSinceState = 0;
+  private piece: TrackReader | null = null;
+  private pieceMoving = false; // false while paused, and once it is over
 
   constructor() {
     super();
     this.port.onmessage = (e: MessageEvent) => {
       const m = e.data;
+      switch (m.type) {
+        case "play":
+          this.piece = new TrackReader(m.track, m.from, sampleRate / 128);
+          this.pieceMoving = true;
+          this.port.postMessage({ type: "playing", id: m.id, time: currentTime });
+          return;
+        case "pause":
+          this.piece?.liftBow();
+          this.pieceMoving = false;
+          return;
+        case "release":
+          this.piece = null;
+          return;
+      }
+      if (this.piece) return; // the violin is in other hands
       switch (m.type) {
         case "pluck":
           // the bowPosition param only arrives with the next process() call
@@ -64,10 +69,14 @@ class StringProcessor extends AudioWorkletProcessor {
   process(
     _inputs: Float32Array[][],
     outputs: Float32Array[][],
-    parameters: Record<string, Float32Array>
+    live: Record<string, Float32Array>
   ): boolean {
     const out = outputs[0][0];
     const sim = this.sim;
+    if (this.piece && this.pieceMoving) {
+      this.pieceMoving = this.piece.advance((index, second) => sim.selectString(index, second));
+    }
+    const parameters = this.piece?.controls ?? live;
     sim.bowOn = parameters.bowOn[0] > 0.5;
     sim.bowVelocity = parameters.bowVelocity[0];
     sim.bowForce = parameters.bowForce[0];

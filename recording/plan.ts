@@ -36,7 +36,7 @@ import type { Item, Pitch, Score } from "./score";
 import { KEY_ATTACK } from "../src/player/keyAttack";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { state } from "../src/state";
+import { PLAYER_DEFAULTS } from "../src/state";
 import { planHeld } from "./doublestops";
 
 export interface PlanOptions {
@@ -110,8 +110,8 @@ export const STRING_NAMES = ["G", "D", "A", "E"];
 export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
-export const SPEED = state.autoBowSpeed;
-export const FORCE = state.bowForce;
+export const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
+export const FORCE = PLAYER_DEFAULTS.bowForce;
 /** The app's default contact point (Player.bowPos). */
 export const CONTACT = 0.88;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
