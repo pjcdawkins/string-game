@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { scaleCents } from "../src/guides";
-import { COMMA_CENTS, MEANTONE_FIFTH_CENTS, OPEN_FREQ, TUNINGS, midi, noteFrequency } from "../src/intonation";
+import { COMMA_CENTS, candidates, MEANTONE_FIFTH_CENTS, OPEN_FREQ, TUNINGS, midi, noteFrequency } from "../src/intonation";
 import type { NoteContext, Pitch, Tuning } from "../src/intonation";
 
 const pitch = (s: string): Pitch => ({
@@ -92,6 +92,32 @@ describe("intonation", () => {
       expect(cents(freq(n, "pythagorean"), freq(n, "anchored-meantone"))).toBeCloseTo(((i + 1) * COMMA_CENTS) / 4, 9);
     });
     expect(cents(freq("C#5", "anchored-meantone"), freq("D5", "anchored-meantone"))).toBeCloseTo(106.35, 1);
+  });
+
+  it("offers each place that is pure with an open string, the anchored-pure one first", () => {
+    const of = (n: string): [number, number[]][] =>
+      candidates(pitch(n)).map((c) => [Math.round(c.cents), c.strings]);
+    expect(of("B4")).toEqual([[-22, [0, 1]], [0, [3]]]);
+    expect(of("C5")).toEqual([[22, [2, 3]], [0, [0]]]);
+    expect(of("C#5")).toEqual([[-22, [2, 3]]]); // a low leading note, whichever string
+    expect(of("F#4")).toEqual([[-22, [1, 2]]]);
+    expect(of("Bb4")).toEqual([[22, [0, 1]]]);
+    expect(of("E4")).toEqual([[0, [2, 3]], [-22, [0]]]);
+    expect(of("D#5")).toEqual([[-22, []]]);
+    // each one really is pure with each of its strings
+    for (const letter of "ABCDEFG") {
+      for (const alter of [-1, 0, 1]) {
+        const p = { letter, alter, octave: 5 };
+        for (const c of candidates(p)) {
+          for (const s of c.strings) {
+            const f = noteFrequency(p, "pythagorean") * 2 ** (c.cents / 1200);
+            const up = ((cents(OPEN_FREQ[s], f) % 1200) + 1200) % 1200;
+            const pure = [[1, 1], [2, 1], [3, 2], [4, 3], [5, 4], [8, 5], [6, 5], [5, 3]];
+            expect(Math.min(...pure.map(([a, b]) => Math.abs(up - cents(b, a))))).toBeLessThan(1e-6);
+          }
+        }
+      }
+    }
   });
 
   it("splits on leading notes: sharps above flats in pure fifths, below them in meantone", () => {

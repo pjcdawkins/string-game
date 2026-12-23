@@ -65,6 +65,46 @@ function tonicChain(tonic: string | undefined): number {
   return chainOf(m[1], m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
 }
 
+/** One place a note can go so that it is pure with open strings. */
+export interface Candidate {
+  cents: number; // from the Pythagorean pitch
+  strings: number[]; // the open strings it is then pure with, 0 = G .. 3 = E
+}
+
+/** The pure intervals from an open string, by steps along the chain of fifths:
+ * how far they are from Pythagorean, and which to prefer. Octaves, then thirds and
+ * sixths, then fifths and fourths. */
+const PURE: Record<number, { cents: number; rank: number }> = {
+  0: { cents: 0, rank: 0 },
+  4: { cents: -COMMA_CENTS, rank: 1 }, // major third
+  [-4]: { cents: COMMA_CENTS, rank: 1 }, // minor sixth
+  3: { cents: -COMMA_CENTS, rank: 2 }, // major sixth
+  [-3]: { cents: COMMA_CENTS, rank: 2 }, // minor third
+  1: { cents: 0, rank: 3 }, // fifth
+  [-1]: { cents: 0, rank: 3 }, // fourth
+};
+
+/**
+ * Every place a note can go to be pure with an open string, preferred first. On
+ * its own the first is the choice, and that is anchored-pure. A step that knows
+ * the notes around it can pick another (see MODEL_NOTES.md). B and C have two, a
+ * comma apart: B is pure with G and D or with E, C with E and A or with G. So have E
+ * and G, but there the first is the open string's own octave.
+ */
+export function candidates(p: Pick<Pitch, "letter" | "alter">): Candidate[] {
+  const chain = chainOf(p.letter, p.alter);
+  const found = new Map<number, { strings: number[]; rank: number }>();
+  OPEN_CHAIN.forEach((open, string) => {
+    const pure = PURE[chain - open];
+    if (!pure) return;
+    const c = found.get(pure.cents) ?? { strings: [], rank: Infinity };
+    found.set(pure.cents, { strings: [...c.strings, string], rank: Math.min(c.rank, pure.rank) });
+  });
+  // D# or Ab and beyond: no open string is a pure third or fifth away
+  if (!found.size) return [{ cents: -COMMA_CENTS * Math.sign(chain), strings: [] }];
+  return [...found].sort((a, b) => a[1].rank - b[1].rank).map(([cents, { strings }]) => ({ cents, strings }));
+}
+
 /**
  * Cents above (+) or below (-) the Pythagorean pitch.
  *
@@ -82,7 +122,8 @@ function tonicChain(tonic: string | undefined): number {
  *   fourth below E, C of one above G); further out it favours the third (G# is
  *   a pure third above E). F# and C# are in between.
  */
-function offset(chain: number, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): number {
+function offset(p: Pitch, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): number {
+  const chain = chainOf(p.letter, p.alter);
   const quarter = COMMA_CENTS / 4;
   switch (tuning) {
     case "pythagorean":
@@ -97,10 +138,9 @@ function offset(chain: number, tuning: Exclude<Tuning, "equal">, ctx: NoteContex
       return -quarter * (chain - tonicChain(ctx.tonic));
     }
     case "anchored-meantone":
-    case "anchored-pure": {
-      const beyond = chain > 1 ? chain - 1 : chain < -2 ? chain + 2 : 0; // fifths past E or G
-      return tuning === "anchored-pure" ? -COMMA_CENTS * Math.sign(beyond) : -quarter * beyond;
-    }
+      return -quarter * (chain > 1 ? chain - 1 : chain < -2 ? chain + 2 : 0); // fifths past E or G
+    case "anchored-pure":
+      return candidates(p)[0].cents;
   }
 }
 
@@ -112,7 +152,7 @@ export function noteFrequency(p: Pitch, tuning: Tuning, ctx: NoteContext = {}): 
   if (tuning === "equal") return 440 * 2 ** ((midi(p) - 69) / 12);
   const chain = chainOf(p.letter, p.alter);
   const octaves = Math.round((midi(p) - 69 - 7 * chain) / 12);
-  return 440 * 1.5 ** chain * 2 ** octaves * 2 ** (offset(chain, tuning, ctx) / 1200);
+  return 440 * 1.5 ** chain * 2 ** octaves * 2 ** (offset(p, tuning, ctx) / 1200);
 }
 
 /** The open strings, G to E. */

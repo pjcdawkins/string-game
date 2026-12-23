@@ -6,6 +6,8 @@
  *                                                 # other three strings, by its exact tuning
  *   node scripts/intonation.mjs compare a.json .. # recordings of one piece in several
  *                                                 # tunings; the first is the reference
+ *   node scripts/intonation.mjs ambiguous         # how many notes of the Allemanda could
+ *                                                 # go in two places, and what is around them
  *
  * Make the recordings with, for each tuning and the same seeds,
  *   npm run recording -- --tuning NAME --seeds 20 --out NAME.wav
@@ -16,7 +18,7 @@ import path from "node:path";
 import { isMainThread, parentPort, Worker } from "node:worker_threads";
 import { load, seededRandom } from "../e2e/recording-replay.mjs";
 
-const { TUNINGS, OPEN_FREQ, noteFrequency } = await load("src/intonation.ts");
+const { TUNINGS, OPEN_FREQ, noteFrequency, candidates, COMMA_CENTS } = await load("src/intonation.ts");
 const NAMES = Object.keys(TUNINGS);
 const db = (x) => 20 * Math.log10(Math.max(x, 1e-9));
 const mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -186,8 +188,44 @@ async function compare(files) {
   console.log(`  one note from seed to seed: typical spread ${spreads[spreads.length >> 1].toFixed(1)}`);
 }
 
+/** B and C are the notes with two pure places that no open string's octave
+ * settles. Which would their neighbours want? */
+async function ambiguous() {
+  const { parseScore, parsePitch } = await load("recording/score.ts");
+  const { planPerformance } = await load("recording/plan.ts");
+  const score = parseScore(await readFile(new URL("../recording/scores/bwv1004-1-allemanda.txt", import.meta.url), "utf8"));
+  const { notes } = planPerformance(score);
+  const letters = notes.map((n) => n.name.replace(/\d/, ""));
+  const mine = notes.flatMap((n, i) => {
+    const options = candidates(parsePitch(n.name));
+    return /^[BC]$/.test(letters[i]) ? [{ n, i, options }] : [];
+  });
+  console.log(`${mine.length} of ${notes.length} notes have two places, ${COMMA_CENTS.toFixed(1)} cents apart`);
+  const windows = {
+    "same beat": (a, b) => a.bar === b.bar && Math.floor(a.beat) === Math.floor(b.beat),
+    "same half bar": (a, b) => a.bar === b.bar && Math.floor((a.beat - 1) / 2) === Math.floor((b.beat - 1) / 2),
+    "the last 0.5 s": (a, b) => b.start < a.start && b.end > a.start - 0.5,
+  };
+  for (const [name, near] of Object.entries(windows)) {
+    const count = { first: 0, second: 0, both: 0, neither: 0 };
+    const picks = mine.map(({ n, i, options }) => {
+      const wants = options.map((o) => notes.some((m, k) => k !== i && near(n, m) && o.strings.includes("GDAE".indexOf(letters[k]))));
+      const pick = wants[0] && wants[1] ? "both" : wants[0] ? "first" : wants[1] ? "second" : "neither";
+      count[pick]++;
+      return pick;
+    });
+    // the same note again within two seconds, wanting the other place
+    const moves = mine.filter(({ n, i }, k) => {
+      const j = mine.findIndex((m, q) => q > k && letters[m.i] === letters[i] && m.n.start - n.start < 2);
+      return j > 0 && [picks[k], picks[j]].sort().join() === "first,second";
+    });
+    console.log(`  ${name}: ${count.first} want the default, ${count.second} the other, ${count.both} are pulled both ways, ${count.neither} neither; ${moves.length} would move when the note comes back`);
+  }
+}
+
 const [mode, ...rest] = process.argv.slice(2);
 if (!isMainThread) parentPort.on("message", async (note) => parentPort.postMessage(await ringNote(note)));
 else if (mode === "ring") await ring();
 else if (mode === "compare" && rest.length > 1) await compare(rest);
-else throw new Error("use: ring, or compare first.json second.json ...");
+else if (mode === "ambiguous") await ambiguous();
+else throw new Error("use: ring, ambiguous, or compare first.json second.json ...");

@@ -1469,10 +1469,28 @@ way to go is a matter of taste and is left open, so the default has not changed.
 
 ### Later
 
-- *Context.* Each note is now placed on its own. A C# leading to D could go high in a
-  melody and low in a chord, and a single line implies harmony: a B over an implied G
-  wants the third, beside a ringing E the fourth. This needs an analysis of the
-  harmony, or at least of which notes are still sounding and where the line goes.
+- *Context.* Each note is now placed on its own. `candidates()` already lists every
+  place that is pure with an open string, and anchored-pure takes the first; what is
+  missing is a step that picks by the notes around it. C# F# G# F Bb and Eb have only
+  one place (so C# is always low), and G D A E have their open string's octave. That
+  leaves B and C, with two places 21.5 cents apart: 81 of the Allemanda's 545 notes.
+  Counting G, D, A and E nearby as votes (`scripts/intonation.mjs ambiguous`):
+
+  | nearby means | want the default | the other | pulled both ways | neither |
+  |---|---|---|---|---|
+  | same beat | 40 | 10 | 19 | 12 |
+  | same half bar | 19 | 1 | 60 | 1 |
+  | the last 0.5 s | 40 | 6 | 10 | 25 |
+
+  So a first version is small: a cost for disagreeing with the notes of the same beat
+  and with what still rings, another for moving a note that comes back soon, minimised
+  over the phrase as `chooseStrings` does for fingering. It would change about 10
+  notes for certain and have to weigh about 20 more. The window matters: over half a
+  bar nearly everything is pulled both ways. The count is a lower bound, as it only asks
+  about open strings: a chord can also want a stopped note to agree with another
+  stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
+  the harmony a line implies, needs a chord analysis, which is the large part. The
+  broken chords are the place to test it.
 - *Chords* are broken here, so nothing has to agree. Real double stops would show
   beats, and the case for pure thirds is strongest there.
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
