@@ -120,9 +120,27 @@ export class ViolinSim {
     return this.played;
   }
 
-  /** Pluck the played string (at its current bow position). */
+  /** Pluck the played string (at its current bow position). A pluck happens
+   * between blocks, so the string first needs the controls as they are now:
+   * process() last gave them to it a block ago, or never, if this string has
+   * only just been selected. */
   pluck(force: number, contactWidth?: number, angle?: number): void {
-    this.strings[this.played].pluck(force, contactWidth, angle);
+    const s = this.strings[this.played];
+    this.applyControls(s);
+    s.beginBlock(); // the bridge filter follows the contact point too
+    s.pluck(force, contactWidth, angle);
+  }
+
+  private applyControls(s: StringSim): void {
+    s.contact = true;
+    s.bowOn = this.bowOn;
+    s.bowVelocity = this.bowVelocity;
+    s.bowForce = this.bowForce;
+    s.bowPosition = this.bowPosition;
+    s.bowHairWidth = this.bowHairWidth;
+    s.fingerOn = this.fingerOn;
+    s.fingerPosition = this.fingerPosition;
+    s.fingerPressure = this.fingerPressure;
   }
 
   /** Instantly silence the whole instrument. */
@@ -154,15 +172,7 @@ export class ViolinSim {
     for (let k = 0; k < n; k++) {
       const s = sims[k];
       if (k === this.played) {
-        s.contact = true;
-        s.bowOn = this.bowOn;
-        s.bowVelocity = this.bowVelocity;
-        s.bowForce = this.bowForce;
-        s.bowPosition = this.bowPosition;
-        s.bowHairWidth = this.bowHairWidth;
-        s.fingerOn = this.fingerOn;
-        s.fingerPosition = this.fingerPosition;
-        s.fingerPressure = this.fingerPressure;
+        this.applyControls(s);
       } else {
         // nothing touches an unplayed string: no bow, no finger (but for the
         // one still lifting off a string just left) — and no inherited
