@@ -67,6 +67,8 @@ const PIECES = [
       key: "D minor",
       time: "3/4",
       tempo: "46",
+      stress: "light",
+      beats: "strong strong weak",
       chords: "held",
     },
   },

@@ -13,7 +13,7 @@ import gigaText from "../recording/scores/bwv1004-4-giga.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
-const tiny = (bars: string): ReturnType<typeof parseScore> => parseScore(`time: 4/4\ntempo: 60\nsection A\n${bars}`);
+const tiny = (bars: string): ReturnType<typeof parseScore> => parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`);
 
 describe("score format", () => {
   it("round-trips the Allemanda", () => {
@@ -152,8 +152,16 @@ describe("planning", () => {
     strokes.slice(1).forEach((d, i) => expect(d).toBe(-strokes[i]));
   });
 
+  it("leans lightly on the beats unless told otherwise", () => {
+    const force = (header: string): number[] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`)).actions.filter((a) => a.bow).map((a) => a.force!);
+    expect(force("")).toEqual(force("stress: light\n"));
+    expect(force("")[0]).toBeGreaterThan(force("")[1]);
+    expect(new Set(force("stress: plain\n")).size).toBe(1);
+  });
+
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["Bb4", 0.5, true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);

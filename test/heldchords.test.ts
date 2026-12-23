@@ -135,6 +135,49 @@ describe("holding two strings", () => {
   });
 });
 
+describe("a bar with its own beats", () => {
+  const plan = (bars: string, beats = "\nbeats: strong strong weak"): Plan =>
+    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor\nchords: held${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8] });
+  const speeds = (p: Plan): number[] => p.actions.filter((a) => a.bow).map((a) => a.speed!);
+
+  it("is light on the third beat, in bow and pressure alike", () => {
+    const { actions } = plan("1 | [D4 A4]/4 [D4 A4]/4 [D4 A4]/4");
+    const [one, two, three] = actions.filter((a) => a.bow);
+    expect(three.force! / one.force!).toBeCloseTo(0.5);
+    expect(two.force).toBe(one.force);
+    // the sharing out of the bow moves the speeds by up to an eighth
+    expect(three.speed! / one.speed!).toBeLessThan(0.65);
+    expect(two.speed! / one.speed!).toBeGreaterThan(0.85);
+  });
+
+  it("eases a stroke that is held into the light beat, and only then", () => {
+    const p = plan("1 | A4/4 [D4 A4]/2");
+    const easing = p.actions.filter((a) => a.speed !== undefined && a.bow === undefined);
+    expect(easing.length).toBeGreaterThan(3);
+    expect(easing[0].time).toBeGreaterThan(1.5);
+    expect(easing[easing.length - 1].time).toBeCloseTo(2);
+    expect(easing[easing.length - 1].speed! / speeds(p)[1]).toBeCloseTo(0.5);
+    expect(plan("1 | A4/2 [D4 A4]/4").actions.filter((a) => a.bow === undefined)).toEqual([]);
+  });
+
+  it("leaves long notes alone where the score names no weights", () => {
+    expect(plan("1 | A4/4 [D4 A4]/2", "").actions.filter((a) => a.bow === undefined)).toEqual([]);
+  });
+
+  it("plays the Sarabanda so, with the bow staying on its hair", () => {
+    expect(sarabanda.meta.beats).toBe("strong strong weak");
+    let bowX = 0;
+    const { actions } = planPerformance(sarabanda);
+    for (const a of actions) if (a.bowX !== undefined) bowX = Math.max(bowX, Math.abs(a.bowX));
+    expect(bowX).toBeLessThanOrEqual(1.1);
+  });
+
+  it("needs a known weight for every beat", () => {
+    expect(() => plan("1 | D4/2.", "\nbeats: strong weak")).toThrow(/beats: needs 3/);
+    expect(() => plan("1 | D4/2.", "\nbeats: strong strong heavy")).toThrow(/beats: needs 3/);
+  });
+});
+
 describe("tuning two notes together", () => {
   it("knows how far an interval is from pure, and how fast it beats", () => {
     expect(agreement(440, 660)).toEqual({ cents: expect.closeTo(0), beats: expect.closeTo(0) });

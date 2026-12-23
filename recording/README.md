@@ -35,7 +35,7 @@ the limiter, and what the limiter takes off the loudest notes.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
    header lists what that adds. Two held notes are tuned to each other, unless
-   `--together fixed`. Articulation, stress, p and f are not played there yet.
+   `--together fixed`. Articulation, p and f are not played there yet.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -159,7 +159,16 @@ picked these by ear:
 | Giga | lifted | strong |
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
-notes). A score that names neither is held and plain.
+notes). A score that names neither is held, with light stress: the user wanted subtle
+accents by default.
+
+`beats:` says what each beat of the bar weighs, for dances that do not lean on the downbeat
+alone. The Sarabanda has `beats: strong strong weak`: the user wanted its third beat
+"particularly light compared to 1 and 2". Bow speed and pressure both halve there, and
+a note held into it from the second beat eases off within the stroke. As heard, the third beat is 4.9 dB below the mean of
+the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar: in bars
+2, 6, 14 and 15 it is about level. Wrong notes are no more frequent: 1.3 +- 0.2 a run
+over 20 seeds, from 1.2 +- 0.3.
 
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
@@ -206,9 +215,9 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 1.2 +- 0.3 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 0.9 cents from the interval
-planned (95% within 2.4). Its four trills are played plain; two held notes are let go early.
+edition either. On the double-stops branch, 20 seeds: 1.3 +- 0.2 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 0.8 cents from the interval
+planned (95% within 2.2). Its four trills are played plain; two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 

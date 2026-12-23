@@ -19,6 +19,7 @@
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
  *   bar of the piece.
+ * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note.
  * - Style: a score that says `style: baroque` also gets the conventions of that
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
@@ -44,7 +45,7 @@ export interface PlanOptions {
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
-  stress?: Stress; // default from the score, or plain
+  stress?: Stress; // default from the score, or light
   /** broken: one string at a time. held: as double stops. Default from the score's
    * `chords:` line, or broken. */
   chords?: Chords;
@@ -115,14 +116,39 @@ export const FORCE = state.bowForce;
 const CONTACT = 0.88;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
  * the stroke starts, and for an up bow on a note that is not quick. Any but plain
- * also changes the pressure by the same share. */
+ * also changes the pressure by the same share. `weak` is for a beat that a score
+ * marks as such (see BEATS). */
 export const STRESSES = {
-  plain: { downbeat: 1.08, halfBar: 1.04, beat: 1, off: 1, up: 1, what: "a slightly faster bow on the downbeat and the half bar" },
-  light: { downbeat: 1.2, halfBar: 1.12, beat: 1.04, off: 0.9, up: 0.92, what: "beats stronger than what lies between, slow up bows lighter" },
-  strong: { downbeat: 1.35, halfBar: 1.2, beat: 1.06, off: 0.78, up: 0.85, what: "the same, more so" },
+  plain: { downbeat: 1.08, halfBar: 1.04, beat: 1, off: 1, up: 1, weak: 0.9, what: "a slightly faster bow on the downbeat and the half bar" },
+  light: { downbeat: 1.2, halfBar: 1.12, beat: 1.04, off: 0.9, up: 0.92, weak: 0.6, what: "beats stronger than what lies between, slow up bows lighter" },
+  strong: { downbeat: 1.35, halfBar: 1.2, beat: 1.06, off: 0.78, up: 0.85, weak: 0.5, what: "the same, more so" },
 } as const;
 export type Stress = keyof typeof STRESSES;
 export const isStress = (name: string): name is Stress => Object.prototype.hasOwnProperty.call(STRESSES, name);
+/** A score can say what each beat of its bar weighs, as `beats: strong strong weak`
+ * for a sarabande. Without that the downbeat and the half bar lead. */
+const BEATS = { strong: "downbeat", medium: "halfBar", weak: "weak" } as const;
+export type BeatPattern = (keyof typeof BEATS)[];
+
+function readBeats(line: string | undefined, beats: number): BeatPattern | undefined {
+  if (!line) return undefined;
+  const words = line.split(/\s+/);
+  const known = (w: string): w is keyof typeof BEATS => Object.prototype.hasOwnProperty.call(BEATS, w);
+  if (words.length !== beats || !words.every(known)) throw new Error(`beats: needs ${beats} of ${Object.keys(BEATS).join(", ")}, not "${line}"`);
+  return words;
+}
+
+/** Bow speed for a stroke that starts at `beat` (1-based), as a share of the usual. */
+export function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPattern): number {
+  const weigh = STRESSES[stress];
+  const whole = Number.isInteger(beat);
+  if (pattern) {
+    const own = weigh[BEATS[pattern[Math.floor(beat) - 1]]];
+    return whole ? own : Math.min(own, weigh.off);
+  }
+  return weigh[beat === 1 ? "downbeat" : beat === 1 + beats / 2 ? "halfBar" : whole ? "beat" : "off"];
+}
+
 /** Where the score says p: bow speed and pressure, as a share of the usual. */
 const SOFT = { speed: 0.5, force: 0.5 };
 /** About how long each note of a trill lasts. */
@@ -383,12 +409,17 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const avoidOpen = (p: Pitch, open: number): boolean =>
     Math.abs(1200 * Math.log2(target(p, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS;
 
+  const stress = opts.stress ?? score.meta.stress ?? "light";
+  if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
+  const pattern = readBeats(score.meta.beats, beats);
+
   if (chords === "held") {
-    const held = planHeld(events, extra, seconds, (p, string) => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) }), opts.together);
+    const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
+    const weights = { at: (b: number): number => weightAt(b, beats, stress, pattern) / STRESSES[stress].downbeat, beat, beats, ease: !!pattern };
+    const held = planHeld(events, extra, seconds, frequency, weights, opts.together);
     const ignored = [
       events.some((e) => e.soft) && "p and f",
       (opts.articulation ?? score.meta.articulation ?? "held") !== "held" && "articulation",
-      (opts.stress ?? score.meta.stress ?? "plain") !== "plain" && "stress",
     ].filter(Boolean);
     if (ignored.length) held.compromises.unshift(`not played yet with chords held: ${ignored.join(", ")}`);
     return { ...held, duration: seconds(total), tuning, tempo, chords };
@@ -506,10 +537,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     n.end -= Math.min(liftMax, liftShare * (n.end - n.start));
   }
 
-  const stress = opts.stress ?? score.meta.stress ?? "plain";
-  if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
-  const weigh = STRESSES[stress];
-
   // --- hands
   const actions: Action[] = [];
   let bowX = 0;
@@ -527,8 +554,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       const dir = bowing[stroke++];
       let final = i;
       while (notes[final + 1]?.slurred) final++;
-      const place = e.beat === 1 ? "downbeat" : e.beat === 1 + beats / 2 ? "halfBar" : Number.isInteger(e.beat) ? "beat" : "off";
-      const accent = weigh[place] * (dir === -1 && line[i].seconds > QUICK_S ? weigh.up : 1);
+      const accent = weightAt(e.beat, beats, stress, pattern) * (dir === -1 && line[i].seconds > QUICK_S ? STRESSES[stress].up : 1);
       a.bow = dir;
       // a p or f during the stroke changes how much bow the rest of it takes
       const relative = (k: number): number => (voices[k].event.soft === e.soft ? 1 : e.soft ? 1 / SOFT.speed : SOFT.speed);

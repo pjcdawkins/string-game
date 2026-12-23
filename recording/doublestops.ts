@@ -16,6 +16,9 @@
  *   change the bow. A chord of three or more is played down-bow, with a retake.
  * - The bow is slower and further from the bridge than for separate notes (HELD_*).
  * - Tuning: two notes held together are pure with each other (tuneTogether).
+ * - Stress works as in plan.ts, but only by lightening the weaker beats. Where the
+ *   score names the beats' weights, a note held into a weak one eases off. Up bows are
+ *   not lightened, nor are articulation, p and f played.
  * - Trills are played plain.
  */
 import { WHOLE, midi, pitchName } from "./score";
@@ -35,8 +38,12 @@ const ROLL_S = 0.12;
  * still, new strokes at 0.84 start to fail. See MODEL_NOTES "Double stops". */
 const HELD_SPEED = 0.875;
 const HELD_CONTACT = 0.84;
-/** A slightly faster bow on these beats. */
-const ACCENT: Record<number, number> = { 1: 1.08, 3: 1.04 };
+/** The strongest beats' speed. Stress only lightens the others from there: any faster
+ * and the strings would no longer be in tune with each other. Pressure follows speed. */
+const STRONGEST = 1.08;
+/** A stroke held into a weaker beat eases off to that beat's weight over this time. */
+const EASE_S = 0.3;
+const EASE_STEPS = 6;
 
 const DOUBLE_COST = {
   reach: 4, // two fingers six semitones apart along the strings...
@@ -142,6 +149,9 @@ export function planHeld(
   extra: Event[],
   seconds: (tick: number) => number,
   frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
+  /** `at`: how strong a beat of the bar is, 1 the strongest; `beat` in ticks.
+   * `ease`: held notes give way on weaker beats too, as the score names their weights. */
+  weights: { at: (beat: number) => number; beat: number; beats: number; ease: boolean },
   together: Together = "pure"
 ): HeldPlan {
   const compromises: string[] = [];
@@ -317,16 +327,36 @@ export function planHeld(
       dir = start ? (start === "upbeat" ? -1 : 1) : chord ? 1 : dir === 1 ? -1 : 1;
       const lift = times.find((s) => s > t && !at(s).length) ?? t;
       const end = Math.min(changes.find((s) => s > t) ?? Infinity, lift);
-      const share = shareBow(bowX, dir, end - t, SPEED * HELD_SPEED * (ACCENT[event.beat] ?? 1));
+      // the weight it starts with, and what weaker beats it is held into take off
+      const own = weights.at(event.beat);
+      const eased: { time: number; weight: number }[] = [];
+      const barAt = tick - (event.beat - 1) * weights.beat;
+      let weight = own;
+      for (let b = Math.floor(event.beat) + 1; weights.ease && b <= weights.beats; b++) {
+        const onBeat = seconds(barAt + (b - 1) * weights.beat);
+        if (onBeat >= end - 0.05) break;
+        const to = Math.min(weight, weights.at(b));
+        const over = Math.min(EASE_S, (onBeat - t) / 2);
+        for (let k = 1; k <= EASE_STEPS && to < weight; k++) {
+          eased.push({ time: onBeat - over + (over * k) / EASE_STEPS, weight: weight + ((to - weight) * k) / EASE_STEPS });
+        }
+        weight = to;
+      }
+      // the bow this takes, as seconds at the opening speed
+      let taken = end - t;
+      eased.forEach((e, k) => (taken += (e.weight / own - 1) * ((eased[k + 1]?.time ?? end) - e.time)));
+      const share = shareBow(bowX, dir, taken, SPEED * HELD_SPEED * STRONGEST * own);
       a.bow = dir;
       a.retake = share.from !== bowX;
       if (a.retake) retakes++;
       a.speed = share.speed;
-      a.force = FORCE;
+      a.force = FORCE * own;
       a.bowX = share.from;
       bowX = share.to;
+      for (const e of eased) actions.push({ time: e.time, speed: (share.speed * e.weight) / own, force: FORCE * e.weight });
     }
     actions.push(a);
   });
+  actions.sort((a, b) => a.time - b.time);
   return { notes: planned, actions, compromises, retakes };
 }

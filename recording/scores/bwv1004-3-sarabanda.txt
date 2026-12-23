@@ -6,6 +6,8 @@ licence: CC0 1.0 Universal
 key: D minor
 time: 3/4
 tempo: 46
+stress: light
+beats: strong strong weak
 chords: held
 
 section A repeat

@@ -4,6 +4,7 @@ title: Double stops
 key: D major
 time: 4/4
 tempo: 72
+stress: plain
 chords: held
 
 section Open
