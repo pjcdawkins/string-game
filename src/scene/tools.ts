@@ -2,6 +2,7 @@
  * left-hand stopping finger. Drawn in the same flat "vector illustration"
  * style as the instrument (see scene.ts): layered unlit shapes. */
 import * as THREE from "three";
+import { profile } from "./profile";
 
 function flat(color: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
@@ -17,17 +18,6 @@ export const BOW_HAIR_TIP = -1.5;
 export const BOW_HAIR_FROG = 1.22;
 export const BOW_HAIR_SPAN = BOW_HAIR_FROG - BOW_HAIR_TIP; // 2.72, the base hair length
 
-const BOW = {
-  stick: 0x8a5228, // pernambuco
-  hair: 0xefe7d2,
-  hairEdge: 0x9d947c, // dark rim so the hair reads on light backgrounds too
-  frog: 0x17110d, // ebony
-  pearl: 0xccd6df,
-  silver: 0xb3bac2,
-  grip: 0x3c2b1f, // leather
-  tipPlate: 0xe9e0cc, // ivory
-};
-
 // Pressed onto the string, the stick flexes toward the hair (see setBowFlex):
 // a simply supported beam — the hair's anchor points at the head and the frog
 // hold the stick's ends still — sagging under a point load at the contact.
@@ -36,18 +26,14 @@ const BOW = {
 // support and the stick barely gives, exactly as on a real bow. FLEX_MAX is
 // the worst-case sag (full pressure, mid-hair), sized to bring the stick's
 // underside (y ≈ 0.04 mid-bow) just short of the hair ribbon's top edge
-// (y = 0.012) — the camber closes until the hair almost touches the wood.
+// (y = 0.007) — the camber closes until the hair almost touches the wood.
 const FLEX_TIP = -1.56; // support at the head, where the stick outline ends
 const FLEX_FROG = 1.26; // support at the frog's front edge
 const FLEX_SPAN = FLEX_FROG - FLEX_TIP;
-const FLEX_MAX = 0.026;
+const FLEX_MAX = 0.03;
 
 interface BowFlex {
-  stick: THREE.Mesh;
-  base: Float32Array; // the stick geometry's unflexed vertex positions
-  // meshes riding on the stick between the supports (winding, grip): they
-  // translate with the stick's deflection at their own x
-  riders: { mesh: THREE.Mesh; x: number; y: number }[];
+  strips: { mesh: THREE.Mesh; base: Float32Array }[];
   pressure: number; // smoothed applied weight, 0..1
   contact: number; // smoothed contact point, bow-local x
   flexed: boolean; // geometry currently differs from base
@@ -68,110 +54,108 @@ interface BowFlex {
 export function makeBow(): THREE.Group {
   const g = new THREE.Group();
 
-  // hair: a pale ribbon with a darker edge behind it, running from the head's
-  // hair mortise to the ferrule at the frog. Kept thin so the bow reads fine.
-  const hairEdge = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 0.024), flat(BOW.hairEdge));
-  hairEdge.position.set(-0.189, 0, 0);
-  const hair = new THREE.Mesh(new THREE.PlaneGeometry(2.888, 0.014), flat(BOW.hair));
-  hair.position.set(-0.189, 0.001, 0.005);
+  const ebony = 0x141419;
+  const silver: [number, number][] = [
+    [0, 0x595660], [0.3, 0xb6b5b5], [0.67, 0xfff9e5], [1, 0x898992],
+  ];
+  function add(mesh: THREE.Mesh, z: number): void {
+    mesh.position.z = z;
+    g.add(mesh);
+  }
+  function fill(shape: THREE.Shape, color: number, z: number): void {
+    add(new THREE.Mesh(new THREE.ShapeGeometry(shape, 12), flat(color)), z);
+  }
+  function band(left: number, right: number, bottom: number, top: number,
+    stops: [number, number][], z: number): void {
+    add(profile([[left, bottom, left, top], [right, bottom, right, top]], stops), z);
+  }
 
-  // stick: a thin ribbon, ~0.02 thick and tapering toward the tip, with a
-  // gentle camber (closest to the hair around the middle). The same outline
-  // carries on into the head, drawn in profile like the rest of the bow.
-  // (The head geometry below is designed in e2e/bow-harness.mjs against a
-  // reference photograph — iterate it there, then port; keep the two in sync.)
-  const s = new THREE.Shape();
-  // top edge, frog end -> tip
-  s.moveTo(1.58, 0.114);
-  s.quadraticCurveTo(1.3, 0.092, 0.7, 0.064);
-  s.quadraticCurveTo(0.05, 0.054, -0.6, 0.06);
-  s.quadraticCurveTo(-1.08, 0.066, -1.56, 0.088); // out to the head, staying slim
-  // the head, side on: the top rises gently off the stick to a soft corner
-  // at the crest, then the face — one long line leaning well forward (~32°)
-  // — descends to the beak at the hair line. The underside runs straight
-  // back, flush with the hair, to the mortise where the hair enters; then
-  // the throat scoops deeply concave, sweeping back up under the stick
-  // (the swan's neck).
-  s.quadraticCurveTo(-1.585, 0.094, -1.607, 0.0975); // top, rising gently
-  s.quadraticCurveTo(-1.63, 0.101, -1.641, 0.099); // to the crest's front corner
-  s.quadraticCurveTo(-1.6635, 0.0635, -1.6815, 0.031); // the face, leaning forward
-  s.quadraticCurveTo(-1.6935, 0.0135, -1.7005, 0.009); // into the beak
-  s.quadraticCurveTo(-1.7035, 0.007, -1.699, 0.0055); // the beak's tip, wrapping under
-  s.quadraticCurveTo(-1.6655, 0.004, -1.634, 0.002); // underside, sloping ~-3° down to the hair
-  s.quadraticCurveTo(-1.62, 0.013, -1.611, 0.036); // throat, rising steeply
-  s.quadraticCurveTo(-1.6, 0.06, -1.564, 0.067); // the scoop, back under the stick
-  // bottom edge, tip -> frog end
-  s.quadraticCurveTo(-1.05, 0.054, -0.6, 0.044);
-  s.quadraticCurveTo(0.05, 0.04, 0.7, 0.05);
-  s.quadraticCurveTo(1.3, 0.076, 1.58, 0.096);
-  s.closePath();
-  const stick = new THREE.Mesh(new THREE.ShapeGeometry(s, 16), flat(BOW.stick));
-  stick.position.z = 0.02;
+  // Straight horsehair, with a warm lower edge against the light theme.
+  band(-1.595, 1.27, -0.007, 0.007, [
+    [0, 0x896b4a], [0.22, 0xe4c691], [0.62, 0xfffce8], [1, 0xc8ab75],
+  ], 0);
 
-  // ivory tip plate: covers only the beak — a wedge whose outer edge is the
-  // head outline (down the beak's front, around the tip, along the underside
-  // to the mortise) and whose inner edge is one clean diagonal joint line
-  // back up to the beak's top on the face. The ebony liner behind it is the
-  // same wedge a hair taller, so the joint reads as a thin dark seam.
-  const outerBeak = (p: THREE.Shape): void => {
-    p.quadraticCurveTo(-1.6935, 0.0135, -1.7005, 0.009); // outer edge: the beak's front
-    p.quadraticCurveTo(-1.7035, 0.007, -1.699, 0.0055); // (exactly the head outline:
-    p.quadraticCurveTo(-1.6655, 0.004, -1.634, 0.002); // the tip, then the underside)
-  };
-  const liner = new THREE.Shape();
-  liner.moveTo(-1.6803, 0.0332); // a hair up the face from the plate's corner
-  liner.lineTo(-1.6815, 0.031);
-  outerBeak(liner);
-  liner.lineTo(-1.636, 0.0105); // cut end at the mortise
-  liner.quadraticCurveTo(-1.6625, 0.018, -1.6803, 0.0332); // joint line, back up to the face
-  liner.closePath();
+  // Sample the stick across its length so even the silver and leather
+  // sections follow the local curvature under pressure.
+  const sticks: THREE.Mesh[] = [];
+  function shaft(start: number, end: number, padding: number, stops: [number, number][]): void {
+    const steps = Math.ceil((end - start) / 0.035);
+    const stations: [number, number, number, number][] = [];
+    for (let i = 0; i <= steps; i++) {
+      const x = start + (end - start) * i / steps;
+      const y = 0.04 + 0.019 * (x + 0.16) ** 2;
+      const thickness = 0.018 + 0.003 * (x - FLEX_TIP);
+      stations.push([x, y - padding, x, y + thickness + padding]);
+    }
+    const mesh = profile(stations, stops);
+    sticks.push(mesh);
+    add(mesh, 0.02);
+  }
+  const wood: [number, number][] = [
+    [0, 0x321415], [0.28, 0x732919], [0.66, 0xb94d25],
+    [0.78, 0xe68b4d], [1, 0x56201a],
+  ];
+  shaft(FLEX_TIP, 1.025, 0, wood);
+  shaft(1.025, 1.17, 0.002, silver);
+  shaft(1.17, FLEX_FROG, 0.005, [
+    [0, 0x09090c], [0.65, 0x565157], [1, ebony],
+  ]);
+  shaft(FLEX_FROG, 1.45, 0, wood);
+
+  // Rounded crest, swept nose and a deeply cut, almost vertical throat.
+  const head = new THREE.Shape();
+  head.moveTo(-1.56, 0.095);
+  head.bezierCurveTo(-1.604, 0.099, -1.61, 0.105, -1.619, 0.083);
+  head.bezierCurveTo(-1.628, 0.06, -1.633, 0.024, -1.66, 0.03);
+  head.lineTo(-1.661, 0.023);
+  head.quadraticCurveTo(-1.62, 0.009, -1.577, 0.006);
+  head.bezierCurveTo(-1.578, 0.053, -1.58, 0.078, -1.56, 0.077);
+  fill(head, 0x612219, 0.021);
+  const bevel = new THREE.Shape();
+  bevel.moveTo(-1.56, 0.092);
+  bevel.quadraticCurveTo(-1.606, 0.099, -1.609, 0.086);
+  bevel.lineTo(-1.626, 0.039);
+  bevel.quadraticCurveTo(-1.601, 0.081, -1.56, 0.084);
+  fill(bevel, 0xb84d27, 0.022);
   const plate = new THREE.Shape();
-  plate.moveTo(-1.6815, 0.031); // the beak's top, on the face
-  outerBeak(plate);
-  plate.lineTo(-1.636, 0.0085); // the cut end where the hair enters
-  plate.quadraticCurveTo(-1.664, 0.0155, -1.6815, 0.031); // joint line, back up
-  plate.closePath();
-  const tipLiner = new THREE.Mesh(new THREE.ShapeGeometry(liner, 8), flat(BOW.frog));
-  tipLiner.position.z = 0.021;
-  const tipPlate = new THREE.Mesh(new THREE.ShapeGeometry(plate, 8), flat(BOW.tipPlate));
-  tipPlate.position.z = 0.022;
+  plate.moveTo(-1.661, 0.026);
+  plate.quadraticCurveTo(-1.618, 0.012, -1.577, 0.009);
+  plate.lineTo(-1.577, 0.004);
+  plate.quadraticCurveTo(-1.62, 0.006, -1.662, 0.021);
+  fill(plate, 0xffe7b7, 0.023);
 
-  // frog: compact ebony block under the stick, thumb bevel toward the winding
-  const f = new THREE.Shape();
-  f.moveTo(1.26, 0.072);
-  f.lineTo(1.55, 0.076);
-  f.lineTo(1.55, 0.004);
-  f.quadraticCurveTo(1.47, -0.008, 1.39, -0.005);
-  f.quadraticCurveTo(1.3, -0.001, 1.26, 0.022);
-  f.closePath();
-  const frog = new THREE.Mesh(new THREE.ShapeGeometry(f, 8), flat(BOW.frog));
-  frog.position.z = 0.025;
+  // The frog seats against the stick, with an open U above the ferrule.
+  const frog = new THREE.Shape();
+  frog.moveTo(1.26, 0.082);
+  frog.lineTo(1.41, 0.091);
+  frog.lineTo(1.41, -0.008);
+  frog.lineTo(1.28, -0.008);
+  frog.lineTo(1.28, 0.012);
+  frog.bezierCurveTo(1.308, 0.012, 1.308, 0.058, 1.28, 0.058);
+  frog.lineTo(1.26, 0.058);
+  fill(frog, 0x28262b, 0.015);
+  // Polished bottom and rear edges keep the ebony legible in dark mode.
+  const heel = new THREE.Shape();
+  heel.moveTo(1.28, -0.008);
+  heel.lineTo(1.41, -0.008);
+  heel.lineTo(1.41, 0.088);
+  heel.lineTo(1.406, 0.087);
+  heel.lineTo(1.405, -0.004);
+  heel.lineTo(1.28, -0.005);
+  fill(heel, 0x675a51, 0.016);
+  band(1.255, 1.284, -0.009, 0.013, silver, 0.025);
+  for (const [radius, color, z] of [[0.016, 0x79706a, 0.026], [0.012, 0xfff4d9, 0.027]]) {
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(radius, 32), flat(color));
+    eye.position.set(1.355, 0.038, z);
+    g.add(eye);
+  }
+  band(1.45, 1.499, 0.088, 0.119, silver, 0.022);
+  band(1.463, 1.485, 0.088, 0.119, [[0, ebony], [1, 0x32333b]], 0.023);
 
-  const ferrule = new THREE.Mesh(new THREE.PlaneGeometry(0.03, 0.072), flat(BOW.silver));
-  ferrule.position.set(1.275, 0.03, 0.03);
-  const eye = new THREE.Mesh(new THREE.CircleGeometry(0.016, 16), flat(BOW.pearl));
-  eye.position.set(1.4, 0.035, 0.03);
-
-  const button = new THREE.Mesh(new THREE.PlaneGeometry(0.07, 0.04), flat(BOW.silver));
-  button.position.set(1.6, 0.096, 0.015);
-  const buttonRing = new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.04), flat(BOW.frog));
-  buttonRing.position.set(1.592, 0.096, 0.02);
-
-  const winding = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.03), flat(BOW.silver));
-  winding.position.set(1.0, 0.066, 0.03);
-  winding.rotation.z = 0.035;
-  const grip = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.036), flat(BOW.grip));
-  grip.position.set(1.18, 0.076, 0.03);
-  grip.rotation.z = 0.035;
-
-  g.add(hairEdge, hair, stick, tipLiner, tipPlate, frog, ferrule, eye, button, buttonRing, winding, grip);
   const flex: BowFlex = {
-    stick,
-    base: new Float32Array(stick.geometry.getAttribute("position").array),
-    riders: [
-      { mesh: winding, x: winding.position.x, y: winding.position.y },
-      { mesh: grip, x: grip.position.x, y: grip.position.y },
-    ],
+    strips: sticks.map(mesh => ({
+      mesh, base: new Float32Array(mesh.geometry.getAttribute("position").array),
+    })),
     pressure: 0,
     contact: 0.5 * (BOW_HAIR_TIP + BOW_HAIR_FROG),
     flexed: false,
@@ -212,12 +196,13 @@ export function setBowFlex(bow: THREE.Group, pressure: number, contactX: number,
       ? (amp * b * u * (L * L - b * b - u * u)) / (6 * L)
       : (amp * a * (L - u) * (L * L - a * a - (L - u) * (L - u))) / (6 * L);
   };
-  const pos = flex.stick.geometry.getAttribute("position") as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    pos.setY(i, flex.base[i * 3 + 1] - sag(flex.base[i * 3]));
+  for (const { mesh, base } of flex.strips) {
+    const pos = mesh.geometry.getAttribute("position") as THREE.BufferAttribute;
+    for (let i = 0; i < pos.count; i++) {
+      pos.setY(i, base[i * 3 + 1] - sag(base[i * 3]));
+    }
+    pos.needsUpdate = true;
   }
-  pos.needsUpdate = true;
-  for (const r of flex.riders) r.mesh.position.y = r.y - sag(r.x);
   flex.flexed = flex.pressure > 0;
 }
 
