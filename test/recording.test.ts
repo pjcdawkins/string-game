@@ -86,6 +86,16 @@ describe("planning", () => {
     expect(chooseStrings(line(false))).toEqual([1, 2]); // open A
   });
 
+  it("avoids the open A and E in C major, and only there", () => {
+    const strings = (key: string, tuning?: Tuning): number[] => {
+      const score = parseScore(`time: 4/4\nkey: ${key}\nsection A\n1 | G3/4 D4/4 A4/4 E5/4`);
+      return planPerformance(score, { tuning }).notes.map((n) => (n.stop === 0 ? n.string : -1));
+    };
+    expect(strings("C major")).toEqual([0, 1, -1, -1]);
+    for (const key of ["D minor", "G major", "F major"]) expect(strings(key)).toEqual([0, 1, 2, 3]);
+    expect(strings("C major", "pythagorean")).toEqual([0, 1, 2, 3]);
+  });
+
   it("alternates bows, plays slurs in one, and starts sections up", () => {
     const strokes = (s: ReturnType<typeof tiny>): (number | undefined)[] =>
       planPerformance(s).actions.filter((a) => a.bow).map((a) => a.bow);

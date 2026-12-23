@@ -107,7 +107,7 @@ describe("intonation", () => {
     for (const [tonic, a, b] of [["D", "A4", "C#5"], ["G", "D4", "F#4"], ["A", "E4", "G#4"], ["E", "B4", "D#5"], ["B", "F#4", "A#4"]]) {
       expect(third(a, b, tonic, "minor")).toBeCloseTo(PURE_MAJOR, 9);
     }
-    for (const [tonic, a, b] of [["D", "D4", "F#4"], ["D", "A4", "C#5"], ["G", "G4", "B4"], ["F", "F4", "A4"], ["C", "C4", "E4"]]) {
+    for (const [tonic, a, b] of [["D", "D4", "F#4"], ["D", "A4", "C#5"], ["G", "G4", "B4"], ["F", "F4", "A4"], ["C", "C4", "E4"], ["C", "F4", "A4"], ["C", "G4", "B4"]]) {
       expect(third(a, b, tonic, "major")).toBeCloseTo(PURE_MAJOR, 9);
     }
     // every F and C agree, whatever the key, and the strings never move
@@ -115,8 +115,15 @@ describe("intonation", () => {
       for (const tonic of ["G", "D", "A", "E", "C", "F", "Bb", "B"]) {
         const at = (n: string): number => freq(n, "anchored-key", { tonic, mode });
         expect(at("C5") / at("F4")).toBeCloseTo(3 / 2, 9);
-        OPEN.forEach((n, i) => expect(at(n)).toBeCloseTo(OPEN_FREQ[i], 9));
+        OPEN.forEach((n, i) => {
+          const lowered = mode === "major" && tonic === "C" && i >= 2; // stopped A and E
+          expect(cents(OPEN_FREQ[i], at(n))).toBeCloseTo(lowered ? -COMMA_CENTS : 0, 9);
+        });
       }
+    }
+    // C major: C is a pure fourth above G, not a third below E, and so in G major
+    for (const tonic of ["C", "G"]) {
+      expect(freq("C4", "anchored-key", { tonic, mode: "major" })).toBeCloseTo((OPEN_FREQ[0] * 4) / 3, 9);
     }
     expect(() => freq("F4", "anchored-key", { tonic: "D" })).toThrow(/major or minor/);
   });

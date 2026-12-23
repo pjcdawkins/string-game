@@ -1382,10 +1382,14 @@ Cents from Pythagorean (pure fifths, like the open strings), in D minor:
   groups, each in pure fifths, and the key says how far. Major keys: a comma, for pure
   major thirds with the strings. Minor keys: half a comma, for minor thirds of 305
   cents, but the raised notes (leading note, raised sixth) are a pure major third above
-  their root. In D minor, D-F is then 305 and F-A 397. Only D minor has been listened
-  to; the other keys follow from the rule. Its costs: in C and F major C is a comma from
-  a pure fourth above open G, and in E and B minor B is half a comma from one below
-  open E. It follows the `key:` line of the score, not modulations.
+  their root. In D minor, D-F is then 305 and F-A 397.
+  C major was heard next, in the Allegro assai of BWV 1005. Raising C to suit open E
+  left C-G at 680 cents and B-C at 133. The user: "normally we go with low C and avoid
+  open E and A". So there C goes with G, and E and A come down a comma to be pure
+  above C and F; `chooseStrings` stops them on the string below. G major keeps C low
+  too, but its open E. Only D minor and C major have been listened to; the rest
+  follow from the rule. Known costs: in F major C is a comma from a pure fourth above
+  open G, and in E and B minor B is half a comma from one below open E. It follows the `key:` line of the score, not modulations.
 
 ### Measured
 

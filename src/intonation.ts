@@ -31,7 +31,7 @@ export const TUNINGS = {
   "key-meantone": "quarter-comma meantone from the tonic",
   "anchored-meantone": "G D A E match the open strings, meantone fifths beyond them",
   "anchored-pure": "G D A E match the open strings, the rest are pure thirds from them",
-  "anchored-key": "G D A E match the open strings, the rest lean by key: pure major thirds, tighter minor ones",
+  "anchored-key": "G D A E match the open strings (but for A and E in C major), the rest lean by key: pure major thirds, tighter minor ones",
 } as const;
 export type Tuning = keyof typeof TUNINGS;
 export const isTuning = (name: string): name is Tuning => Object.prototype.hasOwnProperty.call(TUNINGS, name);
@@ -133,16 +133,23 @@ export function candidates(p: Pick<Pitch, "letter" | "alter">): Candidate[] {
  * groups, flats up and sharps down, each in pure fifths within itself: every F is in
  * tune with every C. How far depends on the thirds the key makes with the strings:
  *
- * - major: a comma, so major thirds are pure (F# and C# in D major; F and C, under
- *   the open A and E, in F major).
+ * - major: a comma, so major thirds are pure (F# and C# in D major; F and Bb, under
+ *   the open A and D, in F major).
  * - minor: half a comma, so minor thirds are 305 cents, tighter than a pure 316 and
  *   wider than a Pythagorean 294 (F, C and Bb in D minor; B and F# in B minor). The
  *   raised notes of a minor key, its leading note above all, are pure major thirds
  *   above their own root instead (C# over A in D minor), so they are low.
+ * - G major: C is the fourth degree, so it stays a pure fourth above G, and F with it.
+ * - C major is the odd one out, as no C suits both open G and open E. C goes with G,
+ *   and F with C. Then A and E have to come down a comma to be pure thirds above F
+ *   and C, which means stopping them: the player avoids those two open strings.
  */
 function keyOffset(chain: number, tonic: number, mode: "major" | "minor"): number {
+  const [C, G] = [FIFTHS.C, FIFTHS.G];
+  if (mode === "major" && tonic === C) return chain >= FIFTHS.A ? -COMMA_CENTS : 0;
   if (OPEN_CHAIN.includes(chain)) return 0;
   if (mode === "minor" && chain - tonic >= 3) return keyOffset(chain - 4, tonic, mode) - COMMA_CENTS;
+  if (mode === "major" && tonic === G && chain < 0) return 0;
   return (mode === "major" ? -COMMA_CENTS : -COMMA_CENTS / 2) * Math.sign(chain);
 }
 
