@@ -3,7 +3,7 @@ import { catchPeak, MAKEUP_GAIN, PEAK_CEILING, peakCatcher } from "../src/audio/
 
 describe("peakCatcher", () => {
   it("leaves settled levels alone and never lets a peak reach full scale", () => {
-    for (const x of [0, 0.1, -0.5, 0.85, -0.85]) expect(catchPeak(x)).toBe(x);
+    for (const x of [0, 0.1, -0.5, 0.8, -0.8]) expect(catchPeak(x)).toBe(x);
     for (const x of [1, 1.5, 3, 100]) {
       expect(catchPeak(x)).toBeLessThanOrEqual(PEAK_CEILING);
       expect(catchPeak(-x)).toBe(-catchPeak(x));

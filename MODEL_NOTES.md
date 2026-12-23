@@ -429,7 +429,7 @@ the app's default bow, 7.7% of samples were within 10% of the ceiling, against 1
 The ceiling is now 2.88 with the same gain, and the limiter behind the worklet
 holds the level. The limiter takes 2 ms to act, so attacks overshoot it: a single
 hard pluck reached 1.06 of full scale and four at once 1.32, at 44.1 and 48 kHz
-alike. `peakCatcher.ts` therefore sits last: linear to 0.85, never above 0.95, with
+alike. `peakCatcher.ts` therefore sits last: linear to 0.8, never above 0.89, with
 1 dB of gain that makes up for what the tanh used to add. Heard signal, median and
 worst distortion over 12 notes:
 
