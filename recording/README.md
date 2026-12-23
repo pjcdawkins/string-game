@@ -10,6 +10,8 @@ npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 npm run recording -- --score bwv1004-4-giga --articulation lifted
+npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
+npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -30,6 +32,10 @@ the limiter, and what the limiter takes off the loudest notes.
 
 1. `score.ts` reads a small text score from `scores/`.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
+   Chords are broken, one string at a time, unless the score says `chords: held` (or
+   `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
+   header lists what that adds. Two held notes are tuned to each other, unless
+   `--together fixed`. Articulation, p and f are not played there yet.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -85,7 +91,7 @@ that earlier contact point), but breaks the slur, so it is not done.
 The figures in this file predate the crossings that meet the string further from the
 bridge (MODEL_NOTES "Crossings: where the bow meets the string"). With those, as the pieces
 now play and over 20 seeds, failed notes a run are 2.6 in the Allemanda, 1.6 in the Allegro
-assai, 0.7 in the Corrente and 3.1 in the Giga. Slurred ones went from 14.6 to 2.9 in all;
+assai (2.5 +- 0.4 since it has light stress, which chance can explain), 0.7 in the Corrente and 3.1 in the Giga. Slurred ones went from 14.6 to 2.9 in all;
 new bows stayed at about 5.
 
 ### The Corrente and the Giga
@@ -159,7 +165,16 @@ picked these by ear:
 | Giga | lifted | strong |
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
-notes). A score that names neither is held and plain.
+notes). A score that names neither is held, with light stress: the user wanted subtle
+accents by default.
+
+`beats:` says what each beat of the bar weighs, for dances that do not lean on the downbeat
+alone. The Sarabanda has `beats: strong strong weak`: the user wanted its third beat
+"particularly light compared to 1 and 2". Bow speed and pressure both halve there, and
+a note held into it from the second beat eases off within the stroke. As heard, the third beat is 4.4 dB below the mean of
+the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar: in bars
+2, 6, 14 and 15 it is about level. Wrong notes were no more frequent for it
+(1.3 +- 0.2 a run, from 1.2 +- 0.3, before the crossing fix).
 
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
@@ -202,8 +217,15 @@ Corrente's dotted notes are played as written, not softened to match the triplet
 
 `scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
 under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
---score bwv1005-4-allegro-assai`. It has not been compared with another edition. The
-other movements need independent voices, which the importer refuses.
+--score bwv1005-4-allegro-assai`. It has not been compared with another edition.
+
+`scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
+independent voices, ties and first ending. It has not been compared with another
+edition either. On the double-stops branch, 20 seeds: 0.4 +- 0.2 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 1.0 cents from the interval
+planned (95% within 4.0). Its four trills are played plain; two held notes are let go early.
+
+`scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`.

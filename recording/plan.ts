@@ -19,15 +19,17 @@
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
  *   bar of the piece.
+ * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note.
  * - Style: a score that says `style: baroque` also gets the conventions of that
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
  *   of steps. Trills start from the note above.
- * - Chords: one bowed string and one finger cannot hold a chord, so it is
- *   broken upward from the beat and the top note is held. A unison is played
- *   once. Both are listed in `compromises`.
+ * - Chords: broken upward from the beat, one string at a time, with the top note
+ *   held. A unison is played once. Both are listed in `compromises`. With
+ *   `chords: held` they are played as double stops instead: see doublestops.ts,
+ *   which also bows them its own way.
  */
 import { WHOLE, last, metre, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
@@ -35,6 +37,7 @@ import { KEY_ATTACK } from "../src/player/keyAttack";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import { state } from "../src/state";
+import { planHeld } from "./doublestops";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
@@ -42,8 +45,15 @@ export interface PlanOptions {
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
-  stress?: Stress; // default from the score, or plain
+  stress?: Stress; // default from the score, or light
+  /** broken: one string at a time. held: as double stops. Default from the score's
+   * `chords:` line, or broken. */
+  chords?: Chords;
+  together?: Together; // default pure
 }
+export type Chords = "broken" | "held";
+/** In a double stop, does a note keep its own place or go where it is pure with the other? */
+export type Together = "fixed" | "pure";
 
 /** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
  * which the bow is off the string, and the most that may be. */
@@ -72,6 +82,9 @@ export interface Action {
   time: number;
   string?: number;
   stop?: number; // 0 lifts the finger
+  /** Hold two strings, instead of `string` and `stop`. */
+  hold?: { string: number; stop: number }[];
+  ready?: boolean; // the fingers of `hold` are down before the bow comes
   contact?: number;
   /** Start a stroke (direction ±1), or lift the bow (0). */
   bow?: -1 | 0 | 1;
@@ -89,27 +102,53 @@ export interface Plan {
   tempo: number;
   compromises: string[];
   retakes: number; // strokes where the bow was set down elsewhere on its hair
+  chords: Chords;
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
 /** The notes nearest the open strings. */
-const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
+export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
-const SPEED = state.autoBowSpeed;
-const FORCE = state.bowForce;
+export const SPEED = state.autoBowSpeed;
+export const FORCE = state.bowForce;
 /** The app's default contact point (Player.bowPos). */
-const CONTACT = 0.88;
+export const CONTACT = 0.88;
 /** How much stronger the good notes are than the bad: bow speed by where in the bar
  * the stroke starts, and for an up bow on a note that is not quick. Any but plain
- * also changes the pressure by the same share. */
+ * also changes the pressure by the same share. `weak` is for a beat that a score
+ * marks as such (see BEATS). */
 export const STRESSES = {
-  plain: { downbeat: 1.08, halfBar: 1.04, beat: 1, off: 1, up: 1, what: "a slightly faster bow on the downbeat and the half bar" },
-  light: { downbeat: 1.2, halfBar: 1.12, beat: 1.04, off: 0.9, up: 0.92, what: "beats stronger than what lies between, slow up bows lighter" },
-  strong: { downbeat: 1.35, halfBar: 1.2, beat: 1.06, off: 0.78, up: 0.85, what: "the same, more so" },
+  plain: { downbeat: 1.08, halfBar: 1.04, beat: 1, off: 1, up: 1, weak: 0.9, what: "a slightly faster bow on the downbeat and the half bar" },
+  light: { downbeat: 1.2, halfBar: 1.12, beat: 1.04, off: 0.9, up: 0.92, weak: 0.6, what: "beats stronger than what lies between, slow up bows lighter" },
+  strong: { downbeat: 1.35, halfBar: 1.2, beat: 1.06, off: 0.78, up: 0.85, weak: 0.5, what: "the same, more so" },
 } as const;
 export type Stress = keyof typeof STRESSES;
 export const isStress = (name: string): name is Stress => Object.prototype.hasOwnProperty.call(STRESSES, name);
+/** A score can say what each beat of its bar weighs, as `beats: strong strong weak`
+ * for a sarabande. Without that the downbeat and the half bar lead. */
+const BEATS = { strong: "downbeat", medium: "halfBar", weak: "weak" } as const;
+export type BeatPattern = (keyof typeof BEATS)[];
+
+function readBeats(line: string | undefined, beats: number): BeatPattern | undefined {
+  if (!line) return undefined;
+  const words = line.split(/\s+/);
+  const known = (w: string): w is keyof typeof BEATS => Object.prototype.hasOwnProperty.call(BEATS, w);
+  if (words.length !== beats || !words.every(known)) throw new Error(`beats: needs ${beats} of ${Object.keys(BEATS).join(", ")}, not "${line}"`);
+  return words;
+}
+
+/** Bow speed for a stroke that starts at `beat` (1-based), as a share of the usual. */
+export function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPattern): number {
+  const weigh = STRESSES[stress];
+  const whole = Number.isInteger(beat);
+  if (pattern) {
+    const own = weigh[BEATS[pattern[Math.floor(beat) - 1]]];
+    return whole ? own : Math.min(own, weigh.off);
+  }
+  return weigh[beat === 1 ? "downbeat" : beat === 1 + beats / 2 ? "halfBar" : whole ? "beat" : "off"];
+}
+
 /** Where the score says p: bow speed and pressure, as a share of the usual. */
 const SOFT = { speed: 0.5, force: 0.5 };
 /** About how long each note of a trill lasts. */
@@ -120,7 +159,7 @@ const ROLL_S = 0.09;
 const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
 /** Fingering costs; the total over the piece is minimised. */
-const COST = {
+export const COST = {
   fourthFinger: 1, // a fifth above the open string
   shift: 4, // anything higher leaves first position...
   shiftStep: 1, // ...more so per semitone
@@ -128,7 +167,7 @@ const COST = {
   slurredCrossing: 3, // per string moved inside a slur
   falseOpen: 20, // an open string the tuning wants elsewhere: only if there is no other way
 };
-const MAX_STOP = 15;
+export const MAX_STOP = 15;
 /** An open string this far from where the tuning puts the note is avoided. */
 const FALSE_OPEN_CENTS = 15;
 
@@ -232,7 +271,7 @@ export function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
   return out;
 }
 
-interface Event {
+export interface Event {
   bar: number;
   beat: number;
   tick: number; // position in the whole performance
@@ -241,17 +280,21 @@ interface Event {
   soft: boolean; // under a p
 }
 
-/** Bars in playing order, with repeats and the bar range applied. */
-function unfold(score: Score, opts: PlanOptions): Event[] {
+/** Bars in playing order, with repeats and the bar range applied: the first
+ * voice, and the notes of the others. */
+function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[] } {
   const { bar: full, beat } = metre(score);
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
+  const extra: Event[] = [];
   let tick = 0;
   let soft = false;
   for (const s of score.sections) {
-    for (let pass = 0; pass < (opts.repeats && s.repeat ? 2 : 1); pass++) {
+    const passes = opts.repeats && s.repeat ? 2 : 1;
+    for (let pass = 0; pass < passes; pass++) {
       let first = true;
       for (const b of s.bars) {
+        if (b.firstEnding && pass === passes - 1) continue;
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
         if (n < from || n > to) {
           for (const { dynamic } of b.items) if (dynamic) soft = dynamic === "p";
@@ -259,6 +302,13 @@ function unfold(score: Score, opts: PlanOptions): Event[] {
         }
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
+        for (const voice of b.voices ?? []) {
+          let into = 0;
+          for (const item of voice) {
+            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft });
+            into += item.length;
+          }
+        }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
           events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft });
@@ -270,7 +320,7 @@ function unfold(score: Score, opts: PlanOptions): Event[] {
     }
   }
   if (!events.length) throw new Error("no bars in that range");
-  return events;
+  return { events, extra };
 }
 
 interface Voice {
@@ -329,7 +379,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
-  const events = unfold(score, opts);
+  const chords = opts.chords ?? (score.meta.chords === "held" ? "held" : "broken");
+  const { events, extra } = unfold(score, opts);
+  if (chords === "broken" && extra.length) throw new Error("this score has voices that need its chords held");
   const compromises: string[] = [];
 
   // --- time: constant, but for the last bar of the piece
@@ -351,6 +403,27 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     }
     return (quarters * 60) / tempo;
   };
+
+  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
+  /** Is the open string too far from where the tuning puts this note? */
+  const avoidOpen = (p: Pitch, open: number): boolean =>
+    Math.abs(1200 * Math.log2(target(p, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS;
+
+  const stress = opts.stress ?? score.meta.stress ?? "light";
+  if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
+  const pattern = readBeats(score.meta.beats, beats);
+
+  if (chords === "held") {
+    const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
+    const weights = { at: (b: number): number => weightAt(b, beats, stress, pattern) / STRESSES[stress].downbeat, beat, beats, ease: !!pattern };
+    const held = planHeld(events, extra, seconds, frequency, weights, opts.together);
+    const ignored = [
+      events.some((e) => e.soft) && "p and f",
+      (opts.articulation ?? score.meta.articulation ?? "held") !== "held" && "articulation",
+    ].filter(Boolean);
+    if (ignored.length) held.compromises.unshift(`not played yet with chords held: ${ignored.join(", ")}`);
+    return { ...held, duration: seconds(total), tuning, tempo, chords };
+  }
 
   // --- which notes sound, with chords broken and slurs resolved
   const voices: Voice[] = [];
@@ -408,7 +481,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.slurStart) inSlur = true;
   }
 
-  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
   const strings = chooseStrings(
     voices.map((v, i) => {
       const open = OPEN_MIDI.indexOf(midi(v.pitch));
@@ -416,7 +488,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
         midi: midi(v.pitch),
         slurred: v.slurred,
         chordUp: i > 0 && voices[i - 1].rolled,
-        avoidOpen: open >= 0 && Math.abs(1200 * Math.log2(target(v.pitch, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS,
+        avoidOpen: open >= 0 && avoidOpen(v.pitch, open),
       };
     })
   );
@@ -465,10 +537,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     n.end -= Math.min(liftMax, liftShare * (n.end - n.start));
   }
 
-  const stress = opts.stress ?? score.meta.stress ?? "plain";
-  if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
-  const weigh = STRESSES[stress];
-
   // --- hands
   const actions: Action[] = [];
   let bowX = 0;
@@ -486,8 +554,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       const dir = bowing[stroke++];
       let final = i;
       while (notes[final + 1]?.slurred) final++;
-      const place = e.beat === 1 ? "downbeat" : e.beat === 1 + beats / 2 ? "halfBar" : Number.isInteger(e.beat) ? "beat" : "off";
-      const accent = weigh[place] * (dir === -1 && line[i].seconds > QUICK_S ? weigh.up : 1);
+      const accent = weightAt(e.beat, beats, stress, pattern) * (dir === -1 && line[i].seconds > QUICK_S ? STRESSES[stress].up : 1);
       a.bow = dir;
       // a p or f during the stroke changes how much bow the rest of it takes
       const relative = (k: number): number => (voices[k].event.soft === e.soft ? 1 : e.soft ? 1 / SOFT.speed : SOFT.speed);
@@ -510,5 +577,5 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (!next || next.start - n.end > 1e-6) actions.push({ time: n.end, bow: 0 });
   });
 
-  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes };
+  return { notes, actions, duration: seconds(total), tuning, tempo, compromises, retakes, chords };
 }

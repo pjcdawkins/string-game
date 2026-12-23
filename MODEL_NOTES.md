@@ -901,6 +901,97 @@ from a string stopped a fourth up. The ringing neighbour is not to blame:
 switching the bridge coupling off changes nothing. Light (force 0.25) or fast
 (speed x1.6) crossings fail 20-26% of the time.
 
+## Double stops (added later than the notes below)
+
+One bow on two neighbouring strings, each with its own finger
+(`ViolinSim.selectString(idx, second)`, the `secondFinger*` controls and `bowShare`).
+Both strings see the same bow speed and contact point; the weight is divided. The
+strings meet at the bridge as before, and nothing else changes: with one string under
+the bow the controls and audio of the whole Allemanda are identical to those before.
+
+**The split.** It follows from the bow's angle. A string gives way under the hair like
+a spring of stiffness T / (L b (1 - b)), about 1.2 to 2.2 N/mm at the default contact point
+(b = 0.12, tensions as in `STRING_IMPEDANCE`). So between lifting off one string and off
+the other, a bow of 1 N tilts by only 3 to 5 degrees (less the give of the hair, which is not
+counted), and the share is linear in the angle. Stopping a string lowers it at the bow by a
+fraction of a millimetre, about as much as the string gives, so a real player tilts for that
+too. `bowShare` is the result, not the angle: the player is trusted to find it. Not
+modelled: the hair itself joins the two strings along its length.
+
+**Measured** (`node scripts/double-stops.mjs`): the three pairs, stops 0 to 7 semitones on
+each string (192 combinations), the player's steady stroke from rest, 0.6 s, pitch of each
+string judged from 0.2 s. A double stop fails if either string is wrong for most of that;
+the failures are nearly all octaves.
+
+| total weight, split evenly | x1 | x1.3 | x1.6 | x2 | x2.5 | one string |
+|---|---|---|---|---|---|---|
+| fail | 28.6% | 19.8% | 0.8% | 0.3% | 0% | 0% |
+
+| upper string's share of x2 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 |
+|---|---|---|---|---|---|---|---|
+| fail | 47% | 22% | 0.5% | 0.3% | 1.3% | 18% | 30% |
+
+- Each string wants the weight it takes alone, so the bow needs twice as much. Then a string in
+  a double stop is about as reliable, and as loud (within 0.3 dB), as by itself, and
+  the pair is 3 dB louder. The even split need only be right to a tenth.
+- Speed and pressure have the same limits as on one string, counted twice: at pressure
+  0.25 and speed 0.32, 32% of double stops fail against 20% of single notes; at the default
+  pressure, speeds from 0.1 to 0.32 fail 0.5% at most. The one new weakness is a slow
+  heavy bow (speed 0.1, pressure 0.8): the E string chokes in 11% of double stops.
+- No pair or interval stands out, unisons and octaves included: the coupling at the bridge is
+  far too weak for one string to pull the other.
+- CPU: no measurable difference. All four strings were always running.
+
+**The player** (`Player.doubleStop`) works out the weight each string wants, its own plus
+its own bite, and gives the bow the sum and the share. So a note held on one string is left
+alone while the other changes. The app has no gesture or key for it yet; the recording uses it.
+Changes under the bow, over every pair (`node scripts/double-stops.mjs moves`, 240 of each,
+random stops, 0.4 s a note at the default stroke), wrong notes:
+
+| | slurred | new bow |
+|---|---|---|
+| one string: the finger moves / to the next string | 0 / 0% | 0 / 0.4% |
+| a string is added / dropped | 0.6 / 0.4% | 0.2 / 0% |
+| one finger of two moves / both | 0 / 0% | 0.2 / 0.2% |
+| to the next pair | 1.5% | 0.4% |
+
+*Chords* are rolled: the lower pair first, then the upper pair with its fingers already down.
+The upper strings are met while the stroke is still gathering speed. The bite of a crossing,
+scaled to the speed at that instant as for single notes, was soon too light, and 13% of the
+upper notes of four-note chords went to an octave or the third harmonic. A double stop
+now leans in for the speed it is heading for: 3%. What helps further is the contact point, not more weight.
+At three quarters of the default speed, with 0.12 s on the lower pair:
+
+| contact point | 0.88 (default) | 0.86 | 0.84 |
+|---|---|---|---|
+| 3 / 4-note chords, upper notes wrong | 1.9 / 2.5% | 1.0 / 1.3% | 0.8 / 0.6% |
+
+Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes never speak.
+
+**In tune.** A string in a double stop has the pitch it has alone, within 0.1 cents once settled.
+But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp on the G string,
+6 on the D, 2 on the A and -1 on the E. The amplitude at which a string is in tune
+(`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
+double stops it would be heard as beating.
+
+**What the recording uses** for held music is speed 0.28 at the default contact point. The whole
+Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
+The first three rows are in fixed places, the others tuned together:
+
+| speed, contact | wrong notes | on a new bow | slurred | interval, typical / 95% |
+|---|---|---|---|---|
+| 0.24, 0.88 | 2.8 +- 0.4 | 0.3 | 2.5 | 0.9 / 4.0 cents |
+| 0.24, 0.84 | 2.1 +- 0.3 | 1.4 | 0.8 | 0.6 / 1.9 |
+| 0.28, 0.84 | 0.8 +- 0.2 | 0.6 | 0.3 | 0.7 / 2.1 |
+| *with light stress and a weak third beat, and crossings that meet the string further from the bridge* | | | | |
+| 0.28, 0.84 | 1.3 +- 0.2 | 0.7 | 0.7 | 0.8 / 2.2 |
+| 0.28, 0.86 | 1.0 +- 0.3 | 0.3 | 0.7 | 0.8 / 3.7 |
+| 0.28, 0.88 | 0.4 +- 0.2 | 0.2 | 0.2 | 1.0 / 4.0 |
+
+Chords wanted the bow at 0.84 and new strokes from rest at 0.88. Moving it at crossings only
+(see "Crossings: where the bow meets the string") gives both. At 0.84 that move is always zero.
+Each string keeps its own shift, and as one bow has one contact point, the larger one counts.
+
 ## Crossings: where the bow meets the string (added later than the notes below)
 
 After the fixes above, crossings were still the main source of wrong notes: 5-8% of
@@ -1599,6 +1690,26 @@ compare`):
   no tuning is unplayable here, and none is favoured by the violin except in
   matching G, D, A and E.
 
+### Two notes together
+
+In a double stop the recording moves the note that enters until it is pure with the one it
+joins (`tuneTogether` in `recording/doublestops.ts`). The user chose this by ear, on the opening
+of the Sarabanda, over keeping each note in its own place (`--together fixed`). Open strings and what
+already sounds stay; so do G, D, A and E when both start at once. Notes alone are not touched.
+The Sarabanda, seed 1, its 42 consonant pairs as played:
+
+| | from pure, typical / 95% | beats a second, typical / 95% |
+|---|---|---|
+| fixed | 1.8 / 19.6 cents | 2.9 / 21.6 |
+| pure | 0.9 / 2.5 | 0.8 / 4.5 |
+
+Wrong notes, over 20 seeds: 1.2 +- 0.3 a run pure, 0.8 +- 0.2 fixed, which chance can explain.
+24 of 287 notes move: mostly F, C, Bb and Eb by 11 cents, the half comma that anchored-key
+leaves minor thirds tighter than pure. The cost is that a note differs from itself nearby, and
+that chains can carry a string note along: in bar 11 the C goes up to suit E, and the G above it
+follows by a comma, away from the open G. That bar was not in what the user heard. Single notes
+keep their places either way.
+
 ### What is known
 
 Read as search extracts of abstracts only, except where marked; the papers were out
@@ -1663,8 +1774,8 @@ way to go is a matter of taste: the user chose the low leading notes of anchored
   stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
   the harmony a line implies, needs a chord analysis, which is the large part. The
   broken chords are the place to test it.
-- *Chords* are broken here, so nothing has to agree. Real double stops would show
-  beats, and the case for pure thirds is strongest there.
+- *Chords* are broken in the Allemanda, so nothing has to agree. For double stops see "Two
+  notes together".
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
   slide to it. It needs the half second measured above, so only for longer notes.
 - *Human error and vibrato.* The hand is exact now. A few cents of scatter per

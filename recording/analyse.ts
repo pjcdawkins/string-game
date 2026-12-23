@@ -2,7 +2,8 @@
  * Listens to a finished recording: pitch, onset, level and bow regime of every
  * planned note. Pitch is read from the bowed string alone, tapped at the
  * bridge: strings ring on for a second or so after the bow leaves them, and two
- * notes at once would confuse a pitch detector.
+ * notes at once would confuse a pitch detector. In a double stop each note is read
+ * from its own string.
  */
 import type { PlannedNote } from "./plan";
 
@@ -112,14 +113,21 @@ export function median(values: number[]): number {
 
 export interface Signals {
   dry: Float32Array; // the instrument's output
-  bowed: Float32Array; // the string under the bow, at the bridge
+  bowed: Float32Array; // what is under the bow, at the bridge
   ringing: Float32Array; // the other strings, at the bridge
+  strings: Float32Array[]; // each string, at the bridge
 }
 
-export function analyseNotes({ dry, bowed: x, ringing }: Signals, rate: number, notes: PlannedNote[]): NoteResult[] {
+/** Do any notes sound together? */
+export const overlaps = (notes: PlannedNote[]): boolean => notes.some((n, i) => i > 0 && n.start < notes[i - 1].end - 1e-6);
+
+export function analyseNotes({ dry, bowed, ringing, strings }: Signals, rate: number, notes: PlannedNote[]): NoteResult[] {
+  const together = overlaps(notes);
   return notes.map((note, i) => {
+    const x = together ? strings[note.string] : bowed;
     const length = note.end - note.start;
-    const previous = notes[i - 1]?.freq === note.freq ? undefined : notes[i - 1]?.freq;
+    const before = together ? notes.slice(0, i).reverse().find((n) => n.string === note.string) : notes[i - 1];
+    const previous = before?.freq === note.freq ? undefined : before?.freq;
     const frames: { t: number; freq: number; verdict: Verdict }[] = [];
     for (let t = HOP_S; t < length; t += HOP_S) {
       const at = (note.start + t) * rate;
@@ -184,13 +192,22 @@ export function leftStrings(
   notes: PlannedNote[],
   openFreq: number[]
 ): LeftString[] {
-  return notes.slice(1).flatMap((note, i) => {
-    const prev = notes[i];
-    if (prev.stop === 0 || prev.string === note.string) return [];
-    const again = notes.slice(i + 2).find((n) => n.string === prev.string)?.start ?? Infinity;
-    const until = Math.min(again, note.start + LEFT_MAX_S, bowed.length / rate);
-    if (until - note.start < LEFT_MIN_S) return [];
-    const from = Math.round(note.start * rate);
+  const together = overlaps(notes);
+  // every stopped note whose string the bow leaves, and when it is on another
+  const left = together
+    ? notes.flatMap((prev) => {
+        const goesOn = notes.some((n) => n !== prev && n.string === prev.string && Math.abs(n.start - prev.end) < 1e-6);
+        const elsewhere = notes.some((n) => n.start <= prev.end + 1e-6 && n.end > prev.end + 1e-6);
+        return goesOn || !elsewhere ? [] : [{ prev, start: prev.end }];
+      })
+    : notes.slice(1).flatMap((note, i) => (notes[i].string === note.string ? [] : [{ prev: notes[i], start: note.start }]));
+  return left.flatMap(({ prev, start }) => {
+    if (prev.stop === 0) return [];
+    const again = notes.find((n) => n.start >= start && n.string === prev.string)?.start ?? Infinity;
+    const until = Math.min(again, start + LEFT_MAX_S, bowed.length / rate);
+    if (until - start < LEFT_MIN_S) return [];
+    const playing = notes.filter((n) => n !== prev && n.start < (together ? until : start + 1e-6) && n.end > start + 1e-6);
+    const from = Math.round(start * rate);
     const to = Math.round(until * rate);
     const partials = (f: number): number[] => [1, 2, 3, 4].map((h) => h * f);
     const near = (f: number, base: number): boolean => {
@@ -198,7 +215,7 @@ export function leftStrings(
       return Math.abs(f / (h * base) - 1) < 0.03;
     };
     const level = (f: number, other: number): number => {
-      const own = partials(f).filter((p) => !near(p, other) && !near(p, note.freq));
+      const own = partials(f).filter((p) => !near(p, other) && !playing.some((n) => near(p, n.freq)));
       if (!own.length) return NaN;
       const x = strings[prev.string];
       return db(Math.hypot(...own.map((p) => toneLevel(x, rate, p, from, to)))) - db(spread(bowed, from, to));

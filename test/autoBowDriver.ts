@@ -50,6 +50,7 @@ export function playerOf(onBow: (vel: number, force: number, pos: number) => voi
     setBowOn: () => {},
     setBowHairWidth: () => {},
     setFinger: () => {},
+    setSecondFinger: () => {},
     pluck: () => {},
     selectString: () => {},
   });

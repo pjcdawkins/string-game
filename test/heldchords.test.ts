@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vitest";
+import { convertMusicXml } from "../recording/musicxml";
+import { planPerformance } from "../recording/plan";
+import type { Plan } from "../recording/plan";
+import { formatScore, parseScore, validateScore } from "../recording/score";
+import { OPEN_FREQ, agreement } from "../src/intonation";
+import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
+import plainText from "../recording/scores/double-stops.txt?raw";
+
+/** Scores in several voices, played as double stops (recording/doublestops.ts). */
+const sarabanda = parseScore(text);
+const held = (bars: string, time = "4/4"): Plan =>
+  planPerformance(parseScore(`time: ${time}\ntempo: 60\nkey: D minor\nchords: held\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8] });
+const sounding = (plan: Plan, t: number): string[] => plan.notes.filter((n) => n.start <= t && n.end > t).map((n) => n.name);
+
+describe("scores in several voices", () => {
+  it("round-trips the Sarabanda, with its voices, ties, trills and first ending", () => {
+    expect(formatScore(sarabanda)).toBe(text.replace(/^#.*\n/, ""));
+    expect(validateScore(sarabanda)).toEqual([]);
+    expect(validateScore(parseScore(plainText))).toEqual([]);
+    expect(sarabanda.sections.map((s) => [s.bars.length, s.repeat])).toEqual([[8, true], [1, false], [16, true], [5, false]]);
+  });
+
+  it("checks the length of every voice", () => {
+    expect(validateScore(parseScore("time: 4/4\nsection A\n1 | D5/1\n+ | D4/2"))[0]).toMatch(/voice has 96 ticks/);
+  });
+
+  it("reads independent voices, ties and trills from MusicXML", () => {
+    const note = (step: string, octave: number, duration: number, voice: number, more = ""): string =>
+      `<note><pitch><step>${step}</step><octave>${octave}</octave></pitch><duration>${duration}</duration>${more}<voice>${voice}</voice></note>`;
+    const xml = `<score><measure number="1"><attributes><divisions>2</divisions></attributes>
+      ${note("A", 4, 1, 1)}${note("B", 4, 1, 1)}${note("C", 5, 2, 1, '<tie type="start"/>')}
+      <backup><duration>4</duration></backup>${note("D", 4, 2, 2)}</measure>
+      <measure number="2">${note("C", 5, 4, 1, '<tie type="stop"/><notations><ornaments><trill-mark/></ornaments></notations>')}</measure></score>`;
+    const sections = convertMusicXml(xml, 0, 2);
+    expect(formatScore({ meta: {}, sections }).trim()).toBe("section A\n1  | A4/8 B4/8 C5/4~\n+  | D4/4 r/4\n2  | C5/2tr");
+    expect(() => convertMusicXml(xml.replace("trill-mark", "mordent"), 0, 2)).toThrow(/mordent/);
+  });
+
+  it("pads a voice with any length the format can write", () => {
+    const note = (step: string, duration: number, voice: number): string =>
+      `<note><pitch><step>${step}</step><octave>4</octave></pitch><duration>${duration}</duration><voice>${voice}</voice></note>`;
+    for (const [wait, expected] of [[4, "r/8t D4/4t"], [8, "r/4t D4/8t"], [3, "r/16 D4/8."]] as [number, string][]) {
+      const xml = `<score><measure number="1"><attributes><divisions>12</divisions></attributes>${note("B", 12, 1)}
+        <backup><duration>${12 - wait}</duration></backup>${note("D", 12 - wait, 2)}</measure></score>`;
+      expect(formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 1) })).toContain(`+  | ${expected}\n`);
+    }
+  });
+
+  it("plays a first ending only before going back", () => {
+    const bars = (repeats: boolean): number => new Set(planPerformance(sarabanda, { repeats }).notes.map((n) => n.start)).size;
+    const once = planPerformance(sarabanda);
+    // bar 24 is the second ending's; the first's has a trill on C#5 in its second bar
+    expect(once.notes.filter((n) => n.bar === 24).every((n) => n.name !== "C#4")).toBe(true);
+    expect(bars(true)).toBeGreaterThan(1.8 * bars(false));
+  });
+});
+
+describe("holding two strings", () => {
+  it("never asks for more than two neighbouring strings, or an impossible hand", () => {
+    for (const score of [sarabanda, parseScore(plainText)]) {
+      const { notes, actions } = planPerformance(score, { repeats: true });
+      for (const { hold } of actions) {
+        if (!hold) continue;
+        expect(hold.length).toBe(2);
+        expect(Math.abs(hold[0].string - hold[1].string)).toBe(1);
+      }
+      notes.forEach((n, i) => {
+        expect(n.end).toBeGreaterThan(n.start);
+        const together = notes.filter((o, k) => k !== i && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
+        for (const o of together) {
+          expect(Math.abs(o.string - n.string)).toBe(1);
+          if (o.stop && n.stop) expect(Math.abs(12 * Math.log2((1 - o.stop) / (1 - n.stop)))).toBeLessThan(6.5);
+        }
+      });
+    }
+  });
+
+  it("holds a note under a moving voice, which keeps its own bowing", () => {
+    const plan = held("1 | F4/4( G4/4 A4/4 F4/4)\n+ | A3/1");
+    expect(plan.compromises).toEqual([]);
+    for (const t of [0.5, 1.5, 2.5, 3.5]) expect(sounding(plan, t)).toContain("A3");
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(1);
+    // the finger that stays is named in every double stop, unmoved
+    expect(new Set(plan.actions.flatMap((a) => a.hold ?? []).filter((h) => h.string === 0).map((h) => h.stop)).size).toBe(1);
+  });
+
+  it("changes nothing in the hand when only the bow changes, and nothing in the bow under a held first voice", () => {
+    const again = held("1 | [D4 A4]/2 [D4 A4]/2");
+    expect(again.actions[1]).toMatchObject({ bow: -1 });
+    expect(again.actions[1].hold).toBeUndefined();
+    const below = held("1 | E5/1\n+ | D5/2 C#5/2");
+    expect(below.actions.filter((a) => a.bow)).toHaveLength(1);
+  });
+
+  it("goes back to one string that is already sounding without touching it", () => {
+    const plan = held("1 | A4/1\n+ | D4/2 r/2");
+    expect(plan.actions[1]).toEqual({ time: 2, string: 2 });
+  });
+
+  it("rolls chords from the lower pair onto the upper, fingers ready", () => {
+    const four = held("1 | [G3 D4 Bb4 G5]/1");
+    expect(four.notes.map((n) => [n.name, n.string, n.rolled])).toEqual([["G3", 0, true], ["D4", 1, true], ["Bb4", 2, false], ["G5", 3, false]]);
+    expect(four.actions[1]).toMatchObject({ time: 0.12, ready: true });
+    const three = held("1 | [G3 D4 Bb4]/1");
+    expect(sounding(three, 0.05)).toEqual(["G3", "D4"]);
+    expect(sounding(three, 0.5)).toEqual(["D4", "Bb4"]);
+  });
+
+  it("lets a held note go when its string is needed, and says so", () => {
+    const plan = held("1 | D4/4 C4/4 r/2\n+ | G3/2 r/2");
+    expect(plan.compromises.join()).toMatch(/G3 let go after 1.00 of its 2.00 beats/);
+  });
+
+  it("joins tied notes into one, without a new bow", () => {
+    const plan = held("1 | A4/2~ A4/4 B4/4");
+    expect(plan.notes.map((n) => [n.name, n.end - n.start])).toEqual([["A4", 3], ["B4", 1]]);
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(2);
+  });
+
+  it("uses a tie up once it has led to its note", () => {
+    const plan = held("1 | A4/2~ A4/4 A4/4");
+    expect(plan.notes.map((n) => n.end - n.start)).toEqual([3, 1]);
+    expect(plan.actions.filter((a) => a.bow)).toHaveLength(2);
+    expect(held("1 | A4/2~ A4/4~ A4/4").notes.map((n) => n.end - n.start)).toEqual([4]);
+  });
+
+  it("follows a tie from one voice into a chord of another", () => {
+    const plan = held("1 | E5/4 [A4 F5]/4 G5/2\n+ | A4/4~ r/2.");
+    expect(plan.notes.filter((n) => n.name === "A4").map((n) => n.end - n.start)).toEqual([2]);
+  });
+
+  it("needs its chords held", () => {
+    expect(() => planPerformance(sarabanda, { chords: "broken" })).toThrow(/chords held/);
+  });
+});
+
+describe("a bar with its own beats", () => {
+  const plan = (bars: string, beats = "\nbeats: strong strong weak"): Plan =>
+    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor\nchords: held${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8] });
+  const speeds = (p: Plan): number[] => p.actions.filter((a) => a.bow).map((a) => a.speed!);
+
+  it("is light on the third beat, in bow and pressure alike", () => {
+    const { actions } = plan("1 | [D4 A4]/4 [D4 A4]/4 [D4 A4]/4");
+    const [one, two, three] = actions.filter((a) => a.bow);
+    expect(three.force! / one.force!).toBeCloseTo(0.5);
+    expect(two.force).toBe(one.force);
+    // the sharing out of the bow moves the speeds by up to an eighth
+    expect(three.speed! / one.speed!).toBeLessThan(0.65);
+    expect(two.speed! / one.speed!).toBeGreaterThan(0.85);
+  });
+
+  it("eases a stroke that is held into the light beat, and only then", () => {
+    const p = plan("1 | A4/4 [D4 A4]/2");
+    const easing = p.actions.filter((a) => a.speed !== undefined && a.bow === undefined);
+    expect(easing.length).toBeGreaterThan(3);
+    expect(easing[0].time).toBeGreaterThan(1.5);
+    expect(easing[easing.length - 1].time).toBeCloseTo(2);
+    expect(easing[easing.length - 1].speed! / speeds(p)[1]).toBeCloseTo(0.5);
+    expect(plan("1 | A4/2 [D4 A4]/4").actions.filter((a) => a.bow === undefined)).toEqual([]);
+  });
+
+  it("leaves long notes alone where the score names no weights", () => {
+    expect(plan("1 | A4/4 [D4 A4]/2", "").actions.filter((a) => a.bow === undefined)).toEqual([]);
+  });
+
+  it("plays the Sarabanda so, with the bow staying on its hair", () => {
+    expect(sarabanda.meta.beats).toBe("strong strong weak");
+    let bowX = 0;
+    const { actions } = planPerformance(sarabanda);
+    for (const a of actions) if (a.bowX !== undefined) bowX = Math.max(bowX, Math.abs(a.bowX));
+    expect(bowX).toBeLessThanOrEqual(1.1);
+  });
+
+  it("needs a known weight for every beat", () => {
+    expect(() => plan("1 | D4/2.", "\nbeats: strong weak")).toThrow(/beats: needs 3/);
+    expect(() => plan("1 | D4/2.", "\nbeats: strong strong heavy")).toThrow(/beats: needs 3/);
+  });
+});
+
+describe("tuning two notes together", () => {
+  it("knows how far an interval is from pure, and how fast it beats", () => {
+    expect(agreement(440, 660)).toEqual({ cents: expect.closeTo(0), beats: expect.closeTo(0) });
+    // a Pythagorean third over D4: a comma wide, 4 and 5 are the shared partials
+    const third = agreement(293.33, 293.33 * (81 / 64))!;
+    expect(third.cents).toBeCloseTo(21.5, 1);
+    expect(third.beats).toBeCloseTo(293.33 * (4 * (81 / 64) - 5), 5);
+    expect(agreement(220, 220 * (12 / 5))).toEqual({ cents: expect.closeTo(0), beats: expect.closeTo(0) }); // a tenth
+    expect(agreement(220, 220 * 3)).toMatchObject({ cents: expect.closeTo(0) });
+    expect(agreement(300, 420)).toBeNull(); // a tritone
+  });
+
+  it("moves only the note that joins another, and never an open string", () => {
+    const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 F4]/2 F4/2");
+    const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { chords: "held", together }).notes.map((n) => n.freq);
+    const [d, f, alone] = plan();
+    expect(f / d).toBeCloseTo(6 / 5, 6);
+    expect(alone).toBe(plan("fixed")[2]);
+    expect(plan("fixed")[1] / d).toBeLessThan(1.195);
+    const { notes } = planPerformance(sarabanda, { together: "pure" });
+    for (const n of notes) if (n.stop === 0) expect(OPEN_FREQ).toContain(n.freq);
+  });
+});

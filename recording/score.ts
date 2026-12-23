@@ -14,6 +14,14 @@
  * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
  * "tr" is a trill on the (top) note and "~" ties it to the next one, so
  * C#5/4tr or E5/8~. A "p" or "f" between notes is soft or loud from there on.
+ *
+ * Music in several voices adds a line for each further voice below its bar:
+ *
+ *   4  | D5/16( C5/16) Bb4/8 G4/4 F#4/4tr
+ *   +  | Eb4/8 r/8 A3/2
+ *
+ * There a tie holds the whole chord it is on. A bar number with an "a", as in 24a,
+ * is part of a first ending.
  */
 
 import { midi } from "../src/intonation";
@@ -38,7 +46,10 @@ export type Dynamic = "p" | "f";
 export interface Bar {
   number: number;
   upbeat: boolean;
+  firstEnding?: boolean; // only played before going back for the repeat
   items: Item[];
+  /** Voices below or inside the first, as long as the bar. */
+  voices?: Item[][];
 }
 export interface Section {
   name: string;
@@ -88,7 +99,7 @@ export function parseScore(text: string): Score {
       score.sections.push({ name: sec[1], repeat: !!sec[2], bars: [] });
       return;
     }
-    const bar = /^(up|\d+)\s*\|\s*(.+)$/.exec(line);
+    const bar = /^(up|\+|\d+a?)\s*\|\s*(.+)$/.exec(line);
     if (!bar) {
       const meta = /^([\w-]+):\s*(.+)$/.exec(line) ?? fail("expected a bar, a section or key: value");
       score.meta[meta[1]] = meta[2];
@@ -115,7 +126,17 @@ export function parseScore(text: string): Score {
       dynamic = undefined;
       items.push(item);
     }
-    section.bars.push({ number: upbeat ? (before?.number ?? 0) : Number(bar[1]), upbeat, items });
+    if (bar[1] === "+") {
+      const host = last(section.bars) ?? fail("a second voice before any bar");
+      (host.voices ??= []).push(items);
+      return;
+    }
+    section.bars.push({
+      number: upbeat ? (before?.number ?? 0) : parseInt(bar[1]),
+      upbeat,
+      ...(bar[1].endsWith("a") && { firstEnding: true }),
+      items,
+    });
   });
   return score;
 }
@@ -125,13 +146,17 @@ export function formatScore(score: Score): string {
   for (const s of score.sections) {
     lines.push("", `section ${s.name}${s.repeat ? " repeat" : ""}`);
     for (const b of s.bars) {
-      const items = b.items.map((it) => {
-        const names = it.pitches.map(pitchName);
-        const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-        const marks = [it.trill && "tr", it.tie && "~", it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
-        return `${it.dynamic ? `${it.dynamic} ` : ""}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
-      });
-      lines.push(`${(b.upbeat ? "up" : String(b.number)).padEnd(2)} | ${items.join(" ")}`);
+      const line = (label: string, voice: Item[]): void => {
+        const items = voice.map((it) => {
+          const names = it.pitches.map(pitchName);
+          const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
+          const marks = [it.trill && "tr", it.tie && "~", it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
+          return `${it.dynamic ? `${it.dynamic} ` : ""}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
+        });
+        lines.push(`${label.padEnd(2)} | ${items.join(" ")}`);
+      };
+      line(b.upbeat ? "up" : `${b.number}${b.firstEnding ? "a" : ""}`, b.items);
+      for (const voice of b.voices ?? []) line("+", voice);
     }
   }
   return lines.join("\n") + "\n";
@@ -154,23 +179,37 @@ export const barLength = (score: Score): number => metre(score).bar;
 export function validateScore(score: Score): string[] {
   const problems: string[] = [];
   const full = barLength(score);
-  const ticks = (b: Bar): number => b.items.reduce((sum, it) => sum + it.length, 0);
+  const length = (items: Item[]): number => items.reduce((sum, it) => sum + it.length, 0);
+  const ticks = (b: Bar): number => length(b.items);
+  const held = score.meta.chords === "held";
   let expected = 1;
   for (const s of score.sections) {
     const upbeat = s.bars[0]?.upbeat ? ticks(s.bars[0]) : 0;
     const bars = s.bars.filter((b) => !b.upbeat);
     let slurred = false;
+    let ending = 0; // bars of a first ending share their numbers with what follows
     let tied: Pitch | undefined;
     for (const b of s.bars) {
-      if (!b.upbeat && b.number !== expected++) problems.push(`bar ${b.number} is out of order`);
+      if (b.firstEnding ? b.number !== expected + ending++ : !b.upbeat && b.number !== expected++) {
+        problems.push(`bar ${b.number} is out of order`);
+      }
       // the last bar gives up the time its section's upbeat takes
       const want = b.upbeat ? upbeat : b === last(bars) ? full - upbeat : full;
       if (ticks(b) !== want) problems.push(`bar ${b.number}: ${ticks(b)} ticks, expected ${want}`);
+      for (const voice of b.voices ?? []) {
+        if (length(voice) !== want) problems.push(`bar ${b.number}: a voice has ${length(voice)} ticks, expected ${want}`);
+        for (const it of voice) {
+          if (it.slurStart || it.slurEnd || it.dynamic) problems.push(`bar ${b.number}: slurs, p and f belong in the first voice`);
+          if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
+        }
+      }
       for (const it of b.items) {
         const top = last([...it.pitches].sort((x, y) => midi(x) - midi(y)));
-        if (tied && !(top && midi(top) === midi(tied))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
+        // held on two strings, it can lead into the lower note of a chord
+        const reached = held ? it.pitches : top ? [top] : [];
+        if (tied && !reached.some((p) => midi(p) === midi(tied!))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
         // the planner carries a held note through, and cannot start anything on it
-        if (tied && (it.trill || it.dynamic || it.pitches.length > 1)) problems.push(`bar ${b.number}: a tie into a trill, a chord, p or f is not supported`);
+        if (tied && !held && (it.trill || it.dynamic || it.pitches.length > 1)) problems.push(`bar ${b.number}: a tie into a trill, a chord, p or f is not supported`);
         tied = it.tie ? top : undefined;
         if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);
         if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
