@@ -34,9 +34,9 @@ function rests(ticks: number): Item[] {
 }
 
 /** One bar: the first voice's notes and rests with what joins them, and what is
- * left of the other voices, each as long as the bar. With chords `held` a tie holds
- * the whole chord, so only notes tied alike join; otherwise it is the top note's. */
-function readMeasure(xml: string, divisions: number, where: string, held: boolean): Pick<Bar, "items" | "voices"> {
+ * left of the other voices, each as long as the bar. A tie holds the whole chord, so
+ * only notes tied alike join. */
+function readMeasure(xml: string, divisions: number, where: string): Pick<Bar, "items" | "voices"> {
   const ticks = (el: string): number => (Number(text(el, "duration")) * WHOLE) / (4 * divisions);
   const main: Timed[] = [];
   const extra: Timed[] = [];
@@ -87,12 +87,12 @@ function readMeasure(xml: string, divisions: number, where: string, held: boolea
   for (const note of extra.sort((a, b) => a.start - b.start)) {
     const { start, item } = note;
     const joins = (n: Timed): boolean =>
-      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && (!held || !n.item.tie === !item.tie);
+      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tie === !item.tie;
     const host = [main, ...lanes].flat().find(joins);
     if (host) {
-      // a trill belongs to one pitch, and only the top one can have it; so does a tie, unless held
+      // a trill belongs to one pitch, and only the top one can have it
       const [top, below] = midi(item.pitches[0]) > midi(last(host.item.pitches)!) ? [item, host.item] : [host.item, item];
-      if (below.trill || (below.tie && !held)) throw new Error(`${where}: a tie or trill below the top note is not supported`);
+      if (below.trill) throw new Error(`${where}: a trill below the top note is not supported`);
       if (top.tie) host.item.tie = true;
       if (top.trill) host.item.trill = true;
       host.item.pitches.push(...item.pitches);
@@ -117,7 +117,7 @@ function readMeasure(xml: string, divisions: number, where: string, held: boolea
 }
 
 /** Convert `count` measures starting at index `from` (movements share a file). */
-export function convertMusicXml(xml: string, from: number, count: number, held = false): Section[] {
+export function convertMusicXml(xml: string, from: number, count: number): Section[] {
   const divisions = Number(text(xml, "divisions"));
   const measures = elements(xml, "measure").slice(from, from + count);
   measures.forEach((m, i) => {
@@ -135,7 +135,7 @@ export function convertMusicXml(xml: string, from: number, count: number, held =
   measures.forEach((m, i) => {
     if (/<ending[^>]*number="1"[^>]*type="start"/.test(m)) ending = 1;
     if (/<repeat direction="forward"/.test(m)) open = false; // a repeat can start in mid-piece
-    const music = readMeasure(m, divisions, `measure ${from + i + 1}`, held);
+    const music = readMeasure(m, divisions, `measure ${from + i + 1}`);
     const short = music.items.reduce((sum, it) => sum + it.length, 0) < full;
     const upbeat = !ending && (/^<measure[^>]*implicit="yes"/.test(m) || (!open && short)) && !/<repeat direction="backward"/.test(m);
     if (!open) sections.push({ name: String.fromCharCode(65 + sections.length), repeat: false, bars: [] });

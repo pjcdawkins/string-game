@@ -5,7 +5,6 @@ key: D major
 time: 4/4
 tempo: 72
 stress: plain
-chords: held
 
 section Open
 1  | [G3 D4]/2 [D4 A4]/2

@@ -181,7 +181,6 @@ export function validateScore(score: Score): string[] {
   const full = barLength(score);
   const length = (items: Item[]): number => items.reduce((sum, it) => sum + it.length, 0);
   const ticks = (b: Bar): number => length(b.items);
-  const held = score.meta.chords === "held";
   let expected = 1;
   for (const s of score.sections) {
     const upbeat = s.bars[0]?.upbeat ? ticks(s.bars[0]) : 0;
@@ -206,10 +205,9 @@ export function validateScore(score: Score): string[] {
       for (const it of b.items) {
         const top = last([...it.pitches].sort((x, y) => midi(x) - midi(y)));
         // held on two strings, it can lead into the lower note of a chord
-        const reached = held ? it.pitches : top ? [top] : [];
-        if (tied && !reached.some((p) => midi(p) === midi(tied!))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
-        // the planner carries a held note through, and cannot start anything on it
-        if (tied && !held && (it.trill || it.dynamic || it.pitches.length > 1)) problems.push(`bar ${b.number}: a tie into a trill, a chord, p or f is not supported`);
+        if (tied && !it.pitches.some((p) => midi(p) === midi(tied!))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
+        // the bow is already on its way
+        if (tied && it.dynamic) problems.push(`bar ${b.number}: p or f on a tied note is not supported`);
         tied = it.tie ? top : undefined;
         if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);
         if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);

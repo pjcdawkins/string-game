@@ -978,6 +978,29 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
 double stops it would be heard as beating.
 
+*By ear.* Even at the slower speed below, the octave that ends the Allemanda was 7 cents narrow, and
+the user heard it: the open D 4.4 sharp, the D5 on the A string 3 flat. Alone on a string, held for
+half a second with the player's stroke, cents from nominal:
+
+| speed | G open / +5 / +12 semitones | D | A | E |
+|---|---|---|---|---|
+| 0.21 | 5.3 / 2.0 / -3.8 | 6.0 / -1.9 / -3.8 | 2.2 / -2.5 / -4.0 | -0.3 / -2.8 / -3.4 |
+| 0.17 | 5.1 / -1.1 / -3.8 | 0.7 / -2.4 / -3.8 | -0.9 / -3.0 / -4.0 | -1.8 / -2.9 / -3.3 |
+| 0.13 | -1.2 / -0.9 / -2.8 | -1.3 / -1.9 / -3.4 | -1.4 / -2.1 / -4.0 | -1.4 / -2.1 / -2.5 |
+
+(Speeds are the app's setting, where 0.22 is 0.32 in the model.) Pressure hardly matters. So the
+planner places a finger that lands beside another note where the two sound right
+(`placeByEar` in `recording/doublestops.ts`). Error of the interval, all pairs, seed 1:
+
+| | before, typical / 95% | after |
+|---|---|---|
+| Allemanda (4 pairs) | 5.9 / 7.2 | 1.2 / 1.4 |
+| Sarabanda (50) | 0.8 / 5.4 | 0.4 / 1.7 |
+| the test sheet (37) | 4.5 / 11.0 | 0.7 / 3.0 |
+
+What is left on the test sheet is two open strings together, which no finger can help. Wrong notes
+are as before: Sarabanda 0.7 +- 0.3 (20 seeds), Allemanda 2.6 +- 0.5 (12).
+
 **What the recording uses** for held music is speed 0.28 at the default contact point. The whole
 Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
 The first three rows are in fixed places, the others tuned together:
@@ -1673,7 +1696,7 @@ Cents from Pythagorean (pure fifths, like the open strings), in D minor:
   C major was heard next, in the Allegro assai of BWV 1005. Raising C to suit open E
   left C-G at 680 cents and B-C at 133. The user: "normally we go with low C and avoid
   open E and A". So there C goes with G, and E and A come down a comma to be pure
-  above C and F; `chooseStrings` stops them on the string below. G major keeps C low
+  above C and F; the fingering stops them on the string below. G major keeps C low
   too, but its open E. Only D minor and C major have been listened to; the rest
   follow from the rule. Known costs: in F major C is a comma from a pure fourth above
   open G, and in E and B minor B is half a comma from one below open E. It follows the `key:` line of the score, not modulations.
@@ -1811,14 +1834,14 @@ way to go is a matter of taste: the user chose the low leading notes of anchored
 
   So a first version is small: a cost for disagreeing with the notes of the same beat
   and with what still rings, another for moving a note that comes back soon, minimised
-  over the phrase as `chooseStrings` does for fingering. It would change about 10
+  over the phrase as `planVoices` does for fingering. It would change about 10
   notes for certain and have to weigh about 20 more. The window matters: over half a
   bar nearly everything is pulled both ways. The count is a lower bound, as it only asks
   about open strings: a chord can also want a stopped note to agree with another
   stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
   the harmony a line implies, needs a chord analysis, which is the large part. The
   broken chords are the place to test it.
-- *Chords* are broken in the Allemanda, so nothing has to agree. For double stops see "Two
+- *Chords* were broken in the Allemanda here, so nothing had to agree; all pieces now hold them. For double stops see "Two
   notes together".
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
   slide to it. It needs the half second measured above, so only for longer notes.

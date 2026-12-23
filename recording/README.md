@@ -33,11 +33,10 @@ the limiter, and what the limiter takes off the loudest notes.
 
 1. `score.ts` reads a small text score from `scores/`.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
-   Chords are broken, one string at a time, unless the score says `chords: held` (or
-   `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
-   header lists what that adds. Two held notes are tuned to each other, unless
-   `--together fixed`. Trills are played over a held note. Articulation, p and f, and
-   the lighter up bows of `stress:` are not played there yet.
+   `doublestops.ts` puts the notes on the strings, two at a time where the score has
+   them, and rolls bigger chords; `bowing.ts` draws the bow. Two held notes are tuned to
+   each other, unless `--together fixed`. Trills are played over a held note. A note held
+   through a change of bow keeps the bow on the string, whatever the articulation.
 3. `src/pieces/perform.ts`, the performer the app itself uses, has the app's `Player`
    (`src/player/player.ts`) play the plan on a virtual 30 fps clock with an extra frame
    on every note. The result is a track: every control sent to the violin, with its time.
@@ -166,8 +165,7 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   opening eighths are all lifted and its running sixteenths are not. A third is joined
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
 - Trills start from the note above if the melody comes down to them, and otherwise on the
-  note itself, as the user asked. All those in the scores here are come down to. (With `chords: held` this is the only rule here that
-  applies, as strokes are not lifted there.)
+  note itself, as the user asked. All those in the scores here are come down to.
 
 ### Trills
 
@@ -214,6 +212,21 @@ the other two over bars 1 to 27 (0.0 with plain stress), though not in every bar
 
 As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
 of 426, Giga 4.7 +- 0.4 of 908.
+
+Until then chords were broken, one string at a time. All pieces now hold them as double
+stops, with the slower bow that keeps two strings in tune (`BASE_SPEED` in `bowing.ts`), also
+where there are none. 12 seeds, failed notes a run, and the level heard (seed 1):
+
+| | broken | held | broken | held |
+|---|---|---|---|---|
+| Corrente | 0.9 +- 0.4 | 0.6 +- 0.2 | -10.4 dB | -11.7 |
+| Giga | 3.1 +- 0.4 | 2.9 +- 0.5 | -13.5 | -16.3 |
+| Allegro assai | 2.0 +- 0.4 | 2.8 +- 0.6 | -12.0 | -13.5 |
+| Allemanda | | 2.5 +- 0.4 | -10.6 | -11.5 |
+| Sarabanda | | 0.8 +- 0.4 | | -11.2 |
+
+The Giga loses most because strong stress only lightens the weaker beats, and has the most
+to take off.
 
 Left for later:
 

@@ -70,7 +70,6 @@ const PIECES = [
       tempo: "46",
       stress: "light",
       beats: "strong strong weak",
-      chords: "held",
       style: "baroque",
     },
     changes: [
@@ -120,7 +119,7 @@ for (const { file, source, from, count, meta, changes = [] } of PIECES) {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
   });
-  const score = { meta, sections: convertMusicXml(xml, from, count, meta.chords === "held") };
+  const score = { meta, sections: convertMusicXml(xml, from, count) };
   let text = formatScore(score);
   for (const [imported, played] of changes) {
     if (text.split(`${imported}\n`).length !== 2) throw new Error(`${file}: not there exactly once: ${imported}`);
