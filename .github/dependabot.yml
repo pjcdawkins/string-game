@@ -16,6 +16,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Remove this once typescript-eslint supports TypeScript 7. Its current
+    # peer dependency requires TypeScript <6.1, so v7 blocks grouped updates.
+    ignore:
+      - dependency-name: "typescript"
+        versions: ["7.x"]
     groups:
       dev-dependencies:
         dependency-type: development

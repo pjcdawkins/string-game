@@ -142,18 +142,9 @@ const SECOND_TOUCH_GAP = 0.12;
 // hair — shared by keyboard strokes and pointer strokes alike.
 export const BOW_END = 1.2;
 
-// Pointer bowing responds like a mouse with pointer acceleration: a slow,
-// deliberate drag maps ~1:1 in *world space* (the contact point tracks under
-// the pointer, so dragging the width of the bow bows the width of the bow),
-// while faster gestures are progressively amplified, saturating toward
-// ACCEL_MAX×. The gain feeds both the visual bow travel and the audio model's
-// bow velocity. Because the bow's on-screen size varies with the viewport
-// (see scene.applyBowScale), a full stroke is a big, deliberate gesture on a
-// wide desktop bow and a quick screen-wide flick on a narrow phone — the world
-// mapping keeps the *feel* honest on both, reconciling the two. With the
-// current constants a leisurely drag lands a medium stroke (~5 s end to end),
-// a brisk drag a fast one (~1.5 s), a flick the extreme-fast floor (~0.5 s),
-// and a slow creep the extreme-slow ceiling (up toward a minute).
+// Pointer acceleration feeds both stroke travel and the audio model.
+// On narrow screens bowWorldGain also maps a shorter swipe to the same
+// fraction of a stroke, without increasing the audio velocity.
 const ACCEL_MAX = 2.2; // gesture gain at very fast speeds
 const ACCEL_REF = 4.0; // gesture speed (world units/s) giving half the extra gain
 
@@ -268,12 +259,12 @@ export class Interactions {
     });
   }
 
-  /** World units the bow's contact point travels per unit of bowX, at the
-   * bow's current on-screen size. A full stroke (bowX over ±BOW_END) sweeps the
-   * whole playable hair, so this is the hair length / the bowX range. Used to
-   * map pointer motion to bow travel 1:1 in world space. */
+  /** Keep the original swipe range independent of the bow artwork. A
+   * full-length bow can extend several screens beyond a phone's edges. */
   private bowWorldGain(): number {
-    return (BOW_HAIR_SPAN / (2 * BOW_END)) * this.view.bowMeshScale;
+    const hair = BOW_HAIR_SPAN * this.view.bowMeshScale;
+    const travel = clamp(this.view.visibleWidth * 0.76, BOW_HAIR_SPAN, hair);
+    return travel / (2 * BOW_END);
   }
 
   /** True while the arrow keys are driving a bow stroke (a held pointer
@@ -714,12 +705,8 @@ export class Interactions {
     const bite = 1 + 0.4 * Math.max(0, 1 - this.biteTimer / 0.25);
 
     if (this.bowEngaged) {
-      // bow speed follows the gesture: the pointer's lateral movement this
-      // frame, put through the acceleration gain (see ACCEL_MAX above). The
-      // amplified movement drives the bow mesh via bowX, mapped 1:1 in world
-      // space (÷ the bow's world size) so the contact tracks under the pointer
-      // regardless of how large the bow is drawn; and the same amplified speed
-      // sets the audio model's (lightly smoothed) bow velocity.
+      // Map the accelerated gesture onto the available stroke. Audio
+      // velocity depends only on the gesture, independent of framing.
       const dxWorld = this.gestureDx;
       this.gestureDx = 0;
       const raw = dxWorld / Math.max(1e-3, dt);

@@ -39,6 +39,8 @@ class StringProcessor extends AudioWorkletProcessor {
       const m = e.data;
       switch (m.type) {
         case "pluck":
+          // the bowPosition param only arrives with the next process() call
+          this.sim.bowPosition = m.position;
           this.sim.pluck(m.force, m.contactWidth, m.angle);
           break;
         case "selectString":
