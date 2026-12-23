@@ -803,6 +803,49 @@ await cdp.send("Input.dispatchTouchEvent", {
   touchPoints: [{ x: f1.clientX, y: f1.clientY, id: 1 }],
 });
 
+// 13. a piece: it starts, sounds in time, pauses, and a playing key ends it and
+// gives the user's own settings back
+const own = () => page.evaluate(() => {
+  const { tool, stringIdx, leftMode, bowForce, bowHairWidth, autoBowSpeed, fingerOn, fingerPos } = window.__debug.state;
+  return JSON.stringify({ tool, stringIdx, leftMode, bowForce, bowHairWidth, autoBowSpeed, fingerOn, fingerPos, bowPos: window.__debug.player.bowPos });
+});
+const piece = () => page.evaluate(() => {
+  const { pieces, engine } = window.__debug;
+  return { status: pieces.status, elapsed: pieces.elapsed, rms: engine.meter.rms };
+});
+await page.evaluate(() => {
+  Object.assign(window.__debug.state, { tool: "pick", leftMode: "half", bowForce: 0.7, bowHairWidth: 0.03, autoBowSpeed: 0.3 });
+  window.__debug.player.bowPos = 0.8;
+});
+await page.waitForTimeout(100);
+const ownBefore = await own();
+await page.click("#listenBtn");
+await page.click(".piece >> text=Allemanda");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 1.5, null, { timeout: 8000 });
+const heard = await piece();
+if (heard.status !== "playing" || heard.rms < 0.003) fail(`the piece is not sounding (${JSON.stringify(heard)})`);
+else ok(`a piece plays, rms=${heard.rms.toFixed(4)} at ${heard.elapsed.toFixed(1)} s`);
+await page.click("#pieceToggle");
+const paused = await piece();
+await page.waitForTimeout(1500);
+const still = await piece();
+if (still.status !== "paused" || still.elapsed !== paused.elapsed || still.rms > heard.rms / 3)
+  fail(`the piece did not pause (${JSON.stringify(still)})`);
+else ok("the piece pauses, and the string rings down");
+await page.click("#pieceToggle");
+await page.waitForFunction((t) => window.__debug.pieces.elapsed > t + 0.5, paused.elapsed, { timeout: 5000 });
+await page.keyboard.press("Escape");
+if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
+else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);
+else ok("a piece leaves the user's settings as they were");
+await page.click("#listenBtn");
+await page.click(".piece >> text=Giga");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });
+await page.keyboard.press("d");
+const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status, string: window.__debug.state.stringIdx }));
+if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
+else ok("a playing key takes the violin back");
+
 if (errors.length) {
   fail("page errors:\n" + errors.join("\n"));
 } else {

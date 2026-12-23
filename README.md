@@ -27,6 +27,12 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 - **Practise a scale.** Choose **☰ → Guides → Major** or **Minor**. Tap along the lines
   to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 
+## Listen
+
+Tap **Listen** and choose a piece. The violin plays it live, with the bow and fingers
+moving on screen, a little differently each time. Touch the violin or use a playing key
+to take over: it is as you left it.
+
 ## Run locally
 
 Use Node.js 24 and npm. Chromium is recommended for development.
@@ -71,6 +77,13 @@ resonances fitted to measurements of a real violin. The [audio worklet](src/audi
 runs the simulation. The [Three.js scene](src/scene/) uses live measurements
 to show the motion at a speed you can follow.
 
+A piece is played by the same player and violin. The [performer](src/pieces/perform.ts)
+runs the player over the whole [plan](recording/plan.ts) in advance, on a clock of its
+own, and notes every control with its time. The worklet then plays that track, so the
+rhythm does not depend on how fast the page draws, and the picture follows the sound.
+The pieces are the [scores](recording/scores) that `npm run recording` also uses. To add
+one, add its file there.
+
 See the [model notes](MODEL_NOTES.md) for details on bow friction and
 the [UI guide](UI_STATUS.md) for controls and limitations.
 
@@ -82,3 +95,8 @@ Ballesteros (2026), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
 was fitted to one of its bridge admittances, with output gains derived from its
 recordings.
+
+The Bach scores were transcribed by Quasi Cantando and published on
+[MuseScore](https://musescore.com/musemeister) under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
+[recording notes](recording/README.md#scores).

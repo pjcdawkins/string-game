@@ -1,6 +1,7 @@
 # Recording a real piece
 
-`npm run recording` builds the app, plays a score on it, and writes a WAV and a
+The scores and the planner here serve two purposes: the app's **Listen** list plays them
+live, and `npm run recording` builds the app, plays a score on it, and writes a WAV and a
 report. It is run by hand; CI and `npm test` only cover the score, planning and
 listening code (`test/recording.test.ts`).
 
@@ -36,21 +37,27 @@ the limiter, and what the limiter takes off the loudest notes.
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
    header lists what that adds. Two held notes are tuned to each other, unless
    `--together fixed`. Articulation, p and f are not played there yet.
-3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
-   `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
-   30 fps clock with an extra frame on every note. So the attacks, bow bite and
+3. `src/pieces/perform.ts`, the performer the app itself uses, has the app's `Player`
+   (`src/player/player.ts`) play the plan on a virtual 30 fps clock with an extra frame
+   on every note. The result is a track: every control sent to the violin, with its time.
+4. `e2e/recording.mjs` loads the built page unchanged, swaps in an `OfflineAudioContext`
+   and has the app's worklet play the track, as it does live. So the attacks, bow bite and
    finger landing are the app's, as are the worklet, limiter and reverb.
-4. The same control log is replayed through `ViolinSim` in Node. The two agree
+5. The same track is replayed through `ViolinSim` in Node. The two agree
    to about 1e-7, so each control change landed on its intended block.
    The replay also taps the bowed string on its own, which is where pitch is
    measured: strings that were left ring on, and confuse a pitch detector.
-5. `report.ts` first checks from the control log that the player asked for the
+6. `report.ts` first checks from the control log that the player asked for the
    right thing. What is left is the violin.
 
-Not covered: real-time scheduling, the mouse, touch and key events themselves,
-and the drawn scene.
+Not covered: the mouse, touch and key events themselves, and the drawn scene.
 
-It uses `window.__debug`, the methods and public fields of `Player`, and the
+Live, the same track was compared with the violin model over the first 12 s of the Giga:
+all 61 bow strokes started on their planned block, also with the page's CPU slowed six
+times. Setting off the notes from the frame loop would have made them up to 20 ms late,
+and up to 58 ms on the slowed CPU.
+
+It uses `window.__debug`, `playTrack` in `src/audio/engine.ts`, and the
 `bridgeForce`, `playedIndex` and `output` members of `ViolinSim`. A branch that
 renames those needs the script updated.
 
@@ -228,4 +235,6 @@ planned (95% within 4.0). Its four trills are played plain; two held notes are l
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
-write the text format by hand; it is described at the top of `score.ts`.
+write the text format by hand; it is described at the top of `score.ts`. It then appears
+in the app too. The list shows `title:` (split at its last `: ` into the work and the
+movement), `composer:`, `source:` (an address, then who made it) and `licence:`.

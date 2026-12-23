@@ -3,6 +3,7 @@
  * This, the scores and the planner are loaded only when somebody wants them.
  */
 import { planPerformance } from "../../recording/plan";
+import type { Plan } from "../../recording/plan";
 import { parseScore } from "../../recording/score";
 import type { Score } from "../../recording/score";
 import { LEAD_S, TAIL_S, perform } from "./perform";
@@ -41,9 +42,19 @@ export const pieces: Piece[] = Object.keys(files)
   .sort()
   .map((name) => readPiece(files[name]));
 
+const plans = new Map<Piece, Plan>();
+function planOf(piece: Piece): Plan {
+  const plan = plans.get(piece) ?? planPerformance(piece.score);
+  plans.set(piece, plan);
+  return plan;
+}
+
+/** In seconds, to the end of the last note. */
+export const pieceLength = (piece: Piece): number => planOf(piece).duration;
+
 /** Everything the violin and the hands do in a piece. */
 export function preparePiece(piece: Piece): Performance {
-  const plan = planPerformance(piece.score);
+  const plan = planOf(piece);
   const actions = plan.actions.map((a) => ({ ...a, time: a.time + LEAD_S }));
   return perform(actions, LEAD_S + plan.duration + TAIL_S);
 }
