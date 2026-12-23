@@ -23,6 +23,8 @@ seeds rather than one run. `--seeds 20` plays the first seed in the browser, and
 replays its controls in Node with the others. It gives each count as a mean with
 its standard error, and lists the notes that fail repeatedly. Only the first seed
 gets a WAV, a browser-to-Node check and a check of the level after the limiter.
+In the report's `Level` line, heard is about 6 dB below dry: a 5 dB step down before
+the limiter, and what the limiter takes off the loudest notes.
 
 ## How it works
 
@@ -81,9 +83,10 @@ string crossings inside a slur removed about two thirds of them (measured with
 that earlier contact point), but breaks the slur, so it is not done.
 
 The figures in this file predate the crossings that meet the string further from the
-bridge (MODEL_NOTES "Crossings: where the bow meets the string"). With those, over 20 seeds,
-failed notes a run are 1.9 in the Allemanda, 2.0 in the Allegro assai, 0.7 in the Corrente
-and 2.6 in the Giga, and more of them are on new bows (3.8 in all) than slurred (3.2).
+bridge (MODEL_NOTES "Crossings: where the bow meets the string"). With those, as the pieces
+now play and over 20 seeds, failed notes a run are 2.6 in the Allemanda, 1.6 in the Allegro
+assai, 0.7 in the Corrente and 3.1 in the Giga. Slurred ones went from 14.6 to 2.9 in all;
+new bows stayed at about 5.
 
 ### The Corrente and the Giga
 
@@ -119,11 +122,14 @@ half and half the default Giga gives 4.1 +- 0.5.)
   | 0.84 | 1.1 / 0.9 | 2.1 / 8.8 |
   | 0.82 | 2.3 / 1.8 | 3.4 / 10.4 |
 
-- *Articulation is free.* Light and lifted bowing fail as often as held (Corrente 2.5
+- *Articulation is free.* Light and lifted bowing, with every stroke lifted, fail as often as held (Corrente 2.5
   and 3.0, Giga 4.5 and 5.3). At each bow change the level dips 10-13 dB even in
   held notes, as every stroke starts from rest. Lifting mostly makes that dip longer, not
   deeper: the string rings on when the bow is off it, and the player has no way
   to stop the bow on the string.
+- *The user chose lifted by ear* for these two dances (`articulation: lifted` in the
+  score); other scores stay held. Failed notes, before the last refinements below:
+  Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4.
 - *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
   instrument and about 2 dB down as heard.
 
@@ -131,6 +137,40 @@ The bowing and accent rules that came with these movements changed the other two
 Over 60 seeds the Allegro assai is the same (9.1 before, 9.4 after) and the Allemanda
 perhaps slightly worse (3.2 +- 0.25 before, 3.9 +- 0.3 after), in bars that follow its one
 changed bow, bar 21.
+
+## Style
+
+Conventions that belong to one kind of music are used only if the score names it, with
+a line `style: baroque`. A score without one, Brahms say, gets none of these:
+
+- Steps are "on" and leaps "off", where strokes are lifted. Separate bows are joined
+  when the line moves by step and either note is quick (0.2 s or less), so the Giga's
+  opening eighths are all lifted and its running sixteenths are not. A third is joined
+  too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
+- Trills start from the note above.
+
+Two more choices are made per score, each with an option to override it. The user
+picked these by ear:
+
+| | `articulation:` | `stress:` |
+|---|---|---|
+| Allemanda | held | light |
+| Corrente | lifted | light |
+| Giga | lifted | strong |
+
+`stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
+notes). A score that names neither is held and plain.
+
+As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
+of 426, Giga 4.7 +- 0.4 of 908.
+
+Left for later:
+
+- *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
+  needs. Nothing here looks further than the notes next door.
+- *Interpretation on import*: these choices depend on the piece, so importing scores
+  automatically would need something that reads the music and decides them, perhaps a
+  language model. The lines above are what it would write.
 
 ## Scores
 

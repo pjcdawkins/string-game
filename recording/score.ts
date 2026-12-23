@@ -169,6 +169,8 @@ export function validateScore(score: Score): string[] {
       for (const it of b.items) {
         const top = last([...it.pitches].sort((x, y) => midi(x) - midi(y)));
         if (tied && !(top && midi(top) === midi(tied))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
+        // the planner carries a held note through, and cannot start anything on it
+        if (tied && (it.trill || it.dynamic || it.pitches.length > 1)) problems.push(`bar ${b.number}: a tie into a trill, a chord, p or f is not supported`);
         tied = it.tie ? top : undefined;
         if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);
         if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
