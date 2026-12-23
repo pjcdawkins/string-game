@@ -626,7 +626,7 @@ export class SceneView {
   private applyZoom(): void {
     const phone = window.innerWidth <= SMALL_SCREEN_MAX;
     const top = BOARD_TOP_Y + (phone ? 0 : 0.055);
-    const bottom = phone ? STRING_BOT - 0.005 : -2.66;
+    const bottom = phone ? STRING_BOT - 0.005 : -1.96;
     const height = 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.position.z;
     this.camera.zoom = height / (top - bottom);
     this.camera.position.y = (top + bottom) / 2;
