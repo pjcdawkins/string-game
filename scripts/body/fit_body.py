@@ -14,8 +14,8 @@ Needs numpy + scipy. See MODEL_NOTES.md, "Measured body".
    violin (admittance.py). The other takes of the same violin are the check.
 2. Output gains: peak mobility x a radiation correction, fitted so the
    1/3-octave response of the output chain follows the bridge-force -> microphone
-   response of ALL THREE violins (radiation.py): their mean, leaned one standard
-   deviation towards the warm side (WARMTH). The correction is a smooth curve plus
+   response of ALL THREE violins (radiation.py): their mean, leaned WARMTH
+   standard deviations towards the warm side. The correction is a smooth curve plus
    a small, penalised deviation per mode.
 """
 import glob

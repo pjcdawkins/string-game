@@ -194,6 +194,100 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     expect(rms(after, 0.05, 0.3)).toBeGreaterThan(1e-4);
   });
 
+  describe("the finger left behind by a crossing", () => {
+    /** 0.4 s of the app's keyboard stroke on a stopped note, `semis` up. */
+    const stoppedNote = (string: number, semis: number): ViolinSim => {
+      const v = makeViolin(string);
+      stopAt(v, SPECS[string].f0, SPECS[string].f0 * Math.pow(2, semis / 12));
+      render(v, 0.1);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      return v;
+    };
+    /** What one string alone sends to the bridge over the next `seconds`. */
+    const listen = (v: ViolinSim, string: number, seconds: number): Float32Array => {
+      const s = v.strings[string];
+      const heard: number[] = [];
+      const complete = s.tickComplete.bind(s);
+      s.tickComplete = (x) => {
+        complete(x);
+        heard.push(s.bridgeForce);
+      };
+      render(v, seconds);
+      s.tickComplete = complete;
+      return Float32Array.from(heard);
+    };
+
+    it.each([
+      [G, 2],
+      [G, 5],
+      [D, 2],
+      [A, 2],
+      [E, 2],
+    ])("does not leave string %i ringing open after a stop %i semitones up", (string, semis) => {
+      const v = stoppedNote(string, semis);
+      const open = SPECS[string].f0;
+      v.selectString(string === E ? A : string + 1);
+      const left = listen(v, string, 0.8);
+      const note = level(left, open * Math.pow(2, semis / 12), 0); // under the finger
+      // was 32 to 53 dB ABOVE it, the finger having vanished at the crossing
+      expect(level(left, open, 0) - note).toBeLessThan(-35);
+      expect(level(left, open, 0.4) - note).toBeLessThan(-35);
+    });
+
+    it("still lets a finger be lifted to a ringing open string", () => {
+      const v = stoppedNote(G, 2);
+      v.fingerOn = false;
+      const out = listen(v, G, 0.4);
+      expect(level(out, SPECS[G].f0, 0.1) - level(out, SPECS[G].f0 * Math.pow(2, 2 / 12), 0.1)).toBeGreaterThan(20);
+      expect(v.strings[G].amplitude()).toBeGreaterThan(0.01);
+    });
+
+    it("leaves an open string ringing through a crossing", () => {
+      const v = makeViolin(G);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      const before = v.strings[G].amplitude();
+      v.selectString(D);
+      render(v, 0.35);
+      expect(v.strings[G].amplitude()).toBeGreaterThan(0.3 * before);
+    });
+
+    it("is gone in time for the open string to ring in sympathy", () => {
+      // leave a stopped G5 on the E, then play its open pitch (E5) on the A
+      const v = stoppedNote(E, 3);
+      v.selectString(A);
+      stopAt(v, SPECS[A].f0, SPECS[E].f0);
+      bowRamped(v, 0.15, 0.4, 1.0);
+      const fresh = makeViolin(A);
+      stopAt(fresh, SPECS[A].f0, SPECS[E].f0);
+      render(fresh, 0.1);
+      bowRamped(fresh, 0.15, 0.4, 1.0);
+      expect(v.strings[E].amplitude()).toBeGreaterThan(0.8 * fresh.strings[E].amplitude());
+    });
+
+    it("is firm again when the hand returns with the finger down", () => {
+      const v = stoppedNote(D, 2);
+      v.selectString(A);
+      render(v, 0.2); // the finger on the D is slack by now
+      expect(v.strings[D].fingerPressure).toBeLessThan(0.5);
+      v.selectString(D);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      expect(v.strings[D].fingerPressure).toBe(1);
+      const out = listen(v, D, 0.3);
+      expect(level(out, SPECS[D].f0 * Math.pow(2, 2 / 12), 0) - level(out, SPECS[D].f0, 0)).toBeGreaterThan(20);
+    });
+
+    it("lifts at once when the hand returns open", () => {
+      const v = stoppedNote(D, 2);
+      v.selectString(A);
+      render(v, 0.05); // still down on the D
+      v.selectString(D);
+      v.fingerOn = false;
+      render(v, 0.05);
+      const out = listen(v, D, 0.3);
+      expect(level(out, SPECS[D].f0, 0) - level(out, SPECS[D].f0 * Math.pow(2, 2 / 12), 0)).toBeGreaterThan(20);
+    });
+  });
+
   it("moving bow/finger over the played string leaves a ringing string untouched", () => {
     // regression (review finding): unplayed strings used to inherit the
     // played string's bow/finger positions, so its bridge filter — and, via

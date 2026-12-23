@@ -13,17 +13,15 @@
  * materials — deterministic on every GPU, cheap to render, and it reads
  * cleanly on both the light and dark themes (see ./theme.ts). The only
  * texture is a small canvas-generated varnish gradient baked onto the top
- * plate (radial shading, fine grain, a whisper of flame), still fully
- * deterministic. The artwork is fitted to the Le Brun Stradivarius of 1712
- * in the design harness `e2e/body-harness.mjs` — iterate shapes there, then
- * port; keep the geometry constants in the two files in sync.
+ * plate. The body proportions follow the Le Brun Stradivarius of 1712.
  */
 import * as THREE from "three";
+import { profile } from "./profile";
 import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
-import { makeTools, ToolSet, BOW_HAIR_SPAN } from "./tools";
+import { makeTools, ToolSet, BOW_LENGTH } from "./tools";
 import { FINGERBOARD_END, FINGER_RADIUS, GuideMode, STRINGS, state } from "../state";
 import { guidePositions } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
@@ -43,7 +41,8 @@ export const BOARD_SURFACE_Z = -0.08;
 // across it. Widths follow the reference photograph: ≈24 mm across at the
 // nut and ≈42 mm at the bridge end (1 world unit ≈ 88 mm), so the board
 // reads as slim as the real one against the body.
-const BOARD_TOP_Y = STRING_TOP + 0.08; // the board starts a little above the nut
+const NUT_HEIGHT = 0.05;
+const BOARD_TOP_Y = STRING_TOP + NUT_HEIGHT;
 const BOARD_HALF_W_TOP = 0.137;
 const BOARD_HALF_W_END = 0.24;
 
@@ -83,29 +82,8 @@ const SYMP_OPACITY_BOOST = 0.35;
 // follow a bloom, slow enough not to flicker with the 512-sample meter
 const SYMP_SMOOTH = 8;
 
-// The bow is drawn at the true proportion of a full-size bow to a full-size
-// violin: a violin's speaking string is ~328 mm and a bow's playing hair
-// ~650 mm, so the hair is very nearly 2× the string length. STRING_LEN is that
-// speaking length in world units, so a full-size bow's hair is BOW_HAIR_RATIO ×
-// STRING_LEN wide (see SceneView.applyBowScale). On a viewport too narrow to
-// fit that, the whole bow scales down to fit — but never below its own base
-// geometry size (BOW_HAIR_SPAN), which already overflows a phone screen and
-// reads well there. The stroke *duration* is held constant across viewports
-// (see interactions.ts); only the bow's visible size and world speed change.
-const BOW_HAIR_RATIO = 2.0;
-const BOW_FIT = 0.94; // fraction of the viewport width a full-size bow may fill
-
-// On a small screen the camera zooms in on the playable string — the stretch
-// from the nut down to the bridge — cropping the wide body flanks and the belly
-// below the bridge so the string reads as large as the screen allows. Larger
-// screens keep the fuller portrait framing (zoom 1, centred on the origin). The
-// screen<->string mapping and the bow scale are both derived from the live
-// camera, so they follow the zoom automatically (see updateMapping /
-// applyBowScale). Mirrors the CSS narrow breakpoint in src/style.css.
-const SMALL_SCREEN_MAX = 600; // px viewport width
-const FRAME_TOP = 2.22; // world-y kept in view at the top (nut + board end)
-const FRAME_BOT = -1.7; // world-y kept in view at the bottom (below the bridge)
-const FRAME_HALF_W = 0.5; // world-x half-width kept in view (strings + finger reach)
+// Matches the phone control layout in style.css.
+const SMALL_SCREEN_MAX = 600;
 
 // The body is drawn in true proportions (an earlier below-bridge
 // foreshortening made the violin read as squashed) — the viewport simply
@@ -118,10 +96,10 @@ const FRAME_HALF_W = 0.5; // world-x half-width kept in view (strings + finger r
 // its carving reads. A strong rake (small squash) matches the reference: the
 // bridge is a shallow maple band, its front face (and the heart) mostly
 // foreshortened away, seen nearly from the top.
-const BRIDGE_SQUASH = 0.15;
+const BRIDGE_SQUASH = 0.23;
 // The bridge's natural break point sits at STRING_BOT (s = 1), which lands its
 // base below the f-hole lower eyes. Lift the whole bridge (and its break line)
-// so the base rises to the lower-eye height. Purely visual: STRING_BOT and the
+// to keep it clear of the bottom controls. Purely visual: STRING_BOT and the
 // s<->y mapping are untouched (fingering and pitch are unaffected); the string
 // breaks over the lifted crown and the afterlength runs on to the tail. The
 // bow's bridge-side limit is derived from this rise (see BOW_MAX) so the hair
@@ -143,12 +121,11 @@ function bridgeBreakY(x: number): number {
 }
 
 // Afterlength: below the bridge the strings fan in again toward the
-// tailpiece, which hangs below the bottom of the view (the vertical FOV
-// puts the viewport edge at y ≈ -2.33), so the lines simply run off-screen
+// tailpiece, which hangs below both camera frames. The lines run off-screen
 // aimed at it. TAIL_GAP is the lane spacing at the lines' (off-screen) end:
 // the nut spacing, since the strings never sit closer together than at the
 // nut — everything visible stays wider than that.
-const TAIL_Y = STRING_BOT - 0.78;
+const TAIL_Y = STRING_BOT - 1.12;
 const TAIL_GAP = 0.062;
 
 function tailX(idx: number): number {
@@ -158,11 +135,11 @@ function tailX(idx: number): number {
 // instrument palette: wood tones shared by both themes, matched to the
 // golden-amber varnish of the Le Brun Strad reference.
 const WOOD = {
-  edge: 0x241206, // dark outline around the top plate
-  rim: 0xcf9a52, // the rounded edge overhang catching the light
-  purfling: 0x2b190a,
+  edge: 0x40170b, // dark outline around the top plate
+  rim: 0xffbd58, // the rounded edge overhang catching the light
+  purfling: 0x461803,
   fhole: 0x120a04,
-  board: 0x16120f, // ebony fingerboard
+  board: 0x100e11, // ebony fingerboard
   nut: 0x2a221b, // ebony like the board, only just distinguishable
   nutEdge: 0x554738, // faint warm line where the string breaks over it
   bridgeTop: 0xecd9ae, // the bridge's top edge, caught by the raked view
@@ -173,10 +150,10 @@ const WOOD = {
 
 // varnish gradient (baked into the plate texture): centre out to the edges
 const VARNISH_STOPS: [number, string][] = [
-  [0, "#c47829"],
-  [0.5, "#a85c22"],
-  [0.85, "#86451a"],
-  [1, "#6e3714"],
+  [0, "#da8327"],
+  [0.42, "#c96618"],
+  [0.74, "#aa430e"],
+  [1, "#69200b"],
 ];
 
 export class SceneView {
@@ -187,10 +164,9 @@ export class SceneView {
   readonly visual: VisualString;
   readonly tools: ToolSet;
 
-  // Uniform scale currently applied to the bow mesh (1 = base geometry size).
-  // Recomputed on resize from the viewport; read by the input/render layers to
-  // convert the normalised bow-travel coordinate into world units.
-  bowMeshScale = 1;
+  // A 740 mm bow alongside a 328 mm nut-to-bridge span. Both are in the
+  // same camera frame, even when the bow extends past the viewport edges.
+  readonly bowMeshScale = ((STRING_LEN - BRIDGE_RISE) * 740) / (328 * BOW_LENGTH);
 
   private nodeMarkers = new THREE.Group();
   // fret-like guide lines across the board: 1-px hairlines (LineBasicMaterial
@@ -236,6 +212,7 @@ export class SceneView {
     this.instrument.add(this.visual.group);
     this.setActiveString(state.stringIdx);
     this.tools = makeTools(this.instrument);
+    this.tools.bow.scale.set(this.bowMeshScale, this.bowMeshScale, 1);
 
     this.fingerContact = new THREE.Mesh(
       // sized with the finger circle in tools.ts: within one string lane
@@ -423,21 +400,22 @@ export class SceneView {
     }
     const plate = new THREE.Mesh(
       plateGeo,
-      new THREE.MeshBasicMaterial({ map: varnishTexture(), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: varnishTexture(pts, bb, bodyTopY - this.sToY(FINGERBOARD_END)), side: THREE.DoubleSide })
     );
     plate.position.z = zPlate;
     body.add(plate);
 
     body.add(this.outline(pts, zPlate + 0.015, WOOD.edge, 2.4));
     // the rounded edge overhang catches the light between edge and purfling
-    body.add(this.outline(offsetLoop(0.022, yScale), zPlate + 0.01, WOOD.rim, 1.3, 0.5));
-    body.add(this.outline(offsetLoop(PURFLING_INSET, yScale), zPlate + 0.012, WOOD.purfling, 1.4));
+    body.add(this.outline(offsetLoop(0.022, yScale), zPlate + 0.01, WOOD.rim, 1.6, 0.85));
+    body.add(this.outline(offsetLoop(PURFLING_INSET, yScale), zPlate + 0.012, WOOD.purfling, 1.7));
 
-    // f-holes flanking the bridge, nicks level with its line
+    // f-holes flanking the raised bridge
     for (const side of [-1, 1] as const) {
       const f = this.makeFHole();
-      f.position.set(side * 0.415, STRING_BOT + 0.02 - bodyTopY, zPlate + 0.02);
-      f.rotation.z = side * 0.16;
+      f.position.set(side * 0.415, STRING_BOT + BRIDGE_RISE - bodyTopY, zPlate + 0.02);
+      f.rotation.z = side * 0.08;
+      f.scale.y = 1.12;
       f.scale.x = side;
       body.add(f);
     }
@@ -456,22 +434,19 @@ export class SceneView {
     return g;
   }
 
-  /** Fingerboard (tapered, rounded end — a single flat ebony fill, sized by
-   * the BOARD_* constants above) and nut. */
+  /** Tapered ebony board with narrow polished edges. */
   private buildBoardAndNut(): void {
     const boardTopY = BOARD_TOP_Y;
     const boardEndY = this.sToY(FINGERBOARD_END);
 
-    const bs = new THREE.Shape();
-    bs.moveTo(-BOARD_HALF_W_TOP, boardTopY);
-    bs.lineTo(BOARD_HALF_W_TOP, boardTopY);
-    // the end is a nearly straight horizontal edge (a real board's end is
-    // squared off, not the strongly convex arc it had before) with only the
-    // faintest sag in the middle
-    bs.lineTo(BOARD_HALF_W_END, boardEndY);
-    bs.quadraticCurveTo(0, boardEndY - 0.015, -BOARD_HALF_W_END, boardEndY);
-    bs.closePath();
-    const board = new THREE.Mesh(new THREE.ShapeGeometry(bs, 10), this.flat(WOOD.board));
+    const board = profile([
+      [-BOARD_HALF_W_TOP, boardTopY, BOARD_HALF_W_TOP, boardTopY],
+      [-BOARD_HALF_W_END, boardEndY, BOARD_HALF_W_END, boardEndY],
+    ], [
+      [0, WOOD.board], [0.028, 0x675548], [0.055, 0x221d1d],
+      [0.26, 0x393333], [0.56, 0x1b191b], [0.92, WOOD.board],
+      [0.97, 0x413635], [1, WOOD.board],
+    ]);
     board.position.z = BOARD_SURFACE_Z - 0.01;
     this.instrument.add(board);
 
@@ -479,10 +454,10 @@ export class SceneView {
     // little more than a break line right at the top of the string — a finger
     // can stop all the way up to it (on it, the string is effectively open)
     const nut = new THREE.Mesh(
-      new THREE.ShapeGeometry(roundedRect(0.3, 0.07, 0.02)),
+      new THREE.ShapeGeometry(roundedRect(0.3, NUT_HEIGHT, 0.012)),
       this.flat(WOOD.nut)
     );
-    nut.position.set(0, STRING_TOP + 0.042, -0.02);
+    nut.position.set(0, STRING_TOP + NUT_HEIGHT / 2, -0.02);
     const nutEdge = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.011), this.flat(WOOD.nutEdge));
     nutEdge.position.set(0, STRING_TOP + 0.008, -0.019);
     this.instrument.add(nut, nutEdge);
@@ -642,47 +617,26 @@ export class SceneView {
     this.applyZoom();
     this.visual.setResolution(w, h);
     for (const m of this.fatLineMats) m.resolution.set(w, h);
-    this.applyBowScale();
     this.updateMapping();
   }
 
-  /** Half the world-height visible at z = 0 with zoom 1: the perspective
-   * frustum's half-height at the instrument plane. The zoom framing and the
-   * bow fit both derive from this, so it lives in one place. */
-  private baseHalfHeight(): number {
-    return Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.z;
-  }
-
-  /** Zoom + recentre the camera to fill a small screen with the playable
-   * string (nut to bridge); larger screens keep the default framing. Updates
-   * the projection so the derived mapping/bow scale pick the change up. */
+  /** Frame the phone from the nut to the bridge feet. Leave a small
+   * margin above the nut and a little of the lower bout on larger screens.
+   * Uniform camera zoom keeps the lane fan and body in proportion. */
   private applyZoom(): void {
-    const halfHBase = this.baseHalfHeight();
-    if (window.innerWidth <= SMALL_SCREEN_MAX) {
-      const halfWBase = halfHBase * this.camera.aspect;
-      const zoomV = halfHBase / ((FRAME_TOP - FRAME_BOT) / 2);
-      const zoomH = halfWBase / FRAME_HALF_W;
-      // the tighter of the two fits, so the whole region stays in view; never
-      // below 1, so we only ever zoom in from the default framing
-      this.camera.zoom = Math.max(1, Math.min(zoomV, zoomH));
-      this.camera.position.y = (FRAME_TOP + FRAME_BOT) / 2;
-    } else {
-      this.camera.zoom = 1;
-      this.camera.position.y = 0;
-    }
+    const phone = window.innerWidth <= SMALL_SCREEN_MAX;
+    const top = BOARD_TOP_Y + (phone ? 0 : 0.055);
+    const bottom = phone ? STRING_BOT - 0.005 : -1.96;
+    const height = 2 * Math.tan(this.camera.fov * Math.PI / 360) * this.camera.position.z;
+    this.camera.zoom = height / (top - bottom);
+    this.camera.position.y = (top + bottom) / 2;
     this.camera.updateProjectionMatrix();
+    this.camera.updateMatrixWorld(); // resize updates touch coordinates before the next render
   }
 
-  /** Size the bow to the true bow:violin ratio when there is room, scaling it
-   * down to fit a narrow viewport (but never below its base geometry, which
-   * already overflows a phone and reads well there). */
-  private applyBowScale(): void {
-    const halfH = this.baseHalfHeight() / this.camera.zoom;
-    const viewWidth = 2 * halfH * this.camera.aspect; // world units visible at z = 0
-    const hairFull = BOW_HAIR_RATIO * STRING_LEN; // full-size bow hair
-    const hairLen = Math.max(BOW_HAIR_SPAN, Math.min(hairFull, viewWidth * BOW_FIT));
-    this.bowMeshScale = hairLen / BOW_HAIR_SPAN;
-    this.tools.bow.scale.set(this.bowMeshScale, this.bowMeshScale, 1);
+  /** Width of the viewport at the strings, in world units. */
+  get visibleWidth(): number {
+    return window.innerWidth / this.mapVx.length();
   }
 
   /** Recompute the affine screen mapping from projected reference points. */
@@ -728,26 +682,18 @@ export class SceneView {
 }
 
 /** Right half of the violin outline (top centre at the origin, y downward),
- * as cubic segments [c1x, c1y, c2x, c2y, x, y], with L = 3.9. Fitted in the
- * SVG harness (e2e/body-harness.mjs) to an edge-scanned width profile of the
- * Le Brun Stradivarius of 1712: full square-ish shoulders that stay
- * tangent-continuous, upper bout widest 0.933 at 0.17 L, upper corner tips
- * 0.868 at 0.34 L, waist 0.616 around 0.42 L, lower corner tips 1.03 at
- * 0.58 L, lower bout widest 1.178 at 0.79 L, and a broad bottom. The bout
- * flanks dip slightly before running into the corner tips; the deep
- * concavity and the curls under the tips are on the C-side, so the cornices
- * overhang and read as points. */
+ * as cubic segments [c1x, c1y, c2x, c2y, x, y]. The shoulders flow into
+ * short, rounded corner tips. Mirror this in e2e/body-harness.mjs. */
 const OUTLINE_HALF: number[][] = [
-  [0.15, -0.001, 0.3, -0.006, 0.44, -0.018], // top edge, nearly flat past the neck
-  [0.72, -0.03, 0.933, -0.28, 0.933, -0.68], // full square-ish shoulder, smoothly rounded
-  [0.92, -0.9, 0.81, -1.1, 0.868, -1.34], // flank with a slight dip, out to the corner tip
-  [0.77, -1.348, 0.71, -1.36, 0.655, -1.425], // concave curl under the corner
-  [0.617, -1.5, 0.613, -1.72, 0.638, -1.88], // C-bout through the waist
-  [0.66, -2.0, 0.75, -2.22, 1.03, -2.26], // C-bout flaring to the lower corner tip
-  [0.995, -2.3, 0.99, -2.37, 1.0, -2.44], // concave curl under the lower corner
-  [1.02, -2.56, 1.178, -2.85, 1.178, -3.09], // lower bout out to the widest
-  [1.178, -3.32, 1.06, -3.56, 0.95, -3.68], // lower bout, broad
-  [0.88, -3.79, 0.63, -3.9, 0, -3.9], // bottom
+  [0.2, 0, 0.385, -0.01, 0.55, -0.098],
+  [0.793, -0.228, 0.913, -0.45, 0.913, -0.738],
+  [0.913, -1.02, 0.754, -1.116, 0.836, -1.338],
+  [0.852, -1.376, 0.84, -1.383, 0.816, -1.375],
+  [0.647, -1.32, 0.581, -1.47, 0.588, -1.68],
+  [0.595, -1.912, 0.653, -2.305, 0.951, -2.26],
+  [0.99, -2.254, 1.002, -2.268, 0.989, -2.3],
+  [0.911, -2.49, 1.139, -2.676, 1.139, -3.09],
+  [1.139, -3.623, 0.731, -3.9, 0, -3.9],
 ];
 
 type P2 = [number, number];
@@ -882,37 +828,59 @@ function bridgeKidney(side: number, cx = 0.132, cy = -0.142, tilt = 0.55, size =
 }
 
 // --------------------------------------------------------------------------
-// Varnish: the top plate's fill, baked once into a small canvas texture —
-// a radial golden-amber gradient (lighter around the bridge, darker toward
-// the edges), fine vertical spruce grain, and a whisper of horizontal flame.
-// Deterministic (no randomness, no image assets) and cheap: 256×512 px.
-function varnishTexture(): THREE.CanvasTexture {
-  const W = 512,
-    H = 1024;
+// Bake only the colour field. The silhouette and inlay remain vector paths.
+function varnishTexture(pts: THREE.Vector2[], bounds: THREE.Box3, boardLength: number): THREE.CanvasTexture {
+  const W = 768, H = 1280;
   const cv = document.createElement("canvas");
   cv.width = W;
   cv.height = H;
   const ctx = cv.getContext("2d")!;
-
-  const rad = ctx.createRadialGradient(W / 2, H * 0.4, 0, W / 2, H * 0.4, 0.8 * Math.hypot(W, H) / Math.SQRT2);
+  const scaleX = W / (bounds.max.x - bounds.min.x);
+  const scaleY = H / (bounds.max.y - bounds.min.y);
+  ctx.save();
+  ctx.scale(1, 1.6);
+  const rad = ctx.createRadialGradient(W * 0.4, H * 0.28, 0, W * 0.4, H * 0.28, W * 0.64);
   for (const [o, c] of VARNISH_STOPS) rad.addColorStop(o, c);
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, W, H);
+  ctx.restore();
 
-  // flame: soft horizontal bands, a triangle wave of faint light and dark
-  const flame = ctx.createLinearGradient(0, 0, 0, H);
-  const period = 32 / H; // ≈ 0.13 design units
-  for (let o = 0; o <= 1.0001; o += period) {
-    const mid = Math.min(1, o + period / 2);
-    flame.addColorStop(Math.min(1, o), "rgba(255,255,255,0.02)");
-    flame.addColorStop(mid, "rgba(0,0,0,0.015)");
-  }
-  ctx.fillStyle = flame;
+  // Broad reflections over the arch of the soundboard.
+  const light = ctx.createLinearGradient(0, 0, W, 0);
+  light.addColorStop(0, "#ffbd4400");
+  light.addColorStop(0.19, "#ffc04b70");
+  light.addColorStop(0.32, "#ffb33222");
+  light.addColorStop(0.5, "#73210738");
+  light.addColorStop(0.71, "#ffb63340");
+  light.addColorStop(1, "#5e1c0800");
+  ctx.fillStyle = light;
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "#5c1b050a";
+  for (let x = 4; x < W; x += 9) ctx.fillRect(x, 0, 2, H);
 
-  // grain: fine vertical lines
-  ctx.fillStyle = "rgba(0,0,0,0.035)";
-  for (let x = 4; x < W; x += 8) ctx.fillRect(x, 0, 1, H);
+  // Follow the recurved channel just inside the rim.
+  ctx.beginPath();
+  for (const p of pts) ctx.lineTo(W / 2 + p.x * scaleX, -p.y * scaleY);
+  ctx.closePath();
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = "#60170188";
+  ctx.lineWidth = 22;
+  ctx.shadowColor = "#501200";
+  ctx.shadowBlur = 42;
+  ctx.stroke();
+
+  // Soft contact shadow cast by the projecting fingerboard.
+  ctx.shadowBlur = 28;
+  ctx.shadowOffsetX = 9;
+  ctx.shadowOffsetY = 14;
+  ctx.fillStyle = "#431808";
+  ctx.beginPath();
+  const half = BOARD_HALF_W_END * scaleX;
+  ctx.moveTo(W / 2 - half * 0.7, -40);
+  ctx.lineTo(W / 2 + half * 0.7, -40);
+  ctx.lineTo(W / 2 + half, boardLength * scaleY);
+  ctx.lineTo(W / 2 - half, boardLength * scaleY);
+  ctx.fill();
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;

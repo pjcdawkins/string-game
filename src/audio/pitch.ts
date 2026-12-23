@@ -6,13 +6,8 @@
 
 /** Normalised difference below which a dip counts as a period at all. */
 const THRESHOLD = 0.15;
-/** How much shallower than the deepest dip the chosen one may be: strict for the
- * low readings that may be the octave of a note whose fundamental the body
- * swallows (below ~250 Hz, so read below ~500), lenient above, where a short
- * period repeats less exactly and a multiple of it often fits a little better. */
-const DIP_MARGIN = 0.02;
-const DIP_MARGIN_HIGH = 0.08;
-const HIGH_HZ = 550;
+/** How much deeper the dip at twice the period must be to be believed instead. */
+const OCTAVE_MARGIN = 0.02;
 
 const BUF = new Float32Array(2048);
 
@@ -45,19 +40,18 @@ export function detectPitch(analyser: AnalyserNode, sampleRate: number): number 
   // Every dip, with its position and depth interpolated between samples (a high
   // note's period is a few dozen samples, too coarse to compare depths raw).
   const dips: { tau: number; depth: number }[] = [];
-  let deepest = 1;
   for (let tau = minLag; tau <= maxLag; tau++) {
     const [a, b, c] = [cmndf[tau - 1], cmndf[tau], cmndf[tau + 1]];
     if (b >= THRESHOLD || b > a || b >= c) continue;
     const shift = (0.5 * (a - c)) / (a - 2 * b + c);
     const depth = b - 0.25 * (a - c) * shift;
     dips.push({ tau: tau + shift, depth });
-    deepest = Math.min(deepest, depth);
   }
-  // Take the first dip nearly as deep as the deepest, not just the first below
-  // the threshold: a note whose odd harmonics fall between the body's resonances
-  // (G#3 and A3 do) almost repeats after half a period too, and would otherwise
-  // read an octave high.
-  const dip = dips.find((d) => d.depth < deepest + (d.tau * HIGH_HZ < sampleRate ? DIP_MARGIN_HIGH : DIP_MARGIN));
+  // Take the first dip, unless the one at twice its period is clearly deeper: a
+  // note whose odd harmonics fall between the body's resonances (G#3 and A3 do)
+  // almost repeats after half a period too, and would read an octave high.
+  const dip = dips.find(
+    (d) => !dips.some((e) => Math.abs(e.tau / d.tau - 2) < 0.08 && e.depth < d.depth - OCTAVE_MARGIN)
+  );
   return dip ? sampleRate / dip.tau : 0;
 }
