@@ -978,6 +978,29 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
 double stops it would be heard as beating.
 
+*By ear.* Even at the slower speed below, the octave that ends the Allemanda was 7 cents narrow, and
+the user heard it: the open D 4.4 sharp, the D5 on the A string 3 flat. Alone on a string, held for
+half a second with the player's stroke, cents from nominal:
+
+| speed | G open / +5 / +12 semitones | D | A | E |
+|---|---|---|---|---|
+| 0.21 | 5.3 / 2.0 / -3.8 | 6.0 / -1.9 / -3.8 | 2.2 / -2.5 / -4.0 | -0.3 / -2.8 / -3.4 |
+| 0.17 | 5.1 / -1.1 / -3.8 | 0.7 / -2.4 / -3.8 | -0.9 / -3.0 / -4.0 | -1.8 / -2.9 / -3.3 |
+| 0.13 | -1.2 / -0.9 / -2.8 | -1.3 / -1.9 / -3.4 | -1.4 / -2.1 / -4.0 | -1.4 / -2.1 / -2.5 |
+
+(Speeds are the app's setting, where 0.22 is 0.32 in the model.) Pressure hardly matters. So the
+planner places a finger that lands beside another note where the two sound right
+(`placeByEar` in `recording/doublestops.ts`). Error of the interval, all pairs, seed 1:
+
+| | before, typical / 95% | after |
+|---|---|---|
+| Allemanda (4 pairs) | 5.9 / 7.2 | 1.2 / 1.4 |
+| Sarabanda (50) | 0.8 / 5.4 | 0.4 / 1.7 |
+| the test sheet (37) | 4.5 / 11.0 | 0.7 / 3.0 |
+
+What is left on the test sheet is two open strings together, which no finger can help. Wrong notes
+are as before: Sarabanda 0.7 +- 0.3 (20 seeds), Allemanda 2.6 +- 0.5 (12).
+
 **What the recording uses** for held music is speed 0.28 at the default contact point. The whole
 Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
 The first three rows are in fixed places, the others tuned together:

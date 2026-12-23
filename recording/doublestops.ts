@@ -14,7 +14,8 @@
  *   notes cut short.
  * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
  *   not change the bow, and one held through a change of bow keeps it on the string.
- * - Tuning: two notes held together are pure with each other (tuneTogether).
+ * - Tuning: two notes held together are pure with each other (tuneTogether),
+ *   as they sound under the bow (placeByEar).
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
  *   written note is tuned as if it were held, and so is the note above where the trill
  *   leans on it. Elsewhere the note above keeps its own place.
@@ -129,6 +130,42 @@ function tuneTogether(notes: PlannedNote[]): void {
     if (!other) continue;
     n.freq = pureWith(n.freq, other.freq);
     n.stop = 1 - OPEN_FREQ[n.string] / n.freq;
+  }
+}
+
+/** How far a string sounds from where it is stopped, in cents, by bow speed (the app's
+ * setting): sharp when driven hard, most of all if open and low, and otherwise a little
+ * flat. Fitted, to about a cent, to MODEL_NOTES "Double stops", "By ear". */
+const SHARPENING = [
+  { at: 10, perSpeed: 180, perSemitone: 1.7 }, // G; `at` is for the open string at 0.2
+  { at: 4.7, perSpeed: 133, perSemitone: 1.25 },
+  { at: 1.8, perSpeed: 70, perSemitone: 0.9 },
+  { at: -0.6, perSpeed: 33, perSemitone: 0.45 },
+];
+function drift(string: number, stop: number, speed: number): number {
+  const semitones = -12 * Math.log2(1 - stop);
+  const { at, perSpeed, perSemitone } = SHARPENING[string];
+  return Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (speed - 0.2) - perSemitone * semitones);
+}
+
+/**
+ * Playing by ear: a finger that lands beside another note goes where the two sound the
+ * interval planned (`freq`), though the bow pulls each string its own way. As in
+ * tuneTogether, what sounds already stays, and so do open strings and, of two that start
+ * together, the lower. A note played again keeps its finger where it was.
+ */
+function placeByEar(notes: PlannedNote[], speedAt: (time: number) => number): void {
+  const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
+  for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
+    const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+    const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
+    let cents = 0;
+    if (n.stop > 0 && other) {
+      const speed = speedAt(n.start);
+      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(other.string, other.stop, speed) - drift(n.string, n.stop, speed);
+      n.stop = 1 - (OPEN_FREQ[n.string] / n.freq) * 2 ** (-cents / 1200);
+    }
+    off.set(n, cents);
   }
 }
 
@@ -347,6 +384,12 @@ export function planVoices(
     for (const n of final) n.end = lifted;
     return lifted;
   });
+
+  if (together === "pure") {
+    const strokes: Action[] = [];
+    drawBow(strokes, bow, ends, style);
+    placeByEar(planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
+  }
 
   // --- hands: at every start and end, what is held
   const actions: Action[] = [];

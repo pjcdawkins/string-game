@@ -331,7 +331,9 @@ describe("planning", () => {
     expect(plan.notes[1].start).toBeCloseTo(0.25, 9); // bar 1 after the upbeat
     for (const n of plan.notes) {
       expect(n.end).toBeGreaterThan(n.start);
-      expect(OPEN_FREQ[n.string] / (1 - n.stop)).toBeCloseTo(n.freq, 6);
+      const beside = plan.notes.some((o) => o !== n && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+      const off = 1200 * Math.log2(OPEN_FREQ[n.string] / (1 - n.stop) / n.freq);
+      expect(Math.abs(off)).toBeLessThan(beside ? 12 : 1e-6); // placed by ear beside another
       expect(n.stop).toBeLessThan(0.45);
     }
     expect(plan.duration).toBeCloseTo(128 + 0.03 + 0.06 + 0.12 + 0.75 * 0.2, 6); // the last bar slows
