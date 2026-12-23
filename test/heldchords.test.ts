@@ -125,13 +125,13 @@ describe("tuning two notes together", () => {
     expect(agreement(300, 420)).toBeNull(); // a tritone
   });
 
-  it("moves only the new note, only when asked, and never an open string", () => {
+  it("moves only the note that joins another, and never an open string", () => {
     const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 F4]/2 F4/2");
     const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { chords: "held", together }).notes.map((n) => n.freq);
-    expect(plan()).toEqual(plan("fixed"));
-    const [d, f, alone] = plan("pure");
+    const [d, f, alone] = plan();
     expect(f / d).toBeCloseTo(6 / 5, 6);
-    expect(alone).toBe(plan()[2]);
+    expect(alone).toBe(plan("fixed")[2]);
+    expect(plan("fixed")[1] / d).toBeLessThan(1.195);
     const { notes } = planPerformance(sarabanda, { together: "pure" });
     for (const n of notes) if (n.stop === 0) expect(OPEN_FREQ).toContain(n.freq);
   });

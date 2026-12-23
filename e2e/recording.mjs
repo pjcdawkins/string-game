@@ -64,8 +64,8 @@ if (args.help) {
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --chords held       double stops, two strings at a time; or broken, one string
                       at a time (default: the score's chords: line, or broken)
-  --together fixed    how two held notes are tuned: each in its own place, or pure,
-                      the new one moved until they agree (default: fixed)
+  --together pure     how two held notes are tuned: pure, the new one moved until
+                      they agree, or fixed, each in its own place (default: pure)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)

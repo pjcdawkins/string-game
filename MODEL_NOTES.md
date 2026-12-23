@@ -949,7 +949,7 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 double stops it would be heard as beating.
 
 **What the recording uses** for held music is therefore speed 0.28 and contact 0.84. The whole
-Sarabanda, 265 judged notes, seeds 1 to 20:
+Sarabanda, 265 judged notes, seeds 1 to 20, in fixed places:
 
 | speed, contact | wrong notes a run | on a new bow | slurred | interval error, typical / 95% |
 |---|---|---|---|---|
@@ -1535,9 +1535,9 @@ compare`):
 
 ### Two notes together
 
-In a double stop the recording can keep each note in its own place (`--together fixed`,
-the default) or move the note that enters until it is pure with the one it joins
-(`--together pure`; `tuneTogether` in `recording/doublestops.ts`). Open strings and what
+In a double stop the recording moves the note that enters until it is pure with the one it
+joins (`tuneTogether` in `recording/doublestops.ts`). The user chose this by ear, on the opening
+of the Sarabanda, over keeping each note in its own place (`--together fixed`). Open strings and what
 already sounds stay; so do G, D, A and E when both start at once. Notes alone are not touched.
 The Sarabanda, seed 1, its 42 consonant pairs as played:
 
@@ -1546,11 +1546,12 @@ The Sarabanda, seed 1, its 42 consonant pairs as played:
 | fixed | 1.8 / 19.6 cents | 2.9 / 21.6 |
 | pure | 0.9 / 2.5 | 0.8 / 4.5 |
 
+Wrong notes, over 20 seeds: 1.2 +- 0.3 a run pure, 0.8 +- 0.2 fixed, which chance can explain.
 24 of 287 notes move: mostly F, C, Bb and Eb by 11 cents, the half comma that anchored-key
 leaves minor thirds tighter than pure. The cost is that a note differs from itself nearby, and
 that chains can carry a string note along: in bar 11 the C goes up to suit E, and the G above it
-follows by a comma, away from the open G. Which is better is for the ear; the user has not
-chosen yet, and single notes keep their places either way.
+follows by a comma, away from the open G. That bar was not in what the user heard. Single notes
+keep their places either way.
 
 ### What is known
 

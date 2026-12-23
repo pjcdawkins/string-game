@@ -31,7 +31,8 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
-   header lists what that adds. `--together pure` tunes two held notes to each other.
+   header lists what that adds. Two held notes are tuned
+   to each other, unless `--together fixed`.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -103,9 +104,9 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 0.8 +- 0.2 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 0.7 cents from the interval
-planned (95% within 2.1). Its four trills are played plain; two held notes are let go early.
+edition either. On the double-stops branch, 20 seeds: 1.2 +- 0.3 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 0.9 cents from the interval
+planned (95% within 2.4). Its four trills are played plain; two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 The importer still refuses grace notes and ornaments other than trills.

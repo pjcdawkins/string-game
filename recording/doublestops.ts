@@ -15,6 +15,7 @@
  * - Bowing follows the first voice. A note that enters under a held one does not
  *   change the bow. A chord of three or more is played down-bow, with a retake.
  * - The bow is slower and further from the bridge than for separate notes (HELD_*).
+ * - Tuning: two notes held together are pure with each other (tuneTogether).
  * - Trills are played plain.
  */
 import { WHOLE, midi, pitchName } from "./score";
@@ -139,7 +140,7 @@ export function planHeld(
   extra: Event[],
   seconds: (tick: number) => number,
   frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
-  together: Together = "fixed"
+  together: Together = "pure"
 ): HeldPlan {
   const compromises: string[] = [];
   const where = (e: Event): string => `bar ${e.bar}, beat ${+e.beat.toFixed(2)}`;

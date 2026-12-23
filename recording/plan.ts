@@ -35,7 +35,7 @@ export interface PlanOptions {
   /** broken: one string at a time. held: as double stops. Default from the score's
    * `chords:` line, or broken. */
   chords?: Chords;
-  together?: Together; // default fixed
+  together?: Together; // default pure
 }
 export type Chords = "broken" | "held";
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
