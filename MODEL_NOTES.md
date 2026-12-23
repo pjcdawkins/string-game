@@ -946,8 +946,20 @@ Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes nev
 But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp on the G string,
 6 on the D, 2 on the A and -1 on the E. The amplitude at which a string is in tune
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
-double stops it would be heard as beating. The recording plays held music at 0.24, where the
-strings agree within about 2 cents.
+double stops it would be heard as beating.
+
+**What the recording uses** for held music is therefore speed 0.28 and contact 0.84. The whole
+Sarabanda, 265 judged notes, seeds 1 to 20:
+
+| speed, contact | wrong notes a run | on a new bow | slurred | interval error, typical / 95% |
+|---|---|---|---|---|
+| 0.24, 0.88 | 2.8 +- 0.4 | 0.3 | 2.5 | 0.9 / 4.0 cents |
+| 0.24, 0.84 | 2.1 +- 0.3 | 1.4 | 0.8 | 0.6 / 1.9 |
+| 0.28, 0.84 | 0.8 +- 0.2 | 0.6 | 0.3 | 0.7 / 2.1 |
+
+(The interval errors are from seed 1.) At 0.24, moving away from the bridge helps chords but
+costs new strokes on some stops: 1 to 3% of double stops from rest at 0.86 to 0.83, none at
+0.88 or 0.87. At 0.28 they fail 0.5% at most between 0.88 and 0.84.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

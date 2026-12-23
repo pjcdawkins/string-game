@@ -27,14 +27,12 @@ import { OPEN_FREQ } from "../src/intonation";
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
 
-/** Held music is played with a slower bow than separate notes: 0.24 in the model's
- * units, not 0.32. The violin sharpens as it is driven harder, and at 0.32 a long note
- * is 9 cents sharp on the G string, 6 on the D and none on the E, so nothing would be
- * in tune with anything. At 0.24 they are within 2 of each other. */
-const HELD_SPEED = 0.75;
-
-/** ...and a little further from the bridge than the app's default, 0.88, as chords
- * usually are. The upper notes of a chord then miss a third as often. */
+/** Held music is played a little slower and further from the bridge than separate
+ * notes: at 0.28 in the model's units and contact 0.84, not 0.32 and 0.88. There the
+ * upper notes of a chord catch better, and the strings, which sharpen as they are
+ * driven harder, agree within 3 cents instead of 10. The two go together: slower
+ * still, new strokes at 0.84 start to fail. See MODEL_NOTES "Double stops". */
+const HELD_SPEED = 0.875;
 const HELD_CONTACT = 0.84;
 
 const DOUBLE_COST = {

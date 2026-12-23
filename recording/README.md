@@ -103,9 +103,9 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 2.1 +- 0.3 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 0.6 cents from the interval
-planned (95% within 1.9). Its four trills are played plain; two held notes are let go early.
+edition either. On the double-stops branch, 20 seeds: 0.8 +- 0.2 of 265 judged notes a run
+settle an octave high, and two notes held together are typically 0.7 cents from the interval
+planned (95% within 2.1). Its four trills are played plain; two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 The importer still refuses grace notes and ornaments other than trills.
