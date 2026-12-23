@@ -4,11 +4,12 @@
  * right time?), so what is left is the violin's answer to correct playing.
  */
 import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./analyse";
+import type { Agreement } from "../src/intonation";
 import type { LeftString, NoteResult, Verdict } from "./analyse";
 import { STRING_NAMES } from "./plan";
 import type { Plan, PlannedNote } from "./plan";
 import { FINGER_RADIUS } from "../src/instrument";
-import { OPEN_FREQ } from "../src/intonation";
+import { OPEN_FREQ, agreement } from "../src/intonation";
 
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];
@@ -117,12 +118,14 @@ export function judgeNotes(results: NoteResult[]): (Fault & { result: NoteResult
   });
 }
 
-/** Every two notes held together, and how far their interval is from the plan. */
-function doubleStops(results: NoteResult[]): { ok: boolean; error: number }[] {
+/** Every two notes held together, how far their interval is from the plan, and
+ * how they agree as played. */
+function doubleStops(results: NoteResult[]): { ok: boolean; error: number; played: Agreement | null }[] {
+  const freq = (r: NoteResult): number => r.note.freq * 2 ** (r.cents / 1200);
   return results.flatMap((a, i) =>
     results.slice(i + 1).flatMap((b) =>
       Math.min(a.note.end, b.note.end) - Math.max(a.note.start, b.note.start) > 1e-3 && !a.note.rolled && !b.note.rolled
-        ? [{ ok: a.verdict === "ok" && b.verdict === "ok", error: a.cents - b.cents }]
+        ? [{ ok: a.verdict === "ok" && b.verdict === "ok", error: a.cents - b.cents, played: agreement(Math.min(freq(a), freq(b)), Math.max(freq(a), freq(b))) }]
         : []
     )
   );
@@ -264,6 +267,10 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   if (pairs.length) {
     const errors = pairs.map((p) => Math.abs(p.error)).filter(Number.isFinite);
     say(`Double stops: ${pairs.length} pairs; both notes right in ${pairs.filter((p) => p.ok).length}; the interval is typically ${fixed(median(errors), 1)} cents from the one planned, 95% within ${fixed(percentile(errors, 0.95), 1)}`);
+    const played = pairs.flatMap((p) => p.played ?? []);
+    const off = played.map((p) => Math.abs(p.cents));
+    const beats = played.map((p) => p.beats);
+    say(`  as played, the ${played.length} consonant ones are typically ${fixed(median(off), 1)} cents from pure (95% within ${fixed(percentile(off, 0.95), 1)}) and beat ${fixed(median(beats), 1)} times a second (95% within ${fixed(percentile(beats, 0.95), 1)})`);
   }
   const kinds = new Map<Verdict, number>();
   for (const r of judged) kinds.set(r.verdict, (kinds.get(r.verdict) ?? 0) + 1);

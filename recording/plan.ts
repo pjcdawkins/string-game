@@ -35,8 +35,11 @@ export interface PlanOptions {
   /** broken: one string at a time. held: as double stops. Default from the score's
    * `chords:` line, or broken. */
   chords?: Chords;
+  together?: Together; // default fixed
 }
 export type Chords = "broken" | "held";
+/** In a double stop, does a note keep its own place or go where it is pure with the other? */
+export type Together = "fixed" | "pure";
 
 export interface PlannedNote {
   bar: number;
@@ -260,7 +263,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     Math.abs(1200 * Math.log2(target(p, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS;
 
   if (chords === "held") {
-    const held = planHeld(events, extra, seconds, (p, string) => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) }));
+    const held = planHeld(events, extra, seconds, (p, string) => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) }), opts.together);
     return { ...held, duration: seconds(total), tuning, tempo, chords };
   }
 

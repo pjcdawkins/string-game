@@ -189,5 +189,27 @@ export function noteFrequency(p: Pitch, tuning: Tuning, ctx: NoteContext = {}): 
   return 440 * 1.5 ** chain * 2 ** octaves * 2 ** (offset(p, tuning, ctx) / 1200);
 }
 
+/** The intervals that beat when they are not pure, as ratios within an octave. */
+const CONSONANCES = [[1, 1], [6, 5], [5, 4], [4, 3], [3, 2], [8, 5], [5, 3], [2, 1]];
+
+/** How two notes sounding together agree. */
+export interface Agreement {
+  /** How much wider (+) than the nearest pure interval they are, in cents. */
+  cents: number;
+  /** How fast the lowest partials they share beat, per second. */
+  beats: number;
+}
+
+/** null if they are not meant to agree: seconds, sevenths and tritones. */
+export function agreement(low: number, high: number): Agreement | null {
+  const octaves = Math.max(0, Math.floor(Math.log2(high / low) + 0.02));
+  for (const [n, d] of CONSONANCES) {
+    const [up, down] = d % 2 ** octaves === 0 ? [n, d / 2 ** octaves] : [n * 2 ** octaves, d];
+    const cents = 1200 * Math.log2((high * down) / (low * up));
+    if (Math.abs(cents) < 30) return { cents, beats: Math.abs(high * down - low * up) };
+  }
+  return null;
+}
+
 /** The open strings, G to E. */
 export const OPEN_FREQ = STRINGS.map((s) => s.spec.f0);

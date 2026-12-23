@@ -3,6 +3,7 @@ import { convertMusicXml } from "../recording/musicxml";
 import { planPerformance } from "../recording/plan";
 import type { Plan } from "../recording/plan";
 import { formatScore, parseScore, validateScore } from "../recording/score";
+import { OPEN_FREQ, agreement } from "../src/intonation";
 import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import plainText from "../recording/scores/double-stops.txt?raw";
 
@@ -109,5 +110,29 @@ describe("holding two strings", () => {
 
   it("needs its chords held", () => {
     expect(() => planPerformance(sarabanda, { chords: "broken" })).toThrow(/chords held/);
+  });
+});
+
+describe("tuning two notes together", () => {
+  it("knows how far an interval is from pure, and how fast it beats", () => {
+    expect(agreement(440, 660)).toEqual({ cents: expect.closeTo(0), beats: expect.closeTo(0) });
+    // a Pythagorean third over D4: a comma wide, 4 and 5 are the shared partials
+    const third = agreement(293.33, 293.33 * (81 / 64))!;
+    expect(third.cents).toBeCloseTo(21.5, 1);
+    expect(third.beats).toBeCloseTo(293.33 * (4 * (81 / 64) - 5), 5);
+    expect(agreement(220, 220 * (12 / 5))).toEqual({ cents: expect.closeTo(0), beats: expect.closeTo(0) }); // a tenth
+    expect(agreement(220, 220 * 3)).toMatchObject({ cents: expect.closeTo(0) });
+    expect(agreement(300, 420)).toBeNull(); // a tritone
+  });
+
+  it("moves only the new note, only when asked, and never an open string", () => {
+    const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 F4]/2 F4/2");
+    const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { chords: "held", together }).notes.map((n) => n.freq);
+    expect(plan()).toEqual(plan("fixed"));
+    const [d, f, alone] = plan("pure");
+    expect(f / d).toBeCloseTo(6 / 5, 6);
+    expect(alone).toBe(plan()[2]);
+    const { notes } = planPerformance(sarabanda, { together: "pure" });
+    for (const n of notes) if (n.stop === 0) expect(OPEN_FREQ).toContain(n.freq);
   });
 });

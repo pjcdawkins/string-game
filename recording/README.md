@@ -31,7 +31,7 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
-   header lists what that adds.
+   header lists what that adds. `--together pure` tunes two held notes to each other.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and

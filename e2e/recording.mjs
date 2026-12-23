@@ -46,6 +46,7 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
     chords: { type: "string" },
+    together: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -63,6 +64,8 @@ if (args.help) {
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --chords held       double stops, two strings at a time; or broken, one string
                       at a time (default: the score's chords: line, or broken)
+  --together fixed    how two held notes are tuned: each in its own place, or pure,
+                      the new one moved until they agree (default: fixed)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -79,6 +82,7 @@ const number = (name, text) => {
 };
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
 if (args.chords && !["held", "broken"].includes(args.chords)) throw new Error("--chords is held or broken");
+if (args.together && !["fixed", "pure"].includes(args.together)) throw new Error("--together is fixed or pure");
 let bars;
 if (args.bars) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
@@ -102,6 +106,7 @@ const plan = planPerformance(score, {
   repeats: args.repeats,
   tuning: args.tuning,
   chords: args.chords,
+  together: args.together,
   bars,
 });
 for (const n of plan.notes) {
@@ -396,6 +401,7 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.chords,
+  args.together,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

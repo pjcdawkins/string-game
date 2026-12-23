@@ -1533,6 +1533,25 @@ compare`):
   no tuning is unplayable here, and none is favoured by the violin except in
   matching G, D, A and E.
 
+### Two notes together
+
+In a double stop the recording can keep each note in its own place (`--together fixed`,
+the default) or move the note that enters until it is pure with the one it joins
+(`--together pure`; `tuneTogether` in `recording/doublestops.ts`). Open strings and what
+already sounds stay; so do G, D, A and E when both start at once. Notes alone are not touched.
+The Sarabanda, seed 1, its 42 consonant pairs as played:
+
+| | from pure, typical / 95% | beats a second, typical / 95% |
+|---|---|---|
+| fixed | 1.8 / 19.6 cents | 2.9 / 21.6 |
+| pure | 0.9 / 2.5 | 0.8 / 4.5 |
+
+24 of 287 notes move: mostly F, C, Bb and Eb by 11 cents, the half comma that anchored-key
+leaves minor thirds tighter than pure. The cost is that a note differs from itself nearby, and
+that chains can carry a string note along: in bar 11 the C goes up to suit E, and the G above it
+follows by a comma, away from the open G. Which is better is for the ear; the user has not
+chosen yet, and single notes keep their places either way.
+
 ### What is known
 
 Read as search extracts of abstracts only, except where marked; the papers were out
@@ -1597,8 +1616,8 @@ way to go is a matter of taste: the user chose the low leading notes of anchored
   stopped note (the G of a C chord whose C has gone up to meet E). Settling those, and
   the harmony a line implies, needs a chord analysis, which is the large part. The
   broken chords are the place to test it.
-- *Chords* are broken here, so nothing has to agree. Real double stops would show
-  beats, and the case for pure thirds is strongest there.
+- *Chords* are broken in the Allemanda, so nothing has to agree. For double stops see "Two
+  notes together".
 - *A player who listens.* Land where aimed, hear the neighbour string or the beat, and
   slide to it. It needs the half second measured above, so only for longer notes.
 - *Human error and vibrato.* The hand is exact now. A few cents of scatter per

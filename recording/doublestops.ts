@@ -19,9 +19,9 @@
  */
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
-import type { Action, Event, PlannedNote } from "./plan";
+import type { Action, Event, PlannedNote, Together } from "./plan";
 import { ACCENT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
-import { OPEN_FREQ } from "../src/intonation";
+import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
@@ -106,6 +106,27 @@ function* placements(notes: Sounding[], fresh: number[], from = 0): Generator<He
   }
 }
 
+/**
+ * Tuning by context: each note that enters against another goes where the two are
+ * pure, if they are a consonance. What is sounding already stays, and so do open
+ * strings. Of two stopped notes that start together, G, D, A and E stay, as everywhere
+ * the notes that match the open strings; failing that the lower one does. A note alone
+ * keeps its fixed place, so the same note can differ by up to a comma nearby.
+ */
+function tuneTogether(notes: PlannedNote[]): void {
+  const settled = new Set<PlannedNote>();
+  const anchor = (n: PlannedNote): number => (n.stop === 0 ? 2 : /^[GDAE]\d/.test(n.name) ? 1 : 0);
+  const order = [...notes].sort((a, b) => a.start - b.start || anchor(b) - anchor(a) || a.freq - b.freq);
+  for (const n of order) {
+    const other = n.stop > 0 && [...settled].find((o) => o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+    settled.add(n);
+    if (!other) continue;
+    const off = agreement(Math.min(n.freq, other.freq), Math.max(n.freq, other.freq))?.cents ?? 0;
+    n.freq *= 2 ** ((n.freq > other.freq ? -off : off) / 1200);
+    n.stop = 1 - OPEN_FREQ[n.string] / n.freq;
+  }
+}
+
 export interface HeldPlan {
   notes: PlannedNote[];
   actions: Action[];
@@ -117,7 +138,8 @@ export function planHeld(
   events: Event[],
   extra: Event[],
   seconds: (tick: number) => number,
-  frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean }
+  frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
+  together: Together = "fixed"
 ): HeldPlan {
   const compromises: string[] = [];
   const where = (e: Event): string => `bar ${e.bar}, beat ${+e.beat.toFixed(2)}`;
@@ -250,6 +272,7 @@ export function planHeld(
     }
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
+  if (together === "pure") tuneTogether(planned);
 
   // --- hands: at every start and end, what is held and what the bow does
   const actions: Action[] = [];
