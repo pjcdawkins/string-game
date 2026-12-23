@@ -34,6 +34,21 @@ const PIECES = [
       tempo: "60",
     },
   },
+  {
+    file: "bwv1005-4-allegro-assai",
+    source: "bwv1005.mxl",
+    from: 423,
+    count: 102,
+    meta: {
+      title: "Sonata No. 3 in C major, BWV 1005: Allegro assai",
+      composer: "J. S. Bach",
+      source: "https://musescore.com/musemeister/bach_1005, transcribed by Quasi Cantando",
+      licence: "CC0 1.0 Universal",
+      key: "C major",
+      time: "3/4",
+      tempo: "130",
+    },
+  },
 ];
 
 for (const { file, source, from, count, meta } of PIECES) {

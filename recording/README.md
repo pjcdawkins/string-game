@@ -9,6 +9,7 @@ npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
+npm run recording -- --help            # every option, and the tunings
 ```
 
 `CHROMIUM_PATH` picks a browser, as for `npm run e2e`. Output goes to
@@ -59,6 +60,12 @@ On main at 7538f78, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
   40 of 142 did.
 - Tuning (seed 1): typical error 2 cents, 95% of notes within about 6.
 
+These were all in Pythagorean tuning (`--tuning pythagorean`), the default until the
+user chose anchored-key by ear. It places the notes by the score's `key:` line; a
+score without one is still played in Pythagorean. The
+tunings are defined in `src/intonation.ts` and compared in `MODEL_NOTES.md`,
+"Intonation".
+
 The limits in `report.ts` only catch what is plainly wrong: a pitch more than a
 quarter tone out for most of a note, a note 25 dB below the typical one,
 over 0.1% of samples heavily saturated, a heard peak within 1 dB of clipping, or
@@ -84,6 +91,11 @@ Its pitches and rhythms were compared with a separate encoding, the Mutopia
 Project's from the 1879 Bach-Gesellschaft edition: all 32 bars are the same.
 The slurs differ in nine bars (7, 9, 10, 12, 18, 19, 20, 22 and 26); the ones
 here are the MuseScore file's.
+
+`scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
+under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
+--score bwv1005-4-allegro-assai`. It has not been compared with another edition. The
+other movements need ties, trills and independent voices, which the importer refuses.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`.

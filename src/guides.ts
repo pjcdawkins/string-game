@@ -12,11 +12,8 @@
  * tuner readout.
  */
 import { FINGER_RADIUS, FINGERBOARD_END, MAX_STOP_NODE } from "./instrument";
+import { MEANTONE_FIFTH_CENTS } from "./intonation";
 import { GuideMode } from "./state";
-
-/** Quarter-comma meantone fifth: four of them stack to a pure 5/4 double
- * octave, so one fifth is 5^(1/4), i.e. (1200/4)·log2(5) cents ≈ 696.58. */
-export const MEANTONE_FIFTH_CENTS = 300 * Math.log2(5);
 
 // Scale degrees as positions on the chain of fifths relative to the tonic
 // (the open string): each entry is how many tempered fifths up (+) or down (−)

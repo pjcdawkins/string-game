@@ -6,7 +6,8 @@
  * that shows the instrument as it is, not tricks that hide its weak spots.
  *
  * - Strings: the easiest first-position fingering, avoiding string crossings
- *   inside a slur (see COST). Open strings are used freely.
+ *   inside a slur (see COST). Open strings are used freely, except where the tuning
+ *   wants the note well away from them (A and E in C major, with anchored-key).
  * - Bowing: a slur is one bow, any other note gets its own, and strokes
  *   alternate. Each section or bar range starts afresh: an upbeat up, a bar down.
  * - Lengths: every note is held until the next; a rest lifts the bow.
@@ -21,16 +22,15 @@
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
 import { KEY_ATTACK } from "../src/player/keyAttack";
-import { STRINGS } from "../src/instrument";
+import { OPEN_FREQ, noteFrequency } from "../src/intonation";
+import type { Tuning } from "../src/intonation";
 import { state } from "../src/state";
-
-export type Tuning = "pythagorean" | "equal";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
   repeats?: boolean;
   bars?: [number, number]; // inclusive
-  tuning?: Tuning;
+  tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
 }
 
 export interface PlannedNote {
@@ -70,8 +70,7 @@ export interface Plan {
 }
 
 export const STRING_NAMES = ["G", "D", "A", "E"];
-/** The app's open strings (pure fifths from A440), and their nearest notes. */
-export const OPEN_FREQ = STRINGS.map((s) => s.spec.f0);
+/** The notes nearest the open strings. */
 const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default bow speed and pressure settings. */
@@ -93,23 +92,11 @@ const COST = {
   shiftStep: 1, // ...more so per semitone
   crossing: 0.5, // per string moved at a bow change
   slurredCrossing: 3, // per string moved inside a slur
+  falseOpen: 20, // an open string the tuning wants elsewhere: only if there is no other way
 };
-const MAX_STOP = 14;
-
-const FIFTHS: Record<string, number> = { F: -4, C: -3, G: -2, D: -1, A: 0, E: 1, B: 2 };
-
-/**
- * Pythagorean: every note is a chain of pure fifths from A, which agrees with
- * the open strings and gives the high leading notes violinists tend to play
- * in an unaccompanied line. Equal: 12 equal semitones from A440.
- */
-export function noteFrequency(p: Pitch, tuning: Tuning): number {
-  if (tuning === "equal") return 440 * 2 ** ((midi(p) - 69) / 12);
-  const chain = FIFTHS[p.letter] + 7 * p.alter;
-  const semis = midi(p) - 69;
-  const octaves = Math.round((semis - 7 * chain) / 12);
-  return 440 * 1.5 ** chain * 2 ** octaves;
-}
+const MAX_STOP = 15;
+/** An open string this far from where the tuning puts the note is avoided. */
+const FALSE_OPEN_CENTS = 15;
 
 /** Where the bow may go, in the app's units (its hair runs out at 1.2). */
 const BOW_LIMIT = 1.1;
@@ -188,14 +175,14 @@ interface Voice {
 }
 
 /** The cheapest string for every note (dynamic programming over strings). */
-export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean }[]): number[] {
+export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean; avoidOpen?: boolean }[]): number[] {
   const best: { cost: number; from: number }[][] = [];
   notes.forEach((n, i) => {
     best.push(
       OPEN_MIDI.map((open, s) => {
         const semis = n.midi - open;
         if (semis < 0 || semis > MAX_STOP) return { cost: Infinity, from: -1 };
-        const own = semis < 7 ? 0 : semis === 7 ? COST.fourthFinger : COST.shift + (semis - 8) * COST.shiftStep;
+        const own = semis === 0 && n.avoidOpen ? COST.falseOpen : semis < 7 ? 0 : semis === 7 ? COST.fourthFinger : COST.shift + (semis - 8) * COST.shiftStep;
         if (i === 0) return { cost: own, from: -1 };
         let pick = { cost: Infinity, from: -1 };
         best[i - 1].forEach((p, from) => {
@@ -219,7 +206,9 @@ export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: 
 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
-  const tuning = opts.tuning ?? "pythagorean";
+  const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
+  const mode = named === "major" || named === "minor" ? named : undefined;
+  const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
   const events = unfold(score, opts);
   const compromises: string[] = [];
 
@@ -277,19 +266,24 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.slurStart) inSlur = true;
   }
 
+  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
   const strings = chooseStrings(
-    voices.map((v, i) => ({
-      midi: midi(v.pitch),
-      slurred: v.slurred,
-      chordUp: i > 0 && voices[i - 1].event === v.event,
-    }))
+    voices.map((v, i) => {
+      const open = OPEN_MIDI.indexOf(midi(v.pitch));
+      return {
+        midi: midi(v.pitch),
+        slurred: v.slurred,
+        chordUp: i > 0 && voices[i - 1].event === v.event,
+        avoidOpen: open >= 0 && Math.abs(1200 * Math.log2(target(v.pitch, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS,
+      };
+    })
   );
 
   const notes = voices.map((v, i): PlannedNote => {
     const start = seconds(v.event.tick) + v.offset;
     // an open string sounds as it is tuned, whatever the temperament
     const open = midi(v.pitch) === OPEN_MIDI[strings[i]];
-    const freq = open ? OPEN_FREQ[strings[i]] : noteFrequency(v.pitch, tuning);
+    const freq = open ? OPEN_FREQ[strings[i]] : target(v.pitch, strings[i]);
     return {
       bar: v.event.bar,
       beat: v.event.beat,

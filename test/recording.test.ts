@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { OPEN_FREQ, chooseStrings, noteFrequency, planPerformance, shareBow } from "../recording/plan";
+import { chooseStrings, planPerformance, shareBow } from "../recording/plan";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
-import { formatScore, midi, parsePitch, parseScore, pitchName, validateScore } from "../recording/score";
+import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
+import { OPEN_FREQ, TUNINGS } from "../src/intonation";
+import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
+import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
 const tiny = (bars: string): ReturnType<typeof parseScore> => parseScore(`time: 4/4\ntempo: 60\nsection A\n${bars}`);
@@ -25,6 +28,15 @@ describe("score format", () => {
     expect(pitchName(pitches[pitches.length - 1])).toBe("D6");
     // D minor: starts and ends on D
     expect(pitchName(allemanda.sections[0].bars[0].items[0].pitches[0])).toBe("D4");
+  });
+
+  it("holds a complete, playable Allegro assai", () => {
+    const allegro = parseScore(allegroText);
+    expect(validateScore(allegro)).toEqual([]);
+    expect(allegro.sections.map((s) => [s.bars.length, s.repeat])).toEqual([[42, true], [60, true]]);
+    const { notes, tuning } = planPerformance(allegro);
+    expect(tuning).toBe("anchored-key");
+    expect(notes.filter((n) => n.stop === 0 && /[AE]/.test(n.name))).toEqual([]);
   });
 
   it("reports bad bars, low notes and loose slurs", () => {
@@ -59,14 +71,22 @@ describe("MusicXML", () => {
 });
 
 describe("planning", () => {
-  it("tunes the open strings exactly, in pure fifths", () => {
-    ["G3", "D4", "A4", "E5"].forEach((n, i) => {
-      expect(noteFrequency(parsePitch(n), "pythagorean")).toBeCloseTo(OPEN_FREQ[i], 9);
-    });
-    // a pure fifth chain puts C#5 81/64 above A4; equal temperament does not
-    expect(noteFrequency(parsePitch("C#5"), "pythagorean")).toBeCloseTo((440 * 81) / 64, 9);
-    expect(noteFrequency(parsePitch("Bb3"), "pythagorean")).toBeCloseTo((440 * 256) / 243 / 2, 9);
-    expect(noteFrequency(parsePitch("A5"), "equal")).toBeCloseTo(880, 9);
+  it("tells the tuning which string and key a note has, and leaves open strings alone", () => {
+    const bar = "1 | B3/4 B4/4 D5/4 E5/4"; // on G, A and A, then the open E
+    const notes = (tuning: Tuning, key: string): number[] =>
+      planPerformance(parseScore(`time: 4/4\nkey: ${key}\nsection A\n${bar}`), { tuning }).notes.map((n) => n.freq);
+    const octave = (f: number[]): number => 1200 * Math.log2(f[1] / f[0]);
+    // the per-string scales disagree about B; every other tuning keeps octaves pure
+    expect(octave(notes("string-meantone", "D minor"))).toBeCloseTo(1200 + 10.75, 1);
+    for (const tuning of Object.keys(TUNINGS) as Tuning[]) {
+      if (tuning !== "string-meantone") expect(octave(notes(tuning, "D minor"))).toBeCloseTo(1200, 9);
+      expect(notes(tuning, "D minor")[3]).toBe(OPEN_FREQ[3]);
+    }
+    expect(notes("key-meantone", "D minor")[2]).toBeCloseTo(2 * OPEN_FREQ[1], 9);
+    expect(notes("key-meantone", "G major")[2]).not.toBeCloseTo(2 * OPEN_FREQ[1], 1);
+    // the default leans by key, so a score that names none falls back
+    expect(planPerformance(allemanda).tuning).toBe("anchored-key");
+    expect(planPerformance(tiny("1 | D4/1")).tuning).toBe("pythagorean");
   });
 
   it("keeps a slur on one string where the hand allows", () => {
@@ -74,6 +94,16 @@ describe("planning", () => {
       [67, 69].map((m, i) => ({ midi: m, slurred: slurred && i > 0, chordUp: false })); // G4 A4
     expect(chooseStrings(line(true))).toEqual([1, 1]); // fourth finger
     expect(chooseStrings(line(false))).toEqual([1, 2]); // open A
+  });
+
+  it("avoids the open A and E in C major, and only there", () => {
+    const strings = (key: string, tuning?: Tuning): number[] => {
+      const score = parseScore(`time: 4/4\nkey: ${key}\nsection A\n1 | G3/4 D4/4 A4/4 E5/4`);
+      return planPerformance(score, { tuning }).notes.map((n) => (n.stop === 0 ? n.string : -1));
+    };
+    expect(strings("C major")).toEqual([0, 1, -1, -1]);
+    for (const key of ["D minor", "G major", "F major"]) expect(strings(key)).toEqual([0, 1, 2, 3]);
+    expect(strings("C major", "pythagorean")).toEqual([0, 1, 2, 3]);
   });
 
   it("alternates bows, plays slurs in one, and starts sections up", () => {

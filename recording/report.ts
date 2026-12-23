@@ -5,9 +5,10 @@
  */
 import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./analyse";
 import type { LeftString, NoteResult, Verdict } from "./analyse";
-import { OPEN_FREQ, STRING_NAMES } from "./plan";
+import { STRING_NAMES } from "./plan";
 import type { Plan, PlannedNote } from "./plan";
 import { FINGER_RADIUS } from "../src/instrument";
+import { OPEN_FREQ } from "../src/intonation";
 
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];
@@ -124,6 +125,8 @@ export interface Run {
   failed: { note: number; verdict: Verdict }[]; // indexes into plan.notes
   stray: number; // stopped strings that sound their open pitch when left
   saturated: number; // share of samples
+  cents: number[]; // tuning error of every plan.notes, NaN where it never settled in tune
+  ringing: number[]; // dB, the other strings against the bowed one, likewise
 }
 
 /** The part of the report that varies with the bow noise and needs no browser. */
@@ -132,13 +135,16 @@ export function judgeRun(
 ): Run {
   const { notes } = rec.plan;
   const at = new Map(notes.map((n, i) => [n, i]));
+  const results = analyseNotes(rec, rec.rate, notes);
   return {
-    failed: judgeNotes(analyseNotes(rec, rec.rate, notes)).map(({ result: r }) => ({
+    failed: judgeNotes(results).map(({ result: r }) => ({
       note: at.get(r.note)!,
       verdict: r.verdict === "ok" ? "silent" : r.verdict, // in tune but failed: too quiet
     })),
     stray: countStray(leftStrings(rec.strings, rec.bowed, rec.rate, notes, OPEN_FREQ)),
     saturated: checkSignal([rec.dry], LIMITS.saturation * rec.ceiling).saturated,
+    cents: results.map((r) => Number(r.cents.toFixed(2))),
+    ringing: results.map((r) => Number(r.ringing.toFixed(2))),
   };
 }
 
@@ -265,6 +271,6 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   return {
     text: lines.join("\n"),
     faults,
-    results: results.map(({ note, ...r }) => ({ bar: note.bar, beat: note.beat, name: note.name, string: STRING_NAMES[note.string], slurred: note.slurred, rolled: note.rolled, ms: Math.round((note.end - note.start) * 1000), ...r })),
+    results: results.map(({ note, ...r }) => ({ bar: note.bar, beat: note.beat, name: note.name, string: STRING_NAMES[note.string], open: note.stop === 0, freq: note.freq, slurred: note.slurred, rolled: note.rolled, ms: Math.round((note.end - note.start) * 1000), ...r })),
   };
 }
