@@ -40,6 +40,7 @@ import {
   OnePoleLP,
   RibbonAverager,
   Smoother,
+  flushed,
 } from "./filters";
 import { SecondPolarisation } from "./SecondPolarisation";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
@@ -356,6 +357,14 @@ const FLESH_DC_HZ = 20;
 const fleshLoss = (rf: number): number =>
   (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
 
+// How fast the finger's damping follows its pressure (seconds). A lift must be
+// much quicker than a landing: while the damping fades, the finger is a light
+// touch, and one lingering at a simple ratio of the string plays that harmonic
+// (a fifth lifted to the open string locked onto the 3rd). See MODEL_NOTES
+// "Slurs that lock onto a harmonic".
+const FINGER_TAU_S = 0.003;
+const FINGER_LIFT_TAU_S = 0.0005;
+
 /** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
 const BODY_MODES: ReadonlyArray<[number, number, number]> = [
   [275, 9, 1.5], // "breathing" A0 mode
@@ -409,6 +418,8 @@ export class BodyOutput {
       this.rmsVal = Math.sqrt(this.rmsAcc / this.rmsCount);
       this.rmsAcc = 0;
       this.rmsCount = 0;
+      this.dc.flush();
+      for (const b of this.body) b.flush();
     }
     return y;
   }
@@ -475,6 +486,7 @@ export class StringSim {
   private bL: DelayLine;
   private cR: DelayLine;
   private cL: DelayLine;
+  private lines: DelayLine[];
 
   private dA: Smoother;
   private dB: Smoother;
@@ -586,6 +598,7 @@ export class StringSim {
     this.bL = new DelayLine(maxDelay);
     this.cR = new DelayLine(maxDelay);
     this.cL = new DelayLine(maxDelay);
+    this.lines = [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL];
 
     this.pol2 = new SecondPolarisation(sampleRate, maxDelay);
 
@@ -593,9 +606,9 @@ export class StringSim {
     this.dA = new Smoother(10, slew);
     this.dB = new Smoother(10, slew);
     this.dC = new Smoother(10, slew);
-    this.rfSm = new Smoother(0, sampleRate * 0.003);
-    this.halfSm = new Smoother(0, sampleRate * 0.003);
-    this.gripSm = new Smoother(0, sampleRate * 0.003);
+    this.rfSm = new Smoother(0, sampleRate * FINGER_TAU_S);
+    this.halfSm = new Smoother(0, sampleRate * FINGER_TAU_S);
+    this.gripSm = new Smoother(0, sampleRate * FINGER_TAU_S);
     this.pressSlow = new Smoother(0, sampleRate * HALF_HOLD_S);
     this.fleshDcCoeff = 1 - Math.exp((-2 * Math.PI * FLESH_DC_HZ) / sampleRate);
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
@@ -793,24 +806,43 @@ export class StringSim {
 
   /** Instantly silence the string. */
   reset(): void {
-    this.fleshDc = 0;
-    for (const d of [this.aR, this.aL, this.bR, this.bL, this.cR, this.cL]) d.clear();
-    this.bridgeLP.clear();
-    this.disp1.clear();
-    this.disp2.clear();
-    this.pol2.clear();
+    this.clearWaves();
     this.output.clear();
-    this.amp2 = 0;
-    this.ampMean = 0;
     this.temp = 0;
     this.fricLast = 0;
     this.slipVelLast = 0;
-    this.ribbon.clear();
     this.torsRed = 0;
     this.halfSm.jump(0);
     this.gripRand = 1;
     this.gripAge = 0;
     this.gripped = true;
+  }
+
+  /** Bring the string itself to rest: its waves and everything fed by them. */
+  private clearWaves(): void {
+    for (const d of this.lines) d.clear();
+    this.bridgeLP.clear();
+    this.disp1.clear();
+    this.disp2.clear();
+    this.ribbon.clear();
+    this.pol2.clear();
+    this.fleshDc = 0;
+    this.amp2 = 0;
+    this.ampMean = 0;
+  }
+
+  /** Zero whatever has decayed to nothing, before it goes denormal (see
+   * NEGLIGIBLE in filters.ts). The bow's own states die within a second of a
+   * lift; the waves go all together, and only once the whole string is silent
+   * (the second polarisation puts itself to sleep, far above this level). */
+  private flush(): void {
+    this.rfSm.flush();
+    this.pressSlow.flush();
+    this.bowVelSm.flush();
+    this.bowForceSm.flush();
+    this.temp = flushed(this.temp);
+    this.torsRed = flushed(this.torsRed);
+    if (!this.pol2.active && this.lines.every((d) => d.isSilent())) this.clearWaves();
   }
 
   getState(): SimState {
@@ -988,6 +1020,9 @@ export class StringSim {
     this.tgtC = tC;
     this.tgtRf = this.effectiveRf();
     this.updateHalfPress();
+    const fingerTau = this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S);
+    this.rfSm.setTimeConstant(fingerTau);
+    this.halfSm.setTimeConstant(fingerTau); // a half-press must not linger either
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
     this.tgtForce = this.bowOn ? this.bowForce : 0;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
@@ -1240,6 +1275,7 @@ export class StringSim {
       this.slipVal = this.slipAcc / this.slipCount;
       this.slipAcc = 0;
       this.slipCount = 0;
+      this.flush();
     }
   }
 

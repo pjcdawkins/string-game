@@ -9,6 +9,7 @@ const { press: PRESS, half: HALF, touch: TOUCH } = LEFT_PRESSURE;
 /** The private bits of the finger contact the tests look inside. */
 interface Internals {
   halfSm: { value: number };
+  pressSlow: { value: number };
   fingerVelocity(vh: number, rf: number): number;
 }
 const inside = (sim: StringSim): Internals => sim as unknown as Internals;
@@ -111,7 +112,7 @@ describe("half-pressed finger", () => {
   });
 
   it("never engages while a finger lands, lifts or changes mode, at any frame rate", () => {
-    // the app's pressure ramps (interactions.ts): 14/s down onto the string,
+    // the app's pressure ramps (interactions.ts): 30/s down onto the string,
     // 22/s easing off, stepped once per animation frame. At halfSm = 0 the
     // junction is the plain linear damper, so note changes are unaffected.
     const ramps: Array<[number, number]> = [[0, PRESS], [0, TOUCH], [TOUCH, PRESS], [PRESS, TOUCH], [PRESS, 0]];
@@ -122,7 +123,7 @@ describe("half-pressed finger", () => {
         let peak = 0;
         bow(sim, 0.8, (t) => {
           for (; t >= next; next += 1 / fps) {
-            sim.fingerPressure += (to - sim.fingerPressure) * Math.min(1, (to > from ? 14 : 22) / fps);
+            sim.fingerPressure += (to - sim.fingerPressure) * Math.min(1, (to > from ? 30 : 22) / fps);
             sim.fingerOn = to > 0;
           }
           peak = Math.max(peak, inside(sim).halfSm.value);
@@ -133,7 +134,7 @@ describe("half-pressed finger", () => {
     // ...whereas the same landing stopped half way does, once it is held
     const sim = fingered(2, 0.28, 0);
     bow(sim, 0.6, () => {
-      sim.fingerPressure += (HALF - sim.fingerPressure) * ((14 * 128) / FS);
+      sim.fingerPressure += (HALF - sim.fingerPressure) * ((30 * 128) / FS);
     });
     expect(inside(sim).halfSm.value).toBeGreaterThan(0.95);
   });
@@ -159,6 +160,18 @@ describe("half-pressed finger", () => {
       }
       expect(peak).toBeLessThan(1e-3);
     }
+  });
+
+  it("comes to rest at exactly zero after a lift", () => {
+    // see MODEL_NOTES "Silence is exactly zero"; test/denormals.test.ts is too
+    // short to catch the slow pressure average
+    const sim = fingered(2, 0.28, HALF);
+    bow(sim, 0.4);
+    expect(inside(sim).halfSm.value).toBeGreaterThan(0.9);
+    sim.fingerOn = false;
+    bow(sim, 3.5);
+    expect(inside(sim).halfSm.value).toBe(0);
+    expect(inside(sim).pressSlow.value).toBe(0);
   });
 
   it("is passive: the finger only ever takes energy out", () => {
