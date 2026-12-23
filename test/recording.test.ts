@@ -169,6 +169,9 @@ describe("planning", () => {
   it("refuses to start anything on a tied note", () => {
     for (const next of ["A4/2tr", "[D4 A4]/2", "p A4/2"]) expect(validateScore(tiny(`1 | A4/2~ ${next}`))[0]).toMatch(/not supported/);
     expect(validateScore(tiny("1 | A4/2~ A4/2"))).toEqual([]);
+    const respelt = tiny("1 | C#5/2~ Db5/2\n2 | D5/1");
+    expect(validateScore(respelt)).toEqual([]);
+    expect(planPerformance(respelt).notes.map((n) => [n.name, n.end])).toEqual([["C#5", 4], ["D5", expect.any(Number)]]);
   });
 
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {

@@ -362,8 +362,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     const names = item.pitches.map(pitchName);
     const unison = new Set(names).size < names.length;
     if (event.start) tied = undefined;
-    const kept = tied && pitchName(tied.pitch);
-    const pitches = item.pitches.filter((_, i) => names.indexOf(names[i]) === i && names[i] !== kept);
+    const kept = tied && midi(tied.pitch); // a tie may change the spelling, C# to Db
+    const pitches = item.pitches.filter((_, i) => names.indexOf(names[i]) === i && midi(item.pitches[i]) !== kept);
     if (unison) {
       compromises.push(`${where}: unison ${names[0]} (two strings in the score) played on one string`);
     }
