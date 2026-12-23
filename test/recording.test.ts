@@ -8,6 +8,7 @@ import { formatScore, midi, parseScore, pitchName, validateScore } from "../reco
 import { OPEN_FREQ, TUNINGS } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
+import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
 const tiny = (bars: string): ReturnType<typeof parseScore> => parseScore(`time: 4/4\ntempo: 60\nsection A\n${bars}`);
@@ -27,6 +28,15 @@ describe("score format", () => {
     expect(pitchName(pitches[pitches.length - 1])).toBe("D6");
     // D minor: starts and ends on D
     expect(pitchName(allemanda.sections[0].bars[0].items[0].pitches[0])).toBe("D4");
+  });
+
+  it("holds a complete, playable Allegro assai", () => {
+    const allegro = parseScore(allegroText);
+    expect(validateScore(allegro)).toEqual([]);
+    expect(allegro.sections.map((s) => [s.bars.length, s.repeat])).toEqual([[42, true], [60, true]]);
+    const { notes, tuning } = planPerformance(allegro);
+    expect(tuning).toBe("anchored-key");
+    expect(notes.filter((n) => n.stop === 0 && /[AE]/.test(n.name))).toEqual([]);
   });
 
   it("reports bad bars, low notes and loose slurs", () => {
