@@ -602,7 +602,7 @@ The ceiling is now 2.88 with the same gain, and the limiter behind the worklet
 holds the level. The limiter takes 2 ms to act, so attacks overshoot it: a single
 hard pluck reached 1.06 of full scale and four at once 1.32, at 44.1 and 48 kHz
 alike. `peakCatcher.ts` therefore sits last: linear to 0.8, never above 0.89, with
-1 dB of gain that makes up for what the tanh used to add. Heard signal, median and
+1 dB of gain that makes up for what the tanh used to add (since removed, see below). Heard signal, median and
 worst distortion over 12 notes:
 
 | stroke | old tanh | now | loudness, old body and tanh → now |
@@ -613,6 +613,32 @@ worst distortion over 12 notes:
 
 The before/after table above is measured before the limiter, so it no longer hides
 level differences behind the tanh.
+
+**The limiter was flattening the dynamics (later fix).** With its threshold at -9 dB
+and the violin's peaks at 1 to 2, the limiter above worked all the time: it turned
+quiet notes up 5 dB (1 dB of ours and the 4 that browsers add by themselves) and
+loud ones down by as much. Now the signal is lowered 5 dB first, the limiter starts
+at -2 dB with a hard knee, and the browser's make-up gain is taken out, so everything
+below a dry peak of 1.4 passes unchanged. Chromium's own nodes, 48 kHz, LUFS;
+speed and pressure scaled together from half the default to 2.2 times (pressure at most 1.2):
+
+| | dry | before | now |
+|---|---|---|---|
+| A string, soft / default / hardest | -9.8 / -3.9 / 1.8 | -5.1 / -2.8 / -2.5 | -14.6 / -8.8 / -3.8 |
+| D string | -11.7 / -5.9 / 0.1 | -7.8 / -6.3 / -5.2 | -16.7 / -10.8 / -6.6 |
+| keyboard pizz, open G / D / A / E | -16.5 / -19.0 / -13.9 / -25.7 | -11.8 / -14.2 / -9.8 / -21.4 | -21.4 / -23.9 / -18.9 / -31.2 |
+| whole Allemanda | -1.7 | -4.5 | -7.7 |
+| Allemanda, spread of 0.4 s levels (10-90%) | 9.3 dB | 3.5 dB | 7.9 dB |
+| Giga, bar 10 (f) to bar 11 (p) | 6.4 dB | 2.3 dB | 6.4 dB |
+
+The waveform error against a plain gain, worst 5% of 20 ms windows, fell from -23 to
+-34 dB in the Allemanda. The cost is level: 3 dB on a whole piece, 5 to 6 on a single
+default note, 9 to 10 on a pizz. Plucks lose most because the old limiter turned them
+up; they now sit where the model puts them, 3 to 5 dB further below the bow than
+before. If that is too quiet, change the pluck, not the limiter. An `OUTPUT_LEVEL`
+of 0.5 loses 0.6 LU more on the Allemanda and gains 0.5 dB of range at the loud end.
+Double stops (`claude/double-stops`) peak no higher than single notes, and the
+limiter takes at most 1.8 dB off all but the loudest 5% of them.
 
 **The tuner had to follow.** G♯3 and A3 have their odd harmonics in dips of the
 body, so the output nearly repeats twice per period and the pitch detector's fixed
@@ -960,6 +986,45 @@ Sarabanda, 265 judged notes, seeds 1 to 20, in fixed places:
 (The interval errors are from seed 1.) At 0.24, moving away from the bridge helps chords but
 costs new strokes on some stops: 1 to 3% of double stops from rest at 0.86 to 0.83, none at
 0.88 or 0.87. At 0.28 they fail 0.5% at most between 0.88 and 0.84.
+
+## Smoother bow changes: a trial, not in the player
+
+Every steady stroke starts from rest over 0.15 s (`KEY_ATTACK`), so the level dips by
+about 10 dB at each connected bow change, and strokes under 150 ms never reach full
+speed. A trial copy of the player turned the bow round faster. The user, by ear,
+preferred it for the Allemanda, and the present one for the Corrente and Giga, so it
+should be a setting the caller chooses. It is written down here to be built later.
+
+**What it changes.** Only `steadyStroke`, and only when the direction flips while the bow
+is already moving (`prevBowDir !== 0`). A stroke from a lift keeps today's attack.
+
+- `rampS` 0.035 if the string is the same as in the last stroke, 0.06 if it changed.
+- `bite` 2.6 instead of 0.8, with the same 0.25 s decay. Contact, speed and force
+  settings are the recording's (0.88, 0.22, 0.45).
+
+**Measured.** Player and `ViolinSim` in Node, 30 fps plus a frame on every note, noise
+seeds 1 to 12. The dip is from the loudest 12 ms of the note before to the quietest in
+the first 50 ms of the new one, at connected bow changes, seed 1.
+
+| | median dip, today -> trial | failed notes a run |
+|---|---|---|
+| Allemanda | 10 -> 5.5 dB | 4.5 -> 1.7 |
+| Corrente | 10.9 -> 4.9 dB | 2.8 -> 1.9 |
+| Giga | 10.0 -> 5 dB | 5.4 -> 6.0 |
+
+(The Allemanda, and the Giga's trial, are two halves played separately and summed.)
+
+**Dead ends.** Ramp / bite, failed notes a run, 12 seeds of the Giga's bars 1-8 (today
+0.3) unless marked:
+
+- *A quick ramp with a light bite*: 0.035 / 0.8 fails 5.3, 0.06 / 0.8 4.3, and less bite
+  is worse (0.06 / 0.4: 7.5). More bite cures it: 0.035 / 1.4 2.1, / 2.0 1.2, / 2.6 0.5.
+- *0.035 / 2.6 at string crossings too*: 8.2 in the whole Allemanda against 3.4 today,
+  nearly all at crossings (8 seeds: 5% of those downward).
+- *0.06 / 2.6 everywhere* is as safe (Allemanda 3.0, 8 seeds) but smooths less (dip 7.3 dB).
+
+**Not tested.** 60 fps, the Allegro assai, other speeds, forces and contact points, the
+auto-bow and the attack maps. `strokeTravel` in `recording/plan.ts` must follow the ramp.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

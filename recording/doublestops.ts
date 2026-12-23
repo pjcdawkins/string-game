@@ -21,7 +21,7 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together } from "./plan";
-import { ACCENT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
+import { COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
@@ -35,6 +35,8 @@ const ROLL_S = 0.12;
  * still, new strokes at 0.84 start to fail. See MODEL_NOTES "Double stops". */
 const HELD_SPEED = 0.875;
 const HELD_CONTACT = 0.84;
+/** A slightly faster bow on these beats. */
+const ACCENT: Record<number, number> = { 1: 1.08, 3: 1.04 };
 
 const DOUBLE_COST = {
   reach: 4, // two fingers six semitones apart along the strings...

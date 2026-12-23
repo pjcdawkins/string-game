@@ -9,6 +9,7 @@ npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
 npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
+npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --help            # every option, and the tunings
@@ -24,6 +25,8 @@ seeds rather than one run. `--seeds 20` plays the first seed in the browser, and
 replays its controls in Node with the others. It gives each count as a mean with
 its standard error, and lists the notes that fail repeatedly. Only the first seed
 gets a WAV, a browser-to-Node check and a check of the level after the limiter.
+In the report's `Level` line, heard is about 6 dB below dry: a 5 dB step down before
+the limiter, and what the limiter takes off the loudest notes.
 
 ## How it works
 
@@ -31,8 +34,8 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 2. `plan.ts` decides strings, bowing and timing. Its header lists the choices.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
-   header lists what that adds. Two held notes are tuned
-   to each other, unless `--together fixed`.
+   header lists what that adds. Two held notes are tuned to each other, unless
+   `--together fixed`. Articulation, stress, p and f are not played there yet.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -85,6 +88,90 @@ the wrong notes, so it stays at the app's default contact point. Easing the bow 
 string crossings inside a slur removed about two thirds of them (measured with
 that earlier contact point), but breaks the slur, so it is not done.
 
+### The Corrente and the Giga
+
+With the violin of main at 8114d32, held notes and 20 seeds unless marked:
+
+| | failed notes a run | on a new bow | slurred |
+|---|---|---|---|
+| Corrente, quarter = 80 | 4.2 +- 0.5 of 430 | 0.6 | 3.6 |
+| Corrente, 120 (the default) | 3.5 +- 0.4 of 426 | 0.3 | 3.1 |
+| Corrente, 160 | 2.6 +- 0.3 of 424 | 0.3 | 2.3 |
+| Giga, dotted quarter = 56 | 4.5 +- 0.3 of 908 | 1.6 | 3.0 |
+| Giga, 84 (the default) | 5.0 +- 0.4 | 1.6 | 3.5 |
+| Giga, 107 | 4.7 +- 0.5 | 1.6 | 3.1 |
+
+(The Giga rows had a louder p, at 0.6 of the speed and 0.7 of the pressure. At today's
+half and half the default Giga gives 4.1 +- 0.5.)
+
+- *Speed is not what breaks them.* Down to 94 ms a note, nothing gets clearly worse.
+- *Slurred crossings are.* Over all the runs of the four movements, a slurred note reached
+  by crossing to a higher string fails 5% of the time if stopped and 8% if open,
+  against 0.1-0.7% for a slur on one string. What matters is where the new note is:
+  7-10% within two semitones of the open string, under 1.5% from four to six.
+  How long the string has been quiet, and how far into the bow the change comes, make no
+  difference.
+- *New bows rarely fail* (0.2%), and more often on the string already sounding
+  (0.4%) than on another (0.05%).
+- *The contact point trades one for the other.* 12 seeds each, slurred / new bow:
+
+  | contact | Corrente | Giga |
+  |---|---|---|
+  | 0.88 (the app's) | 2.8 / 0.3 | 3.8 / 1.6 |
+  | 0.86 | 0.8 / 1.5 | 0.9 / 4.3 |
+  | 0.84 | 1.1 / 0.9 | 2.1 / 8.8 |
+  | 0.82 | 2.3 / 1.8 | 3.4 / 10.4 |
+
+- *Articulation is free.* Light and lifted bowing, with every stroke lifted, fail as often as held (Corrente 2.5
+  and 3.0, Giga 4.5 and 5.3). At each bow change the level dips 10-13 dB even in
+  held notes, as every stroke starts from rest. Lifting mostly makes that dip longer, not
+  deeper: the string rings on when the bow is off it, and the player has no way
+  to stop the bow on the string.
+- *The user chose lifted by ear* for these two dances (`articulation: lifted` in the
+  score); other scores stay held. Failed notes, before the last refinements below:
+  Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4.
+- *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
+  instrument and about 2 dB down as heard.
+
+The bowing and accent rules that came with these movements changed the other two.
+Over 60 seeds the Allegro assai is the same (9.1 before, 9.4 after) and the Allemanda
+perhaps slightly worse (3.2 +- 0.25 before, 3.9 +- 0.3 after), in bars that follow its one
+changed bow, bar 21.
+
+## Style
+
+Conventions that belong to one kind of music are used only if the score names it, with
+a line `style: baroque`. A score without one, Brahms say, gets none of these:
+
+- Steps are "on" and leaps "off", where strokes are lifted. Separate bows are joined
+  when the line moves by step and either note is quick (0.2 s or less), so the Giga's
+  opening eighths are all lifted and its running sixteenths are not. A third is joined
+  too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
+- Trills start from the note above.
+
+Two more choices are made per score, each with an option to override it. The user
+picked these by ear:
+
+| | `articulation:` | `stress:` |
+|---|---|---|
+| Allemanda | held | light |
+| Corrente | lifted | light |
+| Giga | lifted | strong |
+
+`stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
+notes). A score that names neither is held and plain.
+
+As they now play, 20 seeds: Allemanda 3.2 +- 0.4 failed notes of 541, Corrente 2.5 +- 0.3
+of 426, Giga 4.7 +- 0.4 of 908.
+
+Left for later:
+
+- *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
+  needs. Nothing here looks further than the notes next door.
+- *Interpretation on import*: these choices depend on the piece, so importing scores
+  automatically would need something that reads the music and decides them, perhaps a
+  language model. The lines above are what it would write.
+
 ## Scores
 
 `scores/bwv1004.mxl` is the whole Partita No. 2 in D minor by J. S. Bach,
@@ -98,6 +185,21 @@ Project's from the 1879 Bach-Gesellschaft edition: all 32 bars are the same.
 The slurs differ in nine bars (7, 9, 10, 12, 18, 19, 20, 22 and 26); the ones
 here are the MuseScore file's.
 
+`scores/bwv1004-2-corrente.txt` and `scores/bwv1004-4-giga.txt` come from the same
+file. Against the Mutopia Project's encodings (also from the 1879 edition), every
+rhythm, tie and trill is the same and four pitches differ. Nobody has looked these up
+in the autograph; the MuseScore file's are kept:
+
+| | here | Mutopia |
+|---|---|---|
+| Corrente bar 41, beat 3, first note | Bb4 | B4 |
+| Giga bar 22, last two notes | C5 Bb4 | C#5 B4 |
+| Giga bar 23, beat 3, third note of the slur | F#4 | F4 |
+
+Mutopia joins the Corrente's slurs differently in about half its bars, mostly taking
+in the first note of a run; in the Giga only bars 17, 21 and 38 differ. The
+Corrente's dotted notes are played as written, not softened to match the triplets.
+
 `scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
 under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
 --score bwv1005-4-allegro-assai`. It has not been compared with another edition.
@@ -109,7 +211,6 @@ settle an octave high, and two notes held together are typically 0.9 cents from 
 planned (95% within 2.4). Its four trills are played plain; two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
-The importer still refuses grace notes and ornaments other than trills.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`.
