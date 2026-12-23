@@ -46,6 +46,7 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
     articulation: { type: "string" },
+    stress: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -54,7 +55,7 @@ const { values: args } = parseArgs({
   },
 });
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
-const { ARTICULATIONS, isArticulation, planPerformance } = await load("recording/plan.ts");
+const { ARTICULATIONS, STRESSES, isArticulation, isStress, planPerformance } = await load("recording/plan.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
@@ -64,6 +65,8 @@ if (args.help) {
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --articulation NAME how separate the bow strokes are (default: the score's, or held):
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --stress NAME       how much the strong beats stand out (default: the score's, or plain):
+${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -81,6 +84,9 @@ const number = (name, text) => {
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
 if (args.articulation && !isArticulation(args.articulation)) {
   throw new Error(`unknown articulation "${args.articulation}" (${Object.keys(ARTICULATIONS).join(", ")})`);
+}
+if (args.stress && !isStress(args.stress)) {
+  throw new Error(`unknown stress "${args.stress}" (${Object.keys(STRESSES).join(", ")})`);
 }
 let bars;
 if (args.bars) {
@@ -104,6 +110,7 @@ const plan = planPerformance(score, {
   repeats: args.repeats,
   tuning: args.tuning,
   articulation: args.articulation,
+  stress: args.stress,
   bars,
 });
 for (const n of plan.notes) {
@@ -393,6 +400,7 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.articulation,
+  args.stress,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

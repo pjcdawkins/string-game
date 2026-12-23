@@ -143,7 +143,7 @@ describe("planning", () => {
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["Bb4", 0.5, true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
@@ -171,7 +171,7 @@ describe("planning", () => {
   });
 
   it("joins separate bows that move by step, and lifts for leaps, repeats and slur ends", () => {
-    const { notes } = planPerformance(parseScore("time: 4/4\narticulation: lifted\nsection A\n1 | D4/8 E4/8 G4/8 G4/8 A4/8( B4/8) C5/8 D5/8"));
+    const { notes } = planPerformance(parseScore("time: 4/4\nstyle: baroque\narticulation: lifted\ntempo: 200\nsection A\n1 | D4/8 E4/8 G4/8 G4/8 A4/8( B4/8) C5/8 D5/8"));
     expect(notes.slice(1).map((n, i) => n.start - notes[i].end > 0.01)).toEqual([false, true, true, false, false, true, false]);
     const lifts = (text: string, articulation?: "held"): number =>
       planPerformance(parseScore(text), { articulation }).actions.filter((a) => a.bow === 0).length;
@@ -181,13 +181,34 @@ describe("planning", () => {
 
   it("lets a third belong to a quick line of steps, but not to an arpeggio or a slow line", () => {
     const lifted = (bar: string, tempo: number): string[] => {
-      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\narticulation: lifted\nsection A\n1 | ${bar} r/2`));
+      const { notes } = planPerformance(parseScore(`time: 4/4\nstyle: baroque\ntempo: ${tempo}\narticulation: lifted\nsection A\n1 | ${bar} r/2`));
       return notes.flatMap((n, i) => (notes[i + 1]?.start - n.end > 0.001 ? [`${n.name} ${notes[i + 1].name}`] : []));
     };
     const line = "F5/16 E5/16 D5/16 F5/16 Bb5/16 A5/16 G5/16 F5/16"; // the Giga, bar 3
     expect(lifted(line, 126)).toEqual(["F5 Bb5"]);
-    expect(lifted(line, 60)).toEqual(["D5 F5", "F5 Bb5"]);
+    expect(lifted(line, 60)).toHaveLength(7); // slow notes are all lifted
+    expect(lifted("D4/8. E4/16 F4/8. E4/16", 100)).toEqual([]); // but a dotted pair belongs together
     expect(lifted("C4/16 E4/16 G4/16 E4/16 C4/16 E4/16 G4/16 C5/16", 126)).toHaveLength(7);
+  });
+
+  it("keeps Baroque conventions to scores that ask for them", () => {
+    const plan = (style: string): ReturnType<typeof planPerformance> =>
+      planPerformance(parseScore(`time: 4/4\n${style}key: D minor\ntempo: 120\narticulation: lifted\nsection A\n1 | F4/16 E4/16 D4/8 C5/4tr r/2`));
+    const joined = (p: ReturnType<typeof plan>): boolean => p.notes[1].start - p.notes[0].end < 1e-6;
+    expect([plan("style: baroque\n"), plan("")].map((p) => [joined(p), p.notes[3].name])).toEqual([[true, "D5"], [false, "C5"]]);
+    for (const p of [plan("style: baroque\n"), plan("")]) expect(p.notes[p.notes.length - 1].name).toBe("C5");
+    expect(() => plan("style: brahms\n")).toThrow(/unknown style/);
+  });
+
+  it("leans on the beats, and lightens up bows on slower notes", () => {
+    const speeds = (stress: "plain" | "light" | "strong", tempo: number): number[] => {
+      const score = parseScore(`time: 4/4\ntempo: ${tempo}\nsection A\n1 | D4/8 E4/8 F4/8 G4/8 D4/8 E4/8 F4/8 G4/8\n2 | D4/1`);
+      return planPerformance(score, { stress }).actions.flatMap((a) => (a.bow ? [a.speed! * 100] : []));
+    };
+    const contrast = (s: number[]): number => s[0] / s[1];
+    expect(contrast(speeds("light", 60))).toBeGreaterThan(contrast(speeds("plain", 60)) + 0.1);
+    expect(contrast(speeds("strong", 60))).toBeGreaterThan(contrast(speeds("light", 60)) + 0.1);
+    expect(contrast(speeds("strong", 60))).toBeGreaterThan(contrast(speeds("strong", 200)) + 0.1);
   });
 
   it("counts beats by the metre", () => {

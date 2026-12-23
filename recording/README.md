@@ -119,12 +119,9 @@ half and half the default Giga gives 4.1 +- 0.5.)
   held notes, as every stroke starts from rest. Lifting mostly makes that dip longer, not
   deeper: the string rings on when the bow is off it, and the player has no way
   to stop the bow on the string.
-- *The user chose lifted by ear*, with separate bows joined where the line moves by step
-  (Baroque practice: steps "on", leaps "off"), and where a third falls in a quick
-  passage mostly of steps, as in bars 3 and 4 of the Giga. Both dances name it in their score, as
-  `articulation: lifted`; other scores stay held. In the Corrente 57 changes of bow are
-  joined and 139 lifted, in the Giga 287 and 396. Failed notes, before thirds
-  were joined: Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4. A joined note still has the dip of any bow change.
+- *The user chose lifted by ear* for these two dances (`articulation: lifted` in the
+  score); other scores stay held. Failed notes, before the last refinements below:
+  Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4.
 - *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
   instrument and about 2 dB down as heard.
 
@@ -132,6 +129,21 @@ The bowing and accent rules that came with these movements changed the other two
 Over 60 seeds the Allegro assai is the same (9.1 before, 9.4 after) and the Allemanda
 perhaps slightly worse (3.2 +- 0.25 before, 3.9 +- 0.3 after), in bars that follow its one
 changed bow, bar 21.
+
+## Style
+
+Conventions that belong to one kind of music are used only if the score names it, with
+a line `style: baroque`. A score without one, Brahms say, gets none of these:
+
+- Steps are "on" and leaps "off", where strokes are lifted. Separate bows are joined
+  when the line moves by step and either note is quick (0.2 s or less), so the Giga's
+  opening eighths are all lifted and its running sixteenths are not. A third is joined
+  too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
+- Trills start from the note above.
+
+`--stress light` or `strong` leans on the beats and lightens up bows on slower notes
+(the "good" and "bad" notes). It is an option while the user decides; a score can name
+it too.
 
 ## Scores
 
