@@ -19,7 +19,7 @@ export interface KeyAttack {
 export const KEY_ATTACK: KeyAttack = { rampS: 0.15, bite: 0.8 };
 
 /** How long the bite takes to decay away (seconds). */
-export const KEY_BITE_S = 0.25;
+const KEY_BITE_S = 0.25;
 
 /** Fraction of full bow speed `strokeTime` seconds into the stroke. */
 export function keyRamp(strokeTime: number, attack: KeyAttack = KEY_ATTACK): number {

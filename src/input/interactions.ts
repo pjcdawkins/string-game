@@ -28,7 +28,7 @@ import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { state, notify, FINGERBOARD_END, FINGER_RADIUS, fingerStop, BOW_HAIR_UI_MAX } from "../state";
-import { KEY_ATTACK, KEY_BITE_S, keyBite, keyRamp } from "./keyAttack";
+import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import { readPull } from "./pluck";
 import { snapFinger } from "./snap";
 import type { GrabState } from "../scene/visualString";
@@ -248,7 +248,10 @@ export class Interactions {
   // reliably pulls the string into the fundamental Helmholtz regime instead
   // of the double-slip octave
   private biteTimer = 999;
-  private crossBite = 0; // size of the current bite if it is for a string crossing
+  // the heavier bite of a string crossing fades on its own clock, so that quick
+  // finger changes after it cannot keep renewing it
+  private crossBite = 0;
+  private crossTimer = 0;
   private bowedString = state.stringIdx; // the string under the bow last frame
   private wasAutoBow = false;
   private prevKeyBowDir = 0;
@@ -391,7 +394,7 @@ export class Interactions {
       this.pointerRawX = c.x;
       this.gestureDx = 0;
       this.bowVel = 0;
-      this.startBite();
+      this.startStroke();
     } else {
       // Grab the active string wherever the touch lands and bend it toward the
       // finger (displacement measured from the string's own lane — the selected
@@ -640,15 +643,13 @@ export class Interactions {
    * "bite" (as a player re-articulates with a touch of extra weight), so the
    * new string length recaptures Helmholtz instead of choking to a whisper. */
   private rearticulate(): void {
-    if (this.bowEngaged || this.keyBowing || state.autoBow) {
-      // a finger landing just after the bow has crossed keeps the heavier bite
-      this.startBite(this.biteTimer < KEY_BITE_S ? this.crossBite : 0);
-    }
+    if (this.bowEngaged || this.keyBowing || state.autoBow) this.biteTimer = 0;
   }
 
-  private startBite(crossBite = 0): void {
+  /** A new stroke takes its own bite, whatever was left of a crossing's. */
+  private startStroke(): void {
     this.biteTimer = 0;
-    this.crossBite = crossBite;
+    this.crossBite = 0;
   }
 
   /** Per-frame: ramps, auto-bow, and pushing state into the audio engine. */
@@ -723,12 +724,18 @@ export class Interactions {
       this.bowedString = state.stringIdx;
       if (this.bowEngaged || this.keyBowing || state.autoBow) {
         const need = (Math.abs(this.bowVel) / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
-        this.startBite(CROSS_BITE_AMP * Math.min(1, need));
+        this.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+        this.crossTimer = 0;
+        this.biteTimer = 0;
       }
     }
     this.biteTimer += dt;
+    this.crossTimer += dt;
     const biteOf = (stroke: number): number =>
-      keyBite(this.biteTimer, { ...KEY_ATTACK, bite: Math.max(stroke, this.crossBite) });
+      Math.max(
+        keyBite(this.biteTimer, { ...KEY_ATTACK, bite: stroke }),
+        keyBite(this.crossTimer, { ...KEY_ATTACK, bite: this.crossBite })
+      );
 
     if (this.bowEngaged) {
       // Map the accelerated gesture onto the available stroke. Audio
@@ -744,7 +751,7 @@ export class Interactions {
     } else if (this.keyBowing) {
       if (this.keyBowDir !== this.prevKeyBowDir) {
         // a fresh stroke or a bow change gets the starting "bite"
-        this.startBite();
+        this.startStroke();
         this.keyStrokeTime = 0;
       }
       this.keyStrokeTime += dt;
@@ -778,7 +785,7 @@ export class Interactions {
         // override): re-articulate and pick the bow up from wherever it
         // actually rests — stroking toward the far end, with the phase matched
         // to the current bowX so the bow never jumps along its hair
-        this.startBite();
+        this.startStroke();
         this.autoBowDir = this.bowX > 0 ? -1 : 1;
         this.autoBowPhase =
           Math.asin(clamp(this.bowX / (this.autoBowDir * BOW_END), -1, 1)) / Math.PI + 0.5;
@@ -788,7 +795,7 @@ export class Interactions {
         // out of hair: a bow change, back the other way
         this.autoBowPhase = 0;
         this.autoBowDir = -this.autoBowDir;
-        this.startBite();
+        this.startStroke();
       }
       // at a bow change the velocity passes through zero (like a real
       // détaché) — keeping the force up while speed ramps avoids kicking

@@ -127,6 +127,38 @@ describe("slurs", () => {
     expect(p.input.fingerPressure).toBeGreaterThan(0.7);
   });
 
+  it("quick finger changes after a crossing do not keep its extra weight going", () => {
+    const p = player();
+    p.input.keyBowDir = 1;
+    for (let i = 0; i < 20; i++) p.input.update(0.02);
+    p.string(1);
+    for (let i = 0; i < 30; i++) {
+      if (i % 5 === 0) p.finger(2 + (i % 2));
+      p.input.update(0.02);
+    }
+    p.finger(4);
+    p.input.update(0.02);
+    expect(p.sim.bowForce / state.bowForce).toBeLessThanOrEqual(1.8);
+  });
+
+  it("the audio engine accepts the hardest crossing unclipped", async () => {
+    let params: { name: string; maxValue: number }[] = [];
+    vi.stubGlobal("AudioWorkletProcessor", class {});
+    vi.stubGlobal("registerProcessor", (_: string, c: { parameterDescriptors: typeof params }) => {
+      params = c.parameterDescriptors;
+    });
+    await import("../src/audio/processor.worklet");
+    const p = player();
+    state.bowForce = 1.2;
+    state.autoBowSpeed = 0.6;
+    p.input.keyBowDir = 1;
+    for (let i = 0; i < 40; i++) p.input.update(1 / 60);
+    p.string(1);
+    p.input.update(1 / 240);
+    expect(p.sim.bowForce).toBeGreaterThan(3);
+    expect(p.sim.bowForce).toBeLessThan(params.find((d) => d.name === "bowForce")!.maxValue);
+  });
+
   it("a fresh auto-bow stroke gets the ordinary bite, even while changing string", () => {
     state.stringIdx = 2;
     const p = player();
