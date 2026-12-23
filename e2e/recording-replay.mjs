@@ -1,0 +1,84 @@
+/**
+ * The Node half of recording.mjs: plays a control log through ViolinSim. Also
+ * runs as a worker thread, judging one noise seed per message, so that many
+ * seeds can be compared in the time of a few.
+ */
+import { isMainThread, parentPort, workerData } from "node:worker_threads";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { runnerImport } from "vite";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+export const load = async (file) => (await runnerImport(path.join(root, file))).module;
+
+export const RATE = 48000;
+export const QUANTUM = 128;
+
+/** Seeded generator (mulberry32), shared by the page, the worklet and Node. */
+export const seededRandom = (s) => () => {
+  s = (s + 0x6d2b79f5) | 0;
+  let t = Math.imul(s ^ (s >>> 15), 1 | s);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+/**
+ * The same control log through ViolinSim directly, block for block. Besides
+ * the output it taps each string at the bridge, which the browser cannot give:
+ * `bowed` is the string under the bow alone, `ringing` all the others.
+ */
+export async function replay(log, seed, frames) {
+  const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
+  const { STRINGS } = await load("src/state.ts");
+  const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
+  const events = [
+    ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index) })),
+    ...log.params.map((p) => ({
+      block: p.block,
+      run: () => (sim[p.name] = typeof sim[p.name] === "boolean" ? p.value > 0.5 : p.value),
+    })),
+  ].sort((a, b) => a.block - b.block);
+  const out = new Float32Array(frames);
+  const bowed = new Float32Array(frames);
+  const ringing = new Float32Array(frames);
+  const strings = sim.strings.map(() => new Float32Array(frames));
+  const body = sim.output;
+  const process = body.process.bind(body);
+  let at = 0;
+  body.process = (force) => {
+    strings.forEach((s, k) => (s[at] = sim.strings[k].bridgeForce));
+    bowed[at] = strings[sim.playedIndex][at];
+    ringing[at] = force - bowed[at];
+    at++;
+    return process(force);
+  };
+  const original = Math.random;
+  Math.random = seededRandom(seed);
+  let next = 0;
+  for (let b = 0; b < frames / QUANTUM; b++) {
+    while (events[next]?.block <= b) events[next++].run();
+    sim.process(out.subarray(b * QUANTUM, (b + 1) * QUANTUM));
+  }
+  Math.random = original;
+  if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
+  return { out, bowed, ringing, strings };
+}
+
+/** The output saturator's ceiling, found by overdriving it: the value differs
+ * between branches and is not exported. */
+export async function outputCeiling() {
+  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
+  const output = new BodyOutput(RATE);
+  let top = 0;
+  for (let i = 0; i < 64; i++) top = Math.max(top, Math.abs(output.process(i % 2 ? 1e9 : -1e9)));
+  return top;
+}
+
+if (!isMainThread && workerData?.recordingSeeds) {
+  const { log, plan, frames } = workerData;
+  const { judgeRun } = await load("recording/report.ts");
+  const ceiling = await outputCeiling();
+  parentPort.on("message", async (seed) => {
+    const { out, ...taps } = await replay(log, seed, frames);
+    parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, ceiling, rate: RATE, ...taps }) });
+  });
+}
