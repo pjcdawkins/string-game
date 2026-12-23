@@ -14,10 +14,13 @@ interface Internals {
 }
 const inside = (sim: StringSim): Internals => sim as unknown as Internals;
 
-/** A string with the finger's NODE at `node`, whatever the pressure. */
+/** A string with the finger's NODE at `node`, whatever the pressure. Heard at
+ * the bridge, not through the body: these tests are about what the string does,
+ * and body resonances can favour the open note over the stopped one. */
 function fingered(idx: number, node: number, pressure: number): StringSim {
   const sim = new StringSim(FS);
   sim.setString(STRINGS[idx].spec);
+  sim.bodyMix = 0;
   sim.fingerOn = true;
   sim.fingerPosition = node - FINGER_RADIUS * pressure;
   sim.fingerPressure = pressure;

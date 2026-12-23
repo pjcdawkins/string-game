@@ -33,7 +33,8 @@ describe("decay to silence", () => {
     const out = new BodyOutput(FS);
     out.process(1);
     let y = 1;
-    for (let i = 0; i < FS; i++) y = out.process(0);
+    // the slowest body mode (463 Hz, Q 87) takes ~4 s to fall 600 dB
+    for (let i = 0; i < 6 * FS; i++) y = out.process(0);
     expect(y).toBe(0);
     expect(denormals(out)).toEqual([]);
   });
@@ -41,7 +42,7 @@ describe("decay to silence", () => {
   it("empties the output chain under a steady force too", () => {
     const out = new BodyOutput(FS);
     let y = 1;
-    for (let i = 0; i < FS; i++) y = out.process(0.1);
+    for (let i = 0; i < 6 * FS; i++) y = out.process(0.1);
     expect(y).toBe(0);
     expect(denormals(out)).toEqual([]);
   });
@@ -55,10 +56,11 @@ describe("decay to silence", () => {
     for (let i = 0; i < 100; i++) expect(bp.process(i % 2 ? -1 : 1)).toBe(0);
   });
 
-  it("never leaves a denormal in the instrument, and ends at exactly zero", () => {
+  it.each([0, 0.5])("never leaves a denormal in the instrument, and ends at exactly zero (bodyCoupling %f)", (coupling) => {
     // lossier strings than the real ones, only to get to silence sooner
     const specs = STRINGS.map((s) => ({ ...s.spec, loss: 5 }));
     const v = new ViolinSim(FS, specs, 0);
+    v.bodyCoupling = coupling;
     const block = new Float32Array(128);
     const run = (seconds: number): void => {
       for (let i = 0; i < (seconds * FS) / 128; i++) v.process(block);

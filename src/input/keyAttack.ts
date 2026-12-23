@@ -4,7 +4,7 @@
  * string with literally the same envelope.
  *
  * Speed rises linearly from rest over `rampS` while an extra-heavy bite
- * (vs 0.4 for pointer/auto-bow) holds the force up, decaying over KEY_BITE_S.
+ * (shared with the auto-bow; pointer strokes use 0.4) holds the force up, decaying over KEY_BITE_S.
  * This pairing settles on the right pitch ~100% of the time in single strokes;
  * the measurements, and the alternatives that did not earn their place, are in
  * MODEL_NOTES.md ("Attack maps").

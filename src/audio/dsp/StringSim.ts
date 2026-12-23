@@ -24,7 +24,7 @@
  *   into the delay lines as an initial condition and lets it go (see there).
  * - The BRIDGE reflects through a one-pole loss/brightness filter and a pair
  *   of allpasses that model string stiffness (dispersion / inharmonicity).
- *   The transmitted bridge force drives a small modal body filter.
+ *   The transmitted bridge force drives a modal body filter (bodyModes.ts).
  *
  * Everything is pure TypeScript with no Web Audio dependency, so the model is
  * unit-testable in Node and runs comfortably in real time inside an
@@ -34,7 +34,6 @@
 
 import {
   AllpassDispersion,
-  BiquadBP,
   DCBlocker,
   DelayLine,
   OnePoleLP,
@@ -42,6 +41,9 @@ import {
   Smoother,
   flushed,
 } from "./filters";
+import { MEASURED_BODY } from "./bodyModes";
+import type { BodyModel } from "./bodyModes";
+import { ModalBank } from "./ModalBank";
 import { SecondPolarisation } from "./SecondPolarisation";
 import { FINGER_RADIUS, MAX_STOP_NODE } from "../../state";
 
@@ -365,17 +367,13 @@ const fleshLoss = (rf: number): number =>
 const FINGER_TAU_S = 0.003;
 const FINGER_LIFT_TAU_S = 0.0005;
 
-/** Violin-ish modal body resonances: [freq Hz, Q, gain]. */
-const BODY_MODES: ReadonlyArray<[number, number, number]> = [
-  [275, 9, 1.5], // "breathing" A0 mode
-  [460, 8, 1.2],
-  [550, 11, 1.0],
-  [700, 7, 0.9],
-  [1000, 7, 0.8],
-  [1400, 8, 0.7],
-  [2600, 6, 0.85],
-  [3400, 7, 0.5],
-];
+// Safety saturation at the very end: a tanh that is close to linear for anything
+// played and only stops runaway levels. Levels are kept by the limiter behind the
+// worklet (engine.ts), which turns loud notes down instead of bending their
+// waveform. The ceiling is above 1 on purpose: samples stay floating point until
+// after that limiter. It used to be 0.72, which distorted every loud note.
+const OUTPUT_CEILING = 2.88;
+const OUTPUT_GAIN = 1.008;
 
 /**
  * Bridge force -> ear: DC blocking, the modal body-filter bank, dry/wet mix,
@@ -386,31 +384,27 @@ const BODY_MODES: ReadonlyArray<[number, number, number]> = [
  * saturation cannot diverge between the two.
  */
 export class BodyOutput {
-  bodyMix = 0.75; // 0 = raw string, 1 = full body filter
+  bodyMix = 1; // 0 = raw string, 1 = full body filter
   masterGain = 0.9;
 
   private dc = new DCBlocker();
-  private body: BiquadBP[] = [];
+  private body: ModalBank;
+  private bypass: number;
   private rmsAcc = 0;
   private rmsVal = 0;
   private rmsCount = 0;
 
-  constructor(sampleRate: number) {
-    for (const [f, q, g] of BODY_MODES) {
-      const bq = new BiquadBP();
-      bq.set(f, q, g, sampleRate);
-      this.body.push(bq);
-    }
+  constructor(sampleRate: number, model: BodyModel = MEASURED_BODY) {
+    this.body = new ModalBank(model.modes, sampleRate, model.gain);
+    this.bypass = model.dry;
   }
 
   /** One sample: bridge force in, speaker sample out. */
   process(force: number): number {
     const dry = this.dc.process(force);
-    let wet = 0;
-    for (let i = 0; i < this.body.length; i++) wet += this.body[i].process(dry);
-    let y = this.masterGain * ((1 - this.bodyMix) * dry + this.bodyMix * (0.32 * dry + wet));
-    // gentle safety saturation
-    y = Math.tanh(1.4 * y) * 0.72;
+    const wet = this.bypass * dry + this.body.process(dry);
+    let y = this.masterGain * ((1 - this.bodyMix) * dry + this.bodyMix * wet);
+    y = OUTPUT_CEILING * Math.tanh((OUTPUT_GAIN * y) / OUTPUT_CEILING);
 
     this.rmsAcc += y * y;
     this.rmsCount++;
@@ -419,7 +413,7 @@ export class BodyOutput {
       this.rmsAcc = 0;
       this.rmsCount = 0;
       this.dc.flush();
-      for (const b of this.body) b.flush();
+      this.body.flush();
     }
     return y;
   }
@@ -430,7 +424,7 @@ export class BodyOutput {
 
   clear(): void {
     this.dc.clear();
-    for (const b of this.body) b.clear();
+    this.body.clear();
   }
 }
 
@@ -460,7 +454,7 @@ export class StringSim {
    * DIFFERENT string, which would otherwise alter (and, via the filter's
    * phase delay, subtly retune) a freely ringing string's decay. */
   contact = true;
-  bodyMix = 0.75; // 0 = raw string, 1 = full body filter
+  bodyMix = 1; // 0 = raw string, 1 = full body filter
   masterGain = 0.9;
   /** Bow-hair ribbon width, as a fraction of the OPEN-string length. Sets the
    * contact-patch averaging window at the bow junction (see BOW_HAIR_WIDTH).
@@ -1063,9 +1057,10 @@ export class StringSim {
     }
     this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * sq);
 
-    this.sBridgeR = this.bridgeLP.process(atBridge);
+    const lossy = this.bridgeLP.process(atBridge);
+    this.sBridgeR = this.disp2.process(this.disp1.process(lossy));
     // the siblings also feel the second direction, as faintly as the body does
-    return this.pol2.active ? this.sBridgeR + this.pol2.transmitted : this.sBridgeR;
+    return this.pol2.active ? lossy + this.pol2.transmitted : lossy;
   }
 
   /** Phase 2 of one sample: junctions, excitation, and the delay-line writes.
@@ -1081,7 +1076,7 @@ export class StringSim {
     const nutOut = -this.nutCoeff * this.sAtNut;
 
     // --- bridge reflection (loss + stiffness) plus cross-string transmission
-    const bridgeOut = -this.disp2.process(this.disp1.process(this.sBridgeR)) + bridgeIn;
+    const bridgeOut = -this.sBridgeR + bridgeIn;
 
     // --- finger junction (damper of resistance rf, Z = 1 both sides; dry
     // friction instead while a half-press is held)
@@ -1284,6 +1279,17 @@ export class StringSim {
    * the total bridge force. Valid after tickBridgeRead(). */
   get bridgeForce(): number {
     return this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge;
+  }
+
+  /** The second polarisation's share of bridgeForce (0 while it sleeps). */
+  get secondForce(): number {
+    return this.pol2.bridgeForce;
+  }
+
+  /** The wave a rigid bridge would send back (sign flipped): the incoming one
+   * after loss and stiffness, main direction only. Valid after tickBridgeRead(). */
+  get bridgeWave(): number {
+    return this.sBridgeR;
   }
 
   /** Signed transverse friction force injected at the bow last sample (2Z times
