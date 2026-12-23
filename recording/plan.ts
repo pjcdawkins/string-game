@@ -20,6 +20,7 @@
  */
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
+import { KEY_ATTACK } from "../src/input/keyAttack";
 import { STRINGS, state } from "../src/state";
 
 export type Tuning = "pythagorean" | "equal";
@@ -112,11 +113,11 @@ export function noteFrequency(p: Pitch, tuning: Tuning): number {
 /** Where the bow may go, in the app's units (its hair runs out at 1.2). */
 const BOW_LIMIT = 1.1;
 
-/** How far the app's arrow-key stroke moves the bow (KEY_BOW_SPEED,
- * KEY_BOW_XRATE and KEY_ATTACK_S in src/input/interactions.ts). The player
- * checks it against the real thing at every stroke. */
+/** How far the app's arrow-key stroke moves the bow: 0.32 and 2.1 are
+ * KEY_BOW_SPEED and KEY_BOW_XRATE in src/input/interactions.ts, which are not
+ * exported. The player checks this against the real thing at every stroke. */
 const strokeTravel = (seconds: number, speed: number): number =>
-  (speed / SPEED) * 0.32 * 2.1 * Math.max(0, seconds - 0.075);
+  (speed / SPEED) * 0.32 * 2.1 * Math.max(0, seconds - KEY_ATTACK.rampS / 2);
 
 /**
  * Share out the bow. A stroke heading for the end of the hair is slowed a

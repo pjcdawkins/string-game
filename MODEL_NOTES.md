@@ -1,5 +1,30 @@
 # Model notes: bow-attack reliability, and where to take the model next
 
+## Silence is exactly zero
+
+Every recursive state here decays geometrically, so left alone it does not reach
+0: it sinks into denormal numbers and, with rounding, can stay there for good
+(`DCBlocker` parked at -4.9e-322). CPUs compute those several times more slowly,
+so an instrument that had fallen silent cost *more* than one being played.
+Measured after a single pluck, as a share of real time: ~2% for the first 80 s,
+then 8–11% and staying there. **Browsers are affected**: Chromium's AudioWorklet
+thread does not flush denormals (checked in an actual worklet, version 159; same
+jump as in Node). Firefox and Safari were not measured.
+
+- *Contributors.* The output chain is most of the cost (DC blocker plus eight
+  biquads). The delay lines get stuck too, at float32's much higher limit
+  (~1e-38), and feed everything after them. The contact temperature, the
+  torsional reduction and the bow smoothers go denormal within seconds of a bow
+  lift, while the strings still ring; they cost little.
+- *The fix.* State below 1e-30 (-600 dB) is set to 0 (`flushed` in
+  `filters.ts`), at the existing 512-sample metering ticks, so nothing is added
+  per sample and the block size does not matter. A string's waves are cleared
+  all together, and only once all six lines are below the limit: a sounding
+  string is never touched. 32 s of mixed bowing, stopping, plucking and
+  ringing on came out bit-identical to the old code, with the hair at 0 and 0.05.
+- *Adding a state?* Flush it in `StringSim.flush` or `BodyOutput.process`.
+  `test/denormals.test.ts` walks all state and fails on any denormal.
+
 ## Torsional loss at the bow (added later than the notes below)
 
 Implements the top item under "Why the model is more capture-prone" below: a
@@ -356,6 +381,103 @@ offset in the velocity waves of all four strings; damping it too raised the
 offset by about half. That is inaudible (the output blocks DC), and
 `amplitude()` now ignores it too (see the coupled-bridge section), so the loss
 simply leaves it alone.
+
+## Slurs that lock onto a harmonic (added later than the notes below)
+
+When the finger or string changed under a moving bow, the new note sometimes
+settled on its octave or a higher partial. Playing Bach's D minor Allemanda
+(541 judged notes, 24 noise seeds), 9.2 notes a run failed, 7.8 of them slurred.
+There were three causes, with one fix each.
+
+**Method.** `Interactions` drives `ViolinSim` in Node at 30 or 60 fps: 0.4 s on
+one note, the change, 0.4 s on the next, with the pitch judged from 0.12 s on.
+Default stroke unless stated. `test/slur.test.ts` is the small version kept in
+the suite. The same method replays the whole piece and matches the browser.
+
+| change under the bow | failed before | cause |
+|----------------------|---------------|-------|
+| fifth -> open string | 100% on D, A, E; 10% on G | slow finger release |
+| other stop -> open | 3%, and 14% late to speak | the same |
+| open -> stopped | 8-15% on E, ~1% elsewhere | slow finger landing |
+| stopped -> stopped | under 1% | - |
+| to another string | 9-19% | a still string met at full bow speed |
+
+- **Lifting.** The finger's damping died away over 3 ms, so for some 15 ms the
+  finger was a light touch. A third of the way along the string, that is how a
+  player sounds the 3rd harmonic, which the stopped fifth already contained. The
+  release is now 0.5 ms (`FINGER_LIFT_TAU_S`). Lifts from the fifth fail 0% up
+  to 1 ms, 33% at 1.5 ms, 67% at 2 ms and 100% at 3 ms.
+- **Landing.** Finger pressure took about five frames to become firm, with the
+  same effect. The rate is now 30 per second instead of 14: firm in one frame at
+  30 fps, two or three at 60. Landings on the E went from 15% to 0%.
+- **Crossing.** The new string gets no speed ramp, so it is outside the attack
+  wedge. The player now leans in: three times the bow weight, fading over 0.25 s
+  (`CROSS_BITE_AMP`). It scales with speed / force and never drops below the
+  ordinary bite. Unscaled, it choked a slow heavy bow (speed 0.07, force 0.8:
+  69% of crossings late to speak, against 2%). Crossing by letter key, with no
+  finger event, used to get no bite at all.
+
+Failures, before -> after (112-144 trials a row):
+
+| | before | after |
+|---|---|---|
+| same string, 30 / 60 fps | 11 / 16% | 0 / 0% |
+| crossing, 30 / 60 fps | 19 / 17% | 6 / 4% |
+| crossing by letter key | 28% | 3% |
+| auto-bow, same string / crossing | 9 / 13% | 0 / 3% |
+| new bow; glides | 0% | 0% |
+| light-touch harmonics, slurred (560 trials) | 35% | 35% |
+| whole piece, slurred notes a run | 7.8 | 3.0 |
+| whole piece, new-bow notes a run | 1.3 | 1.3 |
+
+(The harmonic failures are lifts from a flageolet to the open string, where the
+flageolet carries on.) New bows at force 0.25, speed x1.6 and contact 0.92 also
+improve, because the finger lands sooner.
+
+These figures predate the finger that relaxes after a crossing. With it, over 24
+seeds, slurred failures go from 8.1 to 3.4 a run and new-bow ones from 0.9 to 0.6.
+Most of what is left is a B flat on the A string after a G stopped on the D. Two
+of those, bars 18 and 29, fail more than before the fix: 11 and 13 of 24 seeds,
+from 5 and 1. The attack maps below were measured with the old finger-landing
+rate; `test/attackHarness.ts` now uses the new one.
+
+**What else changes.** Slurs that already worked used to sag after a lift (by
+4-5 dB) or a crossing (about 3 dB). The first dip is gone, the second about
+halved. There is no accent
+and no added click. After a pluck, hammer-ons and pull-offs ring on longer: 7-8
+dB more on the G and 7-13 dB on the D, 0.2-0.3 s after the finger moves (pull-offs
+from the fifth gain less).
+
+**The player's share.** The default contact point, 0.88, is at the edge of what
+an open or low-stopped string accepts at full speed. At 0.82-0.84 same-string
+slurs nearly all work without any fix, and crossings to an open string fail less often. Nearer the bridge is worse (landings on the E: 31% at 0.90). What
+matters is the distance as a share of the speaking length, as the attack maps
+found, which is why stopped-to-stopped slurs are safe.
+
+**Dead ends.**
+
+- *The quick release on a string the bow has left.* It then rings on 6 dB louder
+  at its open pitch. No longer an issue: the finger left behind by a crossing
+  now stays on and relaxes (see "The finger left behind by a crossing").
+- *Faster or slower gliding of the segment lengths* (1 or 15 ms): no effect on
+  the fifth.
+- *No bite, or +120%, for all slurs*: no cure for the lift (100%, 81%), and
+  crossings to an open string stay at 15-28%.
+- *Force easing in at full bow speed*, as when the bow rolls onto a string: worse
+  (crossing to open 39%). So is letting the new string see the bow already at
+  full speed instead of over the 6 ms smoothing (58%).
+- *A 150 ms speed ramp on crossings*: 0% at the default stroke, but it is a new
+  attack in the middle of a slur, and fails 33% at contact 0.92.
+- *A brief move of the contact point toward the fingerboard* helps, but less
+  evenly, and players do not do it on every note.
+- *Heavier crossings.* x4 cures most of those B flats (whole piece 4.0 -> 2.4 a
+  run) but is not better in general: crossings fail 17% against 26% at force
+  0.25, but 5% against 2% at force 0.8, and 6% against 1% with auto-bow.
+
+**Still weak.** About one slurred crossing in fourteen still fails, most often
+from a string stopped a fourth up. The ringing neighbour is not to blame:
+switching the bridge coupling off changes nothing. Light (force 0.25) or fast
+(speed x1.6) crossings fail 20-26% of the time.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
@@ -791,9 +913,9 @@ to the octave — that contact point is a third of the *speaking* length from
 the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
-Current tuning lives in `src/input/interactions.ts` (`KEY_ATTACK_S`,
-`KEY_BITE_AMP` for keyboard strokes; pointer gestures and auto-bow keep the
-original +40% bite).
+Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes; pointer
+gestures and auto-bow keep the original +40% bite. A later attempt to improve on
+it is under "Attack maps" at the end.
 
 ## Why the model is more capture-prone than a real violin
 
@@ -833,7 +955,10 @@ reliability:
 - **Pitch-scaled attack**: make the ramp a fixed number of *periods*
   (~40) rather than milliseconds. High stops then attack in tens of
   milliseconds automatically, and the slowness concentrates on the low G
-  where it is least audible.
+  where it is least audible. **Tried, and it is worse**: it breaks the open E.
+  The wedge follows the bow's place in the speaking length more than the
+  period, and scaling by that did not earn its place either — see "Attack maps"
+  below.
 - **Regime assist**: the worklet knows the expected period and the slip
   cadence, so a wrong capture is detectable within a couple of periods; a
   brief force nudge then knocks the string back to the fundamental. An
@@ -842,3 +967,172 @@ reliability:
 - **Articulation control**: expose the trade to the player instead of hiding
   it — e.g. a double-tap arrow for a martelé attack (short ramp, heavy bite,
   real whistle risk), keeping the safe envelope for ordinary strokes.
+
+## Attack maps: how many periods to a clean note (added later than the notes above)
+
+Prompted by the bow-weight × acceleration plot in
+<https://www.virtu.is/p/simulated-violin> (a Guettler diagram; that page gives
+no numbers or criterion, so everything below is this model's own).
+
+**Reproduce**: `npm run attack-maps` (the maps), and `-- beta`, `-- envelope`,
+`-- compare` for the tables below. The measurement is `test/attackHarness.ts`;
+`test/keyAttack.test.ts` is the small guard in the normal suite. Trials are
+seeded; `--seed` and `--trials` vary any run, and `--force`, `--speed`, `--pos`
+and `--coupled` the two that play the keyboard stroke (`envelope`, `compare`).
+The figures were taken again after the fingertip loss, the amplitude tracker
+fix and the second polarisation landed; they moved only slightly. (The dead
+ends at the end, bar the harmonics, were measured just before.)
+
+### A stricter criterion than pitch
+
+The earlier measurements classified the settled pitch. The simulator also
+knows when the bow is slipping, so the maps ask for actual Helmholtz motion:
+exactly ONE slip per period of the intended pitch, sustained to the end of the
+stroke. The two disagree in an audible way. With the old 150 ms / +80% attack
+the pitch is right ~100% of the time (confirming the table above), but a
+smaller second slip per period can linger — on the open G for a median of
+about half a second, with ~30% of strokes still not clean at 0.8 s. "Right
+pitch" was hiding how slowly the low strings clean up.
+
+A clean start under a barely moving bow is still a quiet one, so the harness
+also records when the bridge wave comes within 6 dB of its settled level. (That
+figure means nothing in the land, change and slur scenarios, where the string
+is already loud.)
+
+### The maps
+
+Constant force, constant acceleration up to speed 0.32, from silence, contact
+0.88. Clean % / median periods to clean (failures count as infinite; – = under
+half were clean), 32 trials per cell, force 0.45, by acceleration ÷ force:
+
+| note | 0.5 | 1 | 2 | 4 | 8 | 16 | 32 |
+|------|-----|---|---|---|---|----|----|
+| open G | 91 / 35 | 81 / 21 | 53 / 146 | 0 | 0 | 0 | 0 |
+| open D | 88 / 38 | 94 / 26 | 91 / 33 | 38 | 6 | 0 | 0 |
+| open A | 100 / 50 | 100 / 29 | 97 / 28 | 78 / 121 | 19 | 0 | 0 |
+| open E | 100 / 67 | 100 / 39 | 100 / 26 | 94 / 21 | 41 | 0 | 0 |
+| G+5 | 47 | 69 / 92 | 100 / 15 | 100 / 10 | 84 / 123 | 0 | 0 |
+| A+5 | 100 / 85 | 100 / 79 | 100 / 36 | 100 / 14 | 100 / 11 | 81 / 78 | 0 |
+| G+12 | 100 / 232 | 81 / 126 | 88 / 65 | 94 / 55 | 100 / 12 | 100 / 5 | 100 / 27 |
+| A+12 | 100 / 187 | 100 / 120 | 100 / 62 | 100 / 46 | 100 / 27 | 100 / 16 | 100 / 6 |
+
+It is a proper Guettler wedge: too fast never cleans up, too slow takes
+proportionally longer, and the best cells speak in 5–25 periods. More force
+widens the fast side (hence the bite). Two readings matter for the attack:
+
+- **The open strings share nearly one wedge** (best around 1–4) although their
+  periods span 3.4×. A ramp of a fixed number of periods is therefore wrong
+  for them: 40 periods is 61 ms on the open E, well outside.
+- **Stopping the string moves the wedge a long way**, and mostly not because
+  the period shortens. Stopping also raises β, the bow–bridge distance as a
+  fraction of the speaking length. Separating the two (`-- beta`, force 0.45,
+  fastest acceleration ÷ force that is still ≥90% clean): doubling β on an
+  open string, same period, raises the edge at least 8× (D 2 → 32, A 2 → 32,
+  E 4 → 32; G from below 1 to 16). An octave at the same β raises it far less
+  on the low three strings (D 2 → 2, A 2 → 4), though 8× on the E.
+
+### An attack that follows β, not adopted
+
+**The keyboard attack is unchanged**: 150 ms, +80%, for every note. What follows
+is the best alternative found (`betaAttack()` in `test/attackHarness.ts`), and
+why it stayed out: it helps only strokes that start from rest, does nothing for
+continuous playing, and is worse for some notes.
+
+For a stroke from rest (the bow was off the string, if only for a frame), ramp =
+150 ms × (0.12/β)², between 67 and 150 ms, with a bite of +120%. The open strings at the default contact keep
+their 150 ms; a whole tone up gets 119 ms, a fourth 84, a fifth and above 67. A
+fast or light stroke is a higher acceleration per unit force, so the ramp
+stretches back by (speed ÷ force) relative to the defaults. It is never slower
+than the shipped 150 ms. Bow changes and light touches keep 150 ms, +80%.
+
+All strings; open, +2, +4, +5, +7 and +12 semitones; 40 trials per cell on
+seeds not used for tuning. Clean % (worst cell) · median / p90 ms to clean,
+averaged over cells with failures counted as 800:
+
+|        | β, from rest | shipped (150 ms, +80%) | 40 periods | 66 periods |
+|--------|---------|--------------------|------------|------------|
+| cold   | 98 (73) · 66 / 201 | 95 (68) · 102 / 252 | 77 (8) · 276 / 520 | 92 (40) · 120 / 352 |
+| ring   | 98 (75) · 74 / 176 | 97 (73) · 113 / 229 | 93 (20) · 148 / 255 | 96 (73) · 105 / 293 |
+| land   | 99 (90) · 45 / 153 | 97 (83) · 101 / 271 | 81 (5) · 250 / 380 | 94 (68) · 122 / 308 |
+| repeat | 99 (95) · 61 / 180 | 98 (85) · 94 / 267 | 94 (70) · 92 / 356 | 96 (80) · 86 / 277 |
+| slur   | 99 (98) · 14 / 70 | 98 (73) · 23 / 96 | (as shipped) | (as shipped) |
+| change | (as shipped) | 97 (73) · 98 / 264 | 92 (50) · 142 / 354 | 95 (70) · 108 / 359 |
+| moved  | (as shipped) | 97 (80) · 98 / 274 | 92 (5) · 123 / 411 | 93 (63) · 126 / 383 |
+| cross  | (as shipped) | 96 (75) · 89 / 257 | 73 (5) · 298 / 595 | 88 (13) · 172 / 425 |
+
+(Period ramps used the +80% bite. New scenarios: *repeat* is the same note
+again after a brief lift; *slur* a finger change under a moving bow, which
+restarts only the bite, here the bite of a stroke that began from rest;
+*change* a reversed arrow, *moved* the same with a new finger position, *cross*
+the same onto a silent neighbouring string. In ring, land and repeat the stroke
+runs opposite to the one before the lift; repeating in the same direction was not
+measured.)
+
+A second run of the four from-rest scenarios, 120 trials per cell: clean 97.1% →
+98.2%, median 96 → 63 ms, and the level comes up in 39 ms instead of 59 from
+silence. That is an average, not a gain everywhere: of 92 cells, 8 are
+significantly more reliable and 4 less (at 2σ, where chance alone gives about 2
+each way). The losses are A+2/land 100 → 91%, open D 99 → 92% in ring and
+100 → 94% in repeat, and open A 100 → 95% in repeat. Nine have a noticeably
+slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
+(`--coupled`; open, +5 and +12, 16 trials, with change and slur) 96 → 97%,
+112 → 78 ms. At other settings the average clean rate rose too — force 0.25:
+73 → 81%, force 0.8: 96 → 97%, speed ×1.6: 77 → 84%, contact 0.80: 93 → 95%,
+contact 0.93: 40 → 50% — and at speed ×0.6 it is level at 98%.
+
+### Why not on bow changes
+
+The first version shortened the ramp on bow changes as well. The scenarios
+liked it: *change* went from 96.8 to 98.4% clean. A real piece did not. The
+recording test (`npm run recording`, on the branch `claude/bach-recording` at the
+time of writing) plays the D minor Allemanda through the app's input layer: 337
+strokes, 335 of them bow changes, 333 of those with a new string or finger position at the
+same instant. Notes settling on an octave or higher partial, per run, mean of
+24 noise seeds (standard error about 0.7), measured before a finger left behind by
+a string crossing began to relax. The extra seeds and the gapped runs below
+replayed that test's control log through ViolinSim with throwaway scripts:
+
+| attack | wrong notes |
+|--------|-------------|
+| **150 ms, +80% throughout (shipped)** | **9.2** |
+| β ramp everywhere | 13.0 |
+| the same with the bite at +80% | 12.8 |
+| the same, bow changes no shorter than 100 ms | 13.2 |
+| β ramp from rest only | 8.6 |
+
+So it is the ramp, not the bite. Part of it shows in *cross*, which was missing
+then: a short ramp with the light bite on a silent string takes a median of 138
+ms to come clean against 95. *moved* shows nothing, so the scenarios still do
+not explain all of it, and most of the extra wrong notes come later under the
+slur, not on the new bow itself. Judge attack changes on the piece as well.
+
+A player often leaves a gap between two arrow keys, which makes every bow
+change a stroke from rest. With 40 ms gaps throughout the piece the β attack
+gives 7.3 wrong notes a run against 7.1 for the shipped one (14 seeds; no
+measurable difference), and a typical note is at pitch in 20 ms instead of 25.
+Without gaps the piece is played as before: there is nothing to gain in
+continuous legato playing, only in strokes that start from rest.
+
+### Dead ends and remaining weak spots
+
+- **Per-string ramps**: 200 or 250 ms on the open strings gave no consistent
+  gain, even on the G, and cost loudness. β alone was enough.
+- **+120% bite on bow changes** (with the short ramp): 94.2% clean against 96.6%
+  with +80%. A string already in Helmholtz motion wants less force, not more.
+- **Light-touch harmonics** (`--harmonic=N`, 60 trials per cell): the heavier
+  bite helps the third harmonic (91 → 95% clean, 114 → 89 ms) but hurts the
+  octave one (97 → 94%, 74 → 105 ms). The fourth harmonic never meets the one-slip criterion with either
+  attack, though it sounds at the right pitch.
+- **No speed ÷ force correction** (measured at +80% bite): shorter ramps then fall out of the wedge at
+  force 0.25 (72 → 60% clean) and speed ×1.6 (77 → 68%).
+- **Smoothing the 30 fps parameter steps** (the same envelope evaluated every
+  audio block) is worse, 94.5% against 97.6%. The stepped version starts the
+  bow one frame in rather than from exactly zero, and that seems to help.
+- The success rate is **not monotone** in ramp or bite; neighbouring settings
+  can differ by 20 points in one cell. Trust averages over many cells.
+- A finger landing a fourth up with the bow at 0.80 is still poor (down to
+  ~20% clean in the worst cell; the pitch is right), and a bow at 0.93 is
+  unreliable with any of these envelopes.
+- The open G remains the slowest note. The maps say it wants force ≥0.8 at a
+  modest acceleration (22 periods at force 1.2), i.e. more bow weight, not a
+  different ramp.
