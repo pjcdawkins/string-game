@@ -25,6 +25,7 @@ import * as THREE from "three";
 import { WaveString } from "./waveString";
 import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
 import type { Grab } from "../player/player";
+import { lowestNodeMode } from "../harmonics";
 import { laneX, LANE_LINEWIDTH } from "./lanes";
 import type { SceneTheme } from "./theme";
 
@@ -96,6 +97,8 @@ export interface VisualInputs {
   rms: number;
   slipRatio: number;
   slowMoHz: number;
+  /** Narrows the bowed swing, not its glow: 1 is the full width. */
+  swing: number;
 }
 
 export class VisualString {
@@ -173,6 +176,12 @@ export class VisualString {
     this.lane = idx;
     this.yLen = this.yTop - yBottom;
     this.lineMat.linewidth = LANE_LINEWIDTH[idx];
+  }
+
+  /** At rest, as if never played. */
+  reset(): void {
+    this.wave.clear();
+    this.vibAmp = this.glowAmp = 0;
   }
 
   setTheme(t: SceneTheme): void {
@@ -273,12 +282,12 @@ export class VisualString {
       this.harmPhase += dt * inp.slowMoHz * Math.max(1, harmN);
       if (harmN > 0) {
         const swing =
-          this.vibAmp * BOW_HARMONIC_AMP_SCALE * Math.cos(2 * Math.PI * this.harmPhase);
+          this.vibAmp * inp.swing * BOW_HARMONIC_AMP_SCALE * Math.cos(2 * Math.PI * this.harmPhase);
         this.wave.seedProfile((i) =>
           swing * Math.sin(harmN * Math.PI * ((i - nutIndex) / segLen)),
         );
       } else {
-        this.seedCorner(inp.bowVelSign, nutIndex, segLen, raucous);
+        this.seedCorner(inp.bowVelSign, nutIndex, segLen, raucous, this.vibAmp * inp.swing);
       }
     } else {
       // free vibration: the string rings down on its own (a touched node keeps
@@ -350,6 +359,7 @@ export class VisualString {
     nutIndex: number,
     segLen: number,
     raucous: boolean,
+    amp: number,
   ): void {
     const phi = this.helmPhase;
     let cornerPos: number;
@@ -363,25 +373,12 @@ export class VisualString {
     }
     if (bowVelSign < 0) cornerSign = -cornerSign;
     const cp = Math.min(0.985, Math.max(0.015, cornerPos));
-    const cornerH = cornerSign * 4 * cp * (1 - cp) * this.vibAmp;
-    const grit = raucous ? this.vibAmp * 0.5 : 0;
+    const cornerH = cornerSign * 4 * cp * (1 - cp) * amp;
+    const grit = raucous ? amp * 0.5 : 0;
     this.wave.seedProfile((i) => {
       const sigma = (i - nutIndex) / segLen;
       const h = sigma <= cp ? (cornerH * sigma) / cp : (cornerH * (1 - sigma)) / (1 - cp);
       return grit ? h + (Math.random() - 0.5) * grit : h;
     });
   }
-}
-
-/** Lowest standing mode (2..9) with an *interior* node at p, or 0 if none. */
-function lowestNodeMode(p: number): number {
-  for (let n = 2; n <= 9; n++) {
-    // nearest node index of mode n; k=0 (nut) and k=n (bridge) are the trivial
-    // endpoints, not flageolet nodes — without this guard sin(nπp)→0 as p→0|1
-    // gives a false low-harmonic hit when the finger is near either end.
-    const k = Math.round(n * p);
-    if (k <= 0 || k >= n) continue;
-    if (Math.abs(Math.sin(n * Math.PI * p)) < 0.2) return n;
-  }
-  return 0;
 }

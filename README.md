@@ -11,6 +11,8 @@ Your device generates the sound as you play.
 3. Tap **Lift** to release the note, or choose **G**, **D**, **A** or **E** to play an open string.
 
 On a touchscreen, hold a note with one finger and bow with another.
+To play two strings at once, hold a note and put a second finger beside it,
+or hold **Shift** and click the next string.
 On a keyboard, hold **Space** to keep bowing and press **1** through **9** to change pitch.
 Press **?** or open **☰ → How to play** for all the shortcuts.
 

@@ -14,6 +14,13 @@
  * side of a held stop is the right hand playing over the board (sul tasto /
  * pizz).
  *
+ * DOUBLE STOPS. Under the bow, a second finger on the glass (within a hand's
+ * reach of the first) stops a neighbouring string as well, and each then slides
+ * on its own. Which neighbour depends on the side of the first finger it lands,
+ * not on the lane it touches: a fingertip is wider than two lanes on a phone. A
+ * mouse adds a string with Shift. Both fingers stay latched, and any ordinary
+ * touch goes back to one string.
+ *
  * In the pluck tools (pizz / pick) the right hand claims one more thing: any
  * left/right swipe, wherever it starts. Plucking is a gesture ACROSS the
  * string, so a sideways flick that begins on the board grabs and plucks
@@ -30,7 +37,7 @@ import { SceneView, STRING_LEN } from "../scene/scene";
 import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
-import { FINGERBOARD_END } from "../instrument";
+import { FINGERBOARD_END, STRINGS } from "../instrument";
 import { BOW_END } from "../player/player";
 import type { Player } from "../player/player";
 import { state } from "../state";
@@ -73,12 +80,21 @@ export const LIFT_ZONE_S = 0.3;
 // so it can't be taken for a second stop. Comfortably more than BOW_CLEARANCE
 // in player/player.ts.
 const SECOND_TOUCH_GAP = 0.12;
+// Under the bow a second finger on the glass, no further than this toward the
+// bridge from the first, stops the next string instead: a hand's reach, enough
+// for an octave (0.22 in first position). Beyond it is the right hand, as above.
+const HAND_SPAN = 0.25;
 
 export class Interactions {
   hover: { s: number; x: number } | null = null; // read by the render loop
 
   private leftPointer = -1;
   private rightPointer = -1;
+  private leftString = 0; // the string the left touch stopped
+  private leftX = 0; // where the left touch is now, across the strings
+  private leftS = 0; // and along them
+  // the left hand's second finger, on the other string of a double stop
+  private second: { pointer: number; string: number; downS: number; moved: boolean; s: number; x: number } | null = null;
   private leftMoved = false;
   private leftDownPos = 0;
   private leftDownX = 0;
@@ -143,8 +159,11 @@ export class Interactions {
       return;
     }
 
+    this.player.leavePair();
     const onBoard = c.s < this.zoneBoundary();
     const nearStrings = Math.abs(c.x) < LEFT_CATCH_X;
+
+    if (onBoard && nearStrings && this.addFinger(e, c)) return;
 
     // The first touch over (or just beside) the strings on the board is the
     // left hand: it stops the nearest string lane — so touching a different
@@ -158,7 +177,7 @@ export class Interactions {
       // absorbs a tap dead between two of them.)
       if (c.s < 0) {
         const lane = this.catchLane(c);
-        if (lane !== state.stringIdx) this.player.selectString(lane);
+        if (lane !== state.stringIdx || this.player.secondString) this.player.selectString(lane);
         this.liftFinger();
         return;
       }
@@ -173,6 +192,10 @@ export class Interactions {
           ? null
           : { on: state.fingerOn, pos: state.fingerPos, idx: state.stringIdx };
       const lane = this.catchLane(c);
+      if (this.player.secondString) this.player.selectString(lane); // back to one string
+      this.leftString = lane;
+      this.leftS = c.s;
+      this.leftX = c.x;
       this.leftOnFinger =
         state.fingerOn && lane === state.stringIdx && Math.abs(c.s - state.fingerPos) < 0.035;
       // A tap on the already-held finger behaves like a tap on the empty string
@@ -199,6 +222,55 @@ export class Interactions {
     // Below the board, or reaching in from the flanks to either side: the
     // right hand (a lone touch here bows/pizzes an open string, no stop).
     this.startImplement(e, c);
+  }
+
+  /** Add this touch as a second finger, on the string next to the one held. With a
+   * mouse that is Shift; on glass, a second touch in reach of the first. */
+  private addFinger(e: PointerEvent, c: { s: number; x: number }): boolean {
+    if (state.tool !== "bow") return false;
+    // above the nut every string is open
+    const at = c.s < 0 ? null : snapFinger(c.s);
+    if (this.leftPointer === -1) {
+      if (!e.shiftKey) return false;
+      const lane = this.catchLane(c);
+      if (!this.player.addString(lane, at)) return false;
+      if (at === null) return true;
+      this.leftPointer = e.pointerId;
+      this.leftString = lane;
+      this.leftDownPos = this.leftS = c.s;
+      this.leftDownX = this.leftX = c.x;
+      this.leftMoved = this.leftOnFinger = false;
+      return true;
+    }
+    if (e.pointerType !== "touch" || this.second || c.s > this.leftS + HAND_SPAN) return false;
+    // the outer strings have only one neighbour, whichever side this is
+    const side = c.x < this.leftX ? -1 : 1;
+    const string = this.leftString + (this.leftString + side in STRINGS ? side : -side);
+    if (!this.player.addString(string, at)) return false;
+    // the first finger is staying: it is no longer a tap that may lift or pluck
+    this.leftOnFinger = false;
+    if (at !== null) this.second = { pointer: e.pointerId, string, downS: c.s, moved: false, s: c.s, x: c.x };
+    return true;
+  }
+
+  /** The string buttons: play this one open, or with `add` this one as well. A
+   * finger held on the board also adds: the button is then the other string. */
+  openString(idx: number, add = false): void {
+    if (state.tool === "bow" && (add || this.leftPointer !== -1) && this.player.addString(idx, null)) {
+      this.leftOnFinger = false;
+      return;
+    }
+    if (this.player.secondString) this.player.selectString(idx);
+    // the picker names the *open* strings, so it plays one: any latched
+    // finger lifts (a left-hand touch on another lane keeps the stop
+    // instead — that's the way to change string with the finger down)
+    if (state.fingerOn) this.liftFinger();
+    this.player.selectString(idx);
+  }
+
+  /** Is this string still under the hand? A choice made elsewhere may have left it. */
+  private holds(string: number): boolean {
+    return string === state.stringIdx || string === this.player.secondString?.string;
   }
 
   /** Begin a right-hand gesture with this pointer: a bow stroke, or a
@@ -232,7 +304,17 @@ export class Interactions {
 
   private onMove(e: PointerEvent): void {
     const c = this.view.screenToString(e.clientX, e.clientY);
+    if (e.pointerId === this.second?.pointer) {
+      const f = this.second;
+      f.s = c.s;
+      f.x = c.x;
+      if (Math.abs(c.s - f.downS) > 0.012) f.moved = true;
+      if (f.moved && this.holds(f.string)) this.player.slideFinger(snapFinger(c.s, true), f.string);
+      return;
+    }
     if (e.pointerId === this.leftPointer) {
+      this.leftS = c.s;
+      this.leftX = c.x;
       // A touch waits to see what it means when it landed on the latched
       // finger, and — in the pluck tools — whenever it landed at all, since
       // there any sideways swipe is the right hand plucking.
@@ -272,7 +354,9 @@ export class Interactions {
         this.leftUndo = null;
         // the gentler, smoother snap, so the slide sweeps the string rather
         // than dragging note to note (see snapFinger)
-        this.player.slideFinger(snapFinger(c.s, true));
+        // (from a double stop, unless its string has been dropped since)
+        const string = this.player.secondString ? this.leftString : state.stringIdx;
+        if (this.holds(string)) this.player.slideFinger(snapFinger(c.s, true), string);
       }
       return;
     }
@@ -312,6 +396,24 @@ export class Interactions {
   }
 
   private onUp(e: PointerEvent): void {
+    if (e.pointerId === this.second?.pointer) {
+      this.second = null; // latched, like the first
+      return;
+    }
+    if (e.pointerId === this.leftPointer && this.second) {
+      // the finger still down becomes the one the next touch joins, so either
+      // finger can move while the other holds
+      const f = this.second;
+      this.second = null;
+      this.leftPointer = f.pointer;
+      this.leftString = f.string;
+      this.leftMoved = f.moved;
+      this.leftDownPos = f.downS;
+      this.leftDownX = this.leftX = f.x;
+      this.leftS = f.s;
+      this.leftOnFinger = false;
+      return;
+    }
     if (e.pointerId === this.leftPointer) {
       // the finger always stays latched — a tap on it no longer lifts it
       // (lifting is the sideways flick in onMove, or the lift tap targets)
@@ -355,9 +457,11 @@ export class Interactions {
     return current - bestD <= LANE_STICKY ? state.stringIdx : best;
   }
 
-  /** Lift the left hand, from here or a key. Goes through this layer so that a
-   * pointer gesture under way knows of it. */
+  /** Lift the left hand, from here or a key: of a double stop both fingers, which
+   * leaves one open string. Goes through this layer so that a pointer gesture under
+   * way knows of it. */
   liftFinger(): void {
+    if (this.player.secondString) this.player.selectString(state.stringIdx);
     // a lift from anywhere else (Esc, the lift targets) becomes the baseline a
     // pending pluck swipe would restore, so undoing its provisional stop can
     // never bring the hand back down

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { framePitch } from "../recording/analyse";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { heldFreq } from "../src/harmonics";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 import { keyBite, keyRamp } from "../src/player/keyAttack";
 import { Player } from "../src/player/player";
-import { state } from "../src/state";
+import type { LeftMode } from "../src/player/player";
+import { freqToNote, state } from "../src/state";
 import { simViolin } from "./simViolin";
 
 /** One bow on two strings. See MODEL_NOTES "Double stops"; the wide sweeps are in
@@ -244,6 +246,26 @@ describe("the player's double stops", () => {
     p.play(1);
     expect(p.hands.secondString!.fingerPressure).toBeCloseTo(0.45, 2);
     nodes().forEach((node, i) => expect(node).toBeCloseTo(before[i], 4));
+  });
+
+  it("sounds the notes that the readout names, harmonics included", () => {
+    const cases: [LeftMode, number | null, number | null, string][] = [
+      ["press", place(5), place(2), "G4 B4"],
+      ["half", null, null, "D4 A4"],
+      ["touch", 1 / 3, null, "A5 A4"],
+      ["touch", 1 / 2, 1 / 3, "D5 E6"],
+    ];
+    for (const [mode, low, high, names] of cases) {
+      const p = player();
+      state.leftMode = mode;
+      p.hands.doubleStop({ string: 1, position: low }, { string: 2, position: high }, true);
+      p.hands.bowDir = 1;
+      const taps = p.play(0.6);
+      const freqs = [heldFreq(1, low, mode), heldFreq(2, high, mode)];
+      expect(freqs.map((f) => freqToNote(f)?.name).join(" ")).toBe(names);
+      freqs.forEach((f, i) => expect(Math.abs(cents(taps[i + 1], f))).toBeLessThan(25));
+    }
+    expect(heldFreq(1, 0.02, "touch")).toBe(0); // no harmonic so near the nut
   });
 
   it("keeps the bow clear of both fingers", () => {

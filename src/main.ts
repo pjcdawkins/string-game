@@ -25,7 +25,7 @@ const uiRoot = document.getElementById("ui") as HTMLElement;
 const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
-  selectString: (idx) => player.selectString(idx),
+  openString: (idx, add) => input.openString(idx, add),
 });
 const player = new Player(state, engineViolin, {
   changed: notify,
@@ -36,7 +36,7 @@ new Keyboard(player, input);
 
 // pieces that the violin plays by itself
 const loadPieces = () => import("./pieces/catalog");
-const pieces: PiecePlayer = new PiecePlayer(engine, () => state.stringIdx, (status) => listen.sync(status));
+const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status));
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
 
 // initialise the engine's string when audio first becomes available
@@ -56,6 +56,11 @@ idle(() => engine.prewarm());
 // geometry rebuild — meaningful headroom on weaker devices (e.g. older iPads).
 // Audio runs in the worklet thread and is unaffected by this cap.
 const FRAME_MS = 1000 / 30;
+// The second string of a double stop is drawn a little faster than the first: two
+// strings at different pitches never move in step.
+const SECOND_SLOW_MO = 1.2;
+// Two neighbours both at full swing would run into each other.
+const DOUBLE_SWING = 0.55;
 let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -68,7 +73,7 @@ function frame(now: number): void {
 
   if (engine.started && !stringInitialised) {
     stringInitialised = true;
-    engine.selectString(state.stringIdx);
+    engine.selectString(state.stringIdx, player.secondString?.string);
   }
 
   player.update(dt);
@@ -83,8 +88,13 @@ function frame(now: number): void {
     state.detectedFreq = played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate);
   }
 
-  // --- visual string
-  view.visual.update(dt, {
+  // --- visual string, or two: each swings by its share of the sound
+  const second = played.secondString;
+  const secondVisual = view.setSecondString(second?.string ?? null);
+  const levels = state.meter.stringLevels;
+  const loudest = second ? Math.max(levels[hand.stringIdx], levels[second.string]) : 0;
+  const share = (string: number): number => (loudest > 0 ? levels[string] / loudest : 1);
+  const motion = {
     grabbed: played.grabbed,
     fingerOn: hand.fingerOn,
     fingerPos: hand.fingerPos,
@@ -92,10 +102,22 @@ function frame(now: number): void {
     bowing: state.meter.bowing,
     bowEngaged: played.bowing,
     bowVelSign: played.bowVel >= 0 ? 1 : -1,
-    rms: state.meter.rms,
+    rms: state.meter.rms * share(hand.stringIdx),
     slipRatio: state.meter.slipRatio,
     slowMoHz: state.slowMo,
-  });
+    swing: second ? DOUBLE_SWING : 1,
+  };
+  view.visual.update(dt, motion);
+  if (second) {
+    secondVisual?.update(dt, {
+      ...motion,
+      fingerOn: second.fingerOn,
+      fingerPos: second.fingerPos,
+      fingerPressure: second.fingerPressure,
+      rms: state.meter.rms * share(second.string),
+      slowMoHz: state.slowMo * SECOND_SLOW_MO,
+    });
+  }
 
   // idle strings shimmer with their live amplitude (sympathetic resonance,
   // and the ring-down of a string the player just left)
@@ -120,7 +142,8 @@ function frame(now: number): void {
   view.updateMapping();
   view.render();
 
-  hud.updateMeters(hand);
+  hud.setUserSecond(player.secondString?.string);
+  hud.updateMeters(hand, second);
 }
 
 // World-x for the bow group so that the contact point sits at the given

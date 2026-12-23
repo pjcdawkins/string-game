@@ -15,7 +15,7 @@ export interface TrackEngine {
   ensureStarted(): Promise<void>;
   playTrack(track: Track, from: number, jump?: boolean): void;
   pauseTrack(): void;
-  releaseTrack(string: number): void;
+  releaseTrack(string: number, second?: number): void;
   readonly trackTime: number;
 }
 
@@ -29,10 +29,10 @@ export class PiecePlayer {
   private cursor = 0; // the frame last shown
   private wakeLock = new WakeLock();
 
-  /** `userString` is the string the user has selected, `changed` hears of a new status. */
+  /** `userStrings` are the string the user has selected, and any second one, `changed` hears of a new status. */
   constructor(
     private engine: TrackEngine,
-    private userString: () => number,
+    private userStrings: () => [string: number, second?: number],
     private changed: (status: Status) => void = () => {}
   ) {}
 
@@ -86,7 +86,7 @@ export class PiecePlayer {
     if (!this.performance) return;
     this.performance = this.piece = null;
     this.wakeLock.release();
-    this.engine.releaseTrack(this.userString());
+    this.engine.releaseTrack(...this.userStrings());
     this.setStatus("stopped");
   }
 

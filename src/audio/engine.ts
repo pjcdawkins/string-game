@@ -311,11 +311,12 @@ export class Engine {
     this.node?.port.postMessage({ type: "pause" });
   }
 
-  /** Give the violin back to the live controls, on string `index`. */
-  releaseTrack(index: number): void {
+  /** Give the violin back to the live controls, on string `index`, and
+   * `second` too if the user holds a double stop. */
+  releaseTrack(index: number, second?: number): void {
     this.piece = null;
     this.node?.port.postMessage({ type: "release" });
-    this.selectString(index);
+    this.selectString(index, second);
   }
 
   /** How far into the track the sound now leaving the speaker is, in seconds. */

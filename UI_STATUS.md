@@ -11,9 +11,9 @@ All four strings are drawn down the centre of the viewport (nut at the top,
 bridge near the bottom), fanning apart slightly toward the bridge as on a
 real setup and back in again below it, running off-screen toward the
 out-of-view tailpiece — G, D, A, E left to right, i.e. IV..I in classical
-numbering (`src/scene/lanes.ts`). One string is *played* at a time — the
-selected string draws at full contrast and vibrates over the three faint
-unselected ones — though in the audio model all four sound continuously,
+numbering (`src/scene/lanes.ts`). One string is *played* at a time, or two
+neighbours in a double stop, both lit but swinging less widely — a played string draws at full contrast and
+vibrates over the faint unselected ones — though in the audio model all four sound continuously,
 coupled at a shared bridge (sympathetic resonance, ring-over on switches).
 That coupling shows, subtly: an unselected string that is ringing — driven
 sympathetically, or still decaying after the player left it — draws slightly
@@ -75,7 +75,22 @@ impossible until the bowing finger lifted.
 - **String picker** — G / D / A / E (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the
-  board instead).
+  board instead). Shift-click, two buttons held together, or a button tapped
+  while a finger holds a note on the board, plays the open string *as well as*
+  the neighbour held; both buttons then light up.
+- **Double stops** (Bow only) — a second string joins the one held:
+  - *Touch*: hold a note and put down a second finger. Left of the first is the
+    next lower string, right the next higher, whichever lane it lands on, as a
+    fingertip is wider than two lanes on a phone. It must be no more than a quarter
+    of the string nearer the bridge than the first finger; further is the bow, sul
+    tasto. Each finger slides on its own, and either can lift and land again
+    while the other holds.
+  - *Mouse*: Shift-click the next string (above the nut for the open string).
+    Shift-drag slides that finger.
+  - *Keys*: Shift + G/D/A/E adds that string, open. The digits, and `0`, then
+    finger the string named last; Shift + the other letter goes back to the first.
+  - An ordinary tap, click, letter or string button goes back to one string, as do
+    Lift and `Esc` (open) and choosing Pizz or Pick, which play one string.
 - **Finger mode** — Press / Half (buzz) / Touch (harmonic) / Lift (top-left).
   `S`, `B` and `H` pick the first three on desktop. Half snaps to the guides
   like Press; the lines shift slightly so its notes are in tune too.
@@ -94,7 +109,8 @@ impossible until the bowing finger lifted.
   (an em-dash there read as a drag handle on the panel). The panel itself is
   fixed-width, sized for the worst-case readout, and the readout row holds its
   height while silent — the box must not breathe as digits come and go or sound
-  starts and stops. On narrow screens it slims to a display-only pill
+  starts and stops. In a double stop it names the two held notes ("G4 + B4"),
+  or the harmonics in Touch mode, with no cents or Hz: two notes have no one pitch to detect. On narrow screens it slims to a display-only pill
   (`pointer-events: none`, no Hz) tucked into the top-right corner just beneath
   the ☰ button.
 - **☰ menu** (top-right) — a floating sidebar drawer (over a dimming scrim;

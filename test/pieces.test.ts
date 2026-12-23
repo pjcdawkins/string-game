@@ -226,10 +226,10 @@ describe("playing a piece", () => {
         engine.trackTime = from;
       },
       pauseTrack: () => void calls.push(["pause"]),
-      releaseTrack: (string: number) => void calls.push(["release", string]),
+      releaseTrack: (...strings: number[]) => void calls.push(["release", ...strings]),
     };
     const heard: string[] = [];
-    return { engine, calls, heard, player: new PiecePlayer(engine, () => 3, (s) => heard.push(s)) };
+    return { engine, calls, heard, player: new PiecePlayer(engine, () => [3, 2], (s) => heard.push(s)) };
   };
   const prepared = preparePiece(corrente);
   const performance = prepared.whole;
@@ -249,7 +249,7 @@ describe("playing a piece", () => {
     expect(player.elapsed).toBe(player.total);
     engine.trackTime = performance.track.end;
     expect(player.update()).toBeNull();
-    expect(calls).toEqual([["play", 0, false], ["release", 3]]);
+    expect(calls).toEqual([["play", 0, false], ["release", 3, 2]]);
     expect(heard).toEqual(["playing", "stopped"]);
   });
 
@@ -294,7 +294,7 @@ describe("playing a piece", () => {
     expect(player.active).toBe(false);
     await started;
     expect(player.status).toBe("stopped");
-    expect(calls).toEqual([["release", 3]]);
+    expect(calls).toEqual([["release", 3, 2]]);
   });
 
   it("knows the playing keys: those the keyboard acts on", () => {

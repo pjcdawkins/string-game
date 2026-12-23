@@ -450,6 +450,18 @@ body {
   line-height: 1.05;
 }
 
+/* two notes, of a double stop: "G#4 + A#4" fits, on a line as
+   high as one note's */
+.tuner .note.pair {
+  font-size: 24px;
+  line-height: 29.4px;
+  white-space: nowrap;
+}
+
+.cents-bar .needle.off {
+  visibility: hidden;
+}
+
 .cents-bar {
   position: relative;
   height: 6px;
@@ -1015,6 +1027,10 @@ dialog.overlay::backdrop {
   }
   .tuner .note {
     font-size: 18px;
+  }
+  .tuner .note.pair {
+    font-size: 16px;
+    line-height: 18.9px;
   }
   .tuner .freq {
     display: none;

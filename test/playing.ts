@@ -26,7 +26,7 @@ interface Touch {
 }
 
 const initial = { ...state };
-const CALLS = ["ensureStarted", "setBow", "setBowOn", "setBowHairWidth", "setFinger", "pluck", "selectString", "mute"];
+const CALLS = ["ensureStarted", "setBow", "setBowOn", "setBowHairWidth", "setFinger", "setSecondFinger", "pluck", "selectString", "mute"];
 
 /** Codes of keys whose `key` is not worked out from the code. */
 const KEYS: Record<string, string> = {
@@ -38,6 +38,8 @@ export class Rig {
   readonly log: Entry[] = [];
   /** Screen width in world units; a phone's is about 2. */
   width = 6;
+  readonly player: Player;
+  readonly input: Interactions;
   private active = state.stringIdx;
   private listeners = new Map<string, Handler[]>();
   private held = new Set<string>();
@@ -80,6 +82,8 @@ export class Rig {
     });
     const input = new Interactions(view, target as unknown as HTMLCanvasElement, player);
     new Keyboard(player, input);
+    this.player = player;
+    this.input = input;
     this.update = (dt) => player.update(dt);
     this.see = () => [
       player.bowX, player.bowVel, player.bowPos, player.bowEngaged, player.steadyBowing, player.bowPressure01,
@@ -132,7 +136,7 @@ export class Rig {
   private pointer(type: string, id: number, s: number, x: number, t: Touch): Promise<void> {
     const pointerType = t.type ?? "mouse";
     const pressure = t.pressure ?? (type === "pointerup" ? 0 : 0.5);
-    return this.fire(type, { pointerId: id, clientX: x, clientY: s, pointerType, pressure }, [id, s, x]);
+    return this.fire(type, { pointerId: id, clientX: x, clientY: s, pointerType, pressure, shiftKey: this.held.has("ShiftLeft") }, [id, s, x]);
   }
   down = (id: number, s: number, x: number, t: Touch = {}): Promise<void> => this.pointer("pointerdown", id, s, x, t);
   move = (id: number, s: number, x: number, t: Touch = {}): Promise<void> => this.pointer("pointermove", id, s, x, t);

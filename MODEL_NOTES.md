@@ -944,7 +944,8 @@ the failures are nearly all octaves.
 
 **The player** (`Player.doubleStop`) works out the weight each string wants, its own plus
 its own bite, and gives the bow the sum and the share. So a note held on one string is left
-alone while the other changes. The app has no gesture or key for it yet; the recording uses it.
+alone while the other changes. The recording uses it, and so does the app: see UI_STATUS.md for
+the gestures and keys.
 Changes under the bow, over every pair (`node scripts/double-stops.mjs moves`, 240 of each,
 random stops, 0.4 s a note at the default stroke), wrong notes:
 
