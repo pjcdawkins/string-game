@@ -105,7 +105,7 @@ export class Interactions {
     canvas.addEventListener("pointerdown", (e) => this.onDown(e));
     canvas.addEventListener("pointermove", (e) => this.onMove(e));
     canvas.addEventListener("pointerup", (e) => this.onUp(e));
-    canvas.addEventListener("pointercancel", (e) => this.onUp(e));
+    canvas.addEventListener("pointercancel", (e) => this.onCancel(e));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") this.liftFinger();
@@ -327,6 +327,13 @@ export class Interactions {
       if (this.player.bowEngaged) this.player.endStroke();
       this.player.release();
     }
+  }
+
+  /** The system took the pointer away (a notification, a palm): the string
+   * was never let go, so nothing plucks. Otherwise it ends as a lift does. */
+  private onCancel(e: PointerEvent): void {
+    if (e.pointerId === this.rightPointer) this.player.cancelGrab();
+    this.onUp(e);
   }
 
   /** Which string a left-hand touch at `c` catches: the lane laterally

@@ -2230,18 +2230,10 @@ finger hair bow true 0.106667 0.762 0.762916 | x 0.485662
 finger hair bow true 0.142222 0.738 0.762916 | x 0.49064
 finger hair bow true 0.177778 0.714 0.762916 | x 0.496862
 finger hair bow true 0.213333 0.69 0.762916 | x 0.504329
-pointerdown 1 0.9 0 finger hair bow true 0.248889 1.0989 0.762916 | x 0.51304 pull -0.0607 along 0
-finger hair bow true 0.284444 1.0593 0.762916 | x 0.522995 pull -0.0607 along 0
-finger hair bow true 0.32 1.0197 0.762916 | x 0.534195 pull -0.0607 along 0
-finger hair bow true 0.32 0.9801 0.762916 | x 0.545395 pull -0.0607 along 0
-finger hair bow true 0.32 0.9405 0.762916 | x 0.556595 pull -0.0607 along 0
-finger hair bow true 0.32 0.9009 0.762916 | x 0.567795 pull -0.0607 along 0
-pointerup 1 0 0 pluck 0.9 0.323733 0.16 0.261799 pluckVisual 0.9 -0.0607 0.717916 finger hair bow true 0.32 0.522 0.762916 | x 0.578995
-finger hair bow true 0.32 0.498 0.762916 | x 0.590195
-finger hair bow true 0.32 0.474 0.762916 | x 0.601395
-finger hair bow true 0.32 0.45 0.762916 | x 0.612595
-finger hair bow | x 0.623795
-finger hair bow | x 0.634995
-keyup ArrowRight finger hair bowOn |
+pointerdown 1 0.9 0 finger hair bowOn | x 0.504329 pull -0.0607 along 0
+finger hair | x5
+pointerup 1 0 0 pluck 0.9 0.323733 0.16 0.261799 pluckVisual 0.9 -0.0607 0.717916 finger hair | x 0.504329
+finger hair | x5
+keyup ArrowRight finger hair |
 finger hair | x5
 
