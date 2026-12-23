@@ -82,6 +82,12 @@ the wrong notes, so it stays at the app's default contact point. Easing the bow 
 string crossings inside a slur removed about two thirds of them (measured with
 that earlier contact point), but breaks the slur, so it is not done.
 
+The figures in this file predate the crossings that meet the string further from the
+bridge (MODEL_NOTES "Crossings: where the bow meets the string"). With those, as the pieces
+now play and over 20 seeds, failed notes a run are 2.6 in the Allemanda, 1.6 in the Allegro
+assai, 0.7 in the Corrente and 3.1 in the Giga. Slurred ones went from 14.6 to 2.9 in all;
+new bows stayed at about 5.
+
 ### The Corrente and the Giga
 
 With the violin of main at 8114d32, held notes and 20 seeds unless marked:
