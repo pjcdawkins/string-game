@@ -20,7 +20,7 @@
  */
 import { WHOLE, barLength, last, midi, pitchName } from "./score";
 import type { Item, Pitch, Score } from "./score";
-import { KEY_ATTACK } from "../src/input/keyAttack";
+import { KEY_ATTACK } from "../src/player/keyAttack";
 import { STRINGS } from "../src/instrument";
 import { state } from "../src/state";
 

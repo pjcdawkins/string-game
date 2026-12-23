@@ -29,10 +29,10 @@ import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
 import { BOW_MAX, FINGERBOARD_END, FINGER_RADIUS, fingerStop, STOP_PRESSURE } from "../instrument";
 import { state, notify, BOW_HAIR_UI_MAX, LEFT_PRESSURE } from "../state";
-import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
-import { readPull } from "./pluck";
+import { KEY_ATTACK, keyBite, keyRamp } from "../player/keyAttack";
+import { readPull } from "../player/pluck";
 import { snapFinger } from "./snap";
-import { EDGE_S, strokeSpeed } from "./strokeProfile";
+import { EDGE_S, strokeSpeed } from "../player/strokeProfile";
 import type { GrabState } from "../scene/visualString";
 
 /** Bow and plucks alike may reach well over the fingerboard (sul tasto). */
@@ -161,7 +161,7 @@ const KEY_BOW_SPEED = 0.32;
 const BOW_SPEED_DEFAULT = 0.22;
 const KEY_BOW_XRATE = 2.1;
 const KEY_CONTACT_RATE = 0.35;
-// The attack of a keyboard stroke (ramp and bite) lives in ./keyAttack.ts.
+// The attack of a keyboard stroke (ramp and bite) lives in ../player/keyAttack.ts.
 // Bite when a moving bow crosses to another string. The new string is met at
 // full bow speed, with no ramp to help it, so it takes more weight to catch the
 // fundamental (MODEL_NOTES "Slurs that lock onto a harmonic"). A slow or heavy bow

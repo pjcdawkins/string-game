@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FRAME_S, headlessInput, playAutoBow, regimeAt } from "./autoBowDriver";
 import { BOW_END } from "../src/input/interactions";
-import { EDGE_S } from "../src/input/strokeProfile";
+import { EDGE_S } from "../src/player/strokeProfile";
 import { STRINGS } from "../src/instrument";
 import { state } from "../src/state";
 

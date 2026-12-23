@@ -1225,7 +1225,7 @@ the second direction; `PLUCK_POLARISATION` in instrument.ts sets the amount (shi
   model overstating it: the split is real, a bridge deaf to one direction is
   not. It is one-way (they never drive the second line), so it adds no feedback
   loop. (The bowing counts and CPU figures here predate it.)
-- **The angle is the player's** (`src/input/pluck.ts`). The contact point is set
+- **The angle is the player's** (`src/player/pluck.ts`). The contact point is set
   where the grab lands; the pull from there gives the bend (its length) and the
   angle (its slope), 15 degrees for a level pull to 65 for one straight along
   the string, linear and with no dead zone. Not 0, because a real pluck is
@@ -1310,7 +1310,7 @@ to the octave — that contact point is a third of the *speaking* length from
 the bridge, genuine flautando territory. Real behaviour, worth knowing when
 playing: if a stopped note whistles, bring the bow toward the bridge (`↓`).
 
-Current tuning lives in `src/input/keyAttack.ts` for keyboard strokes; pointer
+Current tuning lives in `src/player/keyAttack.ts` for keyboard strokes; pointer
 gestures keep the original +40% bite. The auto-bow has its own speed profile and
 shares the keyboard's bite; see "Stroke speed profiles" below. A later attempt to
 improve on the keyboard attack is under "Attack maps" at the end.
@@ -1320,7 +1320,7 @@ improve on the keyboard attack is under "Attack maps" at the end.
 Held `Space` used to draw every stroke at a level speed with 90 ms ramps. It now
 follows the shapes motion capture finds in violinists (the bow-speed figure in
 <https://www.virtu.is/p/simulated-violin>), read off the plot into
-`src/input/strokeProfile.ts` and blended by stroke duration: a single swell
+`src/player/strokeProfile.ts` and blended by stroke duration: a single swell
 peaking two thirds through for the shortest, a level middle and a surge into the
 bow change for longer ones. The profile averages 1, so a stroke covers the same
 distance as before.

@@ -17,11 +17,11 @@
  * (hundreds of ms on the open G). `pitchOk` reports the looser classification
  * by autocorrelation of the settled bridge wave, as the older notes used.
  */
-export { KEY_ATTACK } from "../src/input/keyAttack";
+export { KEY_ATTACK } from "../src/player/keyAttack";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { KEY_ATTACK, keyBite, keyRamp } from "../src/input/keyAttack";
-import type { KeyAttack } from "../src/input/keyAttack";
+import { KEY_ATTACK, keyBite, keyRamp } from "../src/player/keyAttack";
+import type { KeyAttack } from "../src/player/keyAttack";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;

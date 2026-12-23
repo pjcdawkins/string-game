@@ -26,7 +26,7 @@ export const STRING_TENSION = 2.0;
 
 /** How much of each pluck's angle out of the bowing plane counts, 0..1 (see
  * StringSpec.polarisation): the two-stage pluck decay. The angle itself comes
- * from the gesture (input/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
+ * from the gesture (player/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
 export const PLUCK_POLARISATION = 1;
 
 /** The set of strings, indexed left to right as seen on the instrument
