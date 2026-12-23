@@ -35,6 +35,36 @@ const PIECES = [
     },
   },
   {
+    file: "bwv1004-2-corrente",
+    source: "bwv1004.mxl",
+    from: 34,
+    count: 56, // 54 bars and two upbeats
+    meta: {
+      title: "Partita No. 2 in D minor, BWV 1004: Corrente",
+      composer: "J. S. Bach",
+      source: "https://musescore.com/musemeister/bach_1004, transcribed by Quasi Cantando",
+      licence: "CC0 1.0 Universal",
+      key: "D minor",
+      time: "3/4",
+      tempo: "120",
+    },
+  },
+  {
+    file: "bwv1004-4-giga",
+    source: "bwv1004.mxl",
+    from: 120,
+    count: 42, // 40 bars and two upbeats
+    meta: {
+      title: "Partita No. 2 in D minor, BWV 1004: Giga",
+      composer: "J. S. Bach",
+      source: "https://musescore.com/musemeister/bach_1004, transcribed by Quasi Cantando",
+      licence: "CC0 1.0 Universal",
+      key: "D minor",
+      time: "12/8",
+      tempo: "126", // dotted quarter = 84
+    },
+  },
+  {
     file: "bwv1005-4-allegro-assai",
     source: "bwv1005.mxl",
     from: 423,

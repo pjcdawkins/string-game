@@ -11,7 +11,9 @@
  * A note is pitch/length: scientific pitch (C4 is middle C, with # and b), and
  * a length of 1, 2, 4, 8, 16 or 32, plus "." for dotted or "t" for a note of a
  * triplet. "(" and ")" after a note open and close a slur, [..] is a chord and
- * r a rest. "up" is an upbeat; it belongs to the bar before.
+ * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
+ * "tr" is a trill on the (top) note and "~" ties it to the next one, so
+ * C#5/4tr or E5/8~. A "p" or "f" between notes is soft or loud from there on.
  */
 
 import { midi } from "../src/intonation";
@@ -28,7 +30,11 @@ export interface Item {
   length: number; // ticks
   slurStart: boolean;
   slurEnd: boolean;
+  tie?: boolean; // its top note is held into the next item
+  trill?: boolean; // on its top note
+  dynamic?: Dynamic; // from this item on
 }
+export type Dynamic = "p" | "f";
 export interface Bar {
   number: number;
   upbeat: boolean;
@@ -91,13 +97,24 @@ export function parseScore(text: string): Score {
     const section = last(score.sections) ?? fail("bar before any section");
     const before = last(section.bars) ?? last(score.sections[score.sections.length - 2]?.bars ?? []);
     const upbeat = bar[1] === "up";
-    const items = [...bar[2].matchAll(/(\[[^\]]*\]|[^\s/]+)\/(\S+)|(\S+)/g)].map((m): Item => {
+    const items: Item[] = [];
+    let dynamic: Dynamic | undefined;
+    for (const m of bar[2].matchAll(/(\[[^\]]*\]|[^\s/]+)\/(\S+)|(\S+)/g)) {
+      if (m[3] === "p" || m[3] === "f") {
+        dynamic = m[3];
+        continue;
+      }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
-      const tail = /^(\d+[.t]?)(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
+      const tail = /^(\d+[.t]?)(tr)?(~)?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
       const length = LENGTHS.get(tail[1]) ?? fail(`bad length "${tail[1]}"`);
       const names = m[1] === "r" ? [] : m[1].replace(/[[\]]/g, "").trim().split(/\s+/);
-      return { pitches: names.map(parsePitch), length, slurStart: !!tail[2], slurEnd: !!tail[3] };
-    });
+      const item: Item = { pitches: names.map(parsePitch), length, slurStart: !!tail[4], slurEnd: !!tail[5] };
+      if (tail[2]) item.trill = true;
+      if (tail[3]) item.tie = true;
+      if (dynamic) item.dynamic = dynamic;
+      dynamic = undefined;
+      items.push(item);
+    }
     section.bars.push({ number: upbeat ? (before?.number ?? 0) : Number(bar[1]), upbeat, items });
   });
   return score;
@@ -111,7 +128,8 @@ export function formatScore(score: Score): string {
       const items = b.items.map((it) => {
         const names = it.pitches.map(pitchName);
         const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-        return `${head}/${LENGTH_NAMES.get(it.length)}${it.slurStart ? "(" : ""}${it.slurEnd ? ")" : ""}`;
+        const marks = [it.trill && "tr", it.tie && "~", it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
+        return `${it.dynamic ? `${it.dynamic} ` : ""}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
       });
       lines.push(`${(b.upbeat ? "up" : String(b.number)).padEnd(2)} | ${items.join(" ")}`);
     }
@@ -119,12 +137,18 @@ export function formatScore(score: Score): string {
   return lines.join("\n") + "\n";
 }
 
-/** Ticks in a full bar, from the score's `time:` line. */
-export function barLength(score: Score): number {
+/** A bar's length and beats, from the score's `time:` line. In 6/8, 9/8 and
+ * 12/8 the beat is three eighths. */
+export function metre(score: Score): { bar: number; beat: number; beats: number } {
   const m = /^(\d+)\/(\d+)$/.exec(score.meta.time ?? "");
   if (!m) throw new Error("the score needs a time: line such as 4/4");
-  return (Number(m[1]) * WHOLE) / Number(m[2]);
+  const count = Number(m[1]);
+  const unit = WHOLE / Number(m[2]);
+  const group = count > 3 && count % 3 === 0 ? 3 : 1;
+  return { bar: count * unit, beat: group * unit, beats: count / group };
 }
+/** Ticks in a full bar. */
+export const barLength = (score: Score): number => metre(score).bar;
 
 /** Everything structurally wrong with a score, as readable messages. */
 export function validateScore(score: Score): string[] {
@@ -136,12 +160,17 @@ export function validateScore(score: Score): string[] {
     const upbeat = s.bars[0]?.upbeat ? ticks(s.bars[0]) : 0;
     const bars = s.bars.filter((b) => !b.upbeat);
     let slurred = false;
+    let tied: Pitch | undefined;
     for (const b of s.bars) {
       if (!b.upbeat && b.number !== expected++) problems.push(`bar ${b.number} is out of order`);
       // the last bar gives up the time its section's upbeat takes
       const want = b.upbeat ? upbeat : b === last(bars) ? full - upbeat : full;
       if (ticks(b) !== want) problems.push(`bar ${b.number}: ${ticks(b)} ticks, expected ${want}`);
       for (const it of b.items) {
+        const top = last([...it.pitches].sort((x, y) => midi(x) - midi(y)));
+        if (tied && !(top && midi(top) === midi(tied))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
+        tied = it.tie ? top : undefined;
+        if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);
         if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
         if (it.slurEnd) {
           if (!slurred) problems.push(`bar ${b.number}: slur ends without starting`);
@@ -155,6 +184,7 @@ export function validateScore(score: Score): string[] {
       }
     }
     if (slurred) problems.push(`section ${s.name}: a slur never ends`);
+    if (tied) problems.push(`section ${s.name}: a tie never ends`);
   }
   return problems;
 }

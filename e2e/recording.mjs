@@ -45,6 +45,7 @@ const { values: args } = parseArgs({
     bars: { type: "string" },
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
+    articulation: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -53,6 +54,7 @@ const { values: args } = parseArgs({
   },
 });
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
+const { ARTICULATIONS, isArticulation, planPerformance } = await load("recording/plan.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
@@ -60,6 +62,8 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --articulation NAME how separate the bow strokes are (default: held):
+${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -75,6 +79,9 @@ const number = (name, text) => {
   return n;
 };
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
+if (args.articulation && !isArticulation(args.articulation)) {
+  throw new Error(`unknown articulation "${args.articulation}" (${Object.keys(ARTICULATIONS).join(", ")})`);
+}
 let bars;
 if (args.bars) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
@@ -88,7 +95,6 @@ if (!Number.isInteger(seeds)) throw new Error("--seeds needs a whole number");
 // --- plan ------------------------------------------------------------------
 
 const { parseScore, validateScore } = await load("recording/score.ts");
-const { planPerformance } = await load("recording/plan.ts");
 const { judgeRun, report, reportSeeds } = await load("recording/report.ts");
 const score = parseScore(await readFile(path.join(root, "recording/scores", `${args.score}.txt`), "utf8"));
 const problems = validateScore(score);
@@ -97,6 +103,7 @@ const plan = planPerformance(score, {
   tempo: args.tempo ? number("tempo", args.tempo) : undefined,
   repeats: args.repeats,
   tuning: args.tuning,
+  articulation: args.articulation,
   bars,
 });
 for (const n of plan.notes) {
@@ -385,6 +392,7 @@ const name = [
   args.repeats && "repeats",
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
+  args.articulation,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

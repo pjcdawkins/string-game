@@ -8,6 +8,8 @@ import { formatScore, midi, parseScore, pitchName, validateScore } from "../reco
 import { OPEN_FREQ, TUNINGS } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
+import correnteText from "../recording/scores/bwv1004-2-corrente.txt?raw";
+import gigaText from "../recording/scores/bwv1004-4-giga.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
@@ -60,9 +62,21 @@ describe("MusicXML", () => {
     expect(formatScore({ meta: {}, sections: [s] }).trim()).toBe("section A repeat\nup | D4/4\n1  | [A3 D4]/2( E4/4)");
   });
 
+  it("reads ties, trills, p and f, and an upbeat that is only short", () => {
+    const xml = `<score><measure><attributes><divisions>2</divisions><time><beats>3</beats><beat-type>4</beat-type></time></attributes>${note("A", 1)}</measure>
+      <measure>${note("D", 2, '<notations><ornaments><trill-mark/></ornaments></notations>')}<direction><direction-type><dynamics><p/></dynamics></direction-type></direction>${note("E", 4, '<tie type="start"/>')}</measure>
+      <measure>${note("E", 1, '<tie type="stop"/>')}${note("F", 4)}<barline><repeat direction="backward"/></barline></measure></score>`;
+    const written = formatScore({ meta: { time: "3/4" }, sections: convertMusicXml(xml, 0, 3) });
+    expect(written).toBe("time: 3/4\n\nsection A repeat\nup | A4/8\n1  | D4/4tr p E4/2~\n2  | E4/8 F4/2\n");
+    expect(formatScore(parseScore(written))).toBe(written);
+    expect(validateScore(parseScore(written))).toEqual([]);
+    expect(validateScore(parseScore(written.replace("E4/8", "D4/8")))[0]).toMatch(/tie does not lead/);
+  });
+
   it("refuses what it cannot represent", () => {
-    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<tie/>")}</measure></score>`;
-    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<tie>/);
+    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
+    expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<grace>/);
+    expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><turn/></ornaments></notations>"), 0, 1)).toThrow(/<turn>/);
     for (const jump of ['<barline><ending number="1" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
       const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
       expect(() => convertMusicXml(bars, 0, 1)).toThrow(/ending|dacapo/);
@@ -111,6 +125,59 @@ describe("planning", () => {
       planPerformance(s).actions.filter((a) => a.bow).map((a) => a.bow);
     expect(strokes(parseScore("time: 4/4\nsection A\nup | D4/4\n1 | D4/4( E4/4 F4/4) G4/4"))).toEqual([-1, 1, -1]);
     expect(planPerformance(allemanda).actions.filter((a) => a.bow)[0].bow).toBe(-1);
+  });
+
+  it("puts strong beats and chords on down bows where the hand has time", () => {
+    const ups = (tempo: number): number[] => {
+      const bar = "C5/8t( D5/8t E5/8t) C5/8t( D5/8t E5/8t)";
+      const score = parseScore(`time: 3/4\ntempo: ${tempo}\nsection A\n1 | [D4 F4]/4 ${bar}\n2 | [D4 F4]/4 ${bar}\n3 | [D4 F4]/2.`);
+      const { notes, actions } = planPerformance(score);
+      return notes.filter((n) => n.rolled && actions.some((a) => a.time === n.start && a.bow === -1)).map((n) => n.bar);
+    };
+    expect(ups(100)).toEqual([]);
+    expect(ups(240)).toEqual([2]); // too fast to stop and go again
+    // three strokes a bar: a weak downbeat now and then is better than a stop in every bar
+    const three = Array.from({ length: 6 }, (_, i) => `${i + 1} | D4/4 E4/4 F4/4`).join("\n");
+    const strokes = planPerformance(parseScore(`time: 3/4\nsection A\n${three}`)).actions.flatMap((a) => (a.bow ? [a.bow] : []));
+    strokes.slice(1).forEach((d, i) => expect(d).toBe(-strokes[i]));
+  });
+
+  it("holds ties, plays trills from above, and p with less bow", () => {
+    const plan = planPerformance(parseScore("time: 3/4\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( Bb4/8) f C5/2tr\n3 | D4/2."));
+    expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["Bb4", 0.5, true]]);
+    const trill = plan.notes.slice(3, -1);
+    expect(trill.length % 2).toBe(0);
+    expect(trill.map((n) => n.name).slice(0, 4)).toEqual(["D5", "C5", "D5", "C5"]);
+    expect(trill.filter((n) => !n.slurred)).toHaveLength(1);
+    expect(trill[trill.length - 1].end).toBeCloseTo(6, 9);
+    const bow = plan.actions.filter((a) => a.bow);
+    expect(bow[1].force).toBeLessThan(bow[0].force!);
+    expect(bow[1].speed).toBeLessThan(0.8 * bow[0].speed!);
+    expect(bow[2].force).toBe(bow[0].force);
+  });
+
+  it("lifts the bow between strokes only when asked, never inside a slur", () => {
+    const score = tiny("1 | A4/4 B4/4( C5/4) D5/16 E5/16 r/8");
+    const gaps = (articulation: "held" | "light" | "lifted"): number[] => {
+      const { notes } = planPerformance(score, { articulation });
+      return notes.slice(1).map((n, i) => n.start - notes[i].end);
+    };
+    expect(gaps("held").every((g) => Math.abs(g) < 1e-9)).toBe(true);
+    const lifted = gaps("lifted");
+    expect(lifted[1]).toBeCloseTo(0, 9);
+    expect(lifted[0]).toBeGreaterThan(lifted[3]);
+    expect(lifted[3]).toBeGreaterThan(gaps("light")[3]);
+    expect(planPerformance(score, { articulation: "lifted" }).actions.filter((a) => a.bow === 0)).toHaveLength(4);
+  });
+
+  it("counts beats by the metre", () => {
+    const giga = planPerformance(parseScore(gigaText));
+    expect(Math.max(...giga.notes.map((n) => n.beat))).toBeLessThan(5);
+    for (const name of [correnteText, gigaText]) {
+      const score = parseScore(name);
+      expect(validateScore(score)).toEqual([]);
+      expect(formatScore(score)).toBe(name.replace(/^#.*\n/, ""));
+    }
   });
 
   it("starts a chosen bar with a down bow and does not carry a cut slur over", () => {
