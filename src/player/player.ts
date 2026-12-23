@@ -172,6 +172,14 @@ const POINTER_BITE = 0.4;
 // needs less, and would choke the string: the bite scales with speed ÷ force
 // from this value at the default keyboard stroke, which is also its ceiling.
 const CROSS_BITE_AMP = 2;
+// The bow also meets the new string at least this share of the speaking length
+// from the bridge, then eases back to where it is held. Any nearer, a string met
+// at full speed slips several times a period, and can stay an octave or more high.
+// A string stopped high enough is there already: from a fourth up, at the default
+// contact point. See MODEL_NOTES "Crossings: where the bow meets the string".
+const CROSS_BRIDGE_DISTANCE = 0.16;
+const CROSS_SHIFT_HOLD_S = 0.1;
+const CROSS_SHIFT_EASE_S = 0.15;
 
 // How long the implement's flick lingers after a keyboard pluck (seconds).
 const KEY_PLUCK_ANIM_S = 0.13;
@@ -243,6 +251,7 @@ export class Player {
   // finger changes after it cannot keep renewing it
   private crossBite = 0;
   private crossTimer = 0;
+  private crossShift = 0; // how far from bowPos the last crossing met the string
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
   private prevBowDir: Direction = 0;
@@ -469,6 +478,7 @@ export class Player {
   private newBite(): void {
     this.biteTimer = 0;
     this.crossBite = 0;
+    this.crossShift = 0;
   }
 
   /** Force multiplier now, for a stroke whose own bite is `stroke`. */
@@ -477,6 +487,13 @@ export class Player {
       keyBite(this.biteTimer, { ...KEY_ATTACK, bite: stroke }),
       keyBite(this.crossTimer, { ...KEY_ATTACK, bite: this.crossBite })
     );
+  }
+
+  /** Where the bow touches the string: at bowPos, but for a moment after a
+   * crossing further from the bridge. */
+  private contactPoint(): number {
+    const left = 1 - (this.crossTimer - CROSS_SHIFT_HOLD_S) / CROSS_SHIFT_EASE_S;
+    return Math.max(this.implementMin(), this.bowPos - this.crossShift * clamp(left, 0, 1));
   }
 
   // --- playing on
@@ -578,8 +595,14 @@ export class Player {
     if (state.stringIdx !== this.bowedString) {
       this.bowedString = state.stringIdx;
       if (this.bowing) {
-        const need = (Math.abs(this.bowVel) / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
+        // in a steady stroke still gathering speed, lean in for the speed it is
+        // heading for: weight for the speed so far is soon too little
+        const ramp = this.steadyBowing ? Math.max(0.01, keyRamp(this.strokeTime)) : 1;
+        const speed = Math.abs(this.bowVel) / ramp;
+        const need = (speed / KEY_BOW_SPEED) * (PRESSURE_DEFAULT / Math.max(0.01, force));
         this.crossBite = CROSS_BITE_AMP * Math.min(1, need);
+        const speaking = 1 - (state.fingerOn ? fingerStop(state.fingerPos) : 0);
+        this.crossShift = Math.max(0, this.bowPos - (1 - CROSS_BRIDGE_DISTANCE * speaking));
         this.crossTimer = 0;
         this.biteTimer = 0;
       }
@@ -610,7 +633,7 @@ export class Player {
     this.bowX = clamp(this.bowX + (dxWorld * gain) / this.worldPerTravel, -BOW_END, BOW_END);
     const target = clamp(raw * gain * 0.06, -0.75, 0.75);
     this.bowVel += (target - this.bowVel) * Math.min(1, dt * 12);
-    this.violin.setBow(true, this.bowVel, force * this.bite(POINTER_BITE), this.bowPos);
+    this.violin.setBow(true, this.bowVel, force * this.bite(POINTER_BITE), this.contactPoint());
   }
 
   private steadyStroke(dt: number, force: number): void {
@@ -638,7 +661,7 @@ export class Player {
       this.bowVel = this.bowDir * speed * ramp;
     }
     this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
-    this.violin.setBow(true, this.bowVel, force * this.bite(KEY_ATTACK.bite), this.bowPos);
+    this.violin.setBow(true, this.bowVel, force * this.bite(KEY_ATTACK.bite), this.contactPoint());
   }
 
   private autoStroke(dt: number): void {
@@ -682,7 +705,7 @@ export class Player {
     // Starting from rest wants the keyboard strokes' heavier bite. The two
     // don't multiply: a string crossing's bite already allows for the speed.
     const weight = Math.max(this.bite(KEY_ATTACK.bite), lean);
-    this.violin.setBow(true, this.bowVel, bowForce * weight, this.bowPos);
+    this.violin.setBow(true, this.bowVel, bowForce * weight, this.contactPoint());
   }
 }
 

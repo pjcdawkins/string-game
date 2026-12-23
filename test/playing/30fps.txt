@@ -505,21 +505,21 @@ finger hair bow true 0.32 0.45 0.88 | x 0.161778
 finger hair bow | x 0.184178
 finger hair bow | x 0.206578
 finger hair bow | x 0.228978
-keydown KeyD selectString 1 keyup KeyD finger hair bow true 0.32 1.23 0.88 | x 0.251378
-finger hair bow true 0.32 1.11 0.88 | x 0.273778
-finger hair bow true 0.32 0.99 0.88 | x 0.296178
-finger hair bow true 0.32 0.87 0.88 | x 0.318578
-finger hair bow true 0.32 0.75 0.88 | x 0.340978
-finger hair bow true 0.32 0.63 0.88 | x 0.363378
-finger hair bow true 0.32 0.51 0.88 | x 0.385778
+keydown KeyD selectString 1 keyup KeyD finger hair bow true 0.32 1.23 0.84 | x 0.251378
+finger hair bow true 0.32 1.11 0.84 | x 0.273778
+finger hair bow true 0.32 0.99 0.84 | x 0.296178
+finger hair bow true 0.32 0.87 0.848889 | x 0.318578
+finger hair bow true 0.32 0.75 0.857778 | x 0.340978
+finger hair bow true 0.32 0.63 0.866667 | x 0.363378
+finger hair bow true 0.32 0.51 0.875556 | x 0.385778
 finger hair bow true 0.32 0.45 0.88 | x 0.408178
 finger hair bow | x 0.430578
-keydown PageUp selectString 2 keyup PageUp keydown PageUp selectString 3 keyup PageUp finger hair bow true 0.32 1.23 0.88 | x 0.452978
-finger hair bow true 0.32 1.11 0.88 | x 0.475378
-finger hair bow true 0.32 0.99 0.88 | x 0.497778
-finger hair bow true 0.32 0.87 0.88 | x 0.520178
-finger hair bow true 0.32 0.75 0.88 | x 0.542578
-finger hair bow true 0.32 0.63 0.88 | x 0.564978
+keydown PageUp selectString 2 keyup PageUp keydown PageUp selectString 3 keyup PageUp finger hair bow true 0.32 1.23 0.84 | x 0.452978
+finger hair bow true 0.32 1.11 0.84 | x 0.475378
+finger hair bow true 0.32 0.99 0.84 | x 0.497778
+finger hair bow true 0.32 0.87 0.848889 | x 0.520178
+finger hair bow true 0.32 0.75 0.857778 | x 0.542578
+finger hair bow true 0.32 0.63 0.866667 | x 0.564978
 keydown ArrowLeft keyup ArrowRight keydown KeyG selectString 0 keyup KeyG finger hair bow true -0.071111 0.81 0.88 | x 0.56
 finger hair bow true -0.142222 0.762 0.88 | x 0.550044
 finger hair bow true -0.213333 0.714 0.88 | x 0.535111
@@ -539,12 +539,12 @@ finger hair bow true 0.116364 1.14 0.88 | x 0.437592
 finger hair bow true 0.116364 1.044 0.88 | x 0.445737
 finger hair bow true 0.116364 0.948 0.88 | x 0.453883
 finger hair bow true 0.116364 0.9 0.88 | x 0.462028
-keydown KeyA selectString 2 keyup KeyA finger hair bow true 0.116364 1.524 0.88 | x 0.470174
-finger hair bow true 0.116364 1.428 0.88 | x 0.478319
-finger hair bow true 0.116364 1.332 0.88 | x 0.486465
-finger hair bow true 0.116364 1.236 0.88 | x 0.49461
-finger hair bow true 0.116364 1.14 0.88 | x 0.502756
-finger hair bow true 0.116364 1.044 0.88 | x 0.510901
+keydown KeyA selectString 2 keyup KeyA finger hair bow true 0.116364 1.524 0.84 | x 0.470174
+finger hair bow true 0.116364 1.428 0.84 | x 0.478319
+finger hair bow true 0.116364 1.332 0.84 | x 0.486465
+finger hair bow true 0.116364 1.236 0.848889 | x 0.49461
+finger hair bow true 0.116364 1.14 0.857778 | x 0.502756
+finger hair bow true 0.116364 1.044 0.866667 | x 0.510901
 keyup ArrowRight keydown KeyE selectString 3 keyup KeyE finger hair bowOn |
 finger hair | x2
 keydown Space finger hair bow true -0.107199 0.81 0.88 | x 0.494785
@@ -562,13 +562,13 @@ finger hair bow true -0.298871 0.480215 0.88 | x 0.04352
 finger hair bow true -0.294434 0.473087 0.88 | x -0.000746
 finger hair bow true -0.288918 0.464223 0.88 | x -0.044182
 finger hair bow true -0.284013 0.456343 0.88 | x -0.086881
-keydown KeyA selectString 2 keyup KeyA finger hair bow true -0.281413 1.142283 0.88 | x -0.129188
-finger hair bow true -0.281461 1.035778 0.88 | x -0.171503
-finger hair bow true -0.28166 0.929273 0.88 | x -0.213848
-finger hair bow true -0.28187 0.822768 0.88 | x -0.256225
-finger hair bow true -0.282052 0.716263 0.88 | x -0.298629
-finger hair bow true -0.282223 0.609758 0.88 | x -0.341058
-finger hair bow true -0.282406 0.503253 0.88 | x -0.383515
+keydown KeyA selectString 2 keyup KeyA finger hair bow true -0.281413 1.142283 0.84 | x -0.129188
+finger hair bow true -0.281461 1.035778 0.84 | x -0.171503
+finger hair bow true -0.28166 0.929273 0.84 | x -0.213848
+finger hair bow true -0.28187 0.822768 0.848889 | x -0.256225
+finger hair bow true -0.282052 0.716263 0.857778 | x -0.298629
+finger hair bow true -0.282223 0.609758 0.866667 | x -0.341058
+finger hair bow true -0.282406 0.503253 0.875556 | x -0.383515
 finger hair bow true -0.282621 0.454106 0.88 | x -0.426005
 finger hair bow true -0.282891 0.454539 0.88 | x -0.468535
 keyup Space pointerdown 1 0.9 -0.5 finger hair bow true 0.13104 0.606 0.9 | x -0.404211
