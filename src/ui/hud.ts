@@ -1,12 +1,16 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
 import { STRINGS, fingerStop } from "../instrument";
-import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode } from "../player/player";
+import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { engine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */
 const HELP_SEEN_KEY = "stringGame.helpSeen";
 
+
+/** In the reader's own time zone, with the time: there can be several in a day. */
+const lastUpdated = (): string =>
+  new Date(__LAST_UPDATED__).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 /** GitHub's mark, inlined as an SVG (no network fetch, themes via currentColor). */
 const GITHUB_ICON = `<svg class="gh-icon" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"></path></svg>`;
@@ -88,6 +92,7 @@ export class Hud {
       <div class="sidebar-divider"><div class="sidebar-diamond"></div></div>
       <div class="attribution">By Patrick Dawkins</div>
       <a class="gh-link" id="menuGithub" href="https://github.com/pjcdawkins/string-game" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Source on GitHub <span class="ext" aria-hidden="true">↗</span></a>
+      <p class="last-updated">Last updated <time datetime="${__LAST_UPDATED__}">${lastUpdated()}</time></p>
     </div>
     <div class="panel tuner">
       <div class="note" id="note">&nbsp;</div>
@@ -126,6 +131,7 @@ export class Hud {
         Pull the string sideways and let go.</p>
         <h3>Try next</h3>
         <p>Hold a note with one finger and bow or pluck with another.</p>
+        <p>Tap <b>Listen</b> to watch the violin play some Bach.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
         <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>
@@ -408,8 +414,8 @@ export class Hud {
     snapNodes.setAttribute("aria-checked", String(state.snapNodes));
   }
 
-  /** Per-frame tuner + position readout update. */
-  updateMeters(): void {
+  /** Per-frame tuner + position readout update, for the user's hand or a piece's. */
+  updateMeters(hand: Pick<PlayerState, "stringIdx" | "fingerOn" | "fingerPos" | "leftMode"> = state): void {
     // Audio-status pill: the engine prewarms at page load but the context
     // stays muted until the first user gesture (autoplay policy) — and on a
     // slow first visit the worklet itself may still be loading. Say which,
@@ -453,10 +459,10 @@ export class Hud {
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
     const at = (center: number) =>
-      state.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[state.leftMode]);
-    const f0 = STRINGS[state.stringIdx].spec.f0;
-    if (state.fingerOn) {
-      const n = freqToNote(f0 / (1 - at(state.fingerPos)));
+      hand.leftMode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[hand.leftMode]);
+    const f0 = STRINGS[hand.stringIdx].spec.f0;
+    if (hand.fingerOn) {
+      const n = freqToNote(f0 / (1 - at(hand.fingerPos)));
       if (n) this.posNoteEl.textContent = `stop: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else if (this.hoverS !== null && this.hoverS > 0.01) {
       // guide on the *hovered* lane: a touch there would catch that string
