@@ -203,6 +203,9 @@ async function perform({ actions, end }) {
       player.selectString(a.string);
       await engine.ensureStarted(); // which its message waits for: log it at this time
     }
+    // with a new stroke, or alone for a p or f under a slur
+    if (a.speed !== undefined) state.autoBowSpeed = a.speed;
+    if (a.force !== undefined) state.bowForce = a.force;
     if (a.bow !== undefined) {
       if (a.bow === player.bowDir) {
         // the same direction again: lift for an instant, so it is a new stroke
@@ -211,8 +214,6 @@ async function perform({ actions, end }) {
       }
       player.bowDir = a.bow;
       if (a.bow !== 0) {
-        state.autoBowSpeed = a.speed;
-        state.bowForce = a.force;
         // check each stroke's travel on its own, then put the bow where the plan
         // has it: small differences would otherwise add up over the piece
         if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX));

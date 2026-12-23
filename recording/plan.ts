@@ -75,7 +75,7 @@ export interface Action {
   contact?: number;
   /** Start a stroke (direction ±1), or lift the bow (0). */
   bow?: -1 | 0 | 1;
-  speed?: number; // the app's bow-speed setting
+  speed?: number; // the app's bow-speed setting; without `bow`, a change during the stroke
   force?: number; // the app's pressure setting
   bowX?: number; // where along the hair the stroke starts, in the app's units
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on
@@ -473,6 +473,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const actions: Action[] = [];
   let bowX = 0;
   let stroke = 0;
+  let loud = { speed: 0, force: 0 }; // the current stroke's settings, before any p
   let retakes = 0;
   notes.forEach((n, i) => {
     const prev = notes[i - 1];
@@ -488,13 +489,21 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       const place = e.beat === 1 ? "downbeat" : e.beat === 1 + beats / 2 ? "halfBar" : Number.isInteger(e.beat) ? "beat" : "off";
       const accent = weigh[place] * (dir === -1 && line[i].seconds > QUICK_S ? weigh.up : 1);
       a.bow = dir;
-      const share = shareBow(bowX, dir, notes[final].end - n.start, SPEED * accent * (e.soft ? SOFT.speed : 1));
+      // a p or f during the stroke changes how much bow the rest of it takes
+      const relative = (k: number): number => (voices[k].event.soft === e.soft ? 1 : e.soft ? 1 / SOFT.speed : SOFT.speed);
+      let taken = notes[final].end - n.start;
+      for (let k = i + 1; k <= final; k++) taken += (relative(k) - 1) * (notes[k].end - notes[k].start);
+      const share = shareBow(bowX, dir, taken, SPEED * accent * (e.soft ? SOFT.speed : 1));
       a.retake = share.from !== bowX;
       if (a.retake) retakes++;
       a.speed = share.speed;
       a.force = FORCE * (e.soft ? SOFT.force : 1) * (stress === "plain" ? 1 : accent);
+      loud = { speed: a.speed / (e.soft ? SOFT.speed : 1), force: a.force / (e.soft ? SOFT.force : 1) };
       a.bowX = share.from;
       bowX = share.to;
+    } else if (e.soft !== voices[i - 1].event.soft) {
+      a.speed = loud.speed * (e.soft ? SOFT.speed : 1);
+      a.force = loud.force * (e.soft ? SOFT.force : 1);
     }
     actions.push(a);
     const next = notes[i + 1];

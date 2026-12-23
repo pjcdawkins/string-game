@@ -38,8 +38,9 @@ function readMeasure(xml: string, divisions: number, where: string): Item[] {
       continue;
     }
     if (/<grace[\s/>]/.test(el)) throw new Error(`${where}: <grace> is not supported`);
-    const ornament = /<ornaments[^>]*>\s*<(?!trill-mark)([\w-]+)/.exec(el);
-    if (ornament) throw new Error(`${where}: <${ornament[1]}> is not supported`);
+    for (const [, name] of elements(el, "ornaments").join("").matchAll(/<([\w-]+)/g)) {
+      if (name !== "ornaments" && name !== "trill-mark") throw new Error(`${where}: <${name}> is not supported`);
+    }
     const chord = el.includes("<chord/>");
     const start = chord ? chordStart : time;
     const length = ticks(el);
@@ -67,7 +68,11 @@ function readMeasure(xml: string, divisions: number, where: string): Item[] {
   for (const { start, item } of extra) {
     const host = main.find((n) => n.start === start && n.item.length === item.length);
     if (!host) throw new Error(`${where}: a second voice does not line up with the first`);
-    if (item.tie || item.trill) throw new Error(`${where}: a tie or trill below the top note is not supported`);
+    // a tie or trill belongs to one pitch, and only the top one can have it
+    const [top, below] = midi(item.pitches[0]) > midi(last(host.item.pitches)!) ? [item, host.item] : [host.item, item];
+    if (below.tie || below.trill) throw new Error(`${where}: a tie or trill below the top note is not supported`);
+    if (top.tie) host.item.tie = true;
+    if (top.trill) host.item.trill = true;
     host.item.pitches.push(...item.pitches);
     host.item.pitches.sort((a, b) => midi(a) - midi(b));
   }

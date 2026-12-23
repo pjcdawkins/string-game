@@ -73,6 +73,16 @@ describe("MusicXML", () => {
     expect(validateScore(parseScore(written.replace("E4/8", "D4/8")))[0]).toMatch(/tie does not lead/);
   });
 
+  it("keeps a chord's trill with its top note, and refuses one lower down", () => {
+    const TRILL = "<notations><ornaments><trill-mark/></ornaments></notations>";
+    const chord = (low: string, high: string): string =>
+      formatScore({ meta: {}, sections: convertMusicXml(`<score><measure><attributes><divisions>2</divisions></attributes>${note("C", 2, low)}${note("E", 2, `<chord/>${high}`)}</measure></score>`, 0, 1) });
+    expect(chord("", TRILL)).toContain("[C4 E4]/4tr");
+    expect(() => chord(TRILL, "")).toThrow(/below the top note/);
+    const sharp = TRILL.replace("<trill-mark/>", "<trill-mark/><accidental-mark>sharp</accidental-mark>");
+    expect(() => chord("", sharp)).toThrow(/<accidental-mark>/);
+  });
+
   it("refuses what it cannot represent", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
     expect(() => convertMusicXml(xml, 0, 1)).toThrow(/<grace>/);
@@ -154,6 +164,24 @@ describe("planning", () => {
     expect(bow[1].force).toBeLessThan(bow[0].force!);
     expect(bow[1].speed).toBeLessThan(0.8 * bow[0].speed!);
     expect(bow[2].force).toBe(bow[0].force);
+  });
+
+  it("refuses to start anything on a tied note", () => {
+    for (const next of ["A4/2tr", "[D4 A4]/2", "p A4/2"]) expect(validateScore(tiny(`1 | A4/2~ ${next}`))[0]).toMatch(/not supported/);
+    expect(validateScore(tiny("1 | A4/2~ A4/2"))).toEqual([]);
+  });
+
+  it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
+    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`));
+    const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
+    const [first, second, third] = soft.actions;
+    expect(second.bow).toBeUndefined();
+    expect(second.speed).toBeCloseTo(first.speed! / 2, 9);
+    expect(second.force).toBeCloseTo(first.force! / 2, 9);
+    expect(loud.actions[1].speed).toBeUndefined();
+    // the slur travels less, so the next stroke starts further back
+    expect(third.bowX! - first.bowX!).toBeLessThan(loud.actions[2].bowX! - loud.actions[0].bowX!);
+    expect(third.force).toBeCloseTo(first.force!, 9);
   });
 
   it("lifts the bow between strokes only when asked, never inside a slur", () => {
