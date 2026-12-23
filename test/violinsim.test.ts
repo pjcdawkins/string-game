@@ -264,7 +264,19 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
       expect(v.strings[E].amplitude()).toBeGreaterThan(0.8 * fresh.strings[E].amplitude());
     });
 
-    it("gives way at once when the hand returns", () => {
+    it("is firm again when the hand returns with the finger down", () => {
+      const v = stoppedNote(D, 2);
+      v.selectString(A);
+      render(v, 0.2); // the finger on the D is slack by now
+      expect(v.strings[D].fingerPressure).toBeLessThan(0.5);
+      v.selectString(D);
+      bowRamped(v, 0.32, 0.45, 0.4);
+      expect(v.strings[D].fingerPressure).toBe(1);
+      const out = listen(v, D, 0.3);
+      expect(level(out, SPECS[D].f0 * Math.pow(2, 2 / 12), 0) - level(out, SPECS[D].f0, 0)).toBeGreaterThan(20);
+    });
+
+    it("lifts at once when the hand returns open", () => {
       const v = stoppedNote(D, 2);
       v.selectString(A);
       render(v, 0.05); // still down on the D

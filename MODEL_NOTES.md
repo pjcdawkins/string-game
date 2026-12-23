@@ -560,9 +560,13 @@ instrument and `selectString` just moves the bow/finger. Design notes:
     crossing from a G stopped 2 semitones up: A -3 / -4 / -6 / -27 dB, B -21 /
     -43 / -52 / -64, this one -8 / -16 / -28 / -66.
   - *When it lifts.* Only by itself, or when the hand returns to that string,
-    whose finger controls then apply at once. Esc and the other lifts act on the
-    played string; 0.35 s is too short to need a control, or to be drawn. Lifting
-    on the played string is unchanged and still lets the open string sound.
+    whose finger controls then apply at once. Lifting on the played string (Esc,
+    0, a flick) is unchanged and still lets it sound open. Changing string and
+    lifting in one go (the G/D/A/E buttons, a tap above the nut) plays the new
+    string open while the finger on the old one relaxes, as in any crossing. 0.35 s
+    is too short to need a control, or to be drawn. A pluck swipe that starts on
+    another string while a stop is held touches that string in passing, so it is
+    damped for that long too.
   - *Sympathy.* While it is down that string cannot answer at its open pitch.
     Playing E5 on the A after leaving a stopped E, the open E is down to 3 dB
     under its usual bloom at 0.5 s and level with it by 0.7 s.
