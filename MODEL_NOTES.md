@@ -1586,6 +1586,30 @@ and after. Two steps were left out because they would change it:
 The HUD still sets the shared `state` directly, and its string buttons call the
 engine themselves.
 
+### To do: what a player cannot ask of the violin yet
+
+The violin model has no modes: Press, Half and Touch are only finger pressures (1, 0.45
+and 0.13), and each bowed string has its own finger position and pressure. A player with no
+screen, such as the recording, should be able to ask for anything a violinist can do. Known
+gaps, to be filled when a piece needs them. None needs a new gesture in the app.
+
+- [ ] **A pressure for each finger, in the player.** `Player` presses both fingers of a double
+  stop as `leftMode` says, so it cannot stop one string and touch a harmonic on the other. The
+  model can. Bowed from rest with twice the weight, a harmonic on either string of
+  each pair, the other open or stopped up to a fifth, both notes are right 99% of the time for the 2nd
+  and 4th harmonics and 94% for the 3rd (192 trials each). Slurs into one, and higher
+  stops, are untested. `doubleStop` could take a pressure with each `Stop`.
+- [ ] **Two fingers on one string, in the model.** Artificial harmonics need a firm stop and a
+  light touch above it. `StringSim` has one finger junction.
+- [ ] **A finger on a string that is not bowed or plucked, in the model.** `ViolinSim` controls
+  only the strings under the bow; a finger left behind relaxes by itself (`FINGER_RELAX_*`). So a
+  player cannot keep one down to let the note ring on, or damp a ringing open string. See
+  "The finger left behind by a crossing" above.
+- [ ] **Plucked chords, in the model.** `ViolinSim.pluck` acts on the first selected string. Plucking the
+  strings one after another in the same instant is possible, but each finger then starts to
+  relax as the selection moves on, so stopped notes would not ring as they should. This
+  follows from the point before.
+
 ## Intonation
 
 `src/intonation.ts` maps a spelled note, the string it is on and the key to a
