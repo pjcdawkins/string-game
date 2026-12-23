@@ -23,8 +23,11 @@ describe("keyboard attack envelope", () => {
     expect(keyAttack({ ...stroke, node: 0.5, touch: true })).toEqual(FIXED_ATTACK);
   });
 
-  it("bites less on a bow change than from rest", () => {
-    expect(keyAttack({ ...stroke, reversal: true }).bite).toBeLessThan(keyAttack(stroke).bite);
+  // shortening these sent more notes to the octave when playing a real piece
+  // (MODEL_NOTES "Bow changes keep the original attack")
+  it("leaves bow changes on the original attack, wherever the string is stopped", () => {
+    for (const node of [0, 0.25, 0.5])
+      expect(keyAttack({ ...stroke, node, reversal: true })).toEqual(FIXED_ATTACK);
   });
 });
 

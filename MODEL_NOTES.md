@@ -829,51 +829,86 @@ widens the fast side (hence the bite). Two readings matter for the attack:
   E 4 → 32; G from below 1 to 16). An octave at the same β raises it far less
   on the low three strings (D 2 → 2, A 2 → 4), though 8× on the E.
 
-### The keyboard attack now follows β
+### Strokes from rest now follow β
 
-`keyAttack()` in `src/input/keyAttack.ts`: ramp = 150 ms × (0.12/β)², between
-67 and 150 ms, with a bite of +120% from rest and +80% on a bow change. The
-open strings at the default contact keep their 150 ms; a whole tone up gets
-119 ms, a fourth 84, a fifth and above 67. A fast or light stroke is a higher
-acceleration per unit force, so the ramp stretches back by (speed ÷ force)
-relative to the defaults. It is never slower than the old 150 ms.
+`keyAttack()` in `src/input/keyAttack.ts`: for a stroke from rest (the bow was
+off the string, if only for a frame), ramp = 150 ms × (0.12/β)², between 67 and
+150 ms, with a bite of +120%. The open strings at the default contact keep
+their 150 ms; a whole tone up gets 119 ms, a fourth 84, a fifth and above 67. A
+fast or light stroke is a higher acceleration per unit force, so the ramp
+stretches back by (speed ÷ force) relative to the defaults. It is never slower
+than the old 150 ms. Bow changes and light touches keep 150 ms, +80%.
 
 All strings; open, +2, +4, +5, +7 and +12 semitones; 40 trials per cell on
 seeds not used for tuning. Clean % (worst cell) · median / p90 ms to clean,
 averaged over cells with failures counted as 800:
 
-|        | β law (shipped) | fixed 150 ms, +80% | 40 periods | 66 periods |
-|--------|-----------------|--------------------|------------|------------|
-| all    | **98 (73) · 59 / 174** | 97 (68) · 88 / 228 | 89 (5) · 152 / 325 | 95 (40) · 93 / 280 |
-| cold   | 98 · 66 / 201 | 95 · 102 / 252 | 77 · 276 / 520 | 92 · 120 / 352 |
-| ring   | 98 · 74 / 176 | 97 · 113 / 229 | 93 · 148 / 255 | 96 · 105 / 293 |
-| land   | 99 · 45 / 153 | 97 · 101 / 271 | 81 · 250 / 380 | 94 · 122 / 308 |
-| repeat | 99 · 61 / 180 | 98 · 94 / 267 | 94 · 92 / 356 | 96 · 86 / 277 |
-| change | 97 · 90 / 261 | 97 · 98 / 264 | 92 · 142 / 354 | 95 · 108 / 359 |
-| slur   | 99 · 14 / 70 | 98 · 23 / 96 | (as fixed) | (as fixed) |
-| G      | 95 · 123 / 353 | 91 · 203 / 516 | 90 · 200 / 512 | 92 · 171 / 577 |
-| E      | 99 · 20 / 63 | 99 · 29 / 61 | 74 · 246 / 476 | 94 · 65 / 142 |
+|        | shipped | fixed 150 ms, +80% | 40 periods | 66 periods |
+|--------|---------|--------------------|------------|------------|
+| cold   | 98 (73) · 66 / 201 | 95 (68) · 102 / 252 | 77 (8) · 276 / 520 | 92 (40) · 120 / 352 |
+| ring   | 98 (75) · 74 / 176 | 97 (73) · 113 / 229 | 93 (20) · 148 / 255 | 96 (73) · 105 / 293 |
+| land   | 99 (90) · 45 / 153 | 97 (83) · 101 / 271 | 81 (5) · 250 / 380 | 94 (68) · 122 / 308 |
+| repeat | 99 (95) · 61 / 180 | 98 (85) · 94 / 267 | 94 (70) · 92 / 356 | 96 (80) · 86 / 277 |
+| slur   | 99 (98) · 14 / 70 | 98 (73) · 23 / 96 | (as fixed) | (as fixed) |
+| change | (as fixed) | 97 (73) · 98 / 264 | 92 (50) · 142 / 354 | 95 (70) · 108 / 359 |
+| moved  | (as fixed) | 97 (80) · 98 / 274 | 92 (5) · 123 / 411 | 93 (63) · 126 / 383 |
+| cross  | (as fixed) | 97 (78) · 86 / 265 | 73 (5) · 297 / 589 | 87 (10) · 172 / 418 |
 
 (Period ramps used the +80% bite. New scenarios: *repeat* is the same note
-again after a brief lift, *change* a reversed arrow, *slur* a finger change
-under a moving bow, which restarts only the bite.) From silence the level comes
-up in 39 ms instead of 59. A second run, 120 trials per cell: clean 97.1% →
-98.1%, median 84 → 60 ms. That is an average, not a gain everywhere: of 140
-cells, 11 are significantly more reliable and 5 less (at 2σ, where chance alone
-gives about 3 each way). The largest losses are A+2/land 100 → 91% and open D,
-99 → 92% in ring and 100 → 94% in repeat. Twelve have a noticeably slower
-median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge (`--coupled`,
-16 trials per cell) 97 → 98%, 86 → 62 ms. At other settings the average clean
-rate rose too — force 0.25: 73 → 81%, force 0.8: 96 → 97%, speed ×1.6:
-77 → 84%, contact 0.80: 93 → 96%, contact 0.93: 40 → 50% — and at speed ×0.6
-it is level at 98%.
+again after a brief lift; *slur* a finger change under a moving bow, which
+restarts only the bite, here the bite of a stroke that began from rest;
+*change* a reversed arrow, *moved* the same with a new finger position, *cross*
+the same onto a silent neighbouring string.)
+
+A second run of the four from-rest scenarios, 120 trials per cell: clean 97.1% →
+98.2%, median 96 → 63 ms, and the level comes up in 39 ms instead of 59 from
+silence. That is an average, not a gain everywhere: of 92 cells, 8 are
+significantly more reliable and 4 less (at 2σ, where chance alone gives about 2
+each way). The losses are A+2/land 100 → 91%, open D 99 → 92% in ring and
+100 → 94% in repeat, and open A 100 → 95% in repeat. Nine have a noticeably
+slower median (worst: G+7 cold, 43 → 136 ms). Through the coupled bridge
+(`--coupled`; open, +5 and +12, 16 trials, with change and slur) 96 → 97%,
+112 → 78 ms. At other settings the average clean rate rose too — force 0.25:
+73 → 81%, force 0.8: 96 → 97%, speed ×1.6: 77 → 84%, contact 0.80: 93 → 95%,
+contact 0.93: 40 → 50% — and at speed ×0.6 it is level at 98%.
+
+### Bow changes keep the original attack
+
+The first version shortened the ramp on bow changes as well. The scenarios
+liked it: *change* went from 96.8 to 98.4% clean. A real piece did not. The
+recording test (`npm run recording`, on its own branch at the time of writing)
+plays the D minor Allemanda through the app's input layer: 337 strokes, 335 of
+them bow changes, 333 of those with a new string or finger position at the
+same instant. Notes settling on an octave or higher partial, per run, mean of
+24 noise seeds (standard error about 0.7):
+
+| attack | wrong notes |
+|--------|-------------|
+| 150 ms, +80% throughout | 9.2 |
+| β ramp everywhere | 13.0 |
+| the same with the bite at +80% | 12.8 |
+| the same, bow changes no shorter than 100 ms | 13.2 |
+| **β ramp from rest only (shipped)** | **8.6** |
+
+So it is the ramp, not the bite. Part of it shows in *cross*, which was missing
+then: a short ramp with the light bite on a silent string takes a median of 138
+ms to come clean against 95. *moved* shows nothing, so the scenarios still do
+not explain all of it, and most of the extra wrong notes come later under the
+slur, not on the new bow itself. Judge attack changes on the piece as well.
+
+A player often leaves a gap between two arrow keys, which makes every bow
+change a stroke from rest. With 40 ms gaps throughout the piece the shipped
+attack gives 7.3 wrong notes a run against 7.1 for the original (14 seeds; no
+measurable difference), and a typical note is at pitch in 20 ms instead of 25.
+Without gaps the piece is played as before: there is nothing to gain in
+continuous legato playing, only in strokes that start from rest.
 
 ### Dead ends and remaining weak spots
 
 - **Per-string ramps**: 200 or 250 ms on the open strings gave no consistent
   gain, even on the G, and cost loudness. β alone was enough.
-- **+120% bite on bow changes**: 94.2% clean against 96.6% with +80%. A string
-  already in Helmholtz motion wants less force, not more.
+- **+120% bite on bow changes** (with the short ramp): 94.2% clean against 96.6%
+  with +80%. A string already in Helmholtz motion wants less force, not more.
 - **Light-touch harmonics** (`--harmonic=N`, 60 trials per cell): the heavier
   bite helps the third harmonic (91 → 95% clean, 114 → 89 ms) but hurts the
   octave one (97 → 94%, 74 → 105 ms), so Touch mode keeps the original 150 ms,

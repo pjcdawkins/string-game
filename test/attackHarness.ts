@@ -47,10 +47,14 @@ const TOUCH_PRESSURE = 0.13; // Touch mode's finger, likewise
  * - land:   the string rings open and the finger lands with the stroke
  * - repeat: the same note again after a brief lift
  * - change: a bow change on the same note (arrow reversed mid-stroke)
+ * - moved:  a bow change with a new finger position in the same frame, as in any
+ *           run of separate bows
+ * - cross:  a bow change onto this string from a neighbour, finger already down;
+ *           this string is silent (needs `coupled`, and forces it)
  * - slur:   a finger change under a moving bow, which restarts only the bite
  *           (drive it with slurDrive)
  */
-export type Scenario = "cold" | "ring" | "land" | "repeat" | "change" | "slur";
+export type Scenario = "cold" | "ring" | "land" | "repeat" | "change" | "moved" | "cross" | "slur";
 
 export interface Setup {
   string: number; // index into STRINGS
@@ -94,7 +98,7 @@ export function shippedAttack(s: Setup): KeyAttack {
     bowPos: s.bowPos ?? 0.88,
     speed: s.speed ?? KEY_BOW_SPEED,
     force: s.force ?? 0.45,
-    reversal: s.scenario === "change",
+    reversal: s.scenario === "change" || s.scenario === "moved" || s.scenario === "cross",
   });
 }
 
@@ -205,7 +209,7 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
   const noise = Math.random;
   Math.random = prng(seed * 7919 + 1);
   try {
-    const all = setup.coupled ? new ViolinSim(FS, STRINGS.map((s) => s.spec), string) : null;
+    const all = setup.coupled || scenario === "cross" ? new ViolinSim(FS, STRINGS.map((s) => s.spec), string) : null;
     const solo = new StringSim(FS);
     if (!all) solo.setString(STRINGS[string].spec);
     const ctl = all ?? solo;
@@ -277,6 +281,14 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
     } else if (scenario === "slur") {
       finger(semis > 0 ? Math.max(0, semis - 2) : 2, 1);
       run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, 1));
+    } else if (scenario === "moved") {
+      finger(semis > 0 ? Math.max(0, semis - 2) : 2, 1);
+      run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, -1));
+    } else if (scenario === "cross") {
+      all!.selectString(string > 0 ? string - 1 : 1);
+      finger(2, 1);
+      run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, -1));
+      all!.selectString(string);
     } else if (scenario === "change") {
       finger(semis, 1);
       run(0.35 + (0.05 * (seed % 16)) / 16, bow(prep, -1)); // vary the phase

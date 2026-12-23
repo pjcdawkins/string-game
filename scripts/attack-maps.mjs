@@ -21,7 +21,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
 
 const STRING_NAMES = ["G", "D", "A", "E"];
-const SCENARIOS = ["cold", "ring", "land", "repeat", "change", "slur"];
+const SCENARIOS = ["cold", "ring", "land", "repeat", "change", "moved", "cross", "slur"];
 
 async function main() {
   const args = process.argv.slice(2);

@@ -8,7 +8,8 @@
  * How fast a ramp the string accepts depends above all on where the bow sits
  * within the SPEAKING length: beta = bow-to-bridge distance / speaking length.
  * Stopping the string raises beta, and the wedge of clean attacks moves to
- * much higher accelerations, so stopped notes can start faster. Scaling by the
+ * much higher accelerations, so stopped notes can start faster from rest
+ * (bow changes cannot, see keyAttack). Scaling by the
  * period instead (the obvious guess) breaks the open E. The maps behind this
  * are in MODEL_NOTES.md ("Attack maps").
  */
@@ -27,7 +28,7 @@ const RAMP_S = 0.15; // open string, default bow position; also the longest ramp
 const RAMP_BETA = 0.12; // the beta of that open string
 const RAMP_MIN_S = 2 / 30; // two input frames: a one-frame ramp is a step
 const BITE = 1.2; // a stroke from rest
-const BITE_CHANGE = 0.8; // a bow change: a heavier bite costs reliability here
+const BITE_GENTLE = 0.8; // bow changes and flageolets: a heavier one costs reliability
 
 /** How long the bite takes to decay away (seconds). */
 const KEY_BITE_S = 0.25;
@@ -48,9 +49,10 @@ export interface KeyStroke {
 
 /** The attack for a stroke, fixed when it starts. */
 export function keyAttack(s: KeyStroke): KeyAttack {
-  // flageolets gain nothing overall from the scaled attack (the octave speaks
-  // later, the third harmonic sooner), so they keep the original one
-  if (s.touch) return { rampS: RAMP_S, bite: BITE_CHANGE };
+  // Bow changes keep the original attack: in continuous playing, where the
+  // finger or string changes with the bow, a shorter ramp sends clearly more
+  // notes to the octave. So do flageolets, which gain nothing overall.
+  if (s.touch || s.reversal) return { rampS: RAMP_S, bite: BITE_GENTLE };
   const beta = (1 - s.bowPos) / Math.max(0.01, 1 - s.node);
   // what the string feels is acceleration per unit force, so a fast or light
   // stroke gives back some of the speed-up (never past RAMP_S)
@@ -58,7 +60,7 @@ export function keyAttack(s: KeyStroke): KeyAttack {
   const ramp = RAMP_S * (RAMP_BETA / Math.max(0.01, beta)) ** 2 * strain;
   return {
     rampS: Math.min(RAMP_S, Math.max(RAMP_MIN_S, ramp)),
-    bite: s.reversal ? BITE_CHANGE : BITE,
+    bite: BITE,
   };
 }
 
