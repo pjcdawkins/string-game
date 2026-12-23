@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
-import { FINGER_RADIUS } from "../src/state";
+import { FINGER_RADIUS, STRINGS } from "../src/state";
 
 const FS = 48000;
 
@@ -361,60 +361,108 @@ describe("StringSim", () => {
     expect(pont).toBeGreaterThan(tasto * 2.0);
   });
 
-  it("a finite bow-hair width suppresses double-slip (octave capture)", () => {
-    // A ribbon of hair averages the string velocity the friction curve sees
-    // across the contact patch, spreading the moment of slip and starving the
-    // secondary slip-within-a-period that captures the octave. At a stop two-
-    // thirds up the G string, bowed steadily over the fingerboard, a point
-    // contact (bowHairWidth = 0) locks into the octave; the ribbon pulls it
-    // back toward the stopped fundamental. Measured as the octave partial's
-    // share of the energy at the fundamental + its octave (Goertzel), averaged
-    // over a few strokes to smooth the friction model's force noise.
-    const goertzel = (buf: Float32Array, f: number, from: number, to: number): number => {
-      const a = Math.round(from * FS);
-      const b = Math.round(to * FS);
-      const w = (2 * Math.PI * f) / FS;
-      const cw = 2 * Math.cos(w);
-      let s1 = 0;
-      let s2 = 0;
-      for (let i = a; i < b; i++) {
-        const s0 = buf[i] + cw * s1 - s2;
-        s2 = s1;
-        s1 = s0;
-      }
-      return s1 * s1 + s2 * s2 - cw * s1 * s2;
-    };
-    const octaveShare = (width: number): number => {
-      const node = 0.7;
-      const f0 = 196;
-      const sounding = f0 / (1 - node); // ~653 Hz
+  it("a finite bow-hair width rounds the tone of the low strings", () => {
+    // What the Hair control is for. The ribbon used to do the opposite: its
+    // lagging average pumped the string and added ~10-15 dB at 4-8 kHz here.
+    // Compared as 4-8 kHz energy, flat hair against a point contact, on the
+    // same steady stroke (measured: -4.5 dB on the G, -2.6 dB on the D).
+    const topDb = (k: number, node: number, width: number): number => {
       let acc = 0;
-      const strokes = 4;
-      for (let k = 0; k < strokes; k++) {
+      for (let t = 0; t < 4; t++) {
         const sim = new StringSim(FS);
-        sim.setString({ f0, darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0 });
-        sim.bodyMix = 0; // the string's own balance, not the body's
+        sim.setString(STRINGS[k].spec);
+        sim.bodyMix = 0;
         sim.bowHairWidth = width;
         sim.fingerOn = true;
         sim.fingerPosition = node - FINGER_RADIUS;
         sim.fingerPressure = 1;
         sim.bowOn = true;
-        sim.bowVelocity = 0.2;
-        sim.bowForce = 0.55;
-        sim.bowPosition = 0.83;
-        const out = render(sim, 0.8);
+        sim.bowForce = 0.45;
+        sim.bowPosition = 0.88;
+        const out = new Float32Array(Math.round((0.75 * FS) / 128) * 128);
+        for (let i = 0; i < out.length; i += 128) {
+          sim.bowVelocity = 0.22 * Math.min(1, (i + 128) / FS / 0.1);
+          sim.process(out.subarray(i, i + 128));
+        }
         expectNoNaN(out);
-        const pf = goertzel(out, sounding, 0.4, 0.75);
-        const po = goertzel(out, 2 * sounding, 0.4, 0.75);
-        acc += po / (pf + po + 1e-20);
+        // the whole band, so pitch drift under a loud bow cannot skew it
+        for (let f = 4000; f < 8000; f += 4) acc += goertzel(out, f, 0.5, 0.75) ** 2;
       }
-      return acc / strokes;
+      return 10 * Math.log10(acc);
     };
-    const point = octaveShare(0); // classic single-point friction (the default)
-    const ribbon = octaveShare(0.06); // hair laid flat (the "Hair" slider well up)
-    expect(point).toBeGreaterThan(0.55); // point contact locks the octave in
-    expect(ribbon).toBeLessThan(point - 0.08); // flattening the hair suppresses it
-  });
+    expect(topDb(0, 0.206, 0.06) - topDb(0, 0.206, 0)).toBeLessThan(-2);
+    expect(topDb(1, 0.251, 0.06) - topDb(1, 0.251, 0)).toBeLessThan(-1);
+  }, 30000);
+
+  it("the finite-hair contact never adds energy relative to the bow", () => {
+    // The bound that keeps the ribbon junction passive, checked on what the
+    // junction actually emits (twist loss included): each sample the string
+    // point must end up between its free velocity and the bow's speed.
+    interface Junction {
+      sBBow: number;
+      sCBow: number;
+      bL: { read(delay: number): number };
+      bowVelSm: { value: number };
+    }
+    let worst = -Infinity;
+    for (const { spec } of STRINGS)
+      for (const width of [0.05, 0.08])
+        for (const force of [0.15, 0.45, 1])
+          for (const speed of [0.03, 0.2, 0.4]) {
+            const sim = new StringSim(FS);
+            sim.setString(spec);
+            sim.bowHairWidth = width;
+            sim.bowOn = true;
+            sim.bowForce = force;
+            sim.bowPosition = 0.88;
+            const j = sim as unknown as Junction;
+            for (let i = 0; i < 0.4 * FS; i++) {
+              if (i % 128 === 0) {
+                sim.bowVelocity = speed * Math.min(1, i / FS / 0.1);
+                sim.beginBlock();
+              }
+              sim.tickBridgeRead();
+              sim.tickComplete(0);
+              const free = j.sBBow + j.sCBow;
+              const out = j.bL.read(1) + j.sBBow; // the wave sent back = v − incoming
+              worst = Math.max(worst, (out - free) * (out - j.bowVelSm.value));
+            }
+          }
+    expect(worst).toBeLessThan(1e-6); // zero, but for the lines' float32 rounding
+  }, 30000);
+
+  it("flat hair does not jump to the octave on high stops", () => {
+    // Regression: the pumping junction locked the octave on ~a quarter of these
+    // strokes on the D. The true period must correlate clearly better than half
+    // of it, whatever the force, speed and contact point.
+    for (const pos of [0.83, 0.88])
+      for (const force of [0.3, 0.45, 0.7])
+        for (const speed of [0.12, 0.22, 0.35]) {
+          const node = 0.6;
+          const spec = STRINGS[1].spec;
+          const sim = new StringSim(FS);
+          sim.setString(spec);
+          sim.bodyMix = 0;
+          sim.bowHairWidth = 0.08;
+          sim.fingerOn = true;
+          sim.fingerPosition = node - FINGER_RADIUS;
+          sim.fingerPressure = 1;
+          sim.bowOn = true;
+          sim.bowPosition = pos;
+          const out = new Float32Array(Math.round((0.75 * FS) / 128) * 128);
+          for (let i = 0; i < out.length; i += 128) {
+            const t = (i + 128) / FS;
+            sim.bowVelocity = speed * (1 - Math.exp(-t / 0.083)); // the app's pointer stroke
+            sim.bowForce = force * (1 + 0.4 * Math.max(0, 1 - t / 0.25));
+            sim.process(out.subarray(i, i + 128));
+          }
+          const tail = out.subarray(Math.round(0.6 * FS));
+          const period = FS / (spec.f0 / (1 - node));
+          const full = autocorr(tail, Math.round(period));
+          const half = autocorr(tail, Math.round(period / 2));
+          expect(half, `pos ${pos} force ${force} speed ${speed}`).toBeLessThan(0.93 * full);
+        }
+  }, 30000);
 
   it("stays in tune when bowing very close to the bridge", () => {
     // regression: the bridge-side delay segment used to hit its minimum
@@ -742,13 +790,14 @@ describe("StringSim", () => {
       expect(pont).toBeGreaterThan(tasto * 1.6); // ponticello still ≫ tasto
     }, 30000);
 
-    it("tames the flat-hair pressure whistle on the low G (composes with the Hair control)", () => {
-      // #54's finite-hair note: at its useful strength the flat hair, leaned on
-      // hard near the bridge, tips the low open G into a surface whistle (a high
-      // mode locks and the fundamental is lost). Thermal friction resists that
-      // spurious high-mode lock, so with it engaged the fundamental holds — the
-      // two stabilisers compose. Fraction of heavy near-bridge strokes that keep
-      // the ~196 Hz fundamental, hair flat (w = 0.06), off vs on.
+    it("holds the low G under heavy near-bridge pressure with the hair flat, thermal or not", () => {
+      // The flat hair, leaned on hard near the bridge, used to tip the low open
+      // G into a surface whistle (a high mode locks and the fundamental is
+      // lost) unless thermal friction resisted it. That whistle was the ribbon
+      // junction pumping energy into the string; with the friction bounded (see
+      // tickComplete) the fundamental holds with the classic curve too. Fraction
+      // of heavy near-bridge strokes that keep the ~196 Hz fundamental, hair
+      // flat (w = 0.06), thermal off and on.
       const fundamentalRate = (thermal: number, trials: number): number => {
         let ok = 0;
         for (let k = 0; k < trials; k++) {
@@ -773,8 +822,8 @@ describe("StringSim", () => {
       };
       const off = fundamentalRate(0, 28);
       const on = fundamentalRate(0.4, 28);
-      expect(off).toBeLessThan(0.35); // flat hair alone whistles under heavy pressure
-      expect(on).toBeGreaterThan(0.85); // thermal holds the fundamental
+      expect(off).toBeGreaterThan(0.85);
+      expect(on).toBeGreaterThan(0.85);
     }, 60000);
   });
 
