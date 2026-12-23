@@ -175,6 +175,8 @@ export interface BowStyle {
   beat: number; // ticks
   beats: number; // in a bar
   seconds: (tick: number) => number;
+  /** Every p and f, whether or not a note starts there. */
+  dynamics: { time: number; soft: boolean }[];
 }
 
 /** A note of the melody: of two at once, the one that leads. */
@@ -266,7 +268,7 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
     const weight = (weightAt(first.event.beat, beats, stress, pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 
     // what changes on the way: a p or f under a slur, and weaker beats
-    const softer = notes.flatMap((n, i) => (i && n.event.soft !== notes[i - 1].event.soft ? [{ time: n.start, soft: n.event.soft }] : []));
+    const softer = style.dynamics.filter(({ time }) => time > first.start + 1e-6 && time < ends[k] - 1e-6);
     let now = { soft: first.event.soft, weight: 1 };
     const changes = [...softer, ...easing(stroke, ends[k], style)]
       .sort((a, b) => a.time - b.time)

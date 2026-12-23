@@ -279,7 +279,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
-  const style: BowStyle = { stress, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds };
+  const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ time: seconds(tick), soft }] : []));
+  const style: BowStyle = { stress, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };

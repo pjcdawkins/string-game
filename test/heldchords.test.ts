@@ -228,6 +228,33 @@ describe("the bow on two strings", () => {
     expect(actions.flatMap((a) => (a.force ? [a.force / actions[0].force!] : []))).toEqual([1, 0.5, 0.5, 1]);
   });
 
+  it("softens a held note where the first voice rests", () => {
+    const { actions } = play("stress: plain\n", "1 | D5/4 p r/4 C5/2\n+ | F4/2 r/2");
+    const forces = actions.flatMap((a) => (a.force ? [[a.time, a.force / actions[0].force!]] : []));
+    expect(forces).toEqual([[0, 1], [0.5, 0.5], [1, 0.5]]);
+  });
+
+  it("starts an upbeat up, whichever voice has its first note", () => {
+    for (const upbeat of ["r/4\n+ | D4/4", "C#6/4~\n+ | [A4 G5]/4"]) {
+      const tied = upbeat.includes("~") ? "C#6/4 D5/4 E5/4 F5/4" : "D5/4 D5/4 E5/4 F5/4";
+      const plan = planPerformance(parseScore(`time: 4/4\ntempo: 120\nsection A\nup | ${upbeat}\n1 | ${tied}\n2 | D5/2.`));
+      expect(plan.actions.find((a) => a.bow)!.bow).toBe(-1);
+    }
+  });
+
+  it("lifts within the last thing a stroke sounds, however long its notes", () => {
+    const lifts = (bars: string): [Plan, number] => {
+      const p = play("articulation: lifted\n", bars);
+      return [p, p.actions.find((a) => a.bow === 0)!.time];
+    };
+    // a long F4 ends in a second, short stroke; and a long D5 just after a late note below it
+    const [short, lift] = lifts("1 | D5/4 B4/32 r/32 r/16 r/8 G5/2\n+ | F4/4~ F4/16 r/16 r/8 r/2");
+    expect(short.actions.filter((a) => a.bow)[1].time).toBeCloseTo(0.5, 9);
+    expect(lift).toBeGreaterThan(0.5625); // the B4 has ended
+    const [, late] = lifts("1 | D5/2 G5/2\n+ | r/4. F4/16 r/16 r/2");
+    expect(late).toBeGreaterThan(0.875); // so has the F4
+  });
+
   it("is not lifted while a note sounds on through the change of bow", () => {
     const lifts = (below: string): number[] =>
       held(`1 | D5/4 C5/4 r/2\n+ | ${below} r/2`, "4/4\narticulation: lifted").actions.flatMap((a) => (a.bow === 0 && a.time < 1.5 ? [a.time] : []));

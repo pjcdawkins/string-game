@@ -367,9 +367,10 @@ export function planVoices(
     if (!leads.length && fresh[0].slurred) continue; // it enters under a held note
     const top = (leads.length ? leads : fresh).reduce((a, b) => (origin.get(b)!.midi > origin.get(a)!.midi ? b : a));
     const { midi, event } = origin.get(top)!;
-    // a lower voice is as soft as the first is then
-    const soft = [...events].reverse().find((e) => e.tick <= event.tick)?.soft ?? event.soft;
-    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), event: soft === event.soft ? event : { ...event, soft } });
+    // a lower voice is as soft as the first is then, and can start its section
+    const first = [...events].reverse().find((e) => e.tick <= event.tick);
+    const lead = main.has(event) || !first ? event : { ...event, soft: first.soft, start: first.tick === event.tick ? first.start : undefined };
+    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), event: lead });
   }
   const bow = lineStrokes(line, style);
   const ends = bow.map(({ apart }, k) => {
@@ -380,7 +381,9 @@ export function planVoices(
     const end = Math.max(...before.map((n) => n.end));
     if (!apart) return end;
     const final = before.filter((n) => atOnce(n.end, end));
-    const lifted = end - liftAfter(Math.min(...final.map((n) => n.end - n.start)), style.articulation);
+    // the last thing it sounds starts where any note last came or went
+    const since = Math.max(bow[k].notes[0].start, ...before.flatMap((n) => [n.start, n.end]).filter((t) => t < end - 1e-6));
+    const lifted = end - liftAfter(end - since, style.articulation);
     for (const n of final) n.end = lifted;
     return lifted;
   });
