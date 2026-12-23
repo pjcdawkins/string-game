@@ -94,7 +94,9 @@ const semis = (n: Sounding, string: number): number => n.midi - OPEN_MIDI[string
 
 /** What it takes to hold these at once, a trill's upper note included. */
 function reach(notes: Sounding[], held: Held[]): number {
-  const stops = held.map((h) => (notes[h.note].trill?.midi ?? notes[h.note].midi) - OPEN_MIDI[h.string]).filter((s) => s > 0);
+  const stops = held
+    .flatMap(({ note, string }) => [notes[note].midi, notes[note].trill?.midi ?? notes[note].midi].map((m) => m - OPEN_MIDI[string]))
+    .filter((s) => s > 0);
   if (stops.length < 2) return 0;
   const span = Math.max(...stops) - Math.min(...stops);
   const barred = held.some((a) =>
@@ -339,6 +341,8 @@ export function planHeld(
   const at = (t: number): PlannedNote[] => planned.filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6);
   const bowChange = new Map([...strokes].map((t) => [seconds(t), t]));
   const changes = [...bowChange.keys()].sort((a, b) => a - b);
+  // `times` keeps one of two that differ only by rounding, which may not be the one asked for
+  const near = (all: Iterable<number>, t: number): number | undefined => [...all].find((s) => Math.abs(s - t) < 1e-6);
   let dir: -1 | 1 = 1;
   let bowX = 0;
   let retakes = 0;
@@ -355,7 +359,7 @@ export function planHeld(
     const same = now.length === hand.size && now.every((n) => hand.get(n.string) === n.stop);
     if (now.length === 2 && !same) {
       a.hold = now.map(({ string, stop }) => ({ string, stop }));
-      if (ready.has(t)) a.ready = true;
+      if (near(ready, t) !== undefined) a.ready = true;
     } else if (!same) {
       const [n] = now;
       if (hand.size !== 1 || !hand.has(n.string)) a.string = n.string;
@@ -363,14 +367,14 @@ export function planHeld(
     }
     hand = new Map(now.map((n) => [n.string, n.stop]));
 
-    const tick = bowChange.get(t);
+    const tick = bowChange.get(near(changes, t) ?? NaN);
     if (tick !== undefined) {
       const event = notes[groups.get(tick)![0]].event;
       const start = starts.get(tick);
       const chord = groups.get(tick)!.length > 2;
       dir = start ? (start === "upbeat" ? -1 : 1) : chord ? 1 : dir === 1 ? -1 : 1;
       const lift = times.find((s) => s > t && !at(s).length) ?? t;
-      const end = Math.min(changes.find((s) => s > t) ?? Infinity, lift);
+      const end = Math.min(changes.find((s) => s > t + 1e-6) ?? Infinity, lift);
       // the weight it starts with, and what weaker beats it is held into take off
       const own = weights.at(event.beat);
       const eased: { time: number; weight: number }[] = [];

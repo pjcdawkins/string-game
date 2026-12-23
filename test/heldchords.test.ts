@@ -164,6 +164,21 @@ describe("holding two strings", () => {
     }
   });
 
+  it("counts both notes of a trill in the reach of the hand", () => {
+    const strings = (tr: string): number[] => {
+      const { notes } = held(`1 | G5/1\n+ | F4/1${tr}`);
+      return ["G5", "F4"].map((name) => notes.find((n) => n.name === name)!.string);
+    };
+    expect(strings("tr")).toEqual(strings(""));
+  });
+
+  it("keeps a bow change that falls between two notes of a trill in another voice", () => {
+    for (const tempo of [143, 147, 161, 166, 173, 175]) {
+      const { actions } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nchords: held\nsection A\n1 | r/4 D5/16t C5/16t D5/16t C5/16t D5/16t C5/16t D5/2\n+ | r/4 F4/8tr F4/8tr F4/2\nsection End\n9 | D4/1`), { bars: [1, 8] });
+      expect([tempo, actions.filter((a) => a.bow).length]).toEqual([tempo, 7]);
+    }
+  });
+
   it("goes on with a trilled note that is tied over, and plays a trill on a tied note plain", () => {
     const { notes, compromises } = held("1 | C5/4tr~ C5/4 C5/4~ C5/4tr");
     expect(notes.filter((n) => n.start < 1 - 1e-6).length).toBeGreaterThan(10);
