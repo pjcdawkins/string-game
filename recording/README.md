@@ -267,6 +267,11 @@ ending, bar 25a, heard only with `--repeats`. The quick notes after the one in b
 its notes by 10 ms took the octaves on the E4 there from 2 to 9 in 100 runs, and in a shorter excerpt the
 other way, so its timing was not chosen by that. Two held notes are let go early.
 
+Bar 3 is played as the user would, not as the source has it, with every eighth on its own bow: the
+eighths of beats 1 and 2 are slurred in pairs, over the held F4 and E4, and on beat 3 the chord ends
+with its eighth, so that the D5 is on its own. Such changes are listed in the import script
+(`changes`), and the generated score has them.
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
