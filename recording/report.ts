@@ -4,7 +4,7 @@
  * right time?), so what is left is the violin's answer to correct playing.
  */
 import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./analyse";
-import type { NoteResult, Verdict } from "./analyse";
+import type { LeftString, NoteResult, Verdict } from "./analyse";
 import { OPEN_FREQ, STRING_NAMES } from "./plan";
 import type { Plan, PlannedNote } from "./plan";
 import { FINGER_RADIUS } from "../src/state";
@@ -120,6 +120,62 @@ function percentile(values: number[], q: number): number {
   return s.length ? s[Math.min(s.length - 1, Math.floor(q * s.length))] : NaN;
 }
 
+/** One noise seed's result, small enough to keep for many seeds. */
+export interface Run {
+  failed: { note: number; verdict: Verdict }[]; // indexes into plan.notes
+  stray: number; // stopped strings that sound their open pitch when left
+  saturated: number; // share of samples
+}
+
+/** The part of the report that varies with the bow noise and needs no browser. */
+export function judgeRun(
+  rec: Pick<Recording, "plan" | "dry" | "bowed" | "ringing" | "strings" | "ceiling" | "rate">
+): Run {
+  const { notes } = rec.plan;
+  const at = new Map(notes.map((n, i) => [n, i]));
+  return {
+    failed: judgeNotes(analyseNotes(rec, rec.rate, notes)).map(({ result: r }) => ({
+      note: at.get(r.note)!,
+      verdict: r.verdict === "ok" ? "silent" : r.verdict, // in tune but failed: too quiet
+    })),
+    stray: countStray(leftStrings(rec.strings, rec.bowed, rec.rate, notes, OPEN_FREQ)),
+    saturated: checkSignal([rec.dry], LIMITS.saturation * rec.ceiling).saturated,
+  };
+}
+
+const countStray = (left: LeftString[]): number => left.filter((l) => l.open > LIMITS.strayOpenDb).length;
+
+/** Mean, its standard error, and the range. */
+function spreadOf(values: number[], digits = 1): string {
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  const variance = values.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, values.length - 1);
+  const error = Math.sqrt(variance / values.length);
+  return `${mean.toFixed(digits)} +- ${error.toFixed(digits)} (${Math.min(...values).toFixed(digits)} to ${Math.max(...values).toFixed(digits)})`;
+}
+
+/** Several seeds side by side: how often things fail, and which notes. */
+export function reportSeeds(plan: Plan, runs: (Run & { seed: number })[]): string {
+  const judged = plan.notes.filter((n) => !n.rolled);
+  const slurred = (run: Run, want: boolean): number => run.failed.filter((f) => plan.notes[f.note].slurred === want).length;
+  const lines = [
+    `${runs.length} noise seeds, ${runs[0].seed} to ${runs[runs.length - 1].seed}: mean +- standard error (range) per run`,
+    `  failed notes, of ${judged.length}: ${spreadOf(runs.map((r) => r.failed.length))}`,
+    `    on a new bow, of ${judged.filter((n) => !n.slurred).length}: ${spreadOf(runs.map((r) => slurred(r, false)))}`,
+    `    slurred, of ${judged.filter((n) => n.slurred).length}: ${spreadOf(runs.map((r) => slurred(r, true)))}`,
+    `  strings left sounding their open pitch: ${spreadOf(runs.map((r) => r.stray))}`,
+    `  heavily saturated samples: ${spreadOf(runs.map((r) => r.saturated * 100), 2)} %`,
+  ];
+  const byNote = new Map<number, Verdict[]>();
+  for (const run of runs) for (const f of run.failed) byNote.set(f.note, [...(byNote.get(f.note) ?? []), f.verdict]);
+  const often = [...byNote].filter(([, v]) => v.length > 1).sort((a, b) => b[1].length - a[1].length || a[0] - b[0]);
+  lines.push(`  notes that failed more than once (${often.length}; another ${byNote.size - often.length} failed once):`);
+  for (const [i, verdicts] of often) {
+    const kinds = [...new Set(verdicts)].map((k) => `${verdicts.filter((v) => v === k).length} ${k}`).join(", ");
+    lines.push(`    ${noteAt(plan.notes[i])}, ${plan.notes[i].slurred ? "slurred" : "new bow"}: ${verdicts.length} of ${runs.length} (${kinds})`);
+  }
+  return lines.join("\n");
+}
+
 export function report(rec: Recording): { text: string; faults: Fault[]; results: object[] } {
   const { plan } = rec;
   const started = performance.now();
@@ -146,7 +202,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
     if (drop > LIMITS.ringDb) violin(`${noteAt(n)}: still ringing at ${fixed(drop)} dB ${RING_S} s after the bow left`);
   }
   const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, OPEN_FREQ);
-  const stray = left.filter((l) => l.open > LIMITS.strayOpenDb).length;
+  const stray = countStray(left);
   if (stray) violin(`${stray} of ${left.length} stopped strings sound their open pitch when the bow leaves them (above ${LIMITS.strayOpenDb} dB)`);
   const noteFaults = judgeNotes(results);
   faults.push(...noteFaults.map(({ whose, text }) => ({ whose, text })));

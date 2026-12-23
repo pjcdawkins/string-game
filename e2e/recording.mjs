@@ -22,18 +22,18 @@
  * signals agree, every control change landed on its intended sample.
  */
 import { chromium } from "playwright";
-import { preview, runnerImport } from "vite";
+import { preview } from "vite";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { parseArgs } from "node:util";
+import { Worker } from "node:worker_threads";
+import { availableParallelism } from "node:os";
 import path from "node:path";
+import { QUANTUM, RATE, load, outputCeiling, replay, seededRandom } from "./recording-replay.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const load = async (file) => (await runnerImport(path.join(root, file))).module;
 
-const RATE = 48000;
-const QUANTUM = 128;
 const LEAD_S = 0.2; // silence before the first note
 const TAIL_S = 3; // the last note's ring
 
@@ -45,6 +45,7 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean", default: false },
     tuning: { type: "string", default: "pythagorean" },
     seed: { type: "string", default: "1" },
+    seeds: { type: "string", default: "1" },
     out: { type: "string" },
     help: { type: "boolean", default: false },
   },
@@ -56,6 +57,8 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       pythagorean (default: pure fifths, like the open strings) or equal
   --seed 1            bow-noise seed; the same seed gives the same recording
+  --seeds 20          judge this many seeds, from --seed up: the first is played in the
+                      browser, the rest replay its controls in Node (no WAV)
   --score NAME        a file in recording/scores (default: bwv1004-1-allemanda)
   --out FILE          output .wav (default: recordings/<score>-<options>-<branch>.wav)`);
   process.exit(0);
@@ -73,12 +76,14 @@ if (args.bars) {
   bars = [Number(m[1]), Number(m[2] ?? m[1])];
 }
 const seed = number("seed", args.seed);
+const seeds = number("seeds", args.seeds);
+if (!Number.isInteger(seeds)) throw new Error("--seeds needs a whole number");
 
 // --- plan ------------------------------------------------------------------
 
 const { parseScore, validateScore } = await load("recording/score.ts");
 const { planPerformance } = await load("recording/plan.ts");
-const { report } = await load("recording/report.ts");
+const { judgeRun, report, reportSeeds } = await load("recording/report.ts");
 const score = parseScore(await readFile(path.join(root, "recording/scores", `${args.score}.txt`), "utf8"));
 const problems = validateScore(score);
 if (problems.length) throw new Error(`bad score:\n${problems.join("\n")}`);
@@ -97,13 +102,6 @@ const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) *
 
 // --- play and render in the browser ----------------------------------------
 
-/** Seeded generator (mulberry32), shared by the page, the worklet and Node. */
-const seededRandom = (s) => () => {
-  s = (s + 0x6d2b79f5) | 0;
-  let t = Math.imul(s ^ (s >>> 15), 1 | s);
-  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-};
 const seedScript = `Math.random = (${seededRandom})(${seed});`;
 
 /** Runs in the page before the app: swaps the browser's audio for an offline
@@ -297,58 +295,33 @@ async function record() {
   }
 }
 
-// --- replay in Node --------------------------------------------------------
+// --- more noise seeds -------------------------------------------------------
 
-/**
- * The same control log through ViolinSim directly, block for block. Besides
- * the output it taps each string at the bridge, which the browser cannot give:
- * `bowed` is the string under the bow alone, `ringing` all the others.
- */
-async function replay(log) {
-  const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
-  const { STRINGS } = await load("src/state.ts");
-  const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
-  const events = [
-    ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index) })),
-    ...log.params.map((p) => ({
-      block: p.block,
-      run: () => (sim[p.name] = typeof sim[p.name] === "boolean" ? p.value > 0.5 : p.value),
-    })),
-  ].sort((a, b) => a.block - b.block);
-  const out = new Float32Array(frames);
-  const bowed = new Float32Array(frames);
-  const ringing = new Float32Array(frames);
-  const strings = sim.strings.map(() => new Float32Array(frames));
-  const body = sim.output;
-  const process = body.process.bind(body);
-  let at = 0;
-  body.process = (force) => {
-    strings.forEach((s, k) => (s[at] = sim.strings[k].bridgeForce));
-    bowed[at] = strings[sim.playedIndex][at];
-    ringing[at] = force - bowed[at];
-    at++;
-    return process(force);
-  };
-  const original = Math.random;
-  Math.random = seededRandom(seed);
-  let next = 0;
-  for (let b = 0; b < frames / QUANTUM; b++) {
-    while (events[next]?.block <= b) events[next++].run();
-    sim.process(out.subarray(b * QUANTUM, (b + 1) * QUANTUM));
-  }
-  Math.random = original;
-  if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
-  return { out, bowed, ringing, strings };
-}
-
-/** The output saturator's ceiling, found by overdriving it: the value differs
- * between branches and is not exported. */
-async function outputCeiling() {
-  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
-  const output = new BodyOutput(RATE);
-  let top = 0;
-  for (let i = 0; i < 64; i++) top = Math.max(top, Math.abs(output.process(i % 2 ? 1e9 : -1e9)));
-  return top;
+/** Judge seeds in worker threads. What the hands do does not depend on the
+ * noise, so the one control log serves them all. */
+async function judgeSeeds(list, log) {
+  const queue = [...list];
+  const runs = [];
+  // a full-length replay holds a few hundred MB, so not one per core on a big machine
+  const count = Math.min(list.length, 4, Math.max(1, availableParallelism() - 1));
+  const work = () =>
+    new Promise((resolve, reject) => {
+      const worker = new Worker(new URL("./recording-replay.mjs", import.meta.url), {
+        workerData: { recordingSeeds: true, log, plan, frames },
+      });
+      const next = () => {
+        if (queue.length) worker.postMessage(queue.shift());
+        else void worker.terminate().then(resolve);
+      };
+      worker.on("message", (run) => {
+        runs.push(run);
+        next();
+      });
+      worker.on("error", reject);
+      next();
+    });
+  await Promise.all(Array.from({ length: count }, work));
+  return runs.sort((a, b) => a.seed - b.seed);
 }
 
 // --- write and report ------------------------------------------------------
@@ -390,7 +363,7 @@ const branch = git("rev-parse", "--abbrev-ref", "HEAD").replace(/[^\w.-]+/g, "-"
 
 const { player, log, channels, renderMs } = await record();
 const [left, right, dry] = channels;
-const inNode = await replay(log);
+const inNode = await replay(log, seed, frames);
 let mismatch = 0;
 for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] - inNode.out[i]));
 
@@ -402,6 +375,7 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning !== "pythagorean" && args.tuning,
   seed !== 1 && `seed${seed}`,
+  seeds !== 1 && `seeds${seeds}`,
   branch,
 ]
   .filter(Boolean)
@@ -410,7 +384,7 @@ const out = path.resolve(args.out ?? path.join(root, "recordings", `${name}.wav`
 await mkdir(path.dirname(out), { recursive: true });
 await writeFile(out, wav([left, right], RATE));
 
-const { text, faults, results } = report({
+const recording = {
   title: score.meta.title,
   revision: `${branch} ${git("rev-parse", "--short", "HEAD")}${git("status", "--porcelain", "src") ? " + local changes to src" : ""}`,
   plan,
@@ -426,8 +400,14 @@ const { text, faults, results } = report({
   rate: RATE,
   quantum: QUANTUM,
   renderMs,
-});
-await writeFile(out.replace(/\.wav$/, "") + ".json", JSON.stringify({ faults, results }, null, 1));
+};
+const { text, faults, results } = report(recording);
 console.log(text);
+const runs = [{ seed, ...judgeRun(recording) }];
+if (seeds > 1) {
+  runs.push(...(await judgeSeeds(Array.from({ length: seeds - 1 }, (_, i) => seed + 1 + i), log)));
+  console.log(`\n${reportSeeds(plan, runs)}`);
+}
+await writeFile(out.replace(/\.wav$/, "") + ".json", JSON.stringify({ faults, results, runs }, null, 1));
 console.log(`\nRecording: ${out}`);
-process.exitCode = faults.length ? 1 : 0;
+process.exitCode = faults.length || runs.some((run) => run.failed.length || run.stray) ? 1 : 0;

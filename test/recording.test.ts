@@ -3,7 +3,7 @@ import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { OPEN_FREQ, chooseStrings, noteFrequency, planPerformance, shareBow } from "../recording/plan";
 import type { PlannedNote } from "../recording/plan";
-import { checkPlayer, judgeNotes } from "../recording/report";
+import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parsePitch, parseScore, pitchName, validateScore } from "../recording/score";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 
@@ -172,6 +172,25 @@ describe("listening", () => {
     const [stopped] = listenTo(pair[0].freq);
     expect(stopped.stopped).toBeCloseTo(-20, 0);
     expect(stopped.open).toBeLessThan(-50);
+  });
+
+  it("judges a run and sums up several", () => {
+    const plan = planPerformance(tiny("1 | A4/4 B4/4 C5/4 r/4"));
+    const run = (ratios: number[]): ReturnType<typeof judgeRun> => {
+      const x = play(ratios);
+      const quiet = new Float32Array(x.length);
+      return judgeRun({ plan, dry: x, bowed: x, ringing: quiet, strings: [quiet, quiet, x, quiet], ceiling: 10, rate });
+    };
+    const runs = [run([1, 2, 1]), run([1, 2, 3]), run([1, 1, 1])].map((r, i) => ({ seed: i + 1, ...r }));
+    expect(runs.map((r) => r.failed)).toEqual([
+      [{ note: 1, verdict: "octave" }],
+      [{ note: 1, verdict: "octave" }, { note: 2, verdict: "whistle" }],
+      [],
+    ]);
+    const text = reportSeeds(plan, runs);
+    expect(text).toContain("failed notes, of 3: 1.0 +- 0.6 (0.0 to 2.0)");
+    expect(text).toMatch(/failed more than once \(1; another 1 failed once\)/);
+    expect(text).toMatch(/B4 .*new bow: 2 of 3 \(2 octave\)/);
   });
 
   it("blames the player when the wrong thing was asked for", () => {

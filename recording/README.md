@@ -7,6 +7,7 @@ listening code (`test/recording.test.ts`).
 ```bash
 npm run recording                      # the whole Allemanda, about a minute
 npm run recording -- --bars 1-4        # a few bars, a few seconds
+npm run recording -- --seeds 20        # and judge 20 noise seeds, a few minutes
 npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 ```
 
@@ -14,6 +15,12 @@ npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 `recordings/<score>-<options>-<branch>.wav`, with per-note results in a `.json`
 beside it, so runs on different branches or with other options sit side by side. The exit code is 1 if there is
 any fault.
+
+Which notes fail varies with the random bow noise, so compare branches over many
+seeds rather than one run. `--seeds 20` plays the first seed in the browser, and
+replays its controls in Node with the others. It gives each count as a mean with
+its standard error, and lists the notes that fail repeatedly. Only the first seed
+gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 
 ## How it works
 
