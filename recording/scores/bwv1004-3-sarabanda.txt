@@ -9,6 +9,7 @@ tempo: 46
 stress: light
 beats: strong strong weak
 chords: held
+style: baroque
 
 section A repeat
 1  | [D4 A4 D5 F5]/4 [G4 Bb4]/4. Bb4/8

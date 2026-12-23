@@ -341,6 +341,17 @@ function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined
   return { letter, alter, octave: p.octave + (letter === "C" ? 1 : 0) };
 }
 
+/** The notes of a trill that has `time` seconds, evenly spaced and ending on the
+ * written one. It starts there too, or from the note above in a baroque score. */
+export function trillNotes(time: number, baroque: boolean): { above: boolean[]; lasts: number } {
+  const pairs = Math.max(1, Math.round(time / (2 * TRILL_S)));
+  const count = baroque ? 2 * pairs : 2 * pairs + 1;
+  return { above: Array.from({ length: count }, (_, i) => (count - i) % 2 === 0), lasts: time / count };
+}
+
+export const trillText = (name: string, { above, lasts }: ReturnType<typeof trillNotes>): string =>
+  `trill on ${name} played as ${above.length} notes of ${Math.round(lasts * 1000)} ms`;
+
 /** The cheapest string for every note (dynamic programming over strings). */
 export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean; avoidOpen?: boolean }[]): number[] {
   const best: { cost: number; from: number }[][] = [];
@@ -416,7 +427,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (chords === "held") {
     const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
     const weights = { at: (b: number): number => weightAt(b, beats, stress, pattern) / STRESSES[stress].downbeat, beat, beats, ease: !!pattern };
-    const held = planHeld(events, extra, seconds, frequency, weights, opts.together);
+    const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
+    const held = planHeld(events, extra, seconds, frequency, weights, trills, opts.together);
     const ignored = [
       events.some((e) => e.soft) && "p and f",
       (opts.articulation ?? score.meta.articulation ?? "held") !== "held" && "articulation",
@@ -467,14 +479,13 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (item.trill) {
       voices.pop();
       const time = written - top.offset;
-      const pairs = Math.max(1, Math.round(time / (2 * TRILL_S)));
-      const count = baroque ? 2 * pairs : 2 * pairs + 1; // always ends on the written note
-      const lasts = time / count;
-      for (let i = 0; i < count; i++) {
-        const pitch = (count - i) % 2 ? top.pitch : noteAbove(top.pitch, tonic, mode);
-        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + i * lasts, lasts: i < count - 1 ? lasts : undefined });
-      }
-      compromises.push(`${where}: trill on ${pitchName(top.pitch)} played as ${count} notes of ${Math.round(lasts * 1000)} ms`);
+      const trill = trillNotes(time, baroque);
+      const { above, lasts } = trill;
+      above.forEach((up, i) => {
+        const pitch = up ? noteAbove(top.pitch, tonic, mode) : top.pitch;
+        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + i * lasts, lasts: i < above.length - 1 ? lasts : undefined });
+      });
+      compromises.push(`${where}: ${trillText(pitchName(top.pitch), trill)}`);
     }
     tied = item.tie ? last(voices) : undefined;
     if (item.slurEnd) inSlur = false;

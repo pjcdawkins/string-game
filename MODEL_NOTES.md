@@ -991,6 +991,21 @@ The first three rows are in fixed places, the others tuned together:
 | 0.28, 0.86 | 1.0 +- 0.3 | 0.3 | 0.7 | 0.8 / 3.7 |
 | 0.28, 0.88 | 0.4 +- 0.2 | 0.2 | 0.2 | 1.0 / 4.0 |
 
+*Trills* over a held note (the Sarabanda's four) are slurred notes of about 70 ms on one
+string. Only the string whose finger moves gets a new bite, every 70 ms, so its bite never
+dies away: the bow is about 30% heavier in all. On seed 1:
+
+- The held string is left alone: its level is within 0.1 dB of what it is under a plain note,
+  and as steady.
+- The trilled string varies by 0.2 to 0.5 dB (standard deviation, 10 ms steps) where the bow is
+  steady. The larger differences between its two notes in the output, up to 3.5 dB, are the body's.
+- Without the repeated bites it would be 0.2 to 0.4 dB softer and 6 to 11% duller (RMS frequency
+  of the output). They stay, as they are what makes slurs speak.
+- The soft new bow at bar 17, beat 3, on one string, is the weak spot, with or without a trill.
+  Runs with a wrong note there, of 300 (from the slur before it): plain 33, trill from the
+  written note 11, from the note above 7. A bad start then lasts for much of the trill.
+  Waiting 80 ms longer on the first note gives 4, which chance can explain, so it is not done.
+
 Chords wanted the bow at 0.84 and new strokes from rest at 0.88. Moving it at crossings only
 (see "Crossings: where the bow meets the string") gives both. At 0.84 that move is always zero.
 Each string keeps its own shift, and as one bow has one contact point, the larger one counts.

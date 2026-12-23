@@ -35,7 +35,8 @@ the limiter, and what the limiter takes off the loudest notes.
    Chords are broken, one string at a time, unless the score says `chords: held` (or
    `--chords held`). Then `doublestops.ts` plans them for a bow on two strings; its
    header lists what that adds. Two held notes are tuned to each other, unless
-   `--together fixed`. Articulation, p and f are not played there yet.
+   `--together fixed`. Trills are played over a held note. Articulation, p and f, and
+   the lighter up bows of `stress:` are not played there yet.
 3. `e2e/recording.mjs` loads the built page unchanged and swaps in an
    `OfflineAudioContext`. It drives the app's own `Player` (`src/player/player.ts`) on a virtual
    30 fps clock with an extra frame on every note. So the attacks, bow bite and
@@ -153,7 +154,8 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   when the line moves by step and either note is quick (0.2 s or less), so the Giga's
   opening eighths are all lifted and its running sixteenths are not. A third is joined
   too in a quick passage mostly of steps (Giga, bars 3 and 4). The ends of slurs lift.
-- Trills start from the note above.
+- Trills start from the note above. (With `chords: held` this is the only rule here that
+  applies, as strokes are not lifted there.)
 
 Two more choices are made per score, each with an option to override it. The user
 picked these by ear:
@@ -221,9 +223,10 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. On the double-stops branch, 20 seeds: 0.4 +- 0.2 of 265 judged notes a run
-settle an octave high, and two notes held together are typically 1.0 cents from the interval
-planned (95% within 4.0). Its four trills are played plain; two held notes are let go early.
+edition either. 20 seeds: 0.6 +- 0.2 of 327 judged notes a run settle an octave high (0.4 +- 0.2
+of 265 when its trills were played plain), and two notes held together are typically 1.2 cents from
+the interval planned (95% within 3.4). Its trills are in bars 4, 9, 13 and 17, and in the first
+ending, bar 25a, heard only with `--repeats`. Two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 

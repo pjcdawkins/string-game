@@ -19,12 +19,13 @@
  * - Stress works as in plan.ts, but only by lightening the weaker beats. Where the
  *   score names the beats' weights, a note held into a weak one eases off. Up bows are
  *   not lightened, nor are articulation, p and f played.
- * - Trills are played plain.
+ * - Trills are plan.ts's, on one string, over whatever is held on the other. The
+ *   written note is tuned as if it were held; the note above keeps its own place.
  */
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together } from "./plan";
-import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow } from "./plan";
+import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow, trillNotes, trillText } from "./plan";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
@@ -57,6 +58,8 @@ interface Sounding {
   start: number; // ticks
   end: number;
   event: Event;
+  /** For a trill: the note above, and when the trill ends (ticks; a tie can go on). */
+  trill?: { pitch: Pitch; midi: number; until: number };
 }
 
 interface Held {
@@ -88,9 +91,9 @@ function steps(notes: Held[]): Held[][] {
 
 const semis = (n: Sounding, string: number): number => n.midi - OPEN_MIDI[string];
 
-/** What it takes to hold these at once. */
+/** What it takes to hold these at once, a trill's upper note included. */
 function reach(notes: Sounding[], held: Held[]): number {
-  const stops = held.map((h) => semis(notes[h.note], h.string)).filter((s) => s > 0);
+  const stops = held.map((h) => (notes[h.note].trill?.midi ?? notes[h.note].midi) - OPEN_MIDI[h.string]).filter((s) => s > 0);
   if (stops.length < 2) return 0;
   const span = Math.max(...stops) - Math.min(...stops);
   const barred = held.some((a) =>
@@ -135,6 +138,26 @@ function tuneTogether(notes: PlannedNote[]): void {
   }
 }
 
+interface Trill {
+  notes: ReturnType<typeof trillNotes>;
+  name: string; // of the note above
+  freq: number;
+}
+
+/** Splits a trilled note into its short ones, slurred on the same string. The upper
+ * ones are too short to beat against the other string, so they stay where the key
+ * has them, and nothing else is tuned to them. */
+function playTrill(n: PlannedNote, trill: Trill): PlannedNote[] {
+  const { notes, name, freq } = trill;
+  return notes.above.map((up, i) => ({
+    ...n,
+    ...(up ? { name, freq, stop: 1 - OPEN_FREQ[n.string] / freq } : {}),
+    start: n.start + i * notes.lasts,
+    end: i < notes.above.length - 1 ? n.start + (i + 1) * notes.lasts : n.end,
+    slurred: n.slurred || i > 0,
+  }));
+}
+
 export interface HeldPlan {
   notes: PlannedNote[];
   actions: Action[];
@@ -150,6 +173,7 @@ export function planHeld(
   /** `at`: how strong a beat of the bar is, 1 the strongest; `beat` in ticks.
    * `ease`: held notes give way on weaker beats too, as the score names their weights. */
   weights: { at: (beat: number) => number; beat: number; beats: number; ease: boolean },
+  trills: { above: (p: Pitch) => Pitch; baroque: boolean },
   together: Together = "pure"
 ): HeldPlan {
   const compromises: string[] = [];
@@ -185,7 +209,13 @@ export function planHeld(
       }
       if (item.tie) tied.push(note);
     }
-    if (item.trill) compromises.push(`${where(event)}: trill on ${item.pitches.map(pitchName).join(" ")} played plain`);
+    if (item.trill) {
+      const top = notes.filter((n) => n.event === event).sort((a, b) => b.midi - a.midi)[0];
+      if (top && top.midi === Math.max(...item.pitches.map(midi))) {
+        const pitch = trills.above(top.pitch);
+        top.trill = { pitch, midi: midi(pitch), until: end };
+      } else compromises.push(`${where(event)}: trill on a note tied to the one before, played plain`);
+    }
     if (!main.has(event)) continue;
     if (item.pitches.length > carried) (inSlur ? slurredFrom : strokes).add(event.tick);
     if (item.slurEnd) inSlur = false;
@@ -239,7 +269,8 @@ export function planHeld(
   for (let c: Choice | null = choices.reduce((a, b) => (b.cost < a.cost ? b : a)); c?.from; c = c.from) path.unshift(c);
 
   // --- when each note really sounds
-  const planned: PlannedNote[] = [];
+  let planned: PlannedNote[] = [];
+  const trilled = new Map<PlannedNote, Sounding>();
   const ready = new Set<number>(); // times the bow arrives on a later pair of a chord
   const sounding = new Map<number, PlannedNote>(); // under the bow now, by note
   path.forEach((choice, i) => {
@@ -281,11 +312,21 @@ export function planHeld(
       };
       if (first > 0) ready.add(p.start);
       planned.push(p);
+      if (n.trill) trilled.set(p, n);
       if (!rolled) sounding.set(h.note, p);
     }
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
   if (together === "pure") tuneTogether(planned);
+  planned = planned.flatMap((p) => {
+    const n = trilled.get(p);
+    if (!n?.trill) return [p];
+    const { pitch, until } = n.trill;
+    const trill = { notes: trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque), name: pitchName(pitch), freq: frequency(pitch, p.string).freq };
+    compromises.push(`${where(n.event)}: ${trillText(p.name, trill.notes)}`);
+    return playTrill(p, trill);
+  });
+  planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
   // --- hands: at every start and end, what is held and what the bow does
   const actions: Action[] = [];
