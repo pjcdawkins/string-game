@@ -6,8 +6,13 @@
 
 /** Normalised difference below which a dip counts as a period at all. */
 const THRESHOLD = 0.15;
-/** How much shallower than the deepest dip the chosen one may be. */
-const DIP_MARGIN = 0.025;
+/** How much shallower than the deepest dip the chosen one may be: strict for the
+ * low readings that may be the octave of a note whose fundamental the body
+ * swallows (below ~250 Hz, so read below ~500), lenient above, where a short
+ * period repeats less exactly and a multiple of it often fits a little better. */
+const DIP_MARGIN = 0.02;
+const DIP_MARGIN_HIGH = 0.08;
+const HIGH_HZ = 550;
 
 const BUF = new Float32Array(2048);
 
@@ -53,6 +58,6 @@ export function detectPitch(analyser: AnalyserNode, sampleRate: number): number 
   // the threshold: a note whose odd harmonics fall between the body's resonances
   // (G#3 and A3 do) almost repeats after half a period too, and would otherwise
   // read an octave high.
-  const dip = dips.find((d) => d.depth < deepest + DIP_MARGIN);
+  const dip = dips.find((d) => d.depth < deepest + (d.tau * HIGH_HZ < sampleRate ? DIP_MARGIN_HIGH : DIP_MARGIN));
   return dip ? sampleRate / dip.tau : 0;
 }

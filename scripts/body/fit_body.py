@@ -32,7 +32,7 @@ VIOLIN, PHASE, TAKE = "Klimke", 2, 4  # the admittance the modes come from
 VIOLINS, SESSIONS = ("Klimke", "Levaggi", "Stoppani"), (1, 2, 3)  # radiation
 # Tone, in standard deviations over those nine violin/session sets: + lifts what
 # lies below ~1.1 kHz and lowers what lies above. 0 is their mean.
-WARMTH = 1.0
+WARMTH = 2.0
 N_MODES = 48
 F_RESOLVED = 5200.0  # above this single modes are not resolved: a broad term instead
 BROAD = [(6200.0, 1.5)]

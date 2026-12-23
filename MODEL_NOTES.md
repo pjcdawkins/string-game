@@ -330,13 +330,15 @@ not what is heard, so gain = measured peak mobility × a radiation correction:
   model's own dry bridge force is subtracted, so our source's darkness (−19 dB re
   1/n by 8 kHz) is not counted twice. The nine violin/session sets differ by
   0.5–1.6 dB (sd), 2.4 at 196 Hz. Rooms and microphones are included.
-- *It leans warm on purpose* (`WARMTH = 1` in fit_body.py): one standard deviation
+- *It leans warm on purpose* (`WARMTH = 2` in fit_body.py): two standard deviations
   of those nine sets up below ~1.1 kHz and down above. The first version followed
   one violin in one session, which turned out to be the leanest set of the nine
   from 276 to 614 Hz, and was judged "weedy" next to the old body on headphones.
-  How far to lean is taste; this stays about inside what the sets span.
+  At `WARMTH = 1` it still sounded less warm than the old body on a Bach recording.
+  Now it is mostly 0.5–1.5 dB past the warmest set, which is taste, not data. An
+  extra low mode (205 Hz, 7 dB more around 200 Hz) was offered too and not chosen.
 - *It is smooth*, 14 nodes over 330–5200 Hz plus one level for A0, with a penalised
-  deviation per mode (sd 2.7 dB, at most 11). A purely smooth curve left dips of
+  deviation per mode (sd 2.6 dB, at most 10). A purely smooth curve left dips of
   3–4 dB near 650 and 1220 Hz that the recordings do not show, one of them on the
   open E. With the deviations the chain follows its target within 1.1 dB from
   390 Hz up (4 dB below).
@@ -358,17 +360,18 @@ not what is heard, so gain = measured peak mobility × a radiation correction:
 
 | | bowed | plucked | loudest peak |
 |---|---|---|---|
-| level, before → after | 62.8 → 62.9 | 42.0 → 42.0 | 0.87 → 1.29 |
-| per string, change | G −0.3, D +1.9, A −0.1, E −0.5 | G +0.5, D +1.9, A +0.2, E −1.1 | |
-| note-to-note spread (sd), A string | 1.8 → 4.2 | 3.1 → 5.9 | |
+| level, before → after | 62.8 → 62.3 | 42.0 → 41.6 | 0.87 → 1.37 |
+| per string, change | G −0.6, D +1.9, A −0.5, E −1.5 | G +0.4, D +2.0, A −0.2, E −1.9 | |
+| note-to-note spread (sd), A string | 1.8 → 4.4 | 3.1 → 6.1 | |
 
-The levels match without any trim (plucks at 45 degrees). Change in 1/3-octave
+The wet gain is trimmed by 0.7 dB (`gain` 0.92) to match levels (plucks at 45
+degrees). Change in 1/3-octave
 balance, bowed, for the first version and the current one:
 
 | Hz | 200 | 252 | 318 | 400 | 504 | 635 | 800 | 1008 | 1270 | 1600 | 2016 | 2540 | 3200 | 4032 | 5080 | 6400 | 8064 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | first | −16 | −7 | −2 | +1 | −1 | −7 | +2 | +5 | 0 | −2 | +2 | −2 | +1 | +3 | +4 | +6 | +6 |
-| now | −15 | −6 | +1 | +5 | −2 | −3 | +1 | +2 | −5 | −6 | +2 | −5 | 0 | +2 | +1 | +3 | +2 |
+| now | −13 | −7 | +1 | +5 | −2 | −3 | +1 | +2 | −6 | −8 | 0 | −6 | −2 | +1 | −1 | +1 | 0 |
 
 What to listen for: the lowest G-string notes still lose most of their fundamental.
 That part is real: all nine sets put 196 Hz 20–27 dB below the middle, and the old
@@ -402,7 +405,8 @@ threshold read them an octave high (44 of 312 plucked G-string readings, none wi
 the old body). `pitch.ts` now takes the first dip nearly as deep as the deepest,
 with depths interpolated between samples. Wrong readings over all strings, bowed
 and plucked, of 4368: old body and old detector 53; first new body 163, and 31 with
-the new detector; current gains and output stage 46. Smoothing the input first made it worse.
+the new detector; current gains 56, with a margin that is
+stricter for readings below 550 Hz, where the octave trap is. Smoothing the input first made it worse.
 
 **Cost.** All sections share the numerator x[n] − x[n−2], so a mode is three
 multiplies on flat typed arrays. In Node on the cloud machine used here, whole
