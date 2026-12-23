@@ -45,6 +45,8 @@ const { values: args } = parseArgs({
     bars: { type: "string" },
     repeats: { type: "boolean", default: false },
     tuning: { type: "string" },
+    articulation: { type: "string" },
+    stress: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -53,6 +55,7 @@ const { values: args } = parseArgs({
   },
 });
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
+const { ARTICULATIONS, STRESSES, isArticulation, isStress, planPerformance } = await load("recording/plan.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
@@ -60,6 +63,10 @@ if (args.help) {
   --repeats           play the repeats
   --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --articulation NAME how separate the bow strokes are (default: the score's, or held):
+${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --stress NAME       how much the strong beats stand out (default: the score's, or plain):
+${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -75,6 +82,12 @@ const number = (name, text) => {
   return n;
 };
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
+if (args.articulation && !isArticulation(args.articulation)) {
+  throw new Error(`unknown articulation "${args.articulation}" (${Object.keys(ARTICULATIONS).join(", ")})`);
+}
+if (args.stress && !isStress(args.stress)) {
+  throw new Error(`unknown stress "${args.stress}" (${Object.keys(STRESSES).join(", ")})`);
+}
 let bars;
 if (args.bars) {
   const m = /^(\d+)(?:-(\d+))?$/.exec(args.bars);
@@ -88,7 +101,6 @@ if (!Number.isInteger(seeds)) throw new Error("--seeds needs a whole number");
 // --- plan ------------------------------------------------------------------
 
 const { parseScore, validateScore } = await load("recording/score.ts");
-const { planPerformance } = await load("recording/plan.ts");
 const { judgeRun, report, reportSeeds } = await load("recording/report.ts");
 const score = parseScore(await readFile(path.join(root, "recording/scores", `${args.score}.txt`), "utf8"));
 const problems = validateScore(score);
@@ -97,6 +109,8 @@ const plan = planPerformance(score, {
   tempo: args.tempo ? number("tempo", args.tempo) : undefined,
   repeats: args.repeats,
   tuning: args.tuning,
+  articulation: args.articulation,
+  stress: args.stress,
   bars,
 });
 for (const n of plan.notes) {
@@ -189,6 +203,9 @@ async function perform({ actions, end }) {
       player.selectString(a.string);
       await engine.ensureStarted(); // which its message waits for: log it at this time
     }
+    // with a new stroke, or alone for a p or f under a slur
+    if (a.speed !== undefined) state.autoBowSpeed = a.speed;
+    if (a.force !== undefined) state.bowForce = a.force;
     if (a.bow !== undefined) {
       if (a.bow === player.bowDir) {
         // the same direction again: lift for an instant, so it is a new stroke
@@ -197,8 +214,6 @@ async function perform({ actions, end }) {
       }
       player.bowDir = a.bow;
       if (a.bow !== 0) {
-        state.autoBowSpeed = a.speed;
-        state.bowForce = a.force;
         // check each stroke's travel on its own, then put the bow where the plan
         // has it: small differences would otherwise add up over the piece
         if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX));
@@ -385,6 +400,8 @@ const name = [
   args.repeats && "repeats",
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
+  args.articulation,
+  args.stress,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

@@ -4,6 +4,7 @@ composer: J. S. Bach
 source: https://musescore.com/musemeister/bach_1005, transcribed by Quasi Cantando
 licence: CC0 1.0 Universal
 key: C major
+style: baroque
 time: 3/4
 tempo: 130
 
