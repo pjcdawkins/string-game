@@ -120,10 +120,11 @@ half and half the default Giga gives 4.1 +- 0.5.)
   deeper: the string rings on when the bow is off it, and the player has no way
   to stop the bow on the string.
 - *The user chose lifted by ear*, with separate bows joined where the line moves by step
-  (Baroque practice: steps "on", leaps "off"). Both dances name it in their score, as
-  `articulation: lifted`; other scores stay held. In the Corrente 47 changes of bow are
-  joined and 149 lifted, in the Giga 257 and 426. Failed notes: Corrente 2.9 +- 0.3,
-  Giga 5.4 +- 0.4. A joined note still has the dip of any bow change.
+  (Baroque practice: steps "on", leaps "off"), and where a third falls in a quick
+  passage mostly of steps, as in bars 3 and 4 of the Giga. Both dances name it in their score, as
+  `articulation: lifted`; other scores stay held. In the Corrente 57 changes of bow are
+  joined and 139 lifted, in the Giga 287 and 396. Failed notes, before thirds
+  were joined: Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4. A joined note still has the dip of any bow change.
 - *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
   instrument and about 2 dB down as heard.
 

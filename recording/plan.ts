@@ -15,7 +15,8 @@
  * - Lengths: every note is held until the next, unless the score or an option
  *   names an articulation that lifts the bow between strokes. That follows the
  *   Baroque rule of thumb that steps are "on" and leaps "off": a note with its
- *   own bow is still held if the next is a step away. A rest lifts the bow too.
+ *   own bow is still held if the next is a step away, and in a quick passage
+ *   mostly of steps, a third is held too. A rest lifts the bow.
  * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
  * - Contact: the bow stays at the app's default contact point.
  * - Phrasing: a slightly faster bow on the downbeat and the half bar, a slower
@@ -133,6 +134,23 @@ const BOWING = {
 const HURRIED_S = 0.15;
 /** The widest step, in semitones; anything more is a leap. */
 const STEP = 2;
+/** In a passage of notes this quick (seconds), where most of the intervals within
+ * PASSAGE of this one are steps, a leap up to a third belongs to the line. */
+const QUICK_S = 0.2;
+const THIRD = 4;
+const PASSAGE = 3;
+
+/** Does the line run on from note `i` to the next, or is there a leap? */
+export function runsOn(line: { midi: number; seconds: number }[], i: number): boolean {
+  const interval = (k: number): number => Math.abs(line[k + 1].midi - line[k].midi);
+  const isStep = (k: number): boolean => interval(k) > 0 && interval(k) <= STEP;
+  if (isStep(i)) return true;
+  if (interval(i) === 0 || interval(i) > THIRD) return false;
+  const quick = (k: number): boolean => line[k]?.seconds <= QUICK_S && line[k + 1]?.seconds <= QUICK_S;
+  if (!quick(i)) return false;
+  const around = Array.from({ length: 2 * PASSAGE + 1 }, (_, k) => i - PASSAGE + k).filter((k) => k !== i);
+  return around.filter((k) => quick(k) && isStep(k)).length > PASSAGE;
+}
 
 /** Where the bow may go, in the app's units (its hair runs out at 1.2). */
 const BOW_LIMIT = 1.1;
@@ -421,13 +439,13 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   const { share: liftShare, max: liftMax } = ARTICULATIONS[articulation];
+  const line = notes.map((n, i) => ({ midi: midi(voices[i].pitch), seconds: n.end - n.start }));
   for (const [k, i] of first.entries()) {
     if (k === 0) continue;
     const n = notes[i - 1];
-    // written alone under its bow (a chord or a trill is one note), and moving by step
+    // written alone under its bow (a chord or a trill is one note), and in a line
     const alone = voices[first[k - 1]].event === voices[i - 1].event;
-    const interval = Math.abs(midi(voices[i].pitch) - midi(voices[i - 1].pitch));
-    if (alone && interval > 0 && interval <= STEP) continue;
+    if (alone && runsOn(line, i - 1)) continue;
     n.end -= Math.min(liftMax, liftShare * (n.end - n.start));
   }
 

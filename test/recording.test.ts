@@ -179,6 +179,17 @@ describe("planning", () => {
     expect(lifts(gigaText, "held")).toBe(1); // the end
   });
 
+  it("lets a third belong to a quick line of steps, but not to an arpeggio or a slow line", () => {
+    const lifted = (bar: string, tempo: number): string[] => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\narticulation: lifted\nsection A\n1 | ${bar} r/2`));
+      return notes.flatMap((n, i) => (notes[i + 1]?.start - n.end > 0.001 ? [`${n.name} ${notes[i + 1].name}`] : []));
+    };
+    const line = "F5/16 E5/16 D5/16 F5/16 Bb5/16 A5/16 G5/16 F5/16"; // the Giga, bar 3
+    expect(lifted(line, 126)).toEqual(["F5 Bb5"]);
+    expect(lifted(line, 60)).toEqual(["D5 F5", "F5 Bb5"]);
+    expect(lifted("C4/16 E4/16 G4/16 E4/16 C4/16 E4/16 G4/16 C5/16", 126)).toHaveLength(7);
+  });
+
   it("counts beats by the metre", () => {
     const giga = planPerformance(parseScore(gigaText));
     expect(Math.max(...giga.notes.map((n) => n.beat))).toBeLessThan(5);
