@@ -79,7 +79,9 @@ npm run build    # production build (worklet bundles to a self-contained file)
   it stays silent. The halo rings on after the note stops. The open strings
   are tuned in pure 3:2 fifths from A440 — as a violinist tunes, not 12-EDO —
   which is what makes the cross-string coincidences exact. Switching strings
-  no longer silences anything: the string you leave decays naturally.
+  no longer silences anything: the string you leave decays naturally. A finger
+  stopping it relaxes and lifts over a third of a second, so the old note fades
+  and the string does not ring on open under the next one.
 - **Guides**: the ☰ menu's *Guides* select rules subtle light-gray, fret-like
   lines across the fingerboard (only there — visual markers, not physical
   frets), one at each degree of a scale rooted on the open string: a
@@ -248,13 +250,14 @@ string that visibly depresses onto the fingerboard under the finger.
   (sympathetic resonance, ring-over across string switches, one body driven
   by the total bridge force — see the notes in `src/audio/dsp/ViolinSim.ts`).
   The bow and the single left-hand finger act on the selected string; the
-  others ride along as open strings. Two slip-side stabilisers now widen the
+  others ride along as open strings, except that a finger stays on a string
+  just left for 0.35 s (it is not drawn). Two slip-side stabilisers now widen the
   attack wedge (see below): a simplified lossy torsional impedance and
   thermal (temperature-dependent) rosin friction, both damping the bow point
   during slip. A finite-width bow-hair ribbon is available too, as the opt-in
   "Hair" control; still no two-point finger model — see ideas below.
 - Ideas next: recorded-impulse body convolution, pizz damping (palm mute),
-  fingers on the unplayed strings (retuning their sympathetic pitches, as a
+  fingers held down on the unplayed strings (retuning their sympathetic pitches, as a
   real stopped string's sympathy moves), practice games.
 - On bow-attack reliability (why attacks are enveloped the way they are, the
   torsional-loss, thermal-friction and finite-bow-width upgrades already in,

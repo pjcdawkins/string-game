@@ -573,9 +573,50 @@ instrument and `selectString` just moves the bow/finger. Design notes:
   neighbours that are not ringing (up to 27% of full bloom before, 0 now), and
   true resonances keep most of theirs (E5 unison 56% -> 53%; the largest drop is
   69% -> 51%, on the open A beside the hardest open E stroke).
-- **Not modelled yet:** the unplayed strings are always open (a latched
-  finger only stops the played string), and the bridge junction still
-  reflects each string through its own filter rather than one true bridge
+- **The finger left behind by a crossing.** `selectString` used to whisk the
+  finger off the string being left, which put the stopped note's energy into the
+  open string: it rang on, at the wrong pitch, under the next note. A violinist
+  leaves the finger down but stops pressing, so it now relaxes from pressure 0.6
+  to 0.1 over 0.35 s (`FINGER_RELAX_*`), then is gone. A slack finger soaks up
+  the string's motion (most at rf of about 1/tan(pi x) for a stop at fraction x,
+  so ~3-6 low on the string), so the old note fades under it. The second
+  polarisation needs nothing of its own, as it uses the same finger. Open pitch
+  on the string left, relative to the stopped note (0.4 s keyboard stroke, 0.2 s
+  window starting 0.15 s / 0.45 s after the crossing):
+
+  | string | stop | before | after |
+  |---|---|---|---|
+  | G | 1 semitone | -6 / -10 | -41 / -63 |
+  | G | 2 semitones | -10 / -14 | -73 / -121 |
+  | D | 2 semitones | -14 / -20 | -95 / -137 |
+  | A | 2 semitones | -23 / -33 | -124 / -147 |
+  | E | 2 semitones | -38 / -53 | -162 / -163 |
+
+  - *Alternatives tried.* A: firmly down for 0.2 s, then eased off over 0.15 s.
+    B: eased off at once over 0.15 s. A rang on beside the new note and B cut the
+    old one short. All of the string's vibration 50 / 100 / 150 / 250 ms after a
+    crossing from a G stopped 2 semitones up: A -3 / -4 / -6 / -27 dB, B -21 /
+    -43 / -52 / -64, this one -8 / -16 / -28 / -66.
+  - *When it lifts.* Only by itself, or when the hand returns to that string,
+    whose finger controls then apply at once. Lifting on the played string (Esc,
+    0, a flick) is unchanged and still lets it sound open. Changing string and
+    lifting in one go (the G/D/A/E buttons, a tap above the nut) plays the new
+    string open while the finger on the old one relaxes, as in any crossing. 0.35 s
+    is too short to need a control, or to be drawn. A pluck swipe that starts on
+    another string while a stop is held touches that string in passing, so it is
+    damped for that long too.
+  - *Sympathy.* While it is down that string cannot answer at its open pitch.
+    Playing E5 on the A after leaving a stopped E, the open E is down to 3 dB
+    under its usual bloom at 0.5 s and level with it by 0.7 s.
+  - *Attacks.* The recording test's Allemanda (branch claude/bach-recording, 541
+    judged notes, seeds 1-4) has 36 wrong notes in all before, 32 with this, 33
+    with A and 48 with B. The cost is in slurring back to a string within 0.6 s
+    at full bow speed: 280 of 576 such returns caught before, 297 with A, 223
+    with this. A full-speed bow arriving on a quiet string is unreliable anyway
+    (34 of 96 on a string never played), and any ring left on it helps.
+- **Not modelled yet:** fingers held down on the unplayed strings (beyond the
+  moment above, a latched finger only stops the played string), and the bridge
+  junction still reflects each string through its own filter rather than one true bridge
   admittance — a shared Y_B(ω) with the body's input impedance would be the
   next step toward wolf-note territory.
 
