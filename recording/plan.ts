@@ -97,7 +97,7 @@ const CONTACT = 0.88;
 const DOWNBEAT_SPEED = 1.08;
 const HALF_BAR_SPEED = 1.04;
 /** Where the score says p: bow speed and pressure, as a share of the usual. */
-const SOFT = { speed: 0.6, force: 0.7 };
+const SOFT = { speed: 0.5, force: 0.5 };
 /** About how long each note of a trill lasts. */
 const TRILL_S = 0.07;
 /** Time given to each lower note of a broken chord, if the chord is long enough. */

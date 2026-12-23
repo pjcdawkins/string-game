@@ -80,6 +80,53 @@ the wrong notes, so it stays at the app's default contact point. Easing the bow 
 string crossings inside a slur removed about two thirds of them (measured with
 that earlier contact point), but breaks the slur, so it is not done.
 
+### The Corrente and the Giga
+
+With the violin of main at 8114d32, held notes and 20 seeds unless marked:
+
+| | failed notes a run | on a new bow | slurred |
+|---|---|---|---|
+| Corrente, quarter = 80 | 4.2 +- 0.5 of 430 | 0.6 | 3.6 |
+| Corrente, 120 (the default) | 3.5 +- 0.4 of 426 | 0.3 | 3.1 |
+| Corrente, 160 | 2.6 +- 0.3 of 424 | 0.3 | 2.3 |
+| Giga, dotted quarter = 56 | 4.5 +- 0.3 of 908 | 1.6 | 3.0 |
+| Giga, 84 (the default) | 5.0 +- 0.4 | 1.6 | 3.5 |
+| Giga, 107 | 4.7 +- 0.5 | 1.6 | 3.1 |
+
+(The Giga rows had a louder p, at 0.6 of the speed and 0.7 of the pressure. At today's
+half and half the default Giga gives 4.1 +- 0.5.)
+
+- *Speed is not what breaks them.* Down to 94 ms a note, nothing gets clearly worse.
+- *Slurred crossings are.* Over all the runs of the four movements, a slurred note reached
+  by crossing to a higher string fails 5% of the time if stopped and 8% if open,
+  against 0.1-0.7% for a slur on one string. What matters is where the new note is:
+  7-10% within two semitones of the open string, under 1.5% from four to six.
+  How long the string has been quiet, and how far into the bow the change comes, make no
+  difference.
+- *New bows rarely fail* (0.2%), and more often on the string already sounding
+  (0.4%) than on another (0.05%).
+- *The contact point trades one for the other.* 12 seeds each, slurred / new bow:
+
+  | contact | Corrente | Giga |
+  |---|---|---|
+  | 0.88 (the app's) | 2.8 / 0.3 | 3.8 / 1.6 |
+  | 0.86 | 0.8 / 1.5 | 0.9 / 4.3 |
+  | 0.84 | 1.1 / 0.9 | 2.1 / 8.8 |
+  | 0.82 | 2.3 / 1.8 | 3.4 / 10.4 |
+
+- *Articulation is free.* Light and lifted bowing fail as often as held (Corrente 2.5
+  and 3.0, Giga 4.5 and 5.3). At each bow change the level dips 10-13 dB even in
+  held notes, as every stroke starts from rest. Lifting mostly makes that dip longer, not
+  deeper: the string rings on when the bow is off it, and the player has no way
+  to stop the bow on the string.
+- *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
+  instrument and about 2 dB down as heard.
+
+The bowing and accent rules that came with these movements changed the other two.
+Over 60 seeds the Allegro assai is the same (9.1 before, 9.4 after) and the Allemanda
+perhaps slightly worse (3.2 +- 0.25 before, 3.9 +- 0.3 after), in bars that follow its one
+changed bow, bar 21.
+
 ## Scores
 
 `scores/bwv1004.mxl` is the whole Partita No. 2 in D minor by J. S. Bach,
