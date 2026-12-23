@@ -875,12 +875,12 @@ is the best alternative found (`betaAttack()` in `test/attackHarness.ts`), and
 why it stayed out: it helps only strokes that start from rest, does nothing for
 continuous playing, and is worse for some notes.
 
-For a stroke from rest (the bow was off the string, if only for a frame), ramp = 150 ms × (0.12/β)², between 67 and
-150 ms, with a bite of +120%. The open strings at the default contact keep
+For a stroke from rest (the bow was off the string, if only for a frame), ramp =
+150 ms × (0.12/β)², between 67 and 150 ms, with a bite of +120%. The open strings at the default contact keep
 their 150 ms; a whole tone up gets 119 ms, a fourth 84, a fifth and above 67. A
 fast or light stroke is a higher acceleration per unit force, so the ramp
 stretches back by (speed ÷ force) relative to the defaults. It is never slower
-than the old 150 ms. Bow changes and light touches keep 150 ms, +80%.
+than the shipped 150 ms. Bow changes and light touches keep 150 ms, +80%.
 
 All strings; open, +2, +4, +5, +7 and +12 semitones; 40 trials per cell on
 seeds not used for tuning. Clean % (worst cell) · median / p90 ms to clean,
