@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { chooseStrings, planPerformance, shareBow } from "../recording/plan";
+import { chooseStrings, planPerformance, trillNotes, shareBow } from "../recording/plan";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
@@ -163,7 +163,10 @@ describe("planning", () => {
   it("starts a baroque trill from above only when the line comes down to it", () => {
     const first = (bars: string, opts = {}): string => {
       const { notes } = planPerformance(parseScore(`time: 4/4\nstyle: baroque\nkey: D minor\nsection A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], ...opts });
-      return notes.find((n) => n.end - n.start < 0.1)!.name;
+      const { bar, beat } = notes[notes.length - 1];
+      const run = notes.filter((n) => n.bar === bar && n.beat === beat); // and what is held with it
+      const on = (string: number): PlannedNote[] => run.filter((n) => n.string === string);
+      return on([0, 1, 2, 3].reduce((a, b) => (on(b).length > on(a).length ? b : a)))[0].name;
     };
     for (const chords of ["broken", "held"]) {
       expect(first("1 | E5/2 C5/2tr", { chords })).toBe("D5");
@@ -174,6 +177,27 @@ describe("planning", () => {
       expect(first("1 | E5/1\n2 | C5/1tr", { chords, bars: [2, 2] })).toBe("D5"); // as in the whole piece
     }
     expect(first("1 | A4/2 C5/2\n+ | F4/2 E4/2tr", { chords: "held" })).toBe("F4"); // its own voice counts
+  });
+
+  it("shapes a trill: a lean on the note above, beats that quicken, a stop on the written note", () => {
+    for (const fromAbove of [true, false]) {
+      for (const time of [0.05, 0.2, 0.3, 0.5, 1, 2, 4]) {
+        const notes = trillNotes(time, fromAbove);
+        expect(notes[0].above).toBe(fromAbove);
+        expect(notes[notes.length - 1].above).toBe(false);
+        notes.slice(1).forEach((n, i) => {
+          expect(n.above).toBe(!notes[i].above);
+          expect(n.at).toBeCloseTo(notes[i].at + notes[i].lasts, 9);
+        });
+        expect(notes[notes.length - 1].at + notes[notes.length - 1].lasts).toBeCloseTo(time, 9);
+      }
+      const lengths = trillNotes(2, fromAbove).map((n) => n.lasts);
+      const beats = lengths.slice(fromAbove ? 1 : 0, -1);
+      beats.slice(1).forEach((b, i) => expect(b).toBeLessThan(beats[i]));
+      expect(lengths[lengths.length - 1]).toBeGreaterThan(2 * beats[0]);
+      if (fromAbove) expect(lengths[0]).toBeGreaterThan(4 * beats[0]);
+    }
+    expect(new Set(trillNotes(0.2, true).map((n) => n.lasts)).size).toBe(1); // too short for that
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {

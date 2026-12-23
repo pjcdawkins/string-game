@@ -993,7 +993,8 @@ The first three rows are in fixed places, the others tuned together:
 
 *Trills* over a held note (the Sarabanda's four) are slurred notes of about 70 ms on one
 string. Only the string whose finger moves gets a new bite, every 70 ms, so its bite never
-dies away: the bow is about 30% heavier in all. On seed 1:
+dies away: the bow is about 30% heavier in all. Measured with even trills, before they had the
+shape in recording/README.md "Trills"; the shape only makes the changes fewer. On seed 1:
 
 - The held string is left alone: its level is within 0.1 dB of what it is under a plain note,
   and as steady.

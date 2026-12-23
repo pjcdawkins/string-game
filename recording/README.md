@@ -169,6 +169,25 @@ a line `style: baroque`. A score without one, Brahms say, gets none of these:
   note itself, as the user asked. All those in the scores here are come down to. (With `chords: held` this is the only rule here that
   applies, as strokes are not lifted there.)
 
+### Trills
+
+Even trills were "a bit grating" to the user after a few, and long ones mechanical. So a trill
+now has the three parts that Baroque sources describe (`TRILL` in `plan.ts`):
+
+- *It leans* on the note above, if it starts there, for 0.35 of its time: an appoggiatura.
+  [Duffin](https://casfaculty.case.edu/ross-duffin/?p=2296), after Aldrich, calls this the *appuy* and
+  gives a prepared trill about half the note. Over a held note, the lean is tuned to it.
+- *It beats*, slower at first (about 105 ms a note) than at the end (65). Couperin, *L'art de
+  toucher le clavecin* (1716), says trills begin more slowly than they end, imperceptibly.
+  Leopold Mozart (1756) wants slow trills in sad and slow pieces, and Quantz (1752) in melancholy
+  ones; L. Mozart keeps the accelerating kind mostly for cadenzas, so the change is small here.
+- *It stops* on the written note for the last fifth: Duffin's *point d'arrêt*.
+
+Only Duffin was read directly; the others are from quotations and summaries found by searching.
+The proportions between are choices, not rules. In a short trill this comes to four notes, as Duffin
+gives for a quick one. Under 0.28 s there is no shape, only even notes. There is no fade
+of its own, only what the beat calls for: one bow would fade the held note as well.
+
 Two more choices are made per score, each with an option to override it. The user
 picked these by ear:
 
@@ -235,9 +254,9 @@ under the same licence, published at <https://musescore.com/musemeister/bach_100
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
-edition either. 20 seeds: 0.6 +- 0.2 of 327 judged notes a run settle an octave high (0.4 +- 0.2
-of 265 when its trills were played plain), and two notes held together are typically 1.2 cents from
-the interval planned (95% within 3.4). Its trills are in bars 4, 9, 13 and 17, and in the first
+edition either. 20 seeds: 0.4 +- 0.2 of 293 judged notes a run settle an octave high (0.4 +- 0.2
+of 265 when its trills were played plain), and two notes held together are typically 1.0 cents from
+the interval planned (95% within 4.0). Its trills are in bars 4, 9, 13 and 17, and in the first
 ending, bar 25a, heard only with `--repeats`. Two held notes are let go early.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.

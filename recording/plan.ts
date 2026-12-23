@@ -20,7 +20,8 @@
  *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
  *   bar of the piece.
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
- * - Trills: alternate in one bow, starting on the written note.
+ * - Trills: alternate in one bow, starting on the written note, quickening, and
+ *   stopping on it (see TRILL).
  * - Style: a score that says `style: baroque` also gets the conventions of that
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
  *   strokes are lifted, a note with its own bow is still held if the next is a
@@ -151,8 +152,17 @@ export function weightAt(beat: number, beats: number, stress: Stress, pattern?: 
 
 /** Where the score says p: bow speed and pressure, as a share of the usual. */
 const SOFT = { speed: 0.5, force: 0.5 };
-/** About how long each note of a trill lasts. */
-const TRILL_S = 0.07;
+/** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
+ * starts there, for a share of its time; the beats begin slower than they end; and it
+ * stops on the written note for the last share. */
+const TRILL = {
+  lean: 0.35,
+  stop: 0.2,
+  slow: 0.105, // about how long the first beat lasts...
+  fast: 0.065, // ...and the last
+  plain: 0.28, // a trill shorter than this has no shape, only
+  even: 0.07, // notes of about this length
+};
 /** Time given to each lower note of a broken chord, if the chord is long enough. */
 const ROLL_S = 0.09;
 /** Extra length of the last bar's beats. */
@@ -352,16 +362,37 @@ function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined
   return { letter, alter, octave: p.octave + (letter === "C" ? 1 : 0) };
 }
 
-/** The notes of a trill that has `time` seconds, evenly spaced and ending on the
- * written one. It starts there too, or `fromAbove`. */
-export function trillNotes(time: number, fromAbove: boolean): { above: boolean[]; lasts: number } {
-  const pairs = Math.max(1, Math.round(time / (2 * TRILL_S)));
-  const count = fromAbove ? 2 * pairs : 2 * pairs + 1;
-  return { above: Array.from({ length: count }, (_, i) => (count - i) % 2 === 0), lasts: time / count };
+export interface TrillNote {
+  above: boolean; // the note above, not the written one
+  at: number; // seconds into the trill
+  lasts: number;
 }
 
-export const trillText = (name: string, { above, lasts }: ReturnType<typeof trillNotes>): string =>
-  `trill on ${name} played as ${above.length} notes of ${Math.round(lasts * 1000)} ms`;
+/** The notes of a trill that has `time` seconds, shaped as TRILL says. It ends on the
+ * written note, and starts there too, or `fromAbove`. */
+export function trillNotes(time: number, fromAbove: boolean): TrillNote[] {
+  let lengths: number[];
+  if (time < TRILL.plain) {
+    const count = 2 * Math.max(1, Math.round(time / (2 * TRILL.even))) + (fromAbove ? 0 : 1);
+    lengths = Array.from({ length: count }, () => time / count);
+  } else {
+    const lean = fromAbove ? [TRILL.lean * time] : [];
+    const stop = TRILL.stop * time;
+    const shaken = time - stop - (lean[0] ?? 0);
+    const count = 2 * Math.max(1, Math.round(shaken / (TRILL.slow + TRILL.fast)));
+    const beats = Array.from({ length: count }, (_, i) => TRILL.slow * (TRILL.fast / TRILL.slow) ** (i / (count - 1)));
+    const scale = shaken / beats.reduce((a, b) => a + b, 0);
+    lengths = [...lean, ...beats.map((b) => b * scale), stop];
+  }
+  let at = 0;
+  return lengths.map((lasts, i) => {
+    at += lasts;
+    return { above: (lengths.length - i) % 2 === 0, at: at - lasts, lasts };
+  });
+}
+
+export const trillText = (name: string, notes: TrillNote[]): string =>
+  `trill on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
 
 /** The cheapest string for every note (dynamic programming over strings). */
 export function chooseStrings(notes: { midi: number; slurred: boolean; chordUp: boolean; avoidOpen?: boolean }[]): number[] {
@@ -491,10 +522,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       voices.pop();
       const time = written - top.offset;
       const trill = trillNotes(time, baroque && event.descends);
-      const { above, lasts } = trill;
-      above.forEach((up, i) => {
-        const pitch = up ? noteAbove(top.pitch, tonic, mode) : top.pitch;
-        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + i * lasts, lasts: i < above.length - 1 ? lasts : undefined });
+      trill.forEach(({ above, at, lasts }, i) => {
+        const pitch = above ? noteAbove(top.pitch, tonic, mode) : top.pitch;
+        voices.push({ ...top, pitch, slurred: top.slurred || i > 0, offset: top.offset + at, lasts: i < trill.length - 1 ? lasts : undefined });
       });
       compromises.push(`${where}: ${trillText(pitchName(top.pitch), trill)}`);
     }

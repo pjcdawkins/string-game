@@ -157,7 +157,7 @@ describe("holding two strings", () => {
     expect(compromises.filter((c) => c.includes("trill")).every((c) => /played as \d+ notes/.test(c))).toBe(true);
     const g4 = notes.find((n) => n.bar === 9 && n.name === "G4")!;
     const during = actions.filter((a) => a.time > g4.start + 1e-6 && a.time < g4.start + 1.9 && a.hold);
-    expect(during.length).toBeGreaterThan(20);
+    expect(during.length).toBeGreaterThan(8);
     for (const a of during) {
       expect(a.bow).toBeUndefined();
       expect(a.hold!.find((h) => h.string === g4.string)!.stop).toBe(g4.stop);

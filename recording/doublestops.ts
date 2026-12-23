@@ -20,11 +20,12 @@
  *   score names the beats' weights, a note held into a weak one eases off. Up bows are
  *   not lightened, nor are articulation, p and f played.
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
- *   written note is tuned as if it were held; the note above keeps its own place.
+ *   written note is tuned as if it were held, and so is the note above where the trill
+ *   leans on it. Elsewhere the note above keeps its own place.
  */
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
-import type { Action, Event, PlannedNote, Together } from "./plan";
+import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
 import { CONTACT, COST, FORCE, MAX_STOP, OPEN_MIDI, SPEED, shareBow, trillNotes, trillText } from "./plan";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
@@ -117,6 +118,12 @@ function* placements(notes: Sounding[], fresh: number[], from = 0): Generator<He
   }
 }
 
+/** `freq`, moved to where it is pure with `other` if the two are a consonance. */
+function pureWith(freq: number, other: number): number {
+  const off = agreement(Math.min(freq, other), Math.max(freq, other))?.cents ?? 0;
+  return freq * 2 ** ((freq > other ? -off : off) / 1200);
+}
+
 /**
  * Tuning by context: each note that enters against another goes where the two are
  * pure, if they are a consonance. What is sounding already stays, and so do open
@@ -132,30 +139,25 @@ function tuneTogether(notes: PlannedNote[]): void {
     const other = n.stop > 0 && [...settled].find((o) => o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
     settled.add(n);
     if (!other) continue;
-    const off = agreement(Math.min(n.freq, other.freq), Math.max(n.freq, other.freq))?.cents ?? 0;
-    n.freq *= 2 ** ((n.freq > other.freq ? -off : off) / 1200);
+    n.freq = pureWith(n.freq, other.freq);
     n.stop = 1 - OPEN_FREQ[n.string] / n.freq;
   }
 }
 
-interface Trill {
-  notes: ReturnType<typeof trillNotes>;
-  name: string; // of the note above
-  freq: number;
-}
-
-/** Splits a trilled note into its short ones, slurred on the same string. The upper
- * ones are too short to beat against the other string, so they stay where the key
- * has them, and nothing else is tuned to them. */
-function playTrill(n: PlannedNote, trill: Trill): PlannedNote[] {
-  const { notes, name, freq } = trill;
-  return notes.above.map((up, i) => ({
-    ...n,
-    ...(up ? { name, freq, stop: 1 - OPEN_FREQ[n.string] / freq } : {}),
-    start: n.start + i * notes.lasts,
-    end: i < notes.above.length - 1 ? n.start + (i + 1) * notes.lasts : n.end,
-    slurred: n.slurred || i > 0,
-  }));
+/** Splits a trilled note into its short ones, slurred on the same string. `above` is the
+ * other note's place by the key, and `lean` its place where the trill leans on it. The
+ * short ones are too quick to beat against the other string. */
+function playTrill(n: PlannedNote, notes: TrillNote[], name: string, above: number, lean: number): PlannedNote[] {
+  return notes.map(({ above: up, at, lasts }, i) => {
+    const freq = !up ? n.freq : i === 0 ? lean : above;
+    return {
+      ...n,
+      ...(up ? { name, freq, stop: 1 - OPEN_FREQ[n.string] / freq } : {}),
+      start: n.start + at,
+      end: i < notes.length - 1 ? n.start + at + lasts : n.end,
+      slurred: n.slurred || i > 0,
+    };
+  });
 }
 
 export interface HeldPlan {
@@ -318,13 +320,16 @@ export function planHeld(
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
   if (together === "pure") tuneTogether(planned);
-  planned = planned.flatMap((p) => {
+  const whole = planned;
+  planned = whole.flatMap((p) => {
     const n = trilled.get(p);
     if (!n?.trill) return [p];
     const { pitch, until } = n.trill;
-    const trill = { notes: trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque && n.event.descends), name: pitchName(pitch), freq: frequency(pitch, p.string).freq };
-    compromises.push(`${where(n.event)}: ${trillText(p.name, trill.notes)}`);
-    return playTrill(p, trill);
+    const trill = trillNotes(Math.min(seconds(until), p.end) - p.start, trills.baroque && n.event.descends);
+    compromises.push(`${where(n.event)}: ${trillText(p.name, trill)}`);
+    const above = frequency(pitch, p.string).freq;
+    const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
+    return playTrill(p, trill, pitchName(pitch), above, other ? pureWith(above, other.freq) : above);
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
