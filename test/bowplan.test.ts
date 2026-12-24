@@ -11,7 +11,7 @@ import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const both = (text: string): { strict: Plan; plan: Plan } => {
   const score = parseScore(text);
-  return { strict: planPerformance(score), plan: planPerformance(score, { ease: 1 }) };
+  return { strict: planPerformance(score, { ease: 0, rubato: 0 }), plan: planPerformance(score, { ease: 1, rubato: 0 }) };
 };
 const texts = [allemandaText, sarabandaText, allegroText];
 const baroque = texts.map(both);

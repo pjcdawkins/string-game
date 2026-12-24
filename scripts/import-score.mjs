@@ -72,6 +72,8 @@ const PIECES = [
       stress: "light",
       beats: "strong strong weak",
       style: "baroque",
+      ease: "1",
+      rubato: "1",
     },
     changes: [
       // bar 3, the user's reading: two slurs over held notes, then the D5 alone
@@ -127,6 +129,8 @@ const PIECES = [
       stress: "light",
       soft: "0.7",
       repeats: "yes",
+      ease: "1",
+      rubato: "1",
       time: "2/4",
       tempo: "130", // the theme's; each variation has its own
     },

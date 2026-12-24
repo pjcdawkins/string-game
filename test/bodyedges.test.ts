@@ -68,7 +68,7 @@ describe("a player with a body, in scores unlike the pieces", () => {
   });
 
   it("lands on the beat only if the finger is not there already", () => {
-    const { actions, notes } = planPerformance(parseScore(sarabandaText), { ease: 1 });
+    const { actions, notes } = planPerformance(parseScore(sarabandaText.replace("style: baroque\n", "")), { ease: 1 });
     const seen = { there: 0, lands: 0 };
     notes.forEach((from) => {
       const to = notes.filter((n) => Math.abs(n.start - from.end) < 1e-6);

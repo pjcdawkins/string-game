@@ -153,6 +153,16 @@ export interface End {
 const BROADER = { passage: [1.05, 1.17, 1.4, 1.66], part: [1, 1.13] };
 const STEPS = 8; // the tempo falls away in this many steps a beat
 
+/** The same function, that works out each tick once: a search asks for them over and over. */
+export function remembered(seconds: (tick: number) => number): (tick: number) => number {
+  const known = new Map<number, number>();
+  return (tick) => {
+    let time = known.get(tick);
+    if (time === undefined) known.set(tick, (time = seconds(tick)));
+    return time;
+  };
+}
+
 /** `seconds`, broadening towards each end; `rubato` scales by how much. */
 export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat: number, rubato: number): (tick: number) => number {
   const steps = ends.flatMap(({ tick, passage }) => {
