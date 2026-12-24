@@ -91,7 +91,17 @@ hard strokes; 3 seeds; `ROLL_RETURN` 0.3):
 
 The level is the same within 0.3 dB, and there is 0.7 dB less of 1 to 8 kHz.
 
-Whole pieces over 20 noise seeds, before and after: still being measured.
+Whole pieces, 20 noise seeds (`npm run recording -- --seeds 20`; the times are from seed 1):
+
+| | failed notes per run, before | after | median time to speak, new bow, before | after |
+|---|---|---|---|---|
+| Prélude, cello (655 notes) | 2.7 ± 0.3 | 1.7 ± 0.3 | 50 ms | 40 ms |
+| Sarabande, cello (182) | 1.1 ± 0.4 | 0.8 ± 0.5 | 50 | 35 |
+| Allemanda, violin (545) | 2.4 ± 0.4 | 0.8 ± 0.2 | 30 | 25 |
+| Giga, violin (908) | 2.8 ± 0.4 | 1.9 ± 0.5 | 30 | 20 |
+
+The Giga's and the Sarabande's gains in failed notes are within the scatter. Heard by the user:
+on the cello's open C the second note is gone, or too low to notice.
 
 **What it does not do.** The in-step part, the stronger harmonics near 1/beta, is hardly
 changed. It comes from the drop in friction at each slip, so it grows with pressure. What
