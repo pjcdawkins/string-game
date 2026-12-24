@@ -232,6 +232,7 @@ export function validateScore(score: Score): string[] {
     const upbeat = s.bars[0]?.upbeat ? ticks(s.bars[0]) : 0;
     const bars = s.bars.filter((b) => !b.upbeat);
     let slurred = false;
+    let staccato = false; // the note before
     let ending = 0; // bars of a first ending share their numbers with what follows
     let tied: Pitch | undefined;
     for (const b of s.bars) {
@@ -254,6 +255,8 @@ export function validateScore(score: Score): string[] {
         // held on two strings, it can lead into the lower note of a chord
         if (tied && !it.pitches.some((p) => midi(p) === midi(tied!))) problems.push(`bar ${b.number}: a tie does not lead to the same note`);
         // the bow is already on its way
+        if (it.bow && (tied || (slurred && !it.staccato && !staccato))) problems.push(`bar ${b.number}: a bow mark on a note without a bow stroke of its own`);
+        staccato = !!it.staccato;
         if (tied && it.dynamic) problems.push(`bar ${b.number}: p or f on a tied note is not supported`);
         tied = it.tie ? top : undefined;
         if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);

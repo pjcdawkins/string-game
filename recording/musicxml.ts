@@ -172,10 +172,12 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
     }
     if (marks && /<fermata[\s/>]/.test(el)) item.fermata = true;
     if (marks && /<(up|down)-bow[\s/>]/.test(el)) item.bow = el.includes("<down-bow") ? 1 : -1;
-    const shake = /<tremolo[^>]*type="(\w+)"[^>]*>(\d)</.exec(el);
+    const shake = /<tremolo(?:\s[^>]*?type="(\w+)"[^>]*|\s[^>]*)?>\s*(\d)\s*</.exec(el);
+    const kind = shake?.[1] ?? "single";
+    if (el.includes("<tremolo") && (!shake || !["single", "start", "stop"].includes(kind))) throw new Error(`${where}: this <tremolo> is not supported`);
     const beams = Math.max(0, Math.log2((type ?? 4) / 4)) + Number(shake?.[2]);
-    const ratio = tuplet && shake?.[1] === "single" ? Number(tuplet[2]) / Number(tuplet[1]) : 1; // two in turn are only written like a tuplet
-    const tremolo = shake && { kind: shake[1], unit: (WHOLE / 4 / 2 ** beams) * ratio };
+    const ratio = tuplet && kind === "single" ? Number(tuplet[2]) / Number(tuplet[1]) : 1; // two in turn are only written like a tuplet
+    const tremolo = shake && { kind, unit: (WHOLE / 4 / 2 ** beams) * ratio };
     if (first && rit) {
       item.rit = true;
       rit = false;
@@ -201,7 +203,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
   for (const note of extra.sort((a, b) => a.start - b.start)) {
     const { start, item, tremolo, inChord } = note;
     const joins = (n: Timed): boolean =>
-      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tie === !item.tie && (inChord || n.tremolo?.kind === tremolo?.kind);
+      n.item.pitches.length > 0 && n.start === start && n.item.length === item.length && !n.item.tie === !item.tie && (inChord || (n.tremolo?.kind === tremolo?.kind && n.tremolo?.unit === tremolo?.unit));
     const host = [main, ...lanes].flat().find(joins);
     if (host) {
       // a trill belongs to one pitch, and only the top one can have it
@@ -212,6 +214,9 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
         delete below.trill;
       }
       if (below.trill || (below.turn !== undefined && !topOrnaments)) throw new Error(`${where}: a trill or turn below the top note is not supported`);
+      if (host.item.bow && item.bow && host.item.bow !== item.bow) throw new Error(`${where}: a chord marked both up and down bow`);
+      host.item.bow ??= item.bow;
+      host.item.fermata ||= item.fermata;
       if (top.tie) host.item.tie = true;
       if (top.trill) host.item.trill = true;
       if (top.turn !== undefined) host.item.turn = top.turn;

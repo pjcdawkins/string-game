@@ -106,6 +106,25 @@ describe("MusicXML", () => {
     expect(bar(note("C", 2, slur("start", "start")) + note("D", 2, slur("stop")) + note("E", 2, slur("start")) + note("F", 2, slur("stop", "stop")))).toContain("| C4/4( D4/4 E4/4 F4/4)\n");
   });
 
+  it("reads tremolos however they are written, and at the speed of each voice", () => {
+    const marked = (tremolo: string, voice = 1): string => note("C", 2, `<voice>${voice}</voice><type>quarter</type><notations><ornaments>${tremolo}</ornaments></notations>`);
+    const read = (notes: string): string => formatScore({ meta: {}, sections: convertMusicXml(`<score><measure><attributes><divisions>2</divisions></attributes>${notes}</measure></score>`, 0, 1) });
+    for (const tremolo of ["<tremolo>1</tremolo>", '<tremolo type="single"> 1 </tremolo>', '<tremolo placement="above">1</tremolo>']) expect(read(marked(tremolo))).toContain("| C4/8 C4/8\n");
+    expect(() => read(marked('<tremolo type="unmeasured">0</tremolo>'))).toThrow(/tremolo/);
+    const two = read(`${marked("<tremolo>1</tremolo>")}<backup><duration>2</duration></backup>${marked("<tremolo>2</tremolo>", 2)}`);
+    expect(two).toContain("| C4/8 C4/8\n+  | C4/16 C4/16 C4/16 C4/16\n");
+  });
+
+  it("reads the marks on any note of a chord", () => {
+    const chord = (low: string, high: string): string => {
+      const marks = (s: string): string => `<notations>${s}</notations>`;
+      return formatScore({ meta: {}, sections: convertMusicXml(`<score><measure><attributes><divisions>2</divisions></attributes>${note("C", 2, marks(low))}${note("E", 2, `<chord/>${marks(high)}`)}</measure></score>`, 0, 1, { marks: true }) });
+    };
+    const up = "<technical><up-bow/></technical>";
+    expect(chord("", `${up}<fermata/>`)).toContain("| [C4 E4]/4^v\n");
+    expect(() => chord(up, up.replace("up", "down"))).toThrow(/both up and down/);
+  });
+
   it("holds and ties the whole of a tremolo", () => {
     const eighths = '<type>quarter</type><tie type="start"/><notations><ornaments><tremolo type="single">1</tremolo></ornaments><fermata/></notations>';
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("C", 2, eighths)}${note("C", 2, '<tie type="stop"/>')}</measure></score>`;
@@ -262,6 +281,21 @@ describe("turns, fermatas and marked bows", () => {
     const ways = (bars: string): number[] => plan(bars).actions.flatMap((a) => (a.bow ? [a.bow] : []));
     expect(ways("1 | {C5}D5/1v")).toEqual([-1]);
     expect(ways("1 | D5/4'n( E5/4'v F5/4') G5/4")).toEqual([1, -1, -1, 1]);
+  });
+
+  it("reports a bow mark that no stroke could follow", () => {
+    const problems = (bar: string): string[] => validateScore(parseScore(`time: 4/4\nsection A\n1 | ${bar}`));
+    expect(problems("D5/2n( E5/2v)")).toEqual([expect.stringMatching(/bar 1: a bow mark/)]);
+    expect(problems("D5/2~n D5/2v")).toEqual([expect.stringMatching(/bar 1: a bow mark/)]);
+    expect(problems("D5/2n( E5/4) F5/4v")).toEqual([]);
+    expect(problems("D5/2'n( E5/2'v)")).toEqual([]);
+  });
+
+  it("slows as much when it starts after the rit", () => {
+    const score = parseScore("time: 4/4\ntempo: 60\nsection A\n1 | rit D5/2 E5/2\n2 | F5/2 G5/2\n3 | A5/1\nsection B\n4 | D5/1");
+    const lengths = (from: number): number[] => planPerformance(score, { bars: [from, 4] }).notes.filter((n) => n.bar === 2).map((n) => n.end - n.start);
+    expect(lengths(2)).toEqual(lengths(1).map((s) => expect.closeTo(s, 9)));
+    expect(lengths(2)[0]).toBeGreaterThan(2.1);
   });
 
   it("broadens each cadence by its own beat", () => {

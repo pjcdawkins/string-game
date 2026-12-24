@@ -221,12 +221,26 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
     for (let pass = 0; pass < passes; pass++) {
       let first = true;
       const began = tick;
-      let rit: { from: number; to: number } | undefined;
+      let rit: { from: number; to: number } | undefined; // in ticks of the section as written...
+      let into = 0; // ...as is this, bars left out included
+      const passed = (item: Item): number => {
+        if (item.rit) {
+          const rest = written.slice(written.indexOf(item), -1);
+          rit = { from: into, to: into + rest.reduce((sum, it) => sum + it.length, 0) };
+        }
+        const slowed = rit && into < rit.to ? 1 - ((1 - RIT) * (into - rit.from)) / (rit.to - rit.from) : 1;
+        into += item.length;
+        return slowed;
+      };
       for (const b of s.bars) {
-        if (b.firstEnding && pass === passes - 1) continue;
+        if (b.firstEnding && pass === passes - 1) {
+          b.items.forEach(passed);
+          continue;
+        }
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
         if (n < from || n > to) {
           for (const item of b.items) {
+            passed(item);
             if (item.dynamic) soft = item.dynamic === "p";
             before = topOf(item) ?? before;
           }
@@ -246,12 +260,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
-          if (item.rit) {
-            const rest = written.slice(written.indexOf(item), -1);
-            rit = { from: tick, to: tick + rest.reduce((sum, it) => sum + it.length, 0) };
-          }
-          const slowed = rit && tick < rit.to ? 1 - ((1 - RIT) * (tick - rit.from)) / (rit.to - rit.from) : 1;
-          const now = (tempo * slowed) / (item.fermata ? FERMATA : 1);
+          const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
           first = false;
