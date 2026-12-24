@@ -25,12 +25,12 @@ const SLOWEST = 1.15;
  * BURST_S the hands can go faster than they could keep up, by SPRINT; and the player starts
  * the run broadly, hurries through the middle and settles at the end, so that the time it
  * takes sounds meant. After one violinist's Var. 6: see README. */
-const SPRINT = 1.35;
+const SPRINT = 1.5;
 const BURST_S = 3;
 /** How much longer the first and last notes of a run are than those in the middle, at most. */
-const EDGES = 0.4;
+const EDGES = 0.45;
 /** How much of what such runs lack the rest of the passage gives as well. */
-const SHARED = 0.25;
+const SHARED = 0.18;
 
 export interface Passage {
   from: number; // tick

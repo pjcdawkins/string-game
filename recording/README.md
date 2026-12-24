@@ -361,7 +361,8 @@ At first each move was given its time where it fell. The user heard "a rhythm in
 a violinist has practised a tempo at which the passage flows. And as only shifts took time, runs of thirds and tenths
 stayed far too fast. Then all of Var. 6 went at 75, and the user found it too slow, suggesting that a violinist would
 rather shape the runs. So does the one below: her sixteenths there take about 225 and 220 ms at the start of a run, 155 to 175 in
-the middle, and 215 or more at the end. Here they take about 180, 140 and 180, and the held notes 1.2 times their length.
+the middle, and 215 or more at the end. Here they take about 165,
+130 and 165, and the held notes 1.13 times their length. At 180, 140 and 180 it was "slightly on the side of careful".
 
 The figures were set against one violinist's bar-by-bar tempo: Elizaveta Lutsenko, a
 [studio recording of 2007](https://archive.org/details/art-without-borders-2007) that its uploader marks as public
@@ -375,8 +376,8 @@ within some 6%. Quarters a minute, the median over the bars:
 | Var. 3 | 100 | 62-71 | 100 |
 | Var. 4 | 140 | 133-158 | 140 |
 | Var. 5 | 140 | 108-125 | 140 |
-| Var. 6 | 130 | 66-82 | 110, and about 73 to 108 in the runs |
-| Var. 7 | 130 | 96-108 | 124 |
+| Var. 6 | 130 | 66-82 | 115, and about 79 to 115 in the runs |
+| Var. 7 | 130 | 96-108 | 126 |
 | Var. 8 | 130 | 127-135 | 122 |
 | Var. 9 | 130 | 115-130 | 130 |
 | Var. 10 | 100 | 64-67 | 100 |
@@ -388,11 +389,11 @@ and 10 are slow by choice, not because the hands need it: that would be a `tempo
 too easy. In the violinist's rubato the last beat of a first half takes 1.13 times its length, and the last four of a
 variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
 
-With both, and the repeats, the Caprice lasts 222 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
+With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
 Bach pieces `ease` 1 changes fingerings and not the time.
 
-More notes go wrong, 11.4 +- 0.6 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (7.8, from 5.0), where the new
-fingering crosses strings, such as the A4 at bar 82 beat 2.75 (16 in 20) and the E5 at bar 135 beat 1.25 (17).
+More notes go wrong, 13.0 +- 0.7 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (8.9, from 5.0), where the new
+fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
 The search does not know which crossings the violin finds hard.
 
 Not done: a retake still puts the bow down elsewhere on its hair in no time. How long that takes
