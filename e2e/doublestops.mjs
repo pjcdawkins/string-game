@@ -71,15 +71,15 @@ await desktop.waitForTimeout(800);
 await expectPair(desktop, "mouse-button", "E4 + A4", "DA");
 await desktop.keyboard.up("Shift");
 
-// a piece's own double stops are drawn and named, while the buttons keep the
+// a piece's own double stops are drawn, while the buttons keep the
 // user's; stopped, it gives back both of the user's strings
 await desktop.keyboard.up("Space");
 await desktop.click("#listenBtn");
 await desktop.click(".piece >> text=Sarabanda");
 const during = await desktop
-  .waitForFunction(() => window.__debug.pieces.update()?.player.secondString && document.querySelector("#note").textContent.includes("+"), null, { timeout: 15000 })
+  .waitForFunction(() => window.__debug.pieces.update()?.player.secondString && document.querySelectorAll(".str.on").length === 2, null, { timeout: 15000 })
   .then(() => look(desktop));
-check("a piece's double stop is named", during.lit === "DA", during);
+check("a piece's double stop is shown", during.lit === "DA", during);
 await desktop.screenshot({ path: path.join(root, "e2e", "double-stop-piece.png") });
 await desktop.click("#pieceStop");
 await desktop.keyboard.down("ArrowRight"); // Space would press Listen, which has the focus

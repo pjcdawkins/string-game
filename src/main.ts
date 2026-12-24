@@ -78,14 +78,15 @@ function frame(now: number): void {
 
   player.update(dt);
   // a piece's hands, or the user's own
-  const hands = pieces.update() ?? { state, player };
+  const piece = pieces.update();
+  const hands = piece ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;
   if (engine.analyser) {
-    // of two notes at once it would find neither
-    state.detectedFreq = played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate);
+    // of two notes at once it would find neither, and a piece hides the tuner
+    state.detectedFreq = piece || played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate);
   }
 
   // --- visual string, or two: each swings by its share of the sound
@@ -127,7 +128,8 @@ function frame(now: number): void {
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
   // otherwise. Guides depend on the string too (black-note lines are lighter).
-  view.setGuides(hand.leftMode === "touch" ? "off" : state.guides, hand.stringIdx, LEFT_PRESSURE[hand.leftMode]);
+  // They are for the user's own fingers, so a piece hides them too.
+  view.setGuides(piece || hand.leftMode === "touch" ? "off" : state.guides, hand.stringIdx, LEFT_PRESSURE[hand.leftMode]);
   // node markers: off, only in Touch mode, or always (see MarkersMode)
   view.setNodeMarkersVisible(
     state.markers === "always" || (state.markers === "touch" && hand.leftMode === "touch")
