@@ -13,7 +13,10 @@ import { planPerformance } from "../recording/plan";
 import { state } from "../src/state";
 
 vi.mock("../src/audio/engine", () => ({ engine: { ensureStarted: () => Promise.resolve() } }));
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
 
 const corrente = pieces.find((p) => p.title === "Corrente")!;
 const sarabanda = pieces.find((p) => p.title === "Sarabanda")!;
@@ -181,6 +184,7 @@ describe("a track in the worklet", () => {
     vi.resetModules();
     vi.stubGlobal("sampleRate", 48000);
     vi.stubGlobal("currentTime", 7);
+    vi.useFakeTimers({ toFake: ["Date"] }); // the wall clock stands still, like the audio's
     vi.stubGlobal("AudioWorkletProcessor", class { port = { postMessage: (m: { type: string }) => posted.push(m) }; });
     vi.stubGlobal("registerProcessor", (_: string, ctor: typeof Made) => (Made = ctor));
     await import("../src/audio/processor.worklet");
@@ -232,6 +236,33 @@ describe("a track in the worklet", () => {
     run(30);
     expect([p.sim.playedIndex, p.sim.secondIndex, p.sim.fingerPosition]).toEqual([3, -1, live0("fingerPosition")]);
     expect(posted.filter((m) => m.type === "playing").map((m) => m.id)).toEqual([1, 3]);
+  });
+
+  it("falls silent when it is behind the clock, and starts afresh when told to", async () => {
+    const { p, posted, send, block } = await worklet();
+    const { track, strokes } = preparePiece(sarabanda).whole;
+    const peak = (n: number): number => Math.max(...Array.from({ length: n }, () => Math.max(...block().map(Math.abs))));
+    const play = (id: number): void => send({ type: "play", id, track: packTrack(track), from: strokes[10], jump: id > 1 });
+    const stalls = (): unknown[] => posted.filter((m) => m.type === "stalled");
+    play(1);
+    expect(peak(200)).toBeGreaterThan(0.01);
+    vi.setSystemTime(Date.now() + 400); // late, but not too late
+    block();
+    expect(stalls()).toEqual([]);
+    vi.setSystemTime(Date.now() + 30000);
+    expect(peak(500)).toBe(0);
+    expect(stalls()).toEqual([{ type: "stalled", id: 1, time: 7 }]);
+    play(2);
+    expect(peak(16)).toBe(0);
+    expect(peak(200)).toBeGreaterThan(0.01);
+    expect(stalls()).toHaveLength(1);
+    // and the user's own violin works after a stall
+    vi.setSystemTime(Date.now() + 30000);
+    block();
+    send({ type: "release" });
+    send({ type: "pluck", position: 0.8, force: 1 });
+    expect(peak(50)).toBeGreaterThan(0.001);
+    expect(p.sim.bowOn).toBe(false);
   });
 
   it("plays in place of the live controls, and gives them back", async () => {
@@ -342,6 +373,44 @@ describe("playing a piece", () => {
     expect(player.update()).toBeNull();
     player.seek(5);
     expect(player.status).toBe("stopped");
+  });
+
+  it("goes on after a stall, but waits if it stalls again in the background", async () => {
+    let visible!: () => void;
+    const page = { hidden: true, addEventListener: (_: string, fn: () => void) => (visible = fn) };
+    vi.stubGlobal("document", page);
+    const { engine, calls, player } = setUp();
+    const stall = async (time: number): Promise<void> => {
+      engine.trackTime = time;
+      (engine as TrackEngine).onTrack!("stalled");
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    await player.play(prepared);
+    const [a, b, c] = [20, 40, 60].map((i) => prepared.starts[i]);
+    await stall(a + 0.01);
+    await stall(b + 0.01);
+    engine.trackTime = b + 5; // the missed blocks go by
+    expect([player.status, player.elapsed]).toEqual(["playing", b + 0.01 - LEAD_S]);
+    expect(calls).toEqual([["play", 0, false], ["play", a, true]]);
+    page.hidden = false;
+    visible();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(calls.slice(2)).toEqual([["play", b, true]]);
+    await stall(c + 0.01); // in full view: no use
+    expect(calls.slice(3)).toEqual([["pause"]]);
+    expect(player.status).toBe("paused");
+  });
+
+  it("ends in the background, where no frames are drawn", async () => {
+    vi.useFakeTimers();
+    const { engine, heard, player } = setUp();
+    await player.play(prepared);
+    engine.trackTime = performance.track.end;
+    (engine as TrackEngine).onTrack!("ended");
+    vi.advanceTimersByTime(1000);
+    expect(heard).toEqual(["playing", "stopped"]);
   });
 
   it("does not start if it was stopped while the audio was loading", async () => {

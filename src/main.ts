@@ -10,6 +10,7 @@ import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
 import { Listen } from "./ui/listen";
 import { PiecePlayer } from "./pieces/piecePlayer";
+import { NowPlaying } from "./pieces/nowPlaying";
 import type { Hands } from "./pieces/perform";
 import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
@@ -36,7 +37,7 @@ new Keyboard(player, input);
 
 // pieces that the violin plays by itself
 const loadPieces = () => import("./pieces/catalog");
-const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status), (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt));
+const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status), (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
 
 // initialise the engine's string when audio first becomes available

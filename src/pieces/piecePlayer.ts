@@ -8,6 +8,7 @@
  */
 import type { Track } from "../audio/track";
 import { LEAD_S, TAIL_S } from "./perform";
+import type { NowPlaying, Titles } from "./nowPlaying";
 import type { Hands, Performance, PreparedPiece } from "./perform";
 
 /** The part of the audio engine this needs. */
@@ -17,7 +18,11 @@ export interface TrackEngine {
   pauseTrack(): void;
   releaseTrack(string: number, second?: number): void;
   readonly trackTime: number;
+  onTrack?: ((event: "stalled" | "ended") => void) | null;
 }
+
+/** A stall this soon after the last one, in ms, shows that the device cannot keep up for now. */
+const STALLED_AGAIN_MS = 10000;
 
 export type Status = "stopped" | "playing" | "paused";
 
@@ -29,6 +34,9 @@ export class PiecePlayer {
   private cursor = 0; // the frame last shown
   private shownAt = 0; // and when
   private wakeLock = new WakeLock();
+  private stalled = false; // while "playing": silent at pausedAt, to go on as soon as it can
+  private recoveredAt = -Infinity;
+  private titles: Titles = { title: "" };
 
   /** `userStrings` are the string the user has selected, and any second one, `changed` hears of a new status. */
   constructor(
@@ -36,12 +44,30 @@ export class PiecePlayer {
     private userStrings: () => [string: number, second?: number],
     private changed: (status: Status) => void = () => {},
     /** Told of each pluck as it is heard, to draw it. */
-    private plucked: (p: number, dx: number, stoppedAt: number) => void = () => {}
-  ) {}
+    private plucked: (p: number, dx: number, stoppedAt: number) => void = () => {},
+    private nowPlaying?: NowPlaying
+  ) {
+    engine.onTrack = (event) => {
+      if (event === "stalled") this.onStall();
+      // update() sees the end too, but no frames are drawn in the background
+      else setTimeout(() => this.stopIfOver(), 1000);
+    };
+    globalThis.document?.addEventListener("visibilitychange", () => {
+      if (this.stalled && !document.hidden) void this.recover();
+    });
+    nowPlaying?.connect({
+      play: () => void this.resume().catch(() => {}),
+      pause: () => this.pause(),
+      stop: () => this.stop(),
+      seek: (elapsed) => this.seek(elapsed),
+    });
+  }
 
   /** Play from the start. Call it from a tap or key press, which may have to unlock the audio. */
-  async play(piece: PreparedPiece): Promise<void> {
+  async play(piece: PreparedPiece, titles: Titles = { title: "" }): Promise<void> {
     this.stop();
+    this.titles = titles;
+    this.recoveredAt = -Infinity;
     this.piece = piece;
     this.performance = piece.whole;
     this.pausedAt = 0;
@@ -50,8 +76,11 @@ export class PiecePlayer {
 
   pause(): void {
     if (this.status !== "playing") return;
-    this.pausedAt = this.engine.trackTime;
+    this.pausedAt = this.time;
+    this.stalled = false;
     this.engine.pauseTrack();
+    this.nowPlaying?.pause();
+    this.showPlace();
     this.wakeLock.release();
     this.setStatus("paused");
   }
@@ -72,7 +101,39 @@ export class PiecePlayer {
   seek(elapsed: number): void {
     if (this.status === "stopped" || !this.performance) return;
     this.moveTo(elapsed + LEAD_S);
-    if (this.status === "playing") this.engine.playTrack(this.performance.track, this.pausedAt, true);
+    if (this.status === "playing" && !this.stalled) this.engine.playTrack(this.performance.track, this.pausedAt, true);
+    this.showPlace();
+  }
+
+  /** The device gave the sound too little time, and it stopped. Try once more, but not
+   * over and over: in the background wait for the user to return, else pause. */
+  private onStall(): void {
+    if (this.status !== "playing" || this.stalled) return;
+    this.pausedAt = this.engine.trackTime;
+    this.stalled = true;
+    if (performance.now() - this.recoveredAt > STALLED_AGAIN_MS) void this.recover();
+    else if (!globalThis.document?.hidden) this.pause();
+  }
+
+  /** Go on after a stall, from the start of the note. */
+  private async recover(): Promise<void> {
+    this.recoveredAt = performance.now();
+    this.moveTo(this.pausedAt);
+    try {
+      await this.engine.ensureStarted();
+    } catch {
+      this.pause();
+      return;
+    }
+    // stopped, paused or already going on? There may have been a seek, too.
+    if (!this.stalled || !this.performance) return;
+    this.stalled = false;
+    this.engine.playTrack(this.performance.track, this.pausedAt, true);
+    this.showPlace();
+  }
+
+  private showPlace(): void {
+    this.nowPlaying?.moved(this.elapsed, this.total);
   }
 
   /** To the start of the note at `time`, which gets a new bow stroke. */
@@ -88,6 +149,8 @@ export class PiecePlayer {
   stop(): void {
     if (!this.performance) return;
     this.performance = this.piece = null;
+    this.stalled = false;
+    this.nowPlaying?.stop();
     this.wakeLock.release();
     this.engine.releaseTrack(...this.userStrings());
     this.setStatus("stopped");
@@ -103,7 +166,7 @@ export class PiecePlayer {
 
   /** Call every frame: the hands to draw, or null if the violin is the user's. */
   update(): Hands | null {
-    if (this.status === "playing" && this.performance && this.time >= this.performance.track.end) this.stop();
+    this.stopIfOver();
     if (!this.performance) return null;
     const { frames, plucks } = this.performance;
     const { time } = this;
@@ -125,14 +188,19 @@ export class PiecePlayer {
     return { state: shown.state, player: { ...shown.player, bowX: shown.player.bowX + part * (next.player.bowX - shown.player.bowX) } };
   }
 
+  private stopIfOver(): void {
+    if (this.status === "playing" && this.performance && this.time >= this.performance.track.end) this.stop();
+  }
+
   private get time(): number {
-    return this.status === "playing" ? this.engine.trackTime : this.pausedAt;
+    return this.status === "playing" && !this.stalled ? this.engine.trackTime : this.pausedAt;
   }
 
   private async start(): Promise<void> {
     const { performance } = this;
     if (!performance) return;
     this.cursor = 0;
+    this.nowPlaying?.start(this.titles); // before any wait, while the tap still counts
     try {
       await this.engine.ensureStarted();
     } catch (err) {
@@ -144,6 +212,7 @@ export class PiecePlayer {
     this.engine.playTrack(performance.track, this.pausedAt, this.pausedAt > 0);
     this.wakeLock.request();
     this.setStatus("playing");
+    this.showPlace();
   }
 
   private setStatus(status: Status): void {

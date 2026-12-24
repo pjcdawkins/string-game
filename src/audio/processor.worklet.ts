@@ -21,6 +21,12 @@ import { STRINGS } from "../instrument";
 const FADE = 8;
 const SETTLE = 16;
 
+/** A piece this many seconds behind the clock has stalled: the device gave the audio
+ * thread too little time, as it may in the background. The browser keeps asking for the
+ * missed blocks, and once there is time they all come at once, so without a stop the
+ * piece would race through them. */
+const STALL_S = 0.5;
+
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return CONTROLS;
@@ -40,6 +46,10 @@ class StringProcessor extends AudioWorkletProcessor {
   /** Under way to another place in a piece, or back to the live controls (null). */
   private jump: { to: TrackReader | null; id: number; age: number; paused: boolean } | null = null;
 
+  private pieceId = 0;
+  private stalled = false; // silent, until told to play, or the piece is over
+  private clockLead = Infinity; // of the wall clock over the audio's, at its least
+
   constructor() {
     super();
     this.port.onmessage = (e: MessageEvent) => {
@@ -55,6 +65,10 @@ class StringProcessor extends AudioWorkletProcessor {
           return;
         case "release":
           this.piece = null;
+          if (this.stalled) {
+            this.stalled = false;
+            this.sim.reset();
+          }
           // a pluck may follow before the next block, and needs the user's own finger
           this.apply(this.live);
           // a fade has to finish before the strings are heard again
@@ -79,12 +93,17 @@ class StringProcessor extends AudioWorkletProcessor {
   }
 
   private play(to: TrackReader, id: number, jump: boolean): void {
-    if (jump || this.jump) {
-      this.jump = { to, id, age: Math.min(this.jump?.age ?? 0, FADE), paused: false };
+    if (jump || this.jump || this.stalled) {
+      // after a stall there is nothing to fade out
+      const age = this.stalled ? FADE : Math.min(this.jump?.age ?? 0, FADE);
+      this.stalled = false;
+      this.jump = { to, id, age, paused: false };
       return;
     }
     this.piece = to;
+    this.pieceId = id;
     this.pieceMoving = true;
+    this.clockLead = Infinity;
     this.port.postMessage({ type: "playing", id, time: currentTime });
   }
 
@@ -110,6 +129,13 @@ class StringProcessor extends AudioWorkletProcessor {
       return false;
     }
     return jump.age++ >= FADE;
+  }
+
+  /** Has the moving piece just fallen behind the clock? */
+  private hasStalled(): boolean {
+    const lead = Date.now() / 1000 - currentTime;
+    this.clockLead = Math.min(this.clockLead, lead);
+    return lead - this.clockLead > STALL_S;
   }
 
   private apply(parameters: ControlValues): void {
@@ -148,9 +174,21 @@ class StringProcessor extends AudioWorkletProcessor {
   ): boolean {
     const out = outputs[0][0];
     const sim = this.sim;
+    if (this.piece && this.pieceMoving && !this.jump && this.hasStalled()) {
+      this.stalled = true;
+      this.pieceMoving = false;
+      this.port.postMessage({ type: "stalled", id: this.pieceId, time: currentTime });
+    }
+    if (this.stalled) {
+      out.fill(0); // and no more work, to be through the missed blocks soon
+      return true;
+    }
     const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
     const settling = this.continueJump();
-    if (this.piece && this.pieceMoving) this.pieceMoving = this.piece.advance(this.selectString, this.pluck);
+    if (this.piece && this.pieceMoving) {
+      this.pieceMoving = this.piece.advance(this.selectString, this.pluck);
+      if (!this.pieceMoving) this.port.postMessage({ type: "ended", id: this.pieceId });
+    }
     if (this.piece) for (const { name } of CONTROLS) this.live[name][0] = live[name][0];
     this.apply(this.piece?.controls ?? live);
     if (settling) sim.bowOn = false;

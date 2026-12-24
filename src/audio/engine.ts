@@ -62,6 +62,7 @@ export class Engine {
       // Already built. Safari/iOS suspends the context (e.g. after the tab is
       // backgrounded, or if the very first resume lost its gesture), so make
       // sure it is awake again. This runs inside the triggering user gesture.
+      if (this.stalled) return this.dropBacklog();
       this.resumeNow();
       return;
     }
@@ -106,6 +107,20 @@ export class Engine {
   private resumeNow(): void {
     const ctx = this.ctx;
     if (ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
+  }
+
+  private stalled = false; // the worklet fell behind, and has gone silent
+  private wasSuspended = false; // since the piece last started
+
+  /** After a stall the browser still wants every block it missed. It forgets them when
+   * the context is suspended. */
+  private async dropBacklog(): Promise<void> {
+    this.stalled = false;
+    const { ctx } = this;
+    if (!ctx) return;
+    // if it was the system that suspended the context there is no backlog
+    if (ctx.state === "running" && !this.wasSuspended) await ctx.suspend();
+    if (ctx.state !== "running") await ctx.resume();
   }
 
   /** iOS mutes Web Audio entirely while the device is in Silent Mode, because
@@ -202,6 +217,12 @@ export class Engine {
       node.port.onmessage = (e: MessageEvent) => {
         if (e.data?.type === "playing" && e.data.id === this.pieceId && this.piece) {
           this.piece.startedAt = e.data.time;
+        } else if (e.data?.type === "stalled" && e.data.id === this.pieceId && this.piece) {
+          this.stalled = true;
+          this.piece.stalledAt = e.data.time;
+          this.onTrack?.("stalled");
+        } else if (e.data?.type === "ended" && e.data.id === this.pieceId && this.piece) {
+          this.onTrack?.("ended");
         } else if (e.data?.type === "state") {
           this.meter = {
             rms: e.data.rms,
@@ -211,6 +232,9 @@ export class Engine {
             stringLevels: e.data.levels ?? this.meter.stringLevels,
           };
         }
+      };
+      ctx.onstatechange = () => {
+        if (ctx.state !== "running") this.wasSuspended = true;
       };
       this.node = node;
       this.analyser = analyser;
@@ -291,13 +315,18 @@ export class Engine {
   // --- pieces: a track plays in place of the live controls (see track.ts)
 
   private pieceId = 0;
-  private piece: { from: number; end: number; startedAt: number | null } | null = null;
+  private piece: { from: number; end: number; startedAt: number | null; stalledAt?: number } | null = null;
+
+  /** Told when a track is over (its last sound may still be on its way out), or has
+   * stalled: it is then silent until ensureStarted() and playTrack(). */
+  onTrack: ((event: "stalled" | "ended") => void) | null = null;
 
   /** Play a track from `from` seconds into it. The live controls are ignored,
    * but kept, until releaseTrack(). With `jump`, whatever sounds is faded out first. */
   playTrack(track: Track, from: number, jump = false): void {
     if (!this.node) return;
     const packed = packTrack(track);
+    this.wasSuspended = false;
     this.piece = { from, end: track.end, startedAt: null };
     this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from, jump }, [
       packed.times.buffer,
@@ -316,6 +345,7 @@ export class Engine {
   releaseTrack(index: number, second?: number): void {
     this.piece = null;
     this.node?.port.postMessage({ type: "release" });
+    if (this.stalled) void this.dropBacklog().catch(() => {});
     this.selectString(index, second);
   }
 
@@ -324,7 +354,7 @@ export class Engine {
     const { ctx, piece } = this;
     if (!ctx || !piece) return 0;
     if (piece.startedAt === null) return piece.from;
-    return Math.min(piece.end, piece.from + Math.max(0, heardTime(ctx) - piece.startedAt));
+    return Math.min(piece.end, piece.from + Math.max(0, Math.min(heardTime(ctx), piece.stalledAt ?? Infinity) - piece.startedAt));
   }
 }
 

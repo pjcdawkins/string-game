@@ -71,7 +71,9 @@ impossible until the bowing finger lifted.
   acts at once on the user's own instrument, which kept all its settings; Esc only stops.
   After a pause or a move it goes on from the start of the note there, with a
   new bow stroke even if the note was under a slur. It plays on while the tab is
-  hidden. The screen is kept awake while it plays, where the browser allows.
+  hidden, with the system's media notification and lock screen controls
+  (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it falls silent
+  and goes on from that note when the user returns. The screen is kept awake while it plays, where the browser allows.
 - **String picker** — G / D / A / E (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the
