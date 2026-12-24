@@ -345,14 +345,16 @@ Not done: accents only count at the start of a bow, and there is no portamento o
 ## A player with a body
 
 The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
-that, each also a line in a score (`ease: 1`, `rubato: 1`). No score has either yet, and without them every plan
-is what it was. What the body can do is kept apart from what the player makes of it:
+that, each also a line in a score (`ease: 1`, `rubato: 1`). The user has them on for the Sarabanda and the Caprice; the
+other pieces do without, and are planned as they were. What the body can do is kept apart from what the player makes of it:
 
 - *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and the least time both
   hands need from one note to the next: for a finger to fall, two to land together in tune, the hand to travel,
   the bow to turn, cross or roll. It knows no music, and the violin model knows nothing of it. `ease` scales its times.
 - *Fingering* (`fingering.ts`), a skill: sparing the hand. The search in `doublestops.ts` goes over strings,
-  fingers and hand positions together.
+  fingers and hand positions together. In a baroque score the player also likes the open sound of long strings: each
+  note above first position costs a little (`HOME`), so the hand comes home soon. Without that it settled higher up: 553 of the
+  Allegro assai's 1196 notes were stopped from above first position, and now 71 are. From 0.6 to 1 a note, `HOME` gives nearly the same fingering.
 - *Pace* (`choosePace` in `timing.ts`), a skill: one tempo for each variation, at which its harder stretches are
   fluent, never faster than written. The tempo then bends slowly between hard and easy bars.
 - *Runs* (`shortRuns` there), a skill: a hard run of up to 3 s between held notes does not slow the rest. The
@@ -413,11 +415,11 @@ variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing lik
 With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
 Bach pieces `ease` 1 changes the time only for breaths.
 
-By the report's count more notes go wrong, 14.2 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (9.3, from 5.0), where the new
+By the report's count more notes go wrong, 14.2 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds; 15.4 +- 1.1 since the bow is planned as now): slurred ones (9.3, from 5.0), where the new
 fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
 A slurred
 crossing to a string that last played an octave away is counted as wrong 18% of the time, others 1 to 3%: the string rings on
 from before. A rule to avoid that was tried and taken out. The user finds the ringing "a nice touch a lot of the time", so
 those counts are not all faults.
 
-With `ease`, planning the Caprice takes some seconds.
+With `ease`, planning the Caprice takes some 2 s on a desktop, and without 0.3 s. The app does it in a worker.

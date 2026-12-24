@@ -109,7 +109,7 @@ describe("MusicXML", () => {
 
 describe("the Caprice", () => {
   const caprice = parseScore(capriceText);
-  const { notes, actions, compromises } = planPerformance(caprice);
+  const { notes, actions, compromises } = planPerformance(caprice, { ease: 0, rubato: 0 });
   const inBars = (from: number, to: number): PlannedNote[] => notes.filter((n) => n.bar >= from && n.bar <= to);
 
   it("is complete, valid and in named parts", () => {
@@ -121,7 +121,7 @@ describe("the Caprice", () => {
   });
 
   it("plays its repeats unless told otherwise", () => {
-    const bars = (repeats?: boolean): number => planPerformance(caprice, { repeats }).notes.filter((n) => n.bar === 1 && n.beat === 1).length;
+    const bars = (repeats?: boolean): number => planPerformance(caprice, { repeats, ease: 0 }).notes.filter((n) => n.bar === 1 && n.beat === 1).length;
     expect([bars(), bars(false), bars(true)]).toEqual([2, 1, 2]);
   });
 
