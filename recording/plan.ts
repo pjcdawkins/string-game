@@ -102,7 +102,8 @@ export interface Action {
   bowX?: number; // where along the hair the stroke starts, in the app's units
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
-  retake?: boolean; // the bow is lifted and set down at bowX, not carried on
+  retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
+  landing?: number; // ...already moving, at this share of its speed
 }
 
 export interface Plan {

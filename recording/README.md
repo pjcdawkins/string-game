@@ -230,6 +230,8 @@ where there are none. 12 seeds, failed notes a run, and the level heard (seed 1)
 The Giga loses most because strong stress only lightens the weaker beats, and has the most
 to take off.
 
+How to choose all this for a piece, and to work on it with the user, is in `.claude/skills/score-interpretation/SKILL.md`.
+
 Left for later:
 
 - *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
@@ -366,6 +368,8 @@ is what it was. What the body can do is kept apart from what the player makes of
 - *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
   (`retakeTime`: 0.02 to 0.08 s, by how far the arm goes back; quicker than a real arm, as the next stroke takes 0.05 to 0.1 s more to speak and the ear counts that in). Some of that comes off the end of the note before. In the Caprice
   retakes are spared: many strokes each a little faster or slower do instead, and what is left goes into rests and after long notes.
+- *Landing* (`LANDING` there): after a retake a strong stroke lands moving at 0.3 of its speed, and is 2 to 4 dB louder in its first 0.1 s.
+  At 0.5 a D4 in the Sarabanda jumped an octave in 6 of 20 runs. Light strokes start from rest: landing left them up to 7 dB weaker throughout.
 - *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`. The user hears
   a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. It belongs to big chords and
   strong beats that go down again after a note of a third of a second or more: a dozen in the Sarabanda, which makes it dance. A line of quick

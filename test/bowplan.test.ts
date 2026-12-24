@@ -93,6 +93,23 @@ describe("planning the bow", () => {
     expect(late(retakeTime(0.8))).toBeGreaterThan(late(retakeTime(0.1)));
   });
 
+  it("lands already moving after a retake, but for a light stroke, and never otherwise", () => {
+    for (const { strict, plan } of pieces) {
+      expect(strict.actions.some((a) => a.landing)).toBe(false);
+      strokes(plan).forEach((a, i) => {
+        if (a.landing) expect(i > 0 && a.retake).toBe(true);
+        else if (i && a.retake) expect(a.speed!).toBeLessThan(0.13);
+      });
+    }
+    const [, { plan }] = baroque;
+    const { track } = perform(plan.actions, plan.duration);
+    const speedAt = (time: number): number => Math.abs(track.controls.filter((c) => c.name === "bowVelocity" && c.time <= time + 1e-6).pop()!.value);
+    const landed = strokes(plan).find((a) => a.landing)!;
+    const placed = strokes(plan)[2];
+    expect(speedAt(landed.time)).toBeGreaterThan(0.25 * speedAt(landed.time + 0.2));
+    expect(speedAt(placed.time)).toBeLessThan(0.25 * speedAt(placed.time + 0.2));
+  });
+
   it("stays on the hair, as the app's player plays it", () => {
     for (const { plan } of pieces) {
       const played = perform(plan.actions, plan.duration);

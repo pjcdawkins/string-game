@@ -120,6 +120,7 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
         // has it: small differences would otherwise add up over the piece
         if (!a.retake) maxDrift = Math.max(maxDrift, Math.abs(player.bowX - a.bowX!));
         player.bowX = a.bowX!;
+        player.landing = a.landing ?? 0;
       }
     }
     if (a.stop !== undefined) {

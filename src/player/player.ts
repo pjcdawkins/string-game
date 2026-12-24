@@ -246,6 +246,9 @@ export class Player {
 
   /** A steady stroke: down bow, up bow, or none. A pointer stroke overrides it. */
   bowDir: Direction = 0;
+  /** The next steady stroke sets the bow down already moving, at this share of its speed;
+   * then it is 0 again, for strokes from rest. */
+  landing = 0;
   /** Slide the contact point toward the bridge (1) or the nut (-1). */
   contactDir: Direction = 0;
   /** Lean into the string (1) or ease off (-1). */
@@ -894,7 +897,8 @@ export class Player {
     if (this.bowDir !== this.prevBowDir) {
       // a fresh stroke or a bow change gets the starting "bite"
       this.newBite();
-      this.strokeTime = 0;
+      this.strokeTime = this.landing * KEY_ATTACK.rampS;
+      this.landing = 0;
     }
     this.strokeTime += dt;
     // the bow simply meets its limit and stops: the stroke dies away when it

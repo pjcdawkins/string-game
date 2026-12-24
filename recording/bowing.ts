@@ -101,8 +101,10 @@ const BOW_LIMIT = 1.1;
 /** How far the app's arrow-key stroke moves the bow: 0.32 and 2.1 are
  * KEY_BOW_SPEED and KEY_BOW_XRATE in src/player/player.ts, which are not
  * exported. The player checks this against the real thing at every stroke. */
-const strokeTravel = (seconds: number, speed: number): number => {
+const strokeTravel = (seconds: number, speed: number, landing = 0): number => {
   const { rampS } = KEY_ATTACK;
+  const already = landing * rampS;
+  if (already) return strokeTravel(seconds + already, speed) - strokeTravel(already, speed);
   // a stroke shorter than the ramp never gets up to speed
   return (speed / SPEED) * 0.32 * 2.1 * (seconds < rampS ? seconds ** 2 / (2 * rampS) : seconds - rampS / 2);
 };
@@ -350,6 +352,10 @@ const unevenness = (power: number): number => {
   const u = (power / (power > 0 ? PLANNING.faster : PLANNING.slower)) ** 2;
   return u + u ** 2;
 };
+/** After a retake the bow lands already moving, at this share of its speed, so that the new
+ * stroke speaks sooner (faster, and it can jump an octave). A stroke slower than
+ * `least`, in the app's units, is placed from rest: landing makes it weaker, not quicker. */
+const LANDING = { share: 0.3, least: 0.13 };
 /** How finely the hair is divided, to compare plans and to set the bow down. */
 const HAIR = { compare: 0.02, set: 0.1 };
 
@@ -466,11 +472,13 @@ export function drawBow(
     const { dir, notes: [first] } = stroke;
     const { speed: opens, force, taken, changes } = strokeShape(stroke, ends[k], style, lighter);
     const place = places?.[k];
-    const share = place ? { from: place.from, to: place.to, speed: (opens * Math.abs(place.to - place.from)) / strokeTravel(taken, opens) } : shareBow(bowX, dir, taken, opens);
+    const speedFrom = ({ from, to }: BowPlace, landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
+    const landing = place?.retake && k && speedFrom(place, 0) >= LANDING.least ? LANDING.share : 0;
+    const share = place ? { from: place.from, to: place.to, speed: speedFrom(place, landing) } : shareBow(bowX, dir, taken, opens);
     const retake = place ? place.retake : share.from !== bowX;
     if (retake && !(place && !k)) retakes++; // a planned bow is set down somewhere to begin with
     const firmer = place ? share.speed / opens : 1; // pressure follows speed
-    move(first.start, { bow: dir, retake, speed: share.speed, force: force * firmer, bowX: share.from });
+    move(first.start, { bow: dir, retake, speed: share.speed, force: force * firmer, bowX: share.from, ...(landing && { landing }) });
     for (const c of changes) move(c.time, { speed: share.speed * c.speed, force: c.force * firmer });
     bowX = share.to;
   });
