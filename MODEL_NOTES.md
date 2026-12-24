@@ -1262,6 +1262,26 @@ the first 50 ms of the new one, at connected bow changes, seed 1.
 **Not tested.** 60 fps, the Allegro assai, other speeds, forces and contact points, the
 auto-bow and the attack maps. `strokeTravel` in `recording/plan.ts` must follow the ramp.
 
+**The rasp at bow changes: the bow does not slow down first.** (Measured with a string that
+rolls under the bow, which hardly helps here.) A steady stroke runs at full speed until the
+frame in which it turns, then starts the other way: the string is wrenched round. In the
+Allemanda's bars 1-8, over 3 seeds, the part of 1 to 8 kHz that does not repeat from period
+to period is at -20 dB against the settled note in the first 20 ms (-19 before the roll),
+and takes some 50 ms to fall to -35. The change of note itself is part of that. The bow
+noise, the bite (0, 0.4), a faster ramp, the bow-speed gate, more roll and the thermal
+softening all leave it within 1 to 2 dB. Slowing down before the turn does not:
+
+| bow slows to rest over | first 20 ms | level dip, median |
+|---|---|---|
+| nothing (now) | -20 dB | 10 dB |
+| the last 30 ms | -27 | 16 |
+| the last 60 ms | -30 | 19 |
+| 30 ms, then ramp 0.1 s, bite 1.4 | -27 | 14 |
+
+Less weight around the turn, at full speed, gains 1 dB. The trial above (0.035 / 2.6)
+loses 1. So rasp trades against the dip, and the ear has to choose. Not built: these were
+made by reshaping the recording's logged controls. Failed notes were not counted.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
