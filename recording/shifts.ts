@@ -5,7 +5,7 @@
  * note then falls on its beat. From a quick note, with a new bow, or on another string, nothing slides.
  * body.ts says how a hand travels.
  */
-import { placeOf, semisAt, travelled, travelTime } from "./body";
+import { placeOf, semisAt, travelTime } from "./body";
 import type { Action, PlannedNote } from "./plan";
 
 /** The most of the last note that is given up to the slide, and the longest slide (seconds). */
@@ -15,10 +15,16 @@ const LONGEST_S = 0.12;
 const SINGS_S = 0.2;
 /** Nothing smaller (mm) is worth hearing. */
 const LEAST_MM = 8;
-/** The bow's weight and speed during a slide, as a share of what they are. */
-const LIGHT = 0.7;
-/** How often the finger is moved on (seconds). */
+/** The bow's weight and speed in the middle of a slide, as a share of what they are. It
+ * eases down to that and back, and is back this long (seconds) after the new note starts. */
+const LIGHT = 0.5;
+const BACK_S = 0.05;
+/** How often finger and bow are moved on (seconds). */
 const STEP_S = 0.006;
+
+/** The share of the way behind the hand after a share of the time: it leaves gently,
+ * hurries through the middle and settles. */
+const eased = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - 4 * (1 - share) ** 3);
 
 export interface Slides {
   actions: Action[]; // the finger on its way
@@ -49,9 +55,12 @@ export function slidesIn(notes: PlannedNote[], much: number): Slides {
     const carried = placeOf(b.hand) - placeOf(a.hand);
     const ways = pairs.map(({ a, b }) => {
       const [start, goal] = [mmOf(a.stop), mmOf(b!.stop)];
-      // towards the new note, and never past it
-      const way = Math.sign(goal - start) === Math.sign(carried) ? Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start)) : 0;
-      return { string: a.string, start, way };
+      if (Math.sign(goal - start) !== Math.sign(carried)) return { string: a.string, start, way: 0, end: a.stop };
+      // the same finger goes all the way, closing or opening the hand as it goes, and is
+      // there already when the note starts; another goes with the hand, not past the note
+      if (a.finger === b!.finger) return { string: a.string, start, way: goal - start, end: b!.stop };
+      const way = Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start));
+      return { string: a.string, start, way, end: stopAt(start + way) };
     });
     if (Math.max(...ways.map((w) => Math.abs(w.way))) < LEAST_MM) continue;
     const since = Math.max(...from.map((n) => n.start));
@@ -59,10 +68,16 @@ export function slidesIn(notes: PlannedNote[], much: number): Slides {
     const lasts = much * Math.min(travelTime(Math.abs(carried)), SHARE * (t - since), LONGEST_S);
     const steps = Math.max(2, Math.round(lasts / STEP_S));
     for (let k = 1; k < steps; k++) {
-      const slide = ways.map(({ string, start, way }) => ({ string, stop: stopAt(start + way * travelled(k / steps)) }));
+      const slide = ways.map(({ string, start, way, end }) => ({ string, stop: k === steps - 1 ? end : stopAt(start + way * eased(k / (steps - 1))) }));
       out.actions.push({ time: t - lasts + (lasts * k) / steps, slide });
     }
-    out.light.push({ time: t - lasts, light: LIGHT }, { time: t, light: 1 });
+    // down until the middle of the slide, then back until a little after it
+    const dip = (from: number, to: number, a: number, b: number): void => {
+      const n = Math.ceil((to - from) / STEP_S);
+      for (let k = 1; k <= n; k++) out.light.push({ time: from + ((to - from) * k) / n, light: a + ((b - a) * (1 - Math.cos((Math.PI * k) / n))) / 2 });
+    };
+    dip(t - lasts, t - lasts / 2, 1, LIGHT);
+    dip(t - lasts / 2, t + BACK_S, LIGHT, 1);
     for (const n of from) n.slide = lasts;
     out.count++;
   }

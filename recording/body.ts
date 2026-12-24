@@ -102,10 +102,8 @@ export function grips(stops: Stop[]): Grip[] {
 
 const throwTime = (mm: number, accel: number): number => LET_GO_S + 2 * Math.sqrt(mm / 1000 / accel);
 
-/** How long the hand takes to go this far, and how much of the way is behind it after a
- * share of that time: speeding up, then slowing down. */
+/** The least time the hand takes to go this far. */
 export const travelTime = (mm: number): number => 2 * Math.sqrt(mm / 1000 / HAND_ACCEL);
-export const travelled = (share: number): number => (share < 0.5 ? 2 * share ** 2 : 1 - 2 * (1 - share) ** 2);
 
 export interface Change {
   seconds: number; // the least it takes, from one note to the next

@@ -201,8 +201,23 @@ describe("a piece played with a body", () => {
       expect(from.slide).toBeGreaterThan(0.05);
       expect(to.slide).toBeUndefined();
       const speeds = plan.actions.filter((a) => a.speed !== undefined && a.time <= to.start + 1e-6).map((a) => a.speed!);
-      expect(speeds[1] / speeds[0]).toBeCloseTo(0.7, 6);
-      expect(speeds[2]).toBeCloseTo(speeds[0], 6);
+      expect(Math.min(...speeds) / speeds[0]).toBeCloseTo(0.5, 6);
+      const all = plan.actions.filter((a) => a.speed !== undefined && a.time < to.end - 0.1).map((a) => a.speed!);
+      expect(all[all.length - 1]).toBeCloseTo(speeds[0], 6);
+      // smoothly, both ways
+      all.forEach((s, i) => expect(Math.abs(s - (all[i - 1] ?? s)) / speeds[0]).toBeLessThan(0.1));
+    });
+
+    it("has a finger that slides all the way there before the note, without a new accent", () => {
+      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), { ease: 1 });
+      expect(plan.slides).toBe(1);
+      const to = plan.notes.filter((n) => n.bar === 1 && n.slurred);
+      expect(to).toHaveLength(2);
+      const last = plan.actions.filter((a) => a.slide).pop()!;
+      for (const n of to) expect(last.slide!.find((s) => s.string === n.string)!.stop).toBe(n.stop);
+      const { track } = perform(plan.actions, plan.duration);
+      const force = track.controls.filter((c) => c.name === "bowForce" && Math.abs(c.time - to[0].start) < 0.006).map((c) => c.value);
+      expect(Math.max(...force) / Math.min(...force)).toBeLessThan(1.1);
     });
 
     it("is not heard with a new bow, from a quick note, or if not wanted", () => {
