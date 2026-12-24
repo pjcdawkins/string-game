@@ -364,12 +364,14 @@ is what it was. What the body can do is kept apart from what the player makes of
   From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
 - *Octaves* (`fingering.ts`) are held with 1 and 4, and fingered (1-3, 2-4) only high up, where they are narrow enough.
 - *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
-  (`retakeTime`: 0.07 to 0.4 s, by how far the arm goes back). Some of that comes off the end of the note before. In the Caprice
+  (`retakeTime`: 0.04 to 0.2 s, by how far the arm goes back). Some of that comes off the end of the note before. In the Caprice
   retakes are spared: many strokes each a little faster or slower do instead, and what is left goes into rests and after long notes.
-- *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`: there retakes are welcome. The user hears
-  a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. So strong beats and chords get
-  a down bow, taken back for if the note before is long enough, but not in the middle of a run by step. The music makes room for half of what the
-  arm needs. The beat before broadens little by little, and the two after win it back, so the pulse returns and the piece is as long as before.
+- *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`. The user hears
+  a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. It belongs to big chords and
+  strong beats that go down again after a note of a third of a second or more: a dozen in the Sarabanda, which makes it dance. A line of quick
+  notes alternates instead, and a retake in it sounds like a mistake; so the Allemanda has one, between its halves, and short up bows are free
+  to go further up the hair. A breath is heard in the tempo, not as a hole: the two beats before broaden little by little, by the time the arm
+  needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

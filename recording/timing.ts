@@ -181,15 +181,15 @@ export interface Breath {
   tick: number;
   seconds: number;
 }
-/** The share of a breath that the music makes room for. The rest comes off the note before. */
-export const ROOM = 0.5;
-
-/** That much time is given over so many beats before a breath, and taken back after it. */
-const GIVE = 1;
-const TAKE = 2;
+/** What is heard of a breath is the tempo, not the gap: the music makes room for all of the
+ * retake, and for this much of a beat more. */
+const LINGER = 0.1;
+/** That time is given over so many beats before a breath, and taken back after it. */
+const GIVE = 2;
+const TAKE = 3;
 
 /** `seconds`, with room for each breath: how long it is comes from the arm, not from here.
- * Nothing waits. The beat before broadens little by little, and the next two flow on until
+ * Nothing waits. The two beats before broaden little by little, and the next three flow on until
  * the pulse is where it would have been. */
 export function takeBreaths(seconds: (tick: number) => number, breaths: Breath[], beat: number): (tick: number) => number {
   return (tick) => {
@@ -197,7 +197,8 @@ export function takeBreaths(seconds: (tick: number) => number, breaths: Breath[]
     for (const { tick: at, seconds: takes } of breaths) {
       const away = (tick - at) / beat;
       if (away <= -GIVE || away >= TAKE) continue;
-      time += ROOM * takes * (away < 0 ? (1 + away / GIVE) ** 2 : (1 + Math.cos((Math.PI * away) / TAKE)) / 2);
+      const late = takes + LINGER * (seconds(at) - seconds(at - beat));
+      time += late * (away < 0 ? (1 + away / GIVE) ** 2 : (1 + Math.cos((Math.PI * away) / TAKE)) / 2);
     }
     return time;
   };

@@ -408,11 +408,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  const playedIn = (time: (tick: number) => number, roomMade = false): ReturnType<typeof planVoices> =>
-    planVoices(events, extra, frequency, { ...style, seconds: time, roomMade }, trills, opts.together, ease, passages, ease ? slides : 0);
+  const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
+    planVoices(events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
-  if (baroque && voices.breaths.length) voices = playedIn(takeBreaths(seconds, voices.breaths, beat), true);
+  if (baroque && voices.breaths.length) voices = playedIn(takeBreaths(seconds, voices.breaths, beat));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
   return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

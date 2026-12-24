@@ -7,7 +7,6 @@ import { KEY_ATTACK } from "../src/player/keyAttack";
 import { PLAYER_DEFAULTS } from "../src/state";
 import type { Action, Event } from "./plan";
 import { retakeTime } from "./body";
-import { ROOM } from "./timing";
 import { last } from "./score";
 
 /** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
@@ -73,8 +72,8 @@ const BOWING = {
   hurried: 3, // more, straight after a note too short to do that in
 };
 const HURRIED_S = 0.15;
-/** A breath needs a note this long before it (seconds). */
-const BREATHES_S = 0.16;
+/** A breath needs a note this long before it (seconds): a line of quick notes runs on. */
+const BREATHES_S = 0.33;
 /** The widest step, in semitones; anything more is a leap. */
 const STEP = 2;
 /** Notes no longer than this (seconds) are quick, and run together by step. In a
@@ -184,7 +183,6 @@ export interface BowStyle {
   baroque: boolean;
   /** A baroque player with a body: the strong beats are sung out on down bows, and the bow is taken back for them. */
   breathes?: boolean;
-  roomMade?: boolean; // the time already has room for the breaths
   beat: number; // ticks
   beats: number; // in a bar
   seconds: (tick: number) => number;
@@ -328,24 +326,26 @@ export interface BowPlace {
 const PLANNING = {
   faster: 0.3, // a stroke this much (of e) faster than it should be costs 2, and more than that soon far more...
   slower: 0.2, // ...or this much slower: a light stroke soon fails to speak
-  retake: 12, // the bow lifted and set down elsewhere on its hair...
+  retake: 150, // the bow lifted and set down elsewhere on its hair...
+  pointless: 600, // ...in a baroque score, when it is no breath: it sounds like a mistake
   welcome: 1, // ...but in a rest, or where it goes down twice running
-  strong: 5, // ...or on a down bow on the first beat, or for a chord
+  strong: 5, // ...or for a chord on a down bow
   breath: 1.5, // the same in a baroque score, or on the half bar...
   smallBreath: 4, // ...and on another beat, unless the line runs on by step
   stopped: 6, // there, a second down bow that is not taken back
+  air: 40, // a second of silence in a breath
   shorter: 8, // times the share of the last note that a retake takes away
   heel: 1, // a chord on a down bow that starts at the tip, not at the heel
 };
 /** A retake never takes more of a note than this, and leaves this much of it (seconds). */
 const GIVEN_UP = 1 / 3;
 const LEFT_S = 0.15;
-/** ...but for a breath on the beat, which the music makes room for, these. */
-const BREATH = { givenUp: 0.5, left: 0.07 };
 /** A shorter gap (seconds) is no rest, only the end of a stroke. */
 const REST_S = 0.15;
 /** Speeds tried for a stroke, as powers of e. */
 const SPEEDS = [0, 0.02, 0.04, 0.07, 0.1, 0.14, 0.18, 0.23].flatMap((x) => (x ? [x, -x] : [x])).concat([-0.3, -0.4, -0.55, -0.7]);
+/** ...and in a baroque score, a free up bow between strong beats, to get back up the hair. */
+const FREE_UP = [0.3, 0.4, 0.5];
 const unevenness = (power: number): number => {
   const u = (power / (power > 0 ? PLANNING.faster : PLANNING.slower)) ** 2;
   return u + u ** 2;
@@ -357,9 +357,9 @@ const HAIR = { compare: 0.02, set: 0.1 };
  * Plans the bow ahead, over the whole piece: how much of it each stroke gets, and where it
  * is taken back. Many strokes a little faster or slower than they should be do instead
  * of a retake, and what retakes are left go where there is time for them. That comes off the end of
- * the note before, so that the beat stays where it is. In a baroque score they are not
- * saved but welcome, on the beats: the down bow sings out, and the retake before it is a
- * breath (see takeBreaths in timing.ts). `joins` says what is between
+ * the note before, so that the beat stays where it is. In a baroque score
+ * one is welcome where a chord or a strong beat goes down again after a long enough note: it is
+ * a breath (see takeBreaths in timing.ts), and anywhere else a mistake. `joins` says what is between
  * each stroke and the next. `ease` scales the time a retake needs. Returns the new ends too.
  */
 export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle, ease: number): { places: BowPlace[]; ends: number[] } {
@@ -392,27 +392,28 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     else if (!joins[k - 1].tied && !first.again) {
       const { gap, last: sounds } = joins[k - 1];
       const beat = first.event.beat;
-      const strong = dir === 1 && (first.chord || beat === 1) ? PLANNING.strong : PLANNING.retake;
-      const breathes = !!style.breathes && dir === 1 && Number.isInteger(beat);
+      const strong = style.breathes ? PLANNING.pointless : dir === 1 && first.chord ? PLANNING.strong : PLANNING.retake;
+      const breathes = !!style.breathes && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
       const leads = first.chord || beat === 1 || beat === 1 + style.beats / 2;
       const breath = !strokes[k - 1].apart ? PLANNING.retake : leads ? PLANNING.breath : PLANNING.smallBreath;
-      const most = breathes ? Math.min(BREATH.givenUp * sounds, sounds - BREATH.left) : Math.min(GIVEN_UP * sounds, sounds - LEFT_S);
+      const most = Math.min(GIVEN_UP * sounds, sounds - LEFT_S);
       for (const w of ways) {
         for (const x of spots) {
           const takes = ease * retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
-          const missing = Math.max(0, takes - gap - (breathes && !style.roomMade && gap < takes ? ROOM * takes : 0));
+          const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
           if (missing > most) continue;
-          const place = gap > REST_S || twice ? PLANNING.welcome : breathes ? breath : strong;
-          const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0);
+          const place = gap > REST_S || (twice && !(style.breathes && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
+          const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0) + (breathes ? PLANNING.air * Math.max(0, takes - gap) : 0);
           keep(starts, x, { cost, from: x, to: x, retake: true, before: w });
         }
       }
     }
 
+    const free = style.breathes && dir === -1 && first.end - first.start < BREATHES_S;
     const next = new Map<number, Way>();
     for (const s of starts.values()) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const power of SPEEDS) {
+      for (const power of free ? [...SPEEDS, ...FREE_UP] : SPEEDS) {
         const to = s.from + dir * travel * Math.exp(power);
         if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + unevenness(power) });
       }

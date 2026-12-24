@@ -143,8 +143,8 @@ export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
 
 /** A retake: the bow is off the string for as long as it takes to lift and set it down
  * (seconds), and to carry it back. Its hair is some 65 cm long. */
-const RETAKE_S = 0.06;
-const ARM_ACCEL = 20; // m/s2
+const RETAKE_S = 0.04;
+const ARM_ACCEL = 100; // m/s2
 const HAIR_M = 0.65;
 /** ...to a place this share of the hair away. */
 export const retakeTime = (share: number): number => RETAKE_S + 2 * Math.sqrt((share * HAIR_M) / ARM_ACCEL);

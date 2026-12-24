@@ -50,8 +50,8 @@ describe("planning the bow", () => {
     for (const { plan } of pieces) {
       expect(retakes(plan)).toHaveLength(plan.retakes);
       for (const { gap, lost } of retakes(plan)) {
-        expect(gap).toBeGreaterThan(0.06);
-        expect(lost).toBeLessThan(0.7);
+        expect(gap).toBeGreaterThan(0.035);
+        expect(lost).toBeLessThan(0.5);
       }
     }
   });
@@ -60,8 +60,12 @@ describe("planning the bow", () => {
     const downOnBeat = (p: Plan): number => strokes(p).filter((a) => a.bow === 1 && Number.isInteger(noteAt(p, a.time).beat)).length;
     for (const { strict, plan } of baroque) {
       expect(downOnBeat(plan)).toBeGreaterThanOrEqual(downOnBeat(strict));
-      expect(plan.retakes).toBeGreaterThan(5);
     }
+    // a sarabande breathes; an allemande runs on, and a retake there sounds like a mistake
+    expect(baroque[1].plan.retakes).toBeGreaterThan(8);
+    expect(baroque[0].plan.retakes).toBeLessThanOrEqual(2);
+    // a breath is heard in the tempo, and the bow is soon back
+    for (const { at, gap } of retakes(baroque[1].plan)) if (noteAt(baroque[1].plan, at.time).beat !== 1) expect(gap).toBeLessThan(0.22);
     const [, { plan }] = baroque;
     const all = strokes(plan);
     const twice = all.filter((a, i) => i && a.bow === 1 && all[i - 1].bow === 1 && Number.isInteger(noteAt(plan, a.time).beat));
@@ -72,13 +76,13 @@ describe("planning the bow", () => {
   it("gives time to a breath and takes it back, without a jolt", () => {
     const seconds = takeBreaths((tick) => tick / 100, [{ tick: 1000, seconds: 0.3 }], 100);
     const late = (tick: number): number => seconds(tick) - tick / 100;
-    expect(late(900)).toBe(0);
-    expect(late(1000)).toBeCloseTo(0.15, 6);
-    expect(late(1200)).toBeCloseTo(0, 6);
-    for (let tick = 880; tick < 1220; tick++) {
+    expect(late(800)).toBeCloseTo(0, 6);
+    expect(late(1000)).toBeCloseTo(0.4, 6); // the retake, and a tenth of a beat
+    expect(late(1300)).toBeCloseTo(0, 6);
+    for (let tick = 780; tick < 1320; tick++) {
       const pace = (seconds(tick + 1) - seconds(tick)) * 100;
-      expect(pace).toBeGreaterThan(0.85);
-      expect(pace).toBeLessThan(1.31);
+      expect(pace).toBeGreaterThan(0.78);
+      expect(pace).toBeLessThan(1.41);
     }
     // no beat of a piece is far from its length, and the whole is as long as it was
     for (const { strict, plan } of baroque) expect(plan.duration).toBeCloseTo(strict.duration, 1);
