@@ -42,6 +42,7 @@ const { values: args } = parseArgs({
     together: { type: "string" },
     stress: { type: "string" },
     ease: { type: "string" },
+    rubato: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -66,8 +67,9 @@ ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                     
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
-  --ease 1            how long the left hand takes to move, as a share of what
+  --ease 1            how long the hands take over everything, as a share of what
                       recording/body.ts reckons (default: the score's, or 0: no time)
+  --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -115,6 +117,7 @@ const plan = planPerformance(score, {
   together: args.together,
   stress: args.stress,
   ease: args.ease === undefined ? undefined : Number(args.ease),
+  rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   bars,
 });
 for (const n of plan.notes) {
@@ -318,6 +321,7 @@ const name = [
   args.together,
   args.stress,
   args.ease && `ease${args.ease}`,
+  args.rubato && `rubato${args.rubato}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

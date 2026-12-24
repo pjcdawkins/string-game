@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { grips, moveBetween, placeOf } from "../recording/body";
+import { changeBow, changeGrip, grips, placeOf } from "../recording/body";
 import type { Grip } from "../recording/body";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
-import { makeRoom } from "../recording/timing";
+import { broadenEnds, choosePace } from "../recording/timing";
 import capriceText from "../recording/scores/paganini-op1-24.txt?raw";
 import sarabandaText from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 
@@ -30,64 +30,119 @@ describe("the left hand", () => {
     for (const g of grips([{ string: 1, semis: 4 }, { string: 2, semis: 5 }])) expect(g.fingers[0].finger).toBeLessThan(g.fingers[1].finger);
   });
 
-  it("takes longer to go further, and no time to put down a free finger", () => {
-    const grip = (hand: number, finger: number, semis: number): Grip => ({ hand, fingers: [{ string: 2, semis, finger }], strain: 0 });
-    expect(moveBetween(grip(2, 1, 2), grip(2, 3, 5)).seconds).toBe(0);
-    const near = moveBetween(grip(2, 1, 2), grip(5, 1, 5));
-    const far = moveBetween(grip(2, 1, 2), grip(14, 1, 14));
-    expect(near.shift && far.shift).toBe(true);
-    expect(near.mm).toBeCloseTo(placeOf(5) - placeOf(2), 9);
+  const grip = (hand: number, ...fingers: [finger: number, string: number, semis: number][]): Grip => ({
+    hand,
+    fingers: fingers.map(([finger, string, semis]) => ({ finger, string, semis })),
+    strain: 0,
+  });
+  const first = grip(2, [1, 2, 2]);
+
+  it("takes longer to go further, and to use one finger twice", () => {
+    const near = changeGrip(first, grip(5, [1, 2, 5]));
+    const far = changeGrip(first, grip(14, [1, 2, 14]));
+    expect(near.shiftMm).toBeCloseTo(placeOf(5) - placeOf(2), 9);
     expect(far.seconds).toBeGreaterThan(near.seconds);
-    expect(moveBetween(grip(2, 1, 2), grip(2, 1, 1))).toMatchObject({ shift: false });
+    const next = changeGrip(first, grip(2, [2, 2, 4]));
+    expect(next).toMatchObject({ shiftMm: 0, hopMm: 0 });
+    expect(changeGrip(first, grip(2, [1, 2, 1])).seconds).toBeGreaterThan(next.seconds);
+    expect(changeGrip(first, first).seconds).toBe(0);
+  });
+
+  it("finds a run of thirds much harder than a scale", () => {
+    const scale = changeGrip(first, grip(2, [2, 2, 4])).seconds;
+    const thirds = changeGrip(grip(2, [1, 2, 2], [3, 1, 5]), grip(4, [1, 2, 4], [3, 1, 7])).seconds;
+    expect(thirds).toBeGreaterThan(2 * scale);
+  });
+
+  it("has a bow arm that takes longer over chords and crossings", () => {
+    const plain = changeBow({ stroke: true, crossed: 0, pairs: 1 });
+    expect(changeBow({ stroke: true, crossed: 2, pairs: 1 })).toBeGreaterThan(plain);
+    expect(changeBow({ stroke: true, crossed: 0, pairs: 2 })).toBeGreaterThan(plain);
+    expect(changeBow({ stroke: false, crossed: 0, pairs: 1 })).toBe(0);
   });
 });
 
-describe("making room", () => {
-  const ticks = Array.from({ length: 21 }, (_, i) => i);
+describe("choosing a pace", () => {
+  const ticks = Array.from({ length: 101 }, (_, i) => i);
   const strict = (t: number): number => t / 10;
+  const needs = (hard: (i: number) => boolean, need: number): number[] => ticks.slice(1).map((_, i) => (hard(i) ? need : 0.05));
+  const whole = [{ from: 0, name: "" }];
+  const gapsOf = (time: (t: number) => number): number[] => ticks.slice(1).map((t) => time(t) - time(t - 1));
 
-  it("keeps strict time where nothing is needed", () => {
-    expect(makeRoom(ticks, strict, [{ index: 4, seconds: 0.1 }])).toBe(strict);
+  it("keeps strict time where it is easy", () => {
+    expect(choosePace(ticks, strict, needs(() => false, 0), whole).seconds).toBe(strict);
   });
 
-  it("gives each move its time, and broadens into it more than out of it", () => {
-    const time = makeRoom(ticks, strict, [{ index: 10, seconds: 0.15 }]);
-    const gaps = ticks.slice(1).map((t) => time(t) - time(t - 1));
-    expect(gaps[10]).toBeCloseTo(0.15, 9);
-    expect(gaps[9]).toBeGreaterThan(gaps[8]);
-    expect(gaps[8]).toBeGreaterThan(gaps[12]);
-    expect(gaps[9]).toBeLessThan(0.112);
-    expect(gaps[19]).toBeCloseTo(0.1, 3);
-    for (const g of gaps) expect(g).toBeGreaterThan(0.1 - 1e-9);
-    expect(time(10.5)).toBeCloseTo((time(10) + time(11)) / 2, 9);
+  it("takes a hard passage slower throughout, and leaves the others alone", () => {
+    const passages = [{ from: 0, name: "easy" }, { from: 50, name: "hard" }];
+    const { seconds, slower } = choosePace(ticks, strict, needs((i) => i >= 50, 0.15), passages);
+    expect(slower.get("easy")).toBe(1);
+    expect(slower.get("hard")).toBeCloseTo(1.5, 6);
+    const gaps = gapsOf(seconds);
+    expect(gaps[20]).toBeCloseTo(0.1, 9);
+    expect(gaps[80]).toBeCloseTo(0.15, 6);
+  });
+
+  it("never waits for one note", () => {
+    const gaps = gapsOf(choosePace(ticks, strict, needs((i) => i === 50 || (i > 70 && i < 80), 0.3), whole).seconds);
+    gaps.slice(1).forEach((g, i) => expect(Math.abs(g / gaps[i] - 1)).toBeLessThan(0.03));
+  });
+
+  it("does not hurry held notes", () => {
+    const slow = (t: number): number => t / 2;
+    expect(choosePace(ticks, slow, needs(() => true, 0.4), whole).seconds).toBe(slow);
+  });
+
+  it("broadens towards an end, most at the last beat, and only there", () => {
+    const time = broadenEnds(strict, [{ tick: 60, passage: true }], 10, 1);
+    const gaps = gapsOf(time);
+    expect(gaps[10]).toBeCloseTo(0.1, 9);
+    expect(gaps[70]).toBeCloseTo(0.1, 9);
+    for (let i = 40; i < 59; i++) expect(gaps[i + 1]).toBeGreaterThan(gaps[i]);
+    expect(time(60) - time(50)).toBeCloseTo(1.66, 1);
+    expect(broadenEnds(strict, [{ tick: 60, passage: false }], 10, 1)(60)).toBeLessThan(time(60));
   });
 });
 
-describe("a piece played with a hand", () => {
+describe("a piece played with a body", () => {
+  const strict = planPerformance(caprice, { repeats: false });
+  const played = planPerformance(caprice, { repeats: false, ease: 1 });
+
   it("is played as before without one", () => {
-    const plan = planPerformance(caprice, { bars: [1, 40], ease: 0 });
-    expect(plan.hand).toEqual({ shifts: 0, late: 0 });
-    expect(plan.notes.every((n) => n.finger === undefined)).toBe(true);
+    expect(strict.shifts).toBe(0);
+    expect(strict.slower.size).toBe(0);
+    expect(strict.notes.every((n) => n.finger === undefined)).toBe(true);
   });
 
   it("has a finger for every stopped note", () => {
-    const plan = planPerformance(caprice, { repeats: false, ease: 1 });
-    for (const n of plan.notes) {
+    for (const n of played.notes) {
       expect(n.finger === 0).toBe(n.stop === 0);
       if (n.stop) expect(n.finger).toBeGreaterThan(0);
     }
-    expect(plan.hand.shifts).toBeGreaterThan(50);
-    const strict = planPerformance(caprice, { repeats: false, ease: 0 });
-    expect(plan.notes.length).toBe(strict.notes.length);
-    expect(plan.duration / strict.duration).toBeGreaterThan(1.01);
-    expect(plan.duration / strict.duration).toBeLessThan(1.05);
+    expect(played.shifts).toBeGreaterThan(50);
+    // but for the last trill, which has time for more
+    const count = (p: typeof strict): number => p.notes.filter((n) => n.bar < 156).length;
+    expect(count(played)).toBe(count(strict));
   });
 
-  it("waits longer for a slower hand, and hardly at all in first position", () => {
-    const length = (ease: number): number => planPerformance(caprice, { bars: [133, 158], ease }).duration;
-    expect(length(2)).toBeGreaterThan(length(1));
+  it("slows the double stops of Var. 6 most, and the theme not at all", () => {
+    expect(played.slower.get("Tema")).toBe(1);
+    expect(played.slower.get("Var. 6")).toBeGreaterThan(1.5);
+    expect(Math.max(...played.slower.values())).toBe(played.slower.get("Var. 6"));
+  });
+
+  it("leaves the Sarabanda in strict time", () => {
     const sarabanda = parseScore(sarabandaText);
-    expect(planPerformance(sarabanda, { ease: 1 }).duration).toBeCloseTo(planPerformance(sarabanda, { ease: 0 }).duration, 1);
+    expect(planPerformance(sarabanda, { ease: 1 }).duration).toBe(planPerformance(sarabanda).duration);
+  });
+
+  it("broadens at the end of each variation with rubato, whatever the body", () => {
+    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, rubato: 1 });
+    const at = (p: typeof plan, bar: number): number => p.notes.find((n) => n.bar === bar)!.start;
+    const more = (bar: number): number => (at(plan, bar + 1) - at(plan, bar)) / (at(strict, bar + 1) - at(strict, bar));
+    expect(more(2)).toBeCloseTo(1, 6);
+    expect(more(4)).toBeGreaterThan(1.03);
+    expect(more(12)).toBeGreaterThan(1.4);
   });
 
   it("trills with two fingers", () => {
@@ -97,7 +152,8 @@ describe("a piece played with a hand", () => {
     expect(trill.every((n) => n.finger)).toBe(true);
   });
 
-  it("refuses a negative ease", () => {
+  it("refuses a negative ease or rubato", () => {
     expect(() => planPerformance(caprice, { ease: -1 })).toThrow(/ease/);
+    expect(() => planPerformance(caprice, { rubato: -1 })).toThrow(/rubato/);
   });
 });

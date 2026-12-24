@@ -29,12 +29,26 @@ const SPAN_MM = 112;
 const HIGHEST = 26;
 
 /** How hard the player can throw the hand along the neck, and one finger (m/s²), and what it
- * takes to let go of the string and press again (seconds). Guesses, for somebody better
- * than any violinist. Measured shifts take 0.3 to 0.45 s from the first stirring of the
- * arm (Visentin et al. 2015, PeerJ 3:e1299), but most of that is under the note before. */
-const HAND_ACCEL = 45;
-const FINGER_ACCEL = 90;
+ * takes to let go of the string and press again (seconds). */
+const HAND_ACCEL = 20;
+const FINGER_ACCEL = 60;
 const LET_GO_S = 0.015;
+/** How long the body takes over one note, going as fast as it can go fluently (seconds).
+ * Guesses, set so that the Caprice comes near a virtuoso's tempo; see README "A player
+ * with a body". */
+const EACH = {
+  finger: 0.08, // the next finger falls: some 13 notes a second, about as fast as a trill
+  lift: 0.06, // to an open string
+  another: 0.1, // for each more that has to land with it, in tune
+  strain: 0.04, // in a stretched hand
+  sounds: 0.04, // the least of a note that is heard before the hand leaves it
+  pluck: 0.11, // the left hand plucks, with the finger that has to be free for it
+};
+const BOW = {
+  stroke: 0.085, // back and forth
+  crossing: 0.015, // for each string it moves over
+  roll: 0.13, // for each further pair of strings in a chord
+};
 /** Between two strings. */
 const STRING_GAP_MM = 12;
 
@@ -84,27 +98,43 @@ export function grips(stops: Stop[]): Grip[] {
   return out;
 }
 
-export interface Move {
-  seconds: number; // from letting go to being down again
-  mm: number;
-  shift: boolean; // the whole hand, not a finger
-}
-
 const throwTime = (mm: number, accel: number): number => LET_GO_S + 2 * Math.sqrt(mm / 1000 / accel);
 
-/** What it takes to get from one grip to the next: speeding up half the way and slowing
- * down the other half. Fingers that were free can be ready over their notes, so only the
- * hand, or a finger used twice running in different places, takes time. */
-export function moveBetween(a: Grip, b: Grip): Move {
-  if (a.hand !== b.hand) {
-    const mm = Math.abs(placeOf(a.hand) - placeOf(b.hand));
-    return { seconds: throwTime(mm, HAND_ACCEL), mm, shift: true };
-  }
-  let mm = 0;
+export interface Change {
+  seconds: number; // the least it takes, from one note to the next
+  shiftMm: number; // how far the hand goes
+  hopMm: number; // how far one finger goes that is used twice running
+}
+
+/** What it takes the left hand to get from one grip to the next. It travels by speeding up
+ * half the way and slowing down the other half, and the fingers take their shape on the way. */
+export function changeGrip(a: Grip, b: Grip): Change {
+  const shiftMm = a.hand === b.hand ? 0 : Math.abs(placeOf(a.hand) - placeOf(b.hand));
+  let hopMm = 0;
+  const landing = new Set<number>();
   for (const to of b.fingers) {
     const was = a.fingers.filter((f) => f.finger === to.finger);
-    if (!was.length || was.some((f) => f.string === to.string && sameSpot(f.semis, to.semis))) continue;
-    mm = Math.max(mm, Math.min(...was.map((f) => Math.hypot(placeOf(f.semis) - placeOf(to.semis), STRING_GAP_MM * (f.string - to.string)))));
+    if (!shiftMm && was.some((f) => f.string === to.string && sameSpot(f.semis, to.semis))) continue; // it is there
+    landing.add(to.finger);
+    if (shiftMm || !was.length) continue;
+    hopMm = Math.max(hopMm, Math.min(...was.map((f) => Math.hypot(placeOf(f.semis) - placeOf(to.semis), STRING_GAP_MM * (f.string - to.string)))));
   }
-  return { seconds: mm ? throwTime(mm, FINGER_ACCEL) : 0, mm, shift: false };
+  const fall = landing.size ? EACH.finger : a.fingers.length && !b.fingers.length ? EACH.lift : 0;
+  const travel = shiftMm ? throwTime(shiftMm, HAND_ACCEL) : hopMm ? throwTime(hopMm, FINGER_ACCEL) : 0;
+  const stays = travel && a.fingers.length ? EACH.sounds : 0;
+  const together = EACH.another * Math.max(0, landing.size - 1) + (landing.size ? EACH.strain * b.strain : 0);
+  return { seconds: Math.max(fall, stays + travel) + together, shiftMm, hopMm };
 }
+
+export interface BowChange {
+  stroke: boolean; // it turns round, or starts again
+  crossed: number; // strings moved over
+  pairs: number; // of strings that it goes through in a chord: 1 if there is no chord
+}
+
+/** What it takes the bow arm to get from one note to the next. */
+export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
+  (stroke ? BOW.stroke : 0) + BOW.crossing * crossed + BOW.roll * (pairs - 1);
+
+/** What a pluck by the left hand takes. */
+export const PLUCK_S = EACH.pluck;

@@ -14,7 +14,7 @@ npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
-npm run recording -- --score paganini-op1-24 --ease 1   # by a player with a hand
+npm run recording -- --score paganini-op1-24 --ease 1 --rubato 1   # by a player with a body
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -340,30 +340,57 @@ whole renderer process levelled off too, over 60 plays.
 Not done: accents only count at the start of a bow, and there is no portamento or vibrato. Without
 `ease` (below) the fingering looks at each note and not at where the hand is.
 
-## A player with a hand
+## A player with a body
 
-The planner's left hand can be anywhere at once, and the time is as strict as a machine's. With
-`--ease 1`, or a line `ease: 1` in a score, the player has a body, and the music gives way where that finds
-something hard. No score has the line yet, and without it every plan is what it was. Three parts are kept apart:
+The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
+that, each also a line in a score (`ease: 1`, `rubato: 1`). No score has either yet, and without them every plan
+is what it was. What the body can do is kept apart from what the player makes of it:
 
-- *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and how long a move
-  takes, speeding up half the way and slowing down the other half. It knows no music, and the violin model
-  knows nothing of it. `ease` scales its times: 0.5 is a quicker hand, 2 a slower one.
-- *Fingering* (`fingering.ts`): the skill of sparing the hand. The search in `doublestops.ts` goes over
-  strings, fingers and hand positions together, and likes to shift on open strings, rests and long notes.
-- *Timing* (`timing.ts`): the skill of hiding what is left. A note before a shift can lose half its written
-  length to the move. Beyond that the notes before it broaden, and those after pick up the tempo. Nothing is random.
+- *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and the least time both
+  hands need from one note to the next: for a finger to fall, two to land together in tune, the hand to travel,
+  the bow to turn, cross or roll. It knows no music, and the violin model knows nothing of it. `ease` scales its times.
+- *Fingering* (`fingering.ts`), a skill: sparing the hand. The search in `doublestops.ts` goes over strings,
+  fingers and hand positions together.
+- *Pace* (`choosePace` in `timing.ts`), a skill: one tempo for each variation, at which its harder stretches are
+  fluent, never faster than written. The tempo then bends slowly between hard and easy bars.
+- *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
-The hand's accelerations are guesses, for somebody better than any violinist. Measured shifts take
-[0.29 to 0.46 s](https://pmc.ncbi.nlm.nih.gov/articles/PMC4636401/) at any tempo, but that is from the first stirring
-of the arm, mostly under the note before.
+At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
+a violinist has practised a tempo at which the passage flows. And as only shifts took time, runs of thirds and tenths
+stayed far too fast.
 
-In the Caprice without repeats, `ease` 1 makes 152 shifts, waits for 76 moves (shifts, or one finger used
-twice running), and lasts 158.8 s, not 155.3. The most delayed are the arpeggios of Var. 11 and the Finale (bars 134, 146,
-150 and 155, by 16 to 26%) and bar 62 of Var. 5 (21%). The Bach pieces gain less than 1%: they lie in the low positions.
-Wrong notes are no more frequent: 9.9 +- 0.6 of 1597 a run, from 9.4 +- 0.6 (20 seeds, with repeats). They do
-move: the E5 at bar 142 beat 1.75 now settles an octave high 15 times in 20.
+The figures were set against one violinist's bar-by-bar tempo: Elizaveta Lutsenko, a
+[studio recording of 2007](https://archive.org/details/art-without-borders-2007) that its uploader marks as public
+domain. It was aligned with the strict recording made here (dynamic time warping on semitone bands). Repeats agree
+within some 6%. Quarters a minute, the median over the bars:
 
-Not done: the bow arm. A retake still puts the bow down elsewhere on its hair in no time. How long that takes
-belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. Nor does the bow
-ease for a shift, and no slide is heard.
+| | written | violinist | `--ease 1` |
+|---|---|---|---|
+| Theme | 130 | 131-141 | 130 |
+| Var. 1, 2 | 130 | 119-128 | 130 |
+| Var. 3 | 100 | 62-71 | 100 |
+| Var. 4 | 140 | 133-158 | 140 |
+| Var. 5 | 140 | 108-125 | 140 |
+| Var. 6 | 130 | 66-82 | 75 |
+| Var. 7 | 130 | 96-108 | 110 |
+| Var. 8 | 130 | 127-135 | 122 |
+| Var. 9 | 130 | 115-130 | 130 |
+| Var. 10 | 100 | 64-67 | 100 |
+| Var. 11 | 110 | 65-73 | 83 |
+| Finale | 110 | 106 | 85, but 99 in its easy bars |
+
+It is one player, and the figures were fitted by hand to these few tempos, so they are no more than plausible. Var. 3
+and 10 are slow by choice, not because the hands need it: that would be a `tempo:` in the score. The leaps of Var. 5 are still
+too easy. In the violinist's rubato the last beat of a first half takes 1.13 times its length, and the last four of a
+variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
+
+With both, and the repeats, the Caprice lasts 230 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
+Bach pieces `ease` 1 changes fingerings and not the time.
+
+More notes go wrong, 11.9 +- 0.9 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (7.8, from 5.0), where the new
+fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25 (15 in 20 each).
+The search does not know which crossings the violin finds hard.
+
+Not done: a retake still puts the bow down elsewhere on its hair in no time. How long that takes
+belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. The bow does not
+ease for a shift, and no slide is heard. With `ease`, planning the Caprice takes over a second.
