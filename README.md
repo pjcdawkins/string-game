@@ -100,6 +100,7 @@ was fitted to one of its bridge admittances, with output gains derived from its
 recordings.
 
 The Bach and Paganini scores were transcribed by Quasi Cantando and published on
-[MuseScore](https://musescore.com/musemeister) under
+MuseScore ([Bach](https://musescore.com/musemeister),
+[Paganini](https://musescore.com/user/13502736/scores/5582243)) under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
 [recording notes](recording/README.md#scores).

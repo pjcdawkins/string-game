@@ -215,6 +215,7 @@ export function convertMusicXml(xml: string, from: number, count: number, { part
     }
     if (/<wavy-line[^>]*type="(stop|continue)"/.test(m) && !/<trill-mark/.test(m)) {
       // a trill from the bar before goes on
+      if (!sections.length) throw new Error(`measure ${from + i + 1}: a trill goes on from the bar before, which is left out`);
       const held = last(last(sections)!.bars)!.items;
       last(held)!.tie = true;
       music.items[0].trill = true;

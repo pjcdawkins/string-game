@@ -88,7 +88,8 @@ export interface Plan {
   actions: Action[];
   duration: number; // to the end of the last note
   tuning: Tuning;
-  tempo: number;
+  tempo: number; // where a section has none of its own
+  tempos: number[]; // all that are played, slowest first
   compromises: string[];
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
@@ -364,5 +365,5 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo };
+  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

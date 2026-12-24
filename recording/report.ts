@@ -247,7 +247,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   const lines: string[] = [];
   const say = (s = ""): void => void lines.push(s);
   say(`${rec.title}`);
-  say(`${rec.revision}; quarter = ${plan.tempo}, ${plan.tuning} tuning from A440`);
+  say(`${rec.revision}; quarter = ${plan.tempos.length > 1 ? `${fixed(plan.tempos[0])} to ${fixed(Math.max(...plan.tempos))}, by section` : plan.tempos[0]}, ${plan.tuning} tuning from A440`);
   say(`${plan.notes.length} notes, ${fixed(rec.dry.length / rec.rate, 1)} s of sound, rendered in ${fixed(rec.renderMs / 1000, 1)} s (${fixed(rec.dry.length / rec.rate / (rec.renderMs / 1000), 1)}x real time), analysed in ${fixed((performance.now() - started) / 1000, 1)} s`);
   say(`Browser against Node replay: largest difference ${rec.mismatch.toExponential(1)}`);
   say(`Level: heard ${fixed(mix.rmsDb, 1)} dB RMS, peak ${mix.peak.toFixed(2)}; dry ${fixed(dry.rmsDb, 1)} dB RMS, peak ${dry.peak.toFixed(2)} of ${rec.ceiling.toFixed(2)}`);
