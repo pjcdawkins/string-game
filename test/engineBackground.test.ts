@@ -87,7 +87,7 @@ it("rests after a stalled piece is stopped in the background", async () => {
   port.onmessage!({ data: { type: "stalled", id: pieceId, time: 1 } });
   engine.releaseTrack(0);
   await settle();
-  expect(ctx.state).toBe("suspended");
+  expect(calls).toEqual(["suspended"]); // without waking first
 });
 
 it("starts afresh, within the gesture, if the audio has fallen behind", async () => {

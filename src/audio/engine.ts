@@ -388,8 +388,8 @@ export class Engine {
     this.piece = null;
     this.node?.port.postMessage({ type: "release" });
     this.pieceMoving = false;
-    if (this.behind) this.dropBacklog();
-    this.restWhileHidden();
+    if (!globalThis.document?.hidden && this.behind) this.dropBacklog();
+    else this.restWhileHidden(); // which drops it too
     this.selectString(index, second);
   }
 
