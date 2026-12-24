@@ -16,7 +16,8 @@
     "test": "vitest run",
     "attack-maps": "node scripts/attack-maps.mjs",
     "e2e": "vite build && node e2e/smoke.mjs",
-    "recording": "vite build && node e2e/recording.mjs"
+    "recording": "vite build && node e2e/recording.mjs",
+    "performance": "vite build && node e2e/performance.mjs"
   },
   "dependencies": {
     "@fontsource/spectral": "^5.3.1",

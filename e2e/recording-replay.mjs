@@ -36,6 +36,14 @@ export async function replay(log, seed, frames) {
       block: p.block,
       run: () => (sim[p.name] = typeof sim[p.name] === "boolean" ? p.value > 0.5 : p.value),
     })),
+    // last in their block: a pluck needs the controls of its moment
+    ...(log.plucks ?? []).map(({ block, position, force, contactWidth, angle, at }) => ({
+      block,
+      run: () => {
+        sim.bowPosition = position;
+        sim.pluck(force, contactWidth, angle, at);
+      },
+    })),
   ].sort((a, b) => a.block - b.block);
   const out = new Float32Array(frames);
   const bowed = new Float32Array(frames);

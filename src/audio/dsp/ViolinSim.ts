@@ -182,15 +182,15 @@ export class ViolinSim {
     return this.second;
   }
 
-  /** Pluck the played string (at its current bow position). A pluck happens
+  /** Pluck the played string (at its current bow position, or `at`: see StringSim.pluck). A pluck happens
    * between blocks, so the string first needs the controls as they are now:
    * process() last gave them to it a block ago, or never, if this string has
    * only just been selected. */
-  pluck(force: number, contactWidth?: number, angle?: number): void {
+  pluck(force: number, contactWidth?: number, angle?: number, at?: number): void {
     const s = this.strings[this.played];
     this.applyControls(s);
     s.beginBlock(); // the bridge filter follows the contact point too
-    s.pluck(force, contactWidth, angle);
+    s.pluck(force, contactWidth, angle, at);
   }
 
   private applyControls(s: StringSim): void {

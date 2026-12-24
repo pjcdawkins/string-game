@@ -56,8 +56,9 @@ function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPat
   return weigh[beat === 1 ? "downbeat" : beat === 1 + beats / 2 ? "halfBar" : whole ? "beat" : "off"];
 }
 
-/** Where the score says p: bow speed and pressure, as a share of the usual. */
-const SOFT = { speed: 0.5, force: 0.5 };
+/** Where the score says p: bow speed and pressure, as a share of the usual, unless
+ * the score has a `soft:` of its own. */
+export const SOFT = 0.5;
 /** Bowing costs. An up bow costs the strength of the beat it falls on. */
 const BOWING = {
   downbeat: 1,
@@ -130,6 +131,7 @@ export interface Stroke {
   chord: boolean;
   after: number; // seconds: the last note before it
   start?: "upbeat" | "bar"; // the direction is given, whatever came before
+  again?: boolean; // goes on the way of the one before: staccato under a slur
 }
 
 /** Down (1) or up (-1) for every stroke: the cheapest by BOWING. */
@@ -142,6 +144,7 @@ function chooseBowing(strokes: Stroke[]): (1 | -1)[] {
         if (s.start && (s.start === "bar") !== (dir === 1)) return { cost: Infinity, from: -1 };
         const own = dir === 1 ? 0 : s.strength + (s.chord ? BOWING.chord : 0);
         if (i === 0) return { cost: own, from: -1 };
+        if (s.again) return { cost: best[i - 1][d].cost, from: d };
         const again = (dir === 1 ? BOWING.secondDown : BOWING.secondUp) + (s.after < HURRIED_S ? BOWING.hurried : 0);
         const costs = best[i - 1].map((p, from) => p.cost + own + (from === d && !s.start ? again : 0));
         const from = costs[1 - d] <= costs[d] ? 1 - d : d;
@@ -169,6 +172,7 @@ const STRONGEST = 1.08;
 /** What the bowing needs to know of the piece and the way it is played. */
 export interface BowStyle {
   stress: Stress;
+  soft: number; // bow speed and pressure under a p, as a share of the usual
   pattern?: BeatPattern;
   articulation: Articulation;
   baroque: boolean;
@@ -186,6 +190,7 @@ export interface LineNote {
   end: number; // before any lift
   slurred: boolean;
   chord: boolean; // a rolled one starts here
+  again?: boolean; // a new start in the same bow
   event: Event;
 }
 
@@ -194,6 +199,7 @@ export interface BowStroke {
   dir: 1 | -1;
   /** Is the bow lifted after it, where strokes are lifted at all? */
   apart: boolean;
+  staccato: boolean; // its last note is
 }
 
 /** The strokes of a line, and which way they go. */
@@ -208,19 +214,26 @@ export function lineStrokes(line: LineNote[], { beats, baroque }: BowStyle): Bow
       chord: line[i].chord,
       after: i ? timed[i - 1].seconds : 0,
       start: line[i].event.start,
+      again: line[i].again,
     }))
   );
   return first.map((i, k) => {
     const next = first[k + 1] ?? line.length;
     // written alone under its bow (a chord, of one voice or two, or a trill is one note), and in a line
     const alone = line[i].event.tick === line[next - 1].event.tick;
-    return { notes: line.slice(i, next), dir: dirs[k], apart: next < line.length && !(baroque && alone && runsOn(timed, next - 1)) };
+    const staccato = !!line[next - 1].event.item.staccato;
+    return { notes: line.slice(i, next), dir: dirs[k], staccato, apart: staccato || (next < line.length && !(baroque && alone && runsOn(timed, next - 1))) };
   });
 }
 
 /** How long the bow is off the string after a stroke whose last note has `seconds`. */
 export const liftAfter = (seconds: number, articulation: Articulation): number =>
   Math.min(ARTICULATIONS[articulation].max, ARTICULATIONS[articulation].share * seconds);
+
+/** A staccato note loses half its length, but this much of it always sounds. */
+const STACCATO = { share: 0.5, max: 0.2, sounds: 0.09 };
+export const staccatoLift = (seconds: number): number =>
+  Math.max(0, Math.min(STACCATO.share * seconds, STACCATO.max, seconds - STACCATO.sounds));
 
 /** A stroke held into a weaker beat eases off to that beat's weight over this time. */
 const EASE_S = 0.3;
@@ -265,7 +278,8 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
     const { notes, dir } = stroke;
     const [first] = notes;
     const slow = first.end - first.start > QUICK_S;
-    const weight = (weightAt(first.event.beat, beats, stress, pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+    const accent = notes.some((n) => n.event.item.accent && n.event.beat === first.event.beat); // also after its grace notes
+    const weight = accent ? 1 : (weightAt(first.event.beat, beats, stress, pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 
     // what changes on the way: a p or f under a slur, and weaker beats
     const softer = style.dynamics.filter(({ time }) => time > first.start + 1e-6 && time < ends[k] - 1e-6);
@@ -273,8 +287,8 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
     const changes = [...softer, ...easing(stroke, ends[k], style)]
       .sort((a, b) => a.time - b.time)
       .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
-    const speedAt = (c: typeof now): number => c.weight * (c.soft ? SOFT.speed : 1);
-    const forceAt = (c: typeof now): number => FORCE * (stress === "plain" ? 1 : weight * c.weight) * (c.soft ? SOFT.force : 1);
+    const speedAt = (c: typeof now): number => c.weight * (c.soft ? style.soft : 1);
+    const forceAt = (c: typeof now): number => FORCE * (stress === "plain" ? 1 : weight * c.weight) * (c.soft ? style.soft : 1);
 
     // the bow this takes, as seconds at the opening speed
     const opening = { soft: first.event.soft, weight: 1 };

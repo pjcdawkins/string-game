@@ -13,6 +13,7 @@ npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
+npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -285,9 +286,55 @@ eighths of beats 1 and 2 are slurred in pairs, over the held F4 and E4, and on b
 with its eighth, so that the D5 is on its own. Such changes are listed in the import script
 (`changes`), and the generated score has them.
 
+`scores/paganini-op1-24.txt` is Paganini's Caprice No. 24, by the same transcriber under the
+same licence, published at <https://musescore.com/user/13502736/scores/5582243>. It has not been
+compared with another edition. See "The Caprice" below.
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
 write the text format by hand; it is described at the top of `score.ts`. It then appears
 in the app too. The list shows `title:` (split at its last `: ` into the work and the
 movement), `composer:`, `source:` (an address, then who made it) and `licence:`.
+
+## The Caprice
+
+Paganini's Caprice No. 24 is here as a challenge: a theme, eleven variations and a finale, up to F7,
+where the Bach pieces stop at D6. It asked for things the scores could not say before:
+
+- *Left-hand pizzicato* (Var. 9): the bow leaves the string and a finger of the left hand plucks it.
+  A track can now hold plucks. The string is plucked where the hand is: by the finger that stopped the
+  note before, as it leaves, if that was up to 5 semitones higher on the same string, and otherwise by the
+  next finger, 3 semitones above the note. That is 16 to 81 mm past the stopped (or open) end. The E
+  string is plucked harder than the others, as it rings least.
+- *Repeats* are played, in the app too, as the score says `repeats: yes`. `--no-repeats` leaves them out.
+- *Grace notes* are played before the beat, 50 ms each, but never in more than half the time of the
+  note before. They are too short to judge, so the report leaves them out.
+- *Staccato under a slur* (Var. 1): each note starts afresh in the same bow, lifted between. It is not a
+  thrown bow: nothing here bounces.
+- *A tempo for each part*, the source's. `--tempo` moves them all alike.
+- *Strings*: Var. 3 is `strings: G D`, for the source's "sempre sul G e D".
+- *High positions*: from about a tenth above the open string the bow moves nearer the bridge,
+  to stay within 0.285 of the sounding length. In Var. 6, 6 seeds, failed notes went from 1.2 a run
+  to none at 0.24, but to 4.3 at 0.16. At 0.285, the least that leaves the Bach pieces as they
+  were, it is 1.0 of 111 notes (8 seeds, all tenths held).
+- *Tenths* (Var. 6) are held where the fingers are no more than 0.34 of the string apart.
+
+Choices that are not in the source are in the import script. Var. 8 strikes all three notes of every
+chord, where the source holds the top one: the bow cannot hold it while the lower two move. The "sempre
+legato" bars of Var. 10 get one slur each. The last chord has its own bow, after the trill. `soft: 0.7`
+makes a p less soft than in Bach, because the highest notes are weak already: those of Var. 10 are some
+15 dB below the loud variations at the instrument with the usual 0.5, and 0.65 gains 2 dB.
+
+4 seeds, with the repeats: 9.0 +- 1.6 of 1597 judged notes a run fail. The most frequent are the C#6
+plucked in bar 113, too quiet, and the quick low A3 that starts bar 155, both every time. An open E slurred from the E an octave above went on ringing at the octave
+every time, so the planner no longer does that.
+
+It is also the piece for `npm run performance`. In a 4-core cloud container the violin model takes 3 to 4% of
+the time each audio block has, no more at the end than at the start. The heap of the page is the same after
+90 plays as after 45, and steady through the whole piece. The pieces are planned in a worker when
+the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
+whole renderer process levelled off too, over 60 plays.
+
+Not done: accents only count at the start of a bow, the fingering looks at each note and not at where the
+hand is, and there is no portamento or vibrato.

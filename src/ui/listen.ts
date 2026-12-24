@@ -162,11 +162,8 @@ export class Listen {
     try {
       const catalog = await this.load();
       const lengths = this.fill(catalog);
-      // planning a piece takes a slow phone a moment, so the list comes first
-      for (const [piece, el] of lengths) {
-        await new Promise((resolve) => setTimeout(resolve));
-        el.textContent = clock(catalog.pieceLength(piece));
-      }
+      // these take a moment, so the list comes first
+      await catalog.planAll((piece) => (lengths.get(piece)!.textContent = clock(catalog.pieceLength(piece))));
     } catch {
       this.list.textContent = "";
       const p = document.createElement("p");

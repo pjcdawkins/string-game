@@ -7,7 +7,7 @@ export const engineViolin: Violin = {
   setBowOn: (on) => engine.setBowOn(on),
   setBowHairWidth: (width) => engine.setBowHairWidth(width),
   setFinger: (on, position, pressure) => engine.setFinger(on, position, pressure),
-  pluck: (position, force, width, angle) => engine.pluck(position, force, width, angle),
+  pluck: (...pluck) => engine.pluck(...pluck),
   // the first touch may be the one that starts the audio; after that, at once, so
   // that a pluck straight afterwards finds the string chosen
   selectString: (...strings) => {

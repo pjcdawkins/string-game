@@ -41,6 +41,8 @@ export interface Performance {
   maxDrift: number;
   /** Frames for which the bow had run out of hair. */
   outOfBow: number;
+  /** What the scene draws of each pluck: see PlayerEvents.plucked. */
+  plucks: { time: number; p: number; dx: number; stoppedAt: number }[];
 }
 
 /** A piece ready to be played, from any of its notes. */
@@ -66,9 +68,10 @@ export function prepare(actions: Action[], starts: number[], end: number): Prepa
 
 /** With `newStroke`, the bow also starts afresh at the note then. */
 export function perform(actions: Action[], end: number, newStroke?: number): Performance {
-  const track: Track = { controls: [], strings: [], end };
+  const track: Track = { controls: [], strings: [], plucks: [], end };
   const frames: Performance["frames"] = [];
   const strokes: number[] = [];
+  const plucks: Performance["plucks"] = [];
   let now = 0;
 
   const last = new Map<ControlName, number>();
@@ -79,12 +82,10 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
       track.controls.push({ time: now, name, value });
     }),
     selectString: (index, second) => track.strings.push({ time: now, index, ...(second !== undefined && { second }) }),
-    pluck: () => {
-      throw new Error("a track cannot hold plucks yet");
-    },
+    pluck: (position, force, contactWidth, angle, at) => track.plucks.push({ time: now, position, force, contactWidth, angle, ...(at !== undefined && { at }) }),
   };
   const state: PlayerState = { ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press" };
-  const player = new Player(state, violin);
+  const player = new Player(state, violin, { plucked: (p, dx, stoppedAt) => plucks.push({ time: now, p, dx, stoppedAt }) });
   let maxDrift = 0;
   let outOfBow = 0;
 
@@ -124,6 +125,7 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
     if (a.contact !== undefined) player.bowPos = a.contact;
+    if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
 
   let t = 0;
@@ -139,7 +141,7 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
     }
     t = a.time;
   }
-  return { track, frames, strokes, maxDrift, outOfBow };
+  return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The hands as they are now. */

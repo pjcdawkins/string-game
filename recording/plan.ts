@@ -34,13 +34,13 @@ import { WHOLE, last, metre, midi } from "./score";
 import type { Item, Pitch, Score } from "./score";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { isArticulation, isStress, readBeats } from "./bowing";
+import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
 import type { Articulation, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
-  repeats?: boolean;
+  repeats?: boolean; // default no, unless the score says `repeats: yes`
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
@@ -61,6 +61,8 @@ export interface PlannedNote {
   end: number;
   slurred: boolean; // reached without a new bow
   rolled: boolean; // a lower chord note, only touched in passing
+  grace?: boolean; // likewise
+  plucked?: boolean; // by the left hand
 }
 
 export interface Action {
@@ -76,6 +78,8 @@ export interface Action {
   speed?: number; // the app's bow-speed setting; without `bow`, a change during the stroke
   force?: number; // the app's pressure setting
   bowX?: number; // where along the hair the stroke starts, in the app's units
+  /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
+  pluck?: number;
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on
 }
 
@@ -84,7 +88,8 @@ export interface Plan {
   actions: Action[];
   duration: number; // to the end of the last note
   tuning: Tuning;
-  tempo: number;
+  tempo: number; // where a section has none of its own
+  tempos: number[]; // all that are played, slowest first
   compromises: string[];
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
@@ -95,6 +100,11 @@ export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f /
 
 /** The app's default contact point (Player.bowPos). */
 export const CONTACT = 0.88;
+/** The bow is never further from the bridge than this share of the string left to sound:
+ * high up, it moves nearer the bridge. */
+const BRIDGE_SHARE = 0.285;
+export const contactFor = (held: { stop: number }[]): number =>
+  Math.max(CONTACT, 1 - BRIDGE_SHARE * (1 - Math.max(...held.map((n) => n.stop))));
 /** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
  * starts there, for a share of its time; the beats begin slower than they end; and it
  * stops on the written note for the last share. */
@@ -117,9 +127,10 @@ export const COST = {
   shiftStep: 1, // ...more so per semitone
   crossing: 0.5, // per string moved at a bow change
   slurredCrossing: 3, // per string moved inside a slur
+  openOctave: 10, // an open string slurred from its own octave, which would ring on
   falseOpen: 20, // an open string the tuning wants elsewhere: only if there is no other way
 };
-export const MAX_STOP = 15;
+export const MAX_STOP = 26;
 /** An open string this far from where the tuning puts the note is avoided. */
 const FALSE_OPEN_CENTS = 15;
 
@@ -131,22 +142,36 @@ export interface Event {
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
   soft: boolean; // under a p
   before?: number; // the top note before it in its voice (midi)
+  strings?: number[]; // the only ones allowed
+  grace?: boolean;
+}
+
+/** From `tick` on, this many quarters a minute. */
+interface TempoMark {
+  tick: number;
+  tempo: number;
 }
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[] } {
+function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[]; tempos: TempoMark[] } {
   const { bar: full, beat } = metre(score);
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
+  const tempos: TempoMark[] = [];
+  const main = Number(score.meta.tempo ?? 60);
+  const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
+  const repeats = opts.repeats ?? score.meta.repeats === "yes";
   let tick = 0;
   let soft = false;
   // the last note of the first voice, across rests, and in bars left out
   let before: number | undefined;
   const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
   for (const s of score.sections) {
-    const passes = opts.repeats && s.repeat ? 2 : 1;
+    const tempo = pace * Number(s.meta?.tempo ?? main);
+    const strings = s.meta?.strings?.split(/\s+/).map((name) => STRING_NAMES.indexOf(name));
+    const passes = repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
       let first = true;
       for (const b of s.bars) {
@@ -159,20 +184,21 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
           }
           continue;
         }
+        if (last(tempos)?.tempo !== tempo) tempos.push({ tick, tempo });
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
         for (const voice of b.voices ?? []) {
           let into = 0;
           let last: number | undefined; // these voices come and go with the bar
           for (const item of voice) {
-            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last });
+            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last, strings });
             last = topOf(item) ?? last;
             into += item.length;
           }
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
-          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before });
+          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
           first = false;
           before = topOf(item) ?? before;
           at += item.length;
@@ -182,7 +208,55 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
     }
   }
   if (!events.length) throw new Error("no bars in that range");
-  return { events, extra };
+  return { events: playGraces(events, tempos), extra, tempos };
+}
+
+/** How long a grace note lasts, and the most of the note before that they may all take. */
+const GRACE_S = 0.05;
+const GRACE_SHARE = 0.5;
+
+/** Turns grace notes into notes: just before the beat, in the time of what comes before,
+ * or on it if nothing does. They are slurred to the note they belong to. */
+function playGraces(events: Event[], tempos: TempoMark[]): Event[] {
+  if (!events.some((e) => e.item.graces)) return events;
+  const out: Event[] = [];
+  let slurred = false;
+  for (const event of events) {
+    const { graces, ...item } = event.item;
+    if (event.start) slurred = false;
+    if (graces) {
+      const before = last(out);
+      // at a change of tempo, the time they take is still in the old one
+      const { tempo } = [...tempos].reverse().find((t) => (before ? t.tick < event.tick : t.tick <= event.tick))!;
+      const room = (before ?? event).item.length * GRACE_SHARE;
+      const each = Math.floor(Math.min(room / graces.length, (GRACE_S * tempo * WHOLE) / 240));
+      const taken = each * graces.length;
+      if (before) before.item = { ...before.item, length: before.item.length - taken };
+      const from = before ? event.tick - taken : event.tick;
+      graces.forEach((pitch, i) => {
+        const first = i === 0;
+        out.push({
+          ...event,
+          grace: true,
+          tick: from + i * each,
+          item: { pitches: [pitch], length: each, slurStart: first && !slurred, slurEnd: false, ...(first && item.dynamic && { dynamic: item.dynamic }) },
+          start: first ? event.start : undefined,
+          before: first ? event.before : midi(graces[i - 1]),
+        });
+      });
+      delete item.dynamic;
+      out.push({
+        ...event,
+        tick: from + taken,
+        item: { ...item, length: item.length - (before ? 0 : taken), slurStart: false, slurEnd: slurred ? item.slurEnd : !item.slurStart },
+        start: undefined,
+        before: midi(last(graces)!),
+      });
+    } else out.push({ ...event });
+    if (item.slurStart) slurred = true;
+    if (item.slurEnd) slurred = false;
+  }
+  return out;
 }
 
 /** The next note up the scale of the key: what a trill alternates with. */
@@ -248,9 +322,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
   const mode = named === "major" || named === "minor" ? named : undefined;
   const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
-  const { events, extra } = unfold(score, opts);
+  const { events, extra, tempos } = unfold(score, opts);
 
-  // --- time: constant, but for the last bar of the piece
+  // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
   const { beat, beats } = metre(score);
   const total = last(events)!.tick + last(events)!.item.length;
@@ -260,14 +334,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
       : undefined;
   const seconds = (tick: number): number => {
-    let quarters = tick / quarter;
+    let time = 0;
+    let extra = 0; // quarters
     if (slowFrom !== undefined) {
       FINAL_SLOWING.forEach((stretch, i) => {
         const into = tick / beat - (slowFrom / beat + i);
-        quarters += (stretch - 1) * Math.min(1, Math.max(0, into)) * (beat / quarter);
+        extra += (stretch - 1) * Math.min(1, Math.max(0, into)) * (beat / quarter);
       });
     }
-    return (quarters * 60) / tempo;
+    tempos.forEach((mark, i) => {
+      const until = Math.min(tick, tempos[i + 1]?.tick ?? Infinity);
+      if (until > mark.tick || i === 0) time += (((until - mark.tick) / quarter) * 60) / mark.tempo;
+    });
+    return time + (extra * 60) / last(tempos)!.tempo;
   };
 
   const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
@@ -280,9 +359,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ time: seconds(tick), soft }] : []));
-  const style: BowStyle = { stress, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds, dynamics };
+  const soft = Number(score.meta.soft ?? SOFT);
+  if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
+  const style: BowStyle = { stress, soft, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo };
+  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

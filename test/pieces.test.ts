@@ -21,7 +21,7 @@ const RATE = 48000 / 128;
 
 describe("the catalog", () => {
   it("lists the scores by their headers, without the test sheet", () => {
-    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai"]);
+    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
     expect(corrente).toMatchObject({
       work: "Partita No. 2 in D minor, BWV 1004",
       composer: "J. S. Bach",
@@ -94,6 +94,63 @@ describe("the performer", () => {
     expect(state).toMatchObject(mine);
     Object.assign(state, original);
     expect(again).toBe(plain);
+  });
+});
+
+describe("left-hand pizzicato", () => {
+  // bowed, then two plucks: the bow is off for them, and the finger down
+  const piece = readPiece("title: Tune\ntime: 2/4\ntempo: 60\nsection A\n1 | C5/4 B4/8+ A4/8+\n2 | C5/2");
+
+  it("lifts the bow and plucks each note once, with the hand in place", () => {
+    const { track, plucks } = preparePiece(piece).whole;
+    expect(track.plucks.map((p) => p.time - LEAD_S)).toEqual([1, 1.5].map((t) => expect.closeTo(t, 9)));
+    expect(plucks.map((p) => p.stoppedAt > 0)).toEqual([true, false]);
+    const reader = new TrackReader(packTrack(track), 0, RATE);
+    const heard: number[][] = [];
+    const { bowOn, fingerOn, fingerPressure } = reader.controls;
+    while (reader.advance(() => {}, () => heard.push([bowOn[0], fingerOn[0], fingerPressure[0]])));
+    expect(heard).toHaveLength(2);
+    expect(heard[0]).toEqual([0, 1, 1]);
+    expect(heard[1].slice(0, 2)).toEqual([0, 0]);
+  });
+
+  it("plucks with the finger that stopped the note before, or the next one", () => {
+    const at = (bar: string): number =>
+      preparePiece(readPiece(`title: Tune\ntime: 2/4\ntempo: 60\nsection A\n1 | ${bar}`)).whole.track.plucks[0].at!;
+    const place = (semitones: number): number => 1 - 2 ** (-semitones / 12);
+    expect(at("C5/4 B4/4+")).toBeCloseTo(place(3), 2); // C5 is 3 above the open A
+    expect(at("G4/4 A4/4+")).toBeCloseTo(place(3), 2); // nothing above it: the next finger
+  });
+
+  it("reads past plucks that nobody listens for", () => {
+    const { track } = preparePiece(readPiece("title: Tune\ntime: 2/4\ntempo: 60\nsection A\n1 | C5/4 B4/4+")).whole;
+    const reader = new TrackReader(packTrack(track), 0, RATE);
+    let blocks = 1;
+    while (reader.advance(() => {}) && blocks < 1e5) blocks++;
+    expect(blocks).toBe(Math.round(track.end * RATE) + 1);
+  });
+
+  it("leaves out the plucks before the place where a track is joined", () => {
+    const { track } = preparePiece(piece).whole;
+    const from = track.plucks[1].time;
+    const reader = new TrackReader(packTrack(track), from, RATE);
+    let count = 0;
+    while (reader.advance(() => {}, () => count++));
+    expect(count).toBe(1);
+  });
+
+  it("is drawn when heard, once", async () => {
+    const engine = { trackTime: 0, ensureStarted: () => Promise.resolve(), playTrack: () => {}, pauseTrack: () => {}, releaseTrack: () => {} };
+    const drawn: number[] = [];
+    const player = new PiecePlayer(engine, () => [0], undefined, (_p, _dx, stoppedAt) => drawn.push(stoppedAt));
+    const prepared = preparePiece(piece);
+    await player.play(prepared);
+    const [first, second] = prepared.whole.plucks;
+    for (const t of [first.time - 0.01, first.time + 0.01, first.time + 0.04, second.time + 0.02]) {
+      engine.trackTime = t;
+      player.update();
+    }
+    expect(drawn).toEqual([first.stoppedAt, second.stoppedAt]);
   });
 });
 
@@ -186,6 +243,7 @@ describe("a track in the worklet", () => {
         { time: 0, name: "bowOn", value: 1 },
         { time: 2 / RATE, name: "bowForce", value: 0.25 },
       ],
+      plucks: [],
       strings: [{ time: 1 / RATE, index: 0, second: 1 }],
       end: 4 / RATE,
     };

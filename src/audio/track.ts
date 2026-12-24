@@ -61,7 +61,18 @@ export interface Track {
   controls: { time: number; name: ControlName; value: number }[];
   /** The string, or two, under the bow. */
   strings: { time: number; index: number; second?: number }[];
+  /** The string is let go, at its time's controls. */
+  plucks: Pluck[];
   end: number;
+}
+
+export interface Pluck {
+  time: number;
+  position: number; // of the bow
+  at?: number; // where the string is plucked, if not there
+  force: number;
+  contactWidth: number;
+  angle: number;
 }
 
 /** A track as it is sent to the worklet. */
@@ -70,16 +81,18 @@ export interface PackedTrack {
   names: Uint8Array; // indices into CONTROLS
   values: Float32Array;
   strings: Track["strings"];
+  plucks: Pluck[];
   end: number;
 }
 
-export function packTrack({ controls, strings, end }: Track): PackedTrack {
+export function packTrack({ controls, strings, plucks, end }: Track): PackedTrack {
   const index = new Map(CONTROLS.map(({ name }, i) => [name as string, i]));
   return {
     times: Float64Array.from(controls, (c) => c.time),
     names: Uint8Array.from(controls, (c) => index.get(c.name)!),
     values: Float32Array.from(controls, (c) => c.value),
     strings,
+    plucks,
     end,
   };
 }
@@ -92,6 +105,7 @@ export class TrackReader {
   private block: number;
   private nextControl = 0;
   private nextString = 0;
+  private nextPluck = 0;
 
   constructor(
     private readonly track: PackedTrack,
@@ -101,6 +115,7 @@ export class TrackReader {
     this.block = this.blockAt(from);
     // of the strings already played, only the last matters
     while (this.due(track.strings[this.nextString + 1]?.time)) this.nextString++;
+    while (this.nextPluck < track.plucks.length && this.blockAt(track.plucks[this.nextPluck].time) < this.block) this.nextPluck++;
   }
 
   private blockAt(time: number): number {
@@ -124,9 +139,14 @@ export class TrackReader {
     }
   }
 
-  /** Bring everything up to the next block. False once the track is over. */
-  advance(selectString: (index: number, second?: number) => void): boolean {
+  /** Bring everything up to the next block. False once the track is over. Any `pluck`
+   * comes last, and needs the controls to be on the violin already. */
+  advance(selectString: (index: number, second?: number) => void, pluck?: (p: Pluck) => void): boolean {
     this.prepare(selectString);
+    while (this.due(this.track.plucks[this.nextPluck]?.time)) {
+      const p = this.track.plucks[this.nextPluck++]; // moves on even if nobody listens
+      pluck?.(p);
+    }
     this.block++;
     return this.block <= this.blockAt(this.track.end);
   }

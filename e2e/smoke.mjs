@@ -852,6 +852,9 @@ await page.focus("#listenBtn");
 await page.keyboard.press("Space");
 if (!(await page.isVisible("#pieceList")) || (await piece()).status !== "playing") fail("Space on Listen did not just open the list");
 else ok("Space on Listen opens the list, and the piece plays on");
+await page
+  .waitForFunction(() => [...document.querySelectorAll(".piece-length")].every((el) => /^\d+:\d\d$/.test(el.textContent)), null, { timeout: 15000 })
+  .then(() => ok("the list shows how long each piece is"), () => fail("the list does not show how long each piece is"));
 await page.click("#closePieces");
 await page.focus("#pieceSeek");
 await page.keyboard.press("ArrowRight");

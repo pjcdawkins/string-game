@@ -49,6 +49,40 @@ function planOf(piece: Piece): Plan {
   return plan;
 }
 
+/** Plan every piece in a worker, as one can take a slow phone over a second. `planned` is told
+ * of each as it is ready. A piece wanted sooner is planned where it is asked for. */
+export async function planAll(planned: (piece: Piece) => void): Promise<void> {
+  try {
+    await planInWorker(planned);
+  } catch {
+    // no worker to be had: here, then, with a pause for the page between pieces
+    for (const piece of pieces) {
+      await new Promise((resolve) => setTimeout(resolve));
+      planOf(piece);
+      planned(piece);
+    }
+  }
+}
+
+async function planInWorker(planned: (piece: Piece) => void): Promise<void> {
+  const worker = new Worker(new URL("./planner.worker.ts", import.meta.url), { type: "module" });
+  try {
+    for (const piece of pieces) {
+      if (!plans.has(piece)) {
+        const plan = await new Promise<Plan>((resolve, reject) => {
+          worker.onmessage = (e: MessageEvent<Plan>) => resolve(e.data);
+          worker.onerror = reject;
+          worker.postMessage(piece.score);
+        });
+        if (!plans.has(piece)) plans.set(piece, plan); // it may have been wanted meanwhile
+      }
+      planned(piece);
+    }
+  } finally {
+    worker.terminate();
+  }
+}
+
 /** In seconds, to the end of the last note. */
 export const pieceLength = (piece: Piece): number => planOf(piece).duration;
 

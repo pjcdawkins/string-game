@@ -703,8 +703,12 @@ export class StringSim {
    * `angle` (radians) is how far the pull points out of the bowing plane; it
    * splits the bend between the two directions (see SecondPolarisation) and
    * does nothing unless spec.polarisation is set.
+   *
+   * `at` (fraction from the nut) plucks somewhere other than the contact point, for a
+   * left hand that plucks beside its own fingers. The bow stays where it is, so the
+   * segments need not move and nothing already sounding is disturbed.
    */
-  pluck(force: number, contactWidth = 0, angle = PLUCK_ANGLE): void {
+  pluck(force: number, contactWidth = 0, angle = PLUCK_ANGLE, at?: number): void {
     this.pol2.aim(angle);
     // Settle the geometry first. The segment delays normally GLIDE toward the
     // contact point (4 ms, so moving the bow doesn't zipper), but a pluck is an
@@ -727,10 +731,20 @@ export class StringSim {
     // the nut side of the finger stays where it is (a firm stop leaves it at
     // rest, and the finger junction handles what little couples across).
     const stopped = this.effectiveRf() > 4;
+    if (at !== undefined) {
+      // the finger that plucks is the one that lets go: were it still slackening, it
+      // would soak up the pluck
+      this.rfSm.jump(this.effectiveRf());
+      this.halfSm.jump(0);
+      this.pressSlow.jump(this.fingerOn ? Math.min(1, this.fingerPressure) : 0);
+    }
     const nutSide = stopped ? dB : dA + dB;
     const bridgeSide = dC;
     const total = nutSide + bridgeSide;
     if (!(total > 2)) return;
+    // the pluck's distance from the contact point (samples, negative toward the nut)
+    const from = stopped ? this.clampedPositions()[0] : 0;
+    const shift = at === undefined ? 0 : Math.min(1, Math.max(0, (at - from) / (1 - from))) * total - nutSide;
 
     // boost the low strings so they read as present as the highs (see the
     // PLUCK_LF_* notes) — a √-frequency tilt anchored at the top string
@@ -748,17 +762,18 @@ export class StringSim {
     // bend flattens out instead of growing without bound — so the legs are held
     // to PLUCK_MIN_LEG of the vibrating length. Halves so a centred pluck
     // (both legs ½) lands at `amp` exactly.
-    const fracN = Math.max(PLUCK_MIN_LEG, nutSide / total);
-    const fracB = Math.max(PLUCK_MIN_LEG, bridgeSide / total);
+    const fracN = Math.max(PLUCK_MIN_LEG, (nutSide + shift) / total);
+    const fracB = Math.max(PLUCK_MIN_LEG, (bridgeSide - shift) / total);
     const gN = amp / (2 * fracN);
     const gB = amp / (2 * fracB);
 
     // Right-going wave: a step from −gN to +gB at the contact point, rounded
     // over the implement's contact width (the integral of a raised cosine, so
     // the corner meets both legs smoothly). `s` is signed distance from the
-    // contact point in samples, negative toward the nut.
+    // pluck in samples, negative toward the nut.
     const w = Math.max(1, contactWidth * total);
-    const profile = (s: number): number => {
+    const profile = (fromContact: number): number => {
+      const s = fromContact - shift;
       if (s <= -w) return -gN;
       if (s >= w) return gB;
       const t = 0.5 * (1 + s / w + Math.sin((Math.PI * s) / w) / Math.PI);

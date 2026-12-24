@@ -27,13 +27,16 @@ export class PiecePlayer {
   private performance: Performance | null = null;
   private pausedAt = 0;
   private cursor = 0; // the frame last shown
+  private shownAt = 0; // and when
   private wakeLock = new WakeLock();
 
   /** `userStrings` are the string the user has selected, and any second one, `changed` hears of a new status. */
   constructor(
     private engine: TrackEngine,
     private userStrings: () => [string: number, second?: number],
-    private changed: (status: Status) => void = () => {}
+    private changed: (status: Status) => void = () => {},
+    /** Told of each pluck as it is heard, to draw it. */
+    private plucked: (p: number, dx: number, stoppedAt: number) => void = () => {}
   ) {}
 
   /** Play from the start. Call it from a tap or key press, which may have to unlock the audio. */
@@ -102,8 +105,15 @@ export class PiecePlayer {
   update(): Hands | null {
     if (this.status === "playing" && this.performance && this.time >= this.performance.track.end) this.stop();
     if (!this.performance) return null;
-    const { frames } = this.performance;
+    const { frames, plucks } = this.performance;
     const { time } = this;
+    if (this.status === "playing") {
+      // after a jump or a long pause between frames, only what is just heard
+      for (const { p, dx, stoppedAt } of plucks.filter((x) => x.time <= time && x.time > Math.max(this.shownAt, time - 0.1))) {
+        this.plucked(p, dx, stoppedAt);
+      }
+    }
+    this.shownAt = time;
     if (frames[this.cursor].time > time) this.cursor = 0;
     while (frames[this.cursor + 1]?.time <= time) this.cursor++;
     const shown = frames[this.cursor];

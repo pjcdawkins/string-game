@@ -14,6 +14,7 @@ import { OPEN_FREQ, agreement } from "../src/intonation";
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];
   messages: { block: number; data: { type: string; index?: number; second?: number } }[];
+  plucks?: { block: number }[];
 }
 
 export interface Recording {
@@ -90,7 +91,11 @@ export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "ra
     const [on, position] = now.string === n.string ? [now.fingerOn, now.fingerPosition] : [now.secondFingerOn, now.secondFingerPosition];
     const stop = on > 0.5 ? position + FINGER_RADIUS : 0;
     if (Math.abs(1200 * Math.log2((1 - stop) / (1 - n.stop))) > 1) add(`${noteAt(n)}: the finger was in the wrong place`);
-    if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n)}: the bow was not moving`);
+    if (n.plucked) {
+      const at = Math.round((n.start * rec.rate) / rec.quantum);
+      if (!rec.log.plucks?.some((p) => p.block === at)) add(`${noteAt(n)}: it was not plucked`);
+      if (now.bowOn > 0.5) add(`${noteAt(n)}: the bow was on the string`);
+    } else if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n)}: the bow was not moving`);
   }
   if (rec.player.outOfBow) add(`the bow ran out of hair (${rec.player.outOfBow} frames)`);
   if (rec.player.maxDrift > 0.1) {
@@ -111,7 +116,7 @@ const FAULT_TEXT: Partial<Record<Verdict, string>> = {
 export function judgeNotes(results: NoteResult[]): (Fault & { result: NoteResult })[] {
   const typical = median(results.map((r) => r.level));
   return results.flatMap((r) => {
-    if (r.note.rolled) return []; // touched in passing: listed, not judged
+    if (r.note.rolled || r.note.grace) return []; // touched in passing: listed, not judged
     const what =
       r.level < typical - LIMITS.quietDb ? FAULT_TEXT.silent : r.verdict === "ok" ? undefined : FAULT_TEXT[r.verdict];
     return what ? [{ result: r, whose: "violin" as const, text: `${noteAt(r.note)}: ${what}, ${r.note.slurred ? "slurred" : "new bow"}` }] : [];
@@ -178,7 +183,7 @@ function spreadOf(values: number[], digits = 1): string {
 
 /** Several seeds side by side: how often things fail, and which notes. */
 export function reportSeeds(plan: Plan, runs: (Run & { seed: number })[]): string {
-  const judged = plan.notes.filter((n) => !n.rolled);
+  const judged = plan.notes.filter((n) => !n.rolled && !n.grace);
   const slurred = (run: Run, want: boolean): number => run.failed.filter((f) => plan.notes[f.note].slurred === want).length;
   const lines = [
     `${runs.length} noise seeds, ${runs[0].seed} to ${runs[runs.length - 1].seed}: mean +- standard error (range) per run`,
@@ -230,7 +235,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   faults.push(...noteFaults.map(({ whose, text }) => ({ whose, text })));
 
   // --- text
-  const judged = results.filter((r) => !r.note.rolled);
+  const judged = results.filter((r) => !r.note.rolled && !r.note.grace);
   const tuned = judged.filter((r) => Number.isFinite(r.cents));
   const slurred = judged.filter((r) => r.note.slurred);
   const bowed = judged.filter((r) => !r.note.slurred);
@@ -242,7 +247,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   const lines: string[] = [];
   const say = (s = ""): void => void lines.push(s);
   say(`${rec.title}`);
-  say(`${rec.revision}; quarter = ${plan.tempo}, ${plan.tuning} tuning from A440`);
+  say(`${rec.revision}; quarter = ${plan.tempos.length > 1 ? `${fixed(plan.tempos[0])} to ${fixed(Math.max(...plan.tempos))}, by section` : plan.tempos[0]}, ${plan.tuning} tuning from A440`);
   say(`${plan.notes.length} notes, ${fixed(rec.dry.length / rec.rate, 1)} s of sound, rendered in ${fixed(rec.renderMs / 1000, 1)} s (${fixed(rec.dry.length / rec.rate / (rec.renderMs / 1000), 1)}x real time), analysed in ${fixed((performance.now() - started) / 1000, 1)} s`);
   say(`Browser against Node replay: largest difference ${rec.mismatch.toExponential(1)}`);
   say(`Level: heard ${fixed(mix.rmsDb, 1)} dB RMS, peak ${mix.peak.toFixed(2)}; dry ${fixed(dry.rmsDb, 1)} dB RMS, peak ${dry.peak.toFixed(2)} of ${rec.ceiling.toFixed(2)}`);

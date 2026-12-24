@@ -29,6 +29,29 @@ function largestDifference(a: Float32Array, b: Float32Array): number {
 
 const peak = (b: Float32Array) => b.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
 
+/** RMS of a string's 0.1 s after a left-hand pluck `at` that lifts a finger from `stop`, or
+ * from a string already open. */
+function leftHand(at: number, stop: number): number {
+  const v = new ViolinSim(FS, STRINGS.map((s) => s.spec), 3);
+  Object.assign(v, { bowPosition: 0.88, fingerOn: stop > 0, fingerPosition: stop, fingerPressure: 1 });
+  v.process(new Float32Array(4800));
+  v.fingerOn = false;
+  v.pluck(1, 0.08, 0.7, at);
+  const out = new Float32Array(4800);
+  v.process(out);
+  return Math.sqrt(out.reduce((sum, x) => sum + x * x, 0) / out.length);
+}
+
+describe("a left-hand pluck", () => {
+  it("is as loud beside the hand as at the same distance from the bridge", () => {
+    for (const d of [0.12, 0.2, 0.3]) expect(20 * Math.log10(leftHand(d, 0) / leftHand(1 - d, 0))).toBeCloseTo(0, 0);
+  });
+
+  it("is not soaked up by the finger that lets go", () => {
+    expect(20 * Math.log10(leftHand(0.25, 0.25) / leftHand(0.25, 0))).toBeGreaterThan(-1);
+  });
+});
+
 describe("a pluck uses the controls of its own moment", () => {
   const cases: [string, number, (v: ViolinSim) => void][] = [
     ["a new pluck position", 0.02, (v) => (v.bowPosition = 0.6)],
