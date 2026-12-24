@@ -48,6 +48,9 @@ function heardTime(ctx: AudioContext): number {
   return now - (ctx.outputLatency || 0);
 }
 
+/** Behind the clock by this many seconds, the audio is started afresh before it is used. */
+const BEHIND_S = 0.5;
+
 export class Engine {
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
@@ -62,7 +65,7 @@ export class Engine {
       // Already built. Safari/iOS suspends the context (e.g. after the tab is
       // backgrounded, or if the very first resume lost its gesture), so make
       // sure it is awake again. This runs inside the triggering user gesture.
-      if (this.stalled) return this.dropBacklog();
+      if (this.stalled || this.compareClocks() > BEHIND_S) return this.dropBacklog();
       this.resumeNow();
       return;
     }
@@ -110,17 +113,32 @@ export class Engine {
   }
 
   private stalled = false; // the worklet fell behind, and has gone silent
-  private wasSuspended = false; // since the piece last started
+  private clockLead = Infinity; // of the page's clock over the audio's, at its least since the context started
 
-  /** After a stall the browser still wants every block it missed. It forgets them when
-   * the context is suspended. */
+  /** How far the audio has fallen behind the clock, in seconds. */
+  private compareClocks(): number {
+    if (this.ctx?.state !== "running") return 0;
+    const lead = performance.now() / 1000 - this.ctx.currentTime;
+    this.clockLead = Math.min(this.clockLead, lead);
+    return lead - this.clockLead;
+  }
+
+  /** However the audio fell behind, the browser may still want every block it missed, and
+   * whatever is asked of the worklet waits for them. It forgets them when the context is
+   * suspended. */
   private async dropBacklog(): Promise<void> {
     this.stalled = false;
-    const { ctx } = this;
-    if (!ctx) return;
-    // if it was the system that suspended the context there is no backlog
-    if (ctx.state === "running" && !this.wasSuspended) await ctx.suspend();
-    if (ctx.state !== "running") await ctx.resume();
+    this.clockLead = Infinity;
+    await this.ctx?.suspend();
+    this.resumeNow();
+  }
+
+  /** In the background only a piece needs the sound. Left running for nothing the audio
+   * would fall behind, as the system gives it little time. */
+  private restWhileHidden(): void {
+    if (!this.ctx) return;
+    if (!globalThis.document?.hidden) this.resumeNow();
+    else if (!this.pieceMoving && this.ctx.state === "running") void this.ctx.suspend().catch(() => {});
   }
 
   /** iOS mutes Web Audio entirely while the device is in Silent Mode, because
@@ -156,6 +174,7 @@ export class Engine {
     window.addEventListener("touchstart", unlock, true);
     window.addEventListener("touchend", unlock, true);
     window.addEventListener("click", unlock, true);
+    globalThis.document?.addEventListener("visibilitychange", () => this.restWhileHidden());
   }
 
   private async start(): Promise<void> {
@@ -224,6 +243,7 @@ export class Engine {
         } else if (e.data?.type === "ended" && e.data.id === this.pieceId && this.piece) {
           this.onTrack?.("ended");
         } else if (e.data?.type === "state") {
+          this.compareClocks();
           this.meter = {
             rms: e.data.rms,
             slipRatio: e.data.slipRatio,
@@ -234,7 +254,7 @@ export class Engine {
         }
       };
       ctx.onstatechange = () => {
-        if (ctx.state !== "running") this.wasSuspended = true;
+        this.clockLead = Infinity;
       };
       this.node = node;
       this.analyser = analyser;
@@ -315,6 +335,7 @@ export class Engine {
   // --- pieces: a track plays in place of the live controls (see track.ts)
 
   private pieceId = 0;
+  private pieceMoving = false;
   private piece: { from: number; end: number; startedAt: number | null; stalledAt?: number } | null = null;
 
   /** Told when a track is over (its last sound may still be on its way out), or has
@@ -326,7 +347,7 @@ export class Engine {
   playTrack(track: Track, from: number, jump = false): void {
     if (!this.node) return;
     const packed = packTrack(track);
-    this.wasSuspended = false;
+    this.pieceMoving = true;
     this.piece = { from, end: track.end, startedAt: null };
     this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from, jump }, [
       packed.times.buffer,
@@ -338,6 +359,8 @@ export class Engine {
   /** Lift the bow and stop there. The fingers stay down, so the string rings on. */
   pauseTrack(): void {
     this.node?.port.postMessage({ type: "pause" });
+    this.pieceMoving = false;
+    this.restWhileHidden();
   }
 
   /** Give the violin back to the live controls, on string `index`, and
@@ -345,7 +368,9 @@ export class Engine {
   releaseTrack(index: number, second?: number): void {
     this.piece = null;
     this.node?.port.postMessage({ type: "release" });
+    this.pieceMoving = false;
     if (this.stalled) void this.dropBacklog().catch(() => {});
+    this.restWhileHidden();
     this.selectString(index, second);
   }
 
