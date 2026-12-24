@@ -4,6 +4,8 @@
  */
 import { STRINGS_OF } from "../src/instrument";
 import type { InstrumentName } from "../src/instrument";
+import { HANDS } from "./body";
+import type { Hand } from "./body";
 import type { Score } from "./score";
 
 export interface Strung {
@@ -12,6 +14,8 @@ export interface Strung {
   names: string[];
   freq: number[];
   midi: number[]; // the notes nearest the open strings
+  /** The left hand, with `ease`. */
+  hand: Hand;
   /** First position, without a body (`ease`): the highest stop that is no effort, and the
    * highest at all, in semitones above the open string. */
   easy: number;
@@ -26,12 +30,13 @@ export interface Strung {
   sharpening: { at: number; perSpeed: number; perSemitone: number }[];
 }
 
-const strung = (instrument: InstrumentName, rest: Omit<Strung, "instrument" | "names" | "freq" | "midi">): Strung => {
+const strung = (instrument: InstrumentName, rest: Omit<Strung, "instrument" | "names" | "freq" | "midi" | "hand">): Strung => {
   const freq = STRINGS_OF[instrument].map((s) => s.spec.f0);
   return {
     instrument,
     names: STRINGS_OF[instrument].map((s) => s.name[0]),
     freq,
+    hand: HANDS[instrument],
     midi: freq.map((f) => Math.round(69 + 12 * Math.log2(f / 440))),
     ...rest,
   };

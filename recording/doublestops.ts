@@ -319,11 +319,11 @@ export function planVoices(
   const holds = (held: Held[], way: Held[][]): Hold[] => {
     const stops = ease ? stopsOf(on, notes, held) : [];
     if (!stops.length) return [];
-    let found: Hold[] = waysToHold(stops);
+    let found: Hold[] = waysToHold(stops, on.hand);
     // a rolled chord wider than the hand: each step then has a grip of its own
     const wide = way.length > 1 && found[0].impossible ? way.map((step) => stopsOf(on, notes, step)) : [];
     if (wide.length && wide.every((s) => s.length)) {
-      const rolled = waysToRoll(wide, ROLL_S, ease);
+      const rolled = waysToRoll(wide, ROLL_S, ease, on.hand);
       if (rolled.length) found = rolled;
     }
     return style.baroque ? found.map((h) => ({ ...h, cost: h.cost + awayFromHome(h.grip) })) : found;
@@ -350,7 +350,7 @@ export function planVoices(
       const strings = placed.map((h) => h.string);
       const gaps = strings.slice(1).filter((s, i) => s - strings[i] > 1).length * (placed.length === 2 ? DOUBLE_COST.apart : DOUBLE_COST.gap);
       return { placed, way, arrival, own, gaps, holds: holds(placed, way) };
-    });
+    }).filter((w) => !ease || w.holds.length || !stopsOf(on, notes, w.placed).length); // no hand goes that high
     for (const from of choices) {
       const still = from.held.filter((h) => notes[h.note].end > t);
       // two notes in turn under a held one, as in a tremolo: the finger is where it was
@@ -396,7 +396,7 @@ export function planVoices(
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
             // a finger on a note that goes on cannot leave it
             if (under?.length && from.grip && !under.every((u) => fingerOn(from.grip!, u) === fingerOn(grip, u) && from.grip!.hand === grip.hand)) continue;
-            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease) : { cost: 0, needed: 0 };
+            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease, on.hand) : { cost: 0, needed: 0 };
             offer(fingered, {
               cost: cost + awkward + moving,
               held,
@@ -616,7 +616,7 @@ export function planVoices(
       a.pluck = pluckPoint(plucked, planned);
     }
   });
-  const heard = slidesIn(planned, slides, style.baroque);
+  const heard = slidesIn(planned, slides, style.baroque, on.hand);
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);

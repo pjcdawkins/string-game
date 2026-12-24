@@ -149,7 +149,7 @@ const PIECES = [
   suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120" }, {
     changes: [["27 | G2/8 B3/8 G3/16( F#3/16) E3/16( D3/16) B2/8 D#3/8", "27 | G2/8 B3/8 A3/16( G3/16) F#3/16( E3/16) B2/8 D#3/8"]],
   }),
-  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "40", beats: "strong strong weak" }), // the source's 30 is very slow
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "40", beats: "strong strong weak", ease: "1", rubato: "1" }), // the source's 30 is very slow
   suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light" }, {
     daCapo: 24,
     changes: [19, 67].map((bar) => [`${bar} | C#3/8( D3/8 A3/4) E3/8( F#3/16 G3/16)`, `${bar} | C#3/8( E3/8 A3/4) E3/8( F#3/16 G3/16)`]),

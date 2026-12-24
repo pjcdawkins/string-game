@@ -10,6 +10,8 @@ stress: light
 time: 3/4
 tempo: 40
 beats: strong strong weak
+ease: 1
+rubato: 1
 
 section A repeat
 1  | [G2 D3 B3]/4 C4/4.( B3/8)

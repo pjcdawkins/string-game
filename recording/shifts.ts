@@ -10,7 +10,8 @@
  * With a new bow, on another string or from a quick note, nothing slides. body.ts says how
  * a hand travels.
  */
-import { placeOf, semisAt, travelTime } from "./body";
+import { HANDS, placeOf, semisAt, travelTime } from "./body";
+import type { Hand } from "./body";
 import type { Action, PlannedNote } from "./plan";
 
 /** The most of the last note that is given up to the slide, and the longest slide (seconds). */
@@ -62,12 +63,12 @@ export interface Slides {
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
-const stopAt = (mm: number): number => 1 - 2 ** (-semisAt(mm) / 12);
-const mmOf = (stop: number): number => placeOf(-12 * Math.log2(1 - stop));
+const stopAt = (mm: number, on: Hand): number => 1 - 2 ** (-semisAt(mm, on) / 12);
+const mmOf = (stop: number, on: Hand): number => placeOf(-12 * Math.log2(1 - stop), on);
 
 /** The slides in these notes, sorted by start, and marks the notes that end in one. `much`
  * scales how long they are. */
-export function slidesIn(notes: PlannedNote[], much: number, baroque = false): Slides {
+export function slidesIn(notes: PlannedNote[], much: number, baroque = false, on = HANDS.violin): Slides {
   const out: Slides = { actions: [], light: [], kinds: [], arrived: [] };
   if (!much) return out;
   const starts = [...new Set(notes.map((n) => n.start))];
@@ -81,15 +82,15 @@ export function slidesIn(notes: PlannedNote[], much: number, baroque = false): S
     if (!pairs.every(({ a, b }) => b && b.slurred && !a.plucked && !b.plucked && !a.rolled && !b.rolled && !a.grace && a.finger && b.finger)) continue;
     const [{ a, b }] = pairs;
     if (a.hand === undefined || b?.hand === undefined || a.hand === b.hand) continue;
-    const carried = placeOf(b.hand) - placeOf(a.hand);
+    const carried = placeOf(b.hand, on) - placeOf(a.hand, on);
     const ways = pairs.map(({ a, b }) => {
-      const [start, goal] = [mmOf(a.stop), mmOf(b!.stop)];
+      const [start, goal] = [mmOf(a.stop, on), mmOf(b!.stop, on)];
       // towards the new note, and never past it; the same finger goes all the way, closing
       // or opening the hand as it goes
-      const on = Math.sign(goal - start) === Math.sign(carried);
-      const way = !on ? 0 : a.finger === b!.finger ? goal - start : Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start));
+      const along = Math.sign(goal - start) === Math.sign(carried);
+      const way = !along ? 0 : a.finger === b!.finger ? goal - start : Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start));
       // alone: the hand goes the other way, and the new finger waits for the beat
-      return { string: a.string, start, goal, way, arrives: b!.stop, alone: !on };
+      return { string: a.string, start, goal, way, arrives: b!.stop, alone: !along };
     });
     if (Math.max(...ways.map((w) => Math.abs(w.way))) < LEAST_MM) continue;
     const since = Math.max(...from.map((n) => n.start));
@@ -104,10 +105,10 @@ export function slidesIn(notes: PlannedNote[], much: number, baroque = false): S
       const press = k === steps - 1 ? 1 : 1 - (1 - RELAXED) * Math.sin(Math.PI * along) ** 2;
       const slide = ways.map(({ string, start, goal, way, arrives, alone }) => {
         const there = along > HANDOVER[kind] || way === goal - start;
-        if (!there || alone) return { string, stop: stopAt(start + way * eased(along)), press };
+        if (!there || alone) return { string, stop: stopAt(start + way * eased(along), on), press };
         // exactly there at the end, so that the finger does not land afresh on the beat
         if (k === steps - 1) return { string, stop: arrives, press };
-        return { string, stop: stopAt(goal - way * (1 - eased(along))), press };
+        return { string, stop: stopAt(goal - way * (1 - eased(along)), on), press };
       });
       out.actions.push({ time: t - lasts + (lasts * k) / steps, slide });
     }

@@ -24,7 +24,7 @@ export interface AudioMeter {
 /** Everything the controls show and set. The player follows its own part of it
  * (PlayerState); the rest is for the display and the input layer. */
 export interface AppState extends PlayerState {
-  instrument: InstrumentName; // the user's own; pieces are always played on the violin
+  instrument: InstrumentName; // the user's own; a piece is played on the one its score names
   markers: MarkersMode; // when the harmonic-node markers show (see MarkersMode)
   guides: GuideMode; // fret-like guide lines on the fingerboard (the snap's scale too)
   snap: boolean; // snap a pressed finger onto the guides

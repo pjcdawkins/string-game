@@ -34,7 +34,7 @@ describe("the hand in a baroque score", () => {
   });
 });
 
-it("is played by a body in the Sarabanda and the Caprice only", () => {
+it("is played by a body in the Caprice and both sarabandes only", () => {
   const on = pieces.filter((p) => Number(p.score.meta.ease) > 0 && Number(p.score.meta.rubato) > 0).map((p) => p.title);
-  expect(on.sort()).toEqual(["Caprice No. 24 in A minor, Op. 1 No. 24", "Sarabanda"]);
+  expect(on.sort()).toEqual(["Caprice No. 24 in A minor, Op. 1 No. 24", "Sarabanda", "Sarabande"]);
 });

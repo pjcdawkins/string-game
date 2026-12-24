@@ -121,8 +121,9 @@ impossible until the bowing finger lifted.
 - **☰ menu** (top-right) — a floating sidebar drawer (over a dimming scrim;
   press the ✕, the scrim, `Esc`, or outside it to close). *How to play…* opens
   the help overlay (also auto-opens on first visit, and `?` reopens it),
-  *Instrument* is a select (Violin / Cello) setting `state.instrument`. The choice lasts
-  until the page is reloaded. It keeps the finger, the tool and the string's place
+  *Instrument* is a select (Violin / Cello) setting `state.instrument`. The address
+  follows it (`/violin`, `/cello`; `src/route.ts`), so back and forward undo and redo it. `/` opens
+  the one last chosen here (`localStorage`), or the violin; opening `/cello` is not a choice. It keeps the finger, the tool and the string's place
   (A on the violin is D on the cello), renames the string buttons and keys (C/G/D/A),
   and changes the sound and the picture. The strings are drawn to the same length and
   spacing, so both play alike under the finger. A piece is played on the instrument

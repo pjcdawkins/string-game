@@ -389,7 +389,16 @@ planned. In bar 79 the first D6 is let go after a thirty-second, as the hand mov
 
 `instrument: cello` in a score's header picks the strings, the tuning of the hand and the body
 (`strings.ts`). A cellist's hand spans less, in semitones, than a violinist's, so the planner changes string
-or position sooner. `body.ts` is a violinist's, so `ease` is refused for the cello.
+or position sooner.
+
+With `ease` it is a cellist's (`HANDS` in `body.ts`): neighbouring fingers a semitone apart, so a minor third from
+first to fourth, or a major one with the hand extended (a tone from first to second is then some 67 mm; one teacher says
+about 7 cm). A shift costs as much for the same interval as on the violin, though it is twice as far. No measured shift
+times were found, so the times are the violinist's. The thumb stays behind the neck: no first finger above the octave.
+
+Only the Sarabande has `ease: 1` and `rubato: 1`, as the user suggested. It then shifts four times, for the trills in bars 6 and
+10, takes eight breaths with the bow, and lasts 74 s, not 72. As many notes go wrong as without (1.4 +- 0.6 of 184,
+20 seeds each).
 
 Compared with the Mutopia Project's encoding, bars and note lengths agree but for one ornament in the
 Sarabande. Five slips in the source break the pattern around them and are corrected as Mutopia has them
@@ -414,14 +423,14 @@ Menuet is played again after the second, as bars 49 to 72. A mordent is the note
 The Courante is `held`. Lifted strokes leave its sixteenths 81 ms, and a cello string takes 50 to 70 ms to
 speak: 24.0 +- 0.6 of 417 notes a run had no clear pitch, against 2.5 +- 0.6 held (8 seeds each).
 
-Wrong notes a run, over 8 seeds:
+Wrong notes a run, over 8 seeds (the Sarabande 20):
 
 | | judged | failed |
 |---|---|---|
 | Prélude | 655 | 2.5 +- 0.4 |
 | Allemande | 503 | 2.1 +- 0.8 |
 | Courante | 417 | 2.5 +- 0.6 |
-| Sarabande | 184 | 2.4 +- 1.3 |
+| Sarabande | 182 | 1.1 +- 0.4 |
 | Menuets | 406 | 1.4 +- 0.6 |
 | Gigue | 218 | 0.4 +- 0.3 |
 

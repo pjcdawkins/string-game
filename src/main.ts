@@ -14,7 +14,9 @@ import { NowPlaying } from "./pieces/nowPlaying";
 import type { Hands } from "./pieces/perform";
 import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
+import type { InstrumentName } from "./instrument";
 import { state, notify } from "./state";
+import { choseInstrument, onInstrumentVisited, openingInstrument } from "./route";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";
@@ -23,16 +25,24 @@ import "./style.css";
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const uiRoot = document.getElementById("ui") as HTMLElement;
 
+state.instrument = openingInstrument(); // before anything is built for it
+engine.setInstrument(state.instrument);
 const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
   openString: (idx, add) => input.openString(idx, add),
   setInstrument: (name) => {
-    state.instrument = name;
-    engine.setInstrument(name);
-    player.selectString(state.stringIdx); // the same place on the new one, on one string
+    choseInstrument(name);
+    takeUp(name);
   },
 });
+function takeUp(name: InstrumentName): void {
+  if (name === state.instrument) return;
+  state.instrument = name;
+  engine.setInstrument(name);
+  player.selectString(state.stringIdx); // the same place on the new one, on one string
+}
+onInstrumentVisited(takeUp);
 const player = new Player(state, engineViolin, {
   changed: notify,
   plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),

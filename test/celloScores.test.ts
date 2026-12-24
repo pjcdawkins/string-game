@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { convertMusicXml } from "../recording/musicxml";
+import { grips } from "../recording/body";
+import type { Grip } from "../recording/body";
 import { mordentNotes, planPerformance } from "../recording/plan";
 import type { Plan } from "../recording/plan";
 import { formatScore, parseScore, validateScore } from "../recording/score";
@@ -60,8 +62,37 @@ describe("a score for cello", () => {
     expect(stops(planPerformance(tiny("1 | F#3/4( G3/4 A3/4 B3/4)")))).toEqual(["F#3 D", "G3 D", "A3 A", "B3 A"]);
   });
 
-  it("has no body to play with yet", () => {
-    expect(() => planPerformance(tiny("1 | D3/1"), { ease: 1 })).toThrow(/violinist/);
+});
+
+describe("a cellist's left hand", () => {
+  const { hand } = STRUNG.cello;
+  const holds = (...semis: number[]): Grip[] => grips(semis.map((s, string) => ({ string, semis: s })), hand);
+  const least = (found: Grip[]): number => Math.min(...found.map((g) => g.strain));
+
+  it("holds a minor third, and stretches to a major one, but no further", () => {
+    expect(least(holds(2, 5))).toBe(0);
+    expect(least(holds(2, 6))).toBeGreaterThan(0);
+    expect(holds(2, 6)).not.toEqual([]);
+    expect(holds(2, 7)).toEqual([]);
+  });
+
+  it("fingers a scale as cellists do", () => {
+    const { notes } = planPerformance(tiny("1 | E3/4 F#3/4 G3/4 A3/4\n2 | B3/4 C4/4 D4/4 r/4"), { ease: 1 });
+    expect(notes.map((n) => [n.name, n.finger])).toEqual([["E3", 1], ["F#3", 3], ["G3", 4], ["A3", 0], ["B3", 1], ["C4", 2], ["D4", 4]]);
+  });
+
+  it("shifts for what is out of reach, and never plays where no hand can go", () => {
+    const plan = planPerformance(tiny("1 | E2/4 G4/4 D4/4 B3/4\n2 | D4/4 B3/4 C2/2"), { ease: 1 });
+    expect(plan.shifts).toBeGreaterThan(0);
+    for (const n of plan.notes) expect([n.name, n.stop > 0]).toEqual([n.name, !!n.finger]);
+    for (const n of plan.notes) expect(n.stop).toBeLessThan(0.65);
+  });
+
+  it("plays the Sarabande, which is as long as without it but for the endings", () => {
+    const score = parseScore(suite.find((s) => s.name === "4-sarabande")!.text);
+    const plan = planPerformance(score);
+    expect(plan.notes.every((n) => (n.stop > 0 ? n.finger : n.finger === 0))).toBeTruthy();
+    expect(plan.duration).toBeCloseTo(planPerformance(score, { ease: 0 }).duration, 1);
   });
 });
 

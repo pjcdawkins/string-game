@@ -30,6 +30,7 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
   to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 
 - **Play the cello.** Choose **☰ → Instrument → Cello**. Its strings are C, G, D and A.
+  Or go straight to `/cello` or `/violin`; `/` opens the one you chose last.
 
 ## Listen
 

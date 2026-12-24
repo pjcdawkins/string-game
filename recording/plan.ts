@@ -439,7 +439,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return given;
   };
   const [ease, rubato, slides] = [share("ease"), share("rubato"), share("slides", 1)];
-  if (ease && instrument !== "violin") throw new Error("ease: the body in body.ts is a violinist's");
   const slowFrom =
     !rubato && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
