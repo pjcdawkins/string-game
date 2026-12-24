@@ -175,3 +175,30 @@ export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat
     return time;
   };
 }
+
+/** Where the bow is taken back for a strong beat, and the seconds the arm needs for it. */
+export interface Breath {
+  tick: number;
+  seconds: number;
+}
+/** The share of a breath that the music makes room for. The rest comes off the note before. */
+export const ROOM = 0.5;
+
+/** That much time is given over so many beats before a breath, and taken back after it. */
+const GIVE = 1;
+const TAKE = 2;
+
+/** `seconds`, with room for each breath: how long it is comes from the arm, not from here.
+ * Nothing waits. The beat before broadens little by little, and the next two flow on until
+ * the pulse is where it would have been. */
+export function takeBreaths(seconds: (tick: number) => number, breaths: Breath[], beat: number): (tick: number) => number {
+  return (tick) => {
+    let time = seconds(tick);
+    for (const { tick: at, seconds: takes } of breaths) {
+      const away = (tick - at) / beat;
+      if (away <= -GIVE || away >= TAKE) continue;
+      time += ROOM * takes * (away < 0 ? (1 + away / GIVE) ** 2 : (1 + Math.cos((Math.PI * away) / TAKE)) / 2);
+    }
+    return time;
+  };
+}

@@ -40,7 +40,7 @@ import type { Tuning } from "../src/intonation";
 import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
 import type { Articulation, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
-import { broadenEnds } from "./timing";
+import { broadenEnds, takeBreaths } from "./timing";
 import type { End, Passage } from "./timing";
 
 export interface PlanOptions {
@@ -406,6 +406,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  const { seconds: played, ...voices } = planVoices(events, extra, frequency, style, trills, opts.together, ease, passages, ease ? slides : 0);
-  return { ...voices, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
+  const playedIn = (time: (tick: number) => number, roomMade = false): ReturnType<typeof planVoices> =>
+    planVoices(events, extra, frequency, { ...style, seconds: time, roomMade }, trills, opts.together, ease, passages, ease ? slides : 0);
+  let voices = playedIn(seconds);
+  // where the bow is taken back is known only now; a baroque player breathes there
+  if (baroque && voices.breaths.length) voices = playedIn(takeBreaths(seconds, voices.breaths, beat), true);
+  const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
+  return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

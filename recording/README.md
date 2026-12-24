@@ -360,6 +360,13 @@ is what it was. What the body can do is kept apart from what the player makes of
   and pressure and is back 0.05 s after the beat. A new finger falls on the beat; one that slid all the way is there already,
   with no new accent. (With the bow lightened in one step and an accent on arrival, slides sounded "electronicky".)
   From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
+- *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
+  (`retakeTime`: 0.07 to 0.4 s, by how far the arm goes back). Some of that comes off the end of the note before. In the Caprice
+  retakes are spared: many strokes each a little faster or slower do instead, and what is left goes into rests and after long notes.
+- *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`: there retakes are welcome. The user hears
+  a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. So strong beats and chords get
+  a down bow, taken back for if the note before is long enough, but not in the middle of a run by step. The music makes room for half of what the
+  arm needs. The beat before broadens little by little, and the two after win it back, so the pulse returns and the piece is as long as before.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
@@ -395,7 +402,7 @@ too easy. In the violinist's rubato the last beat of a first half takes 1.13 tim
 variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
 
 With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
-Bach pieces `ease` 1 changes fingerings and not the time.
+Bach pieces `ease` 1 changes the time only for breaths.
 
 By the report's count more notes go wrong, 12.6 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (8.6, from 5.0), where the new
 fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
@@ -404,5 +411,4 @@ crossing to a string that last played an octave away is counted as wrong 18% of 
 from before. A rule to avoid that was tried and taken out. The user finds the ringing "a nice touch a lot of the time", so
 those counts are not all faults.
 
-Not done: a retake still puts the bow down elsewhere on its hair in no time. How long that takes
-belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. With `ease`, planning the Caprice takes some seconds.
+With `ease`, planning the Caprice takes some seconds.

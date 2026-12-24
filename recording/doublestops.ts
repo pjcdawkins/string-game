@@ -26,14 +26,15 @@ import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch } from "./score";
 import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
 import { COST, MAX_STOP, OPEN_MIDI, contactFor, trillLean, trillNotes, trillText } from "./plan";
-import { drawBow, liftAfter, lineStrokes, staccatoLift } from "./bowing";
-import type { BowStyle, LineNote } from "./bowing";
+import { drawBow, liftAfter, lineStrokes, planBow, staccatoLift } from "./bowing";
+import type { BowStyle, Join, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { costOfChange, waysToHold } from "./fingering";
 import { slidesIn } from "./shifts";
 import { choosePace } from "./timing";
+import type { Breath } from "./timing";
 import type { Passage } from "./timing";
 
 /** Left-hand pizzicato. The finger that stopped the note before pulls the string as it
@@ -235,6 +236,7 @@ export interface VoicesPlan {
   actions: Action[];
   compromises: string[];
   retakes: number;
+  breaths: Breath[];
   /** When each tick is played, at the tempo the body allows. */
   seconds: (tick: number) => number;
   shifts: number; // of the left hand, with `ease`
@@ -488,27 +490,48 @@ export function planVoices(
     const lead = main.has(event) || !first ? event : { ...event, soft: first.soft, start: first.tick === event.tick ? first.start : undefined };
     line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
   }
-  const bowStyle: BowStyle = { ...style, seconds };
+  const bowStyle: BowStyle = { ...style, seconds, breathes: style.baroque && ease > 0 };
   const bow = lineStrokes(line, bowStyle);
   const bowed = planned.filter((n) => !n.plucked);
-  const ends = bow.map(({ apart, staccato }, k) => {
+  const finals: PlannedNote[][] = [];
+  const joins: Join[] = [];
+  const full = bow.map(({ apart, staccato }, k) => {
     const next = bow[k + 1]?.notes[0].start ?? Infinity;
     const before = bowed.filter((n) => n.start < next - 1e-6);
     // a note that sounds on through the change of bow keeps the bow on the string
-    if (before.some((n) => n.end > next + 1e-6)) return next;
+    if (before.some((n) => n.end > next + 1e-6)) {
+      joins.push({ gap: 0, last: 0, tied: true });
+      finals.push([]);
+      return next;
+    }
     const end = Math.max(...before.map((n) => n.end));
-    if (!apart) return end;
     const final = before.filter((n) => atOnce(n.end, end));
+    finals.push(final);
     // the last thing it sounds starts where any note last came or went
     const since = Math.max(bow[k].notes[0].start, ...before.flatMap((n) => [n.start, n.end]).filter((t) => t < end - 1e-6));
+    if (!apart) {
+      joins.push({ gap: next - end, last: end - since, tied: false });
+      return end;
+    }
     const lifted = end - (staccato ? staccatoLift(end - since) : liftAfter(end - since, style.articulation));
     for (const n of final) n.end = lifted;
+    joins.push({ gap: next - lifted, last: lifted - since, tied: false });
     return lifted;
   });
+  // with a body, the bow is planned ahead, and a retake takes time from the note before it
+  const { places, ends } = ease ? planBow(bow, full, joins, bowStyle, ease) : { places: undefined, ends: full };
+  ends.forEach((end, k) => {
+    if (end !== full[k]) for (const n of finals[k]) n.end = end;
+  });
+
+  // a rest is breath enough
+  const breaths = bow.flatMap(({ dir, notes: [{ event }] }, k) =>
+    k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes }] : []
+  );
 
   if (together === "pure") {
     const strokes: Action[] = [];
-    drawBow(strokes, bow, ends, bowStyle);
+    drawBow(strokes, bow, ends, bowStyle, [], places);
     placeByEar(planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
   }
 
@@ -547,6 +570,6 @@ export function planVoices(
   });
   const heard = slidesIn(planned, slides);
   actions.push(...heard.actions);
-  const retakes = drawBow(actions, bow, ends, bowStyle, heard.light);
-  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.count, slower };
+  const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.count, slower, breaths };
 }
