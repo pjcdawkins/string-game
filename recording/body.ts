@@ -40,7 +40,6 @@ const LET_GO_S = 0.015;
  * with a body". */
 const EACH = {
   finger: 0.08, // the next finger falls: some 13 notes a second, about as fast as a trill
-  lift: 0.06, // to an open string
   another: 0.1, // for each more that has to land with it, in tune
   strain: 0.04, // in a stretched hand
   sounds: 0.04, // the least of a note that is heard before the hand leaves it
@@ -124,7 +123,7 @@ export function changeGrip(a: Grip, b: Grip): Change {
     if (shiftMm || !was.length) continue;
     hopMm = Math.max(hopMm, Math.min(...was.map((f) => Math.hypot(placeOf(f.semis) - placeOf(to.semis), STRING_GAP_MM * (f.string - to.string)))));
   }
-  const fall = landing.size ? EACH.finger : a.fingers.length && !b.fingers.length ? EACH.lift : 0;
+  const fall = landing.size ? EACH.finger : 0; // lifting one, for an open string, takes no time
   const travel = shiftMm ? throwTime(shiftMm, HAND_ACCEL) : hopMm ? throwTime(hopMm, FINGER_ACCEL) : 0;
   const stays = travel && a.fingers.length ? EACH.sounds : 0;
   const together = EACH.another * Math.max(0, landing.size - 1) + (landing.size ? EACH.strain * b.strain : 0);

@@ -362,7 +362,7 @@ export function planVoices(
           }
           const stops = stopsOf(notes, keep ? [...placed, keep] : placed);
           if (!stops.length) {
-            // open strings: the hand stays, and is free
+            // open strings: the hand stays, and is free at once
             const hand = from.grip?.hand;
             offer(`${key} ${hand}`, { cost, held, steps: way, from, ...(hand !== undefined && { grip: { hand, fingers: [], strain: 0 } }), ...(from.within && { needed: from.within }) });
             continue;
