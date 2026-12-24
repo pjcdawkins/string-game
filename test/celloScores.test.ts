@@ -88,6 +88,12 @@ describe("a cellist's left hand", () => {
     for (const n of plan.notes) expect(n.stop).toBeLessThan(0.65);
   });
 
+  it("finds the strings for a chord that is out of reach on others", () => {
+    const { notes } = planPerformance(tiny("1 | [D4 A4 B4]/1"), { ease: 1 });
+    expect(new Set(notes.map((n) => n.name))).toEqual(new Set(["D4", "A4", "B4"]));
+    expect(notes.every((n) => n.finger)).toBe(true);
+  });
+
   it("plays the Sarabande, which is as long as without it but for the endings", () => {
     const score = parseScore(suite.find((s) => s.name === "4-sarabande")!.text);
     const plan = planPerformance(score);
@@ -120,6 +126,16 @@ it("a section can have a key of its own", () => {
 });
 
 describe("a mordent", () => {
+  it("belongs to the top note of a chord", () => {
+    const note = (step: string, mordent: boolean, more = ""): string =>
+      `<note>${more}<pitch><step>${step}</step><octave>3</octave></pitch><duration>4</duration>${mordent ? "<notations><ornaments><mordent/></ornaments></notations>" : ""}</note>`;
+    const chord = (low: boolean, high: boolean, options = {}) =>
+      convertMusicXml(`<score><measure number="1"><attributes><divisions>1</divisions></attributes>${note("D", low)}${note("A", high, "<chord/>")}</measure></score>`, 0, 1, options)[0].bars[0].items;
+    expect(chord(false, true)).toMatchObject([{ mordent: true }]);
+    expect(() => chord(true, false)).toThrow(/below the top note/);
+    expect(chord(true, false, { topOrnaments: true })).toMatchObject([{ mordent: true }]);
+  });
+
   it("is the note, the one below, and the note again", () => {
     const { notes, compromises } = planPerformance(tiny("1 | F#3/4mo r/2."));
     expect(notes.map((n) => [n.name, n.slurred])).toEqual([["F#3", false], ["E3", true], ["F#3", true]]);

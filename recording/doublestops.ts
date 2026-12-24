@@ -314,14 +314,15 @@ export function planVoices(
     if (!strokes.has(t) && !slurredFrom.has(t) && !notes.some((n) => n.start < t && n.end > t)) strokes.add(t);
   }
 
-  /** Every way for the hand to hold these; none if all are open strings, or without a hand. */
+  /** Every way for the hand to hold these; none if all are open strings, without a hand, or if
+   * even the lowest is out of its reach. */
   type Hold = Fingered & { grips?: Grip[]; within?: number };
   const holds = (held: Held[], way: Held[][]): Hold[] => {
     const stops = ease ? stopsOf(on, notes, held) : [];
     if (!stops.length) return [];
     let found: Hold[] = waysToHold(stops, on.hand);
     // a rolled chord wider than the hand: each step then has a grip of its own
-    const wide = way.length > 1 && found[0].impossible ? way.map((step) => stopsOf(on, notes, step)) : [];
+    const wide = way.length > 1 && found[0]?.impossible ? way.map((step) => stopsOf(on, notes, step)) : [];
     if (wide.length && wide.every((s) => s.length)) {
       const rolled = waysToRoll(wide, ROLL_S, ease, on.hand);
       if (rolled.length) found = rolled;
