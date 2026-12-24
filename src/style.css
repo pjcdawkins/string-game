@@ -458,6 +458,20 @@ body {
   white-space: nowrap;
 }
 
+/* no note settled: the last one fades out. `visibility` takes it from screen
+   readers too, once it has. */
+.tuner :is(.note, .cents, .freq) {
+  transition: opacity 0.05s;
+}
+.tuner.quiet :is(.note, .cents, .freq) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.15s, visibility 0s 0.15s;
+}
+.tuner.quiet .needle {
+  opacity: 0.2;
+}
+
 .cents-bar .needle.off {
   visibility: hidden;
 }
@@ -482,7 +496,7 @@ body {
   width: 2px;
   height: 12px;
   background: var(--needle);
-  transition: left 0.08s linear;
+  transition: left 0.08s linear, opacity 0.15s;
 }
 
 .tuner-row {
