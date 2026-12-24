@@ -58,6 +58,7 @@ export interface Slides {
   actions: Action[]; // the finger on its way
   light: { time: number; light: number }[]; // when the bow lightens, and comes back
   kinds: ShiftKind[];
+  arrived: number[]; // when a finger is there already: it does not land
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
@@ -67,7 +68,7 @@ const mmOf = (stop: number): number => placeOf(-12 * Math.log2(1 - stop));
 /** The slides in these notes, sorted by start, and marks the notes that end in one. `much`
  * scales how long they are. */
 export function slidesIn(notes: PlannedNote[], much: number, baroque = false): Slides {
-  const out: Slides = { actions: [], light: [], kinds: [] };
+  const out: Slides = { actions: [], light: [], kinds: [], arrived: [] };
   if (!much) return out;
   const starts = [...new Set(notes.map((n) => n.start))];
   for (const t of starts) {
@@ -93,7 +94,8 @@ export function slidesIn(notes: PlannedNote[], much: number, baroque = false): S
     if (Math.max(...ways.map((w) => Math.abs(w.way))) < LEAST_MM) continue;
     const since = Math.max(...from.map((n) => n.start));
     if (t - since < SINGS_S) continue;
-    const lasts = much * Math.min(travelTime(Math.abs(carried)), SHARE * (t - since), LONGEST_S);
+    const most = Math.min(SHARE * (t - since), LONGEST_S);
+    const lasts = Math.min(much * Math.min(travelTime(Math.abs(carried)), most), most);
     const other = pairs.find(({ a, b }) => a.finger !== b!.finger) ?? pairs[0];
     const { kind, sung } = chooseShift(other.a, other.b!, baroque);
     const steps = Math.max(2, Math.round(lasts / STEP_S));
@@ -117,6 +119,8 @@ export function slidesIn(notes: PlannedNote[], much: number, baroque = false): S
     const light = (sung ? LIGHT.sung : LIGHT.hidden) + LIGHT.varies * chance(out.kinds.length + 1);
     dip(t - lasts, t - lasts / 2, 1, light);
     dip(t - lasts / 2, t + BACK_S, light, 1);
+    const there = out.actions[out.actions.length - 1].slide!;
+    if (ways.every((w, i) => there[i].stop === w.arrives)) out.arrived.push(t);
     for (const n of from) n.slide = lasts;
     out.kinds.push(kind);
   }

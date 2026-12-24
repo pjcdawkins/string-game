@@ -368,7 +368,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const lastBar = last(last(score.sections)!.bars)!.number;
   const share = (name: "ease" | "rubato" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
-    if (!(given >= 0)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
+    if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
   const [ease, rubato, slides] = [share("ease"), share("rubato"), share("slides", 1)];

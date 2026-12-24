@@ -337,6 +337,7 @@ const PLANNING = {
   stopped: 6, // there, a second down bow that is not taken back
   air: 100, // a second of silence in a breath
   shorter: 8, // times the share of the last note that a retake takes away
+  again: 5000, // within a staccato slur, which goes one way: only if there is no bow left
   heel: 1, // a chord on a down bow that starts at the tip, not at the heel
 };
 /** A retake never takes more of a note than this, and leaves this much of it (seconds). */
@@ -395,20 +396,20 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     const carriedOn = twice && style.breathes ? PLANNING.stopped : 0;
     for (const w of ways) keep(starts, w.to, { ...w, cost: w.cost + carriedOn, from: w.to, retake: false, before: w });
     if (!k) for (const x of spots) keep(starts, x, { cost: 0, from: x, to: x, retake: true, before: null });
-    else if (!joins[k - 1].tied && !first.again) {
+    else if (!joins[k - 1].tied) {
       const { gap, last: sounds } = joins[k - 1];
       const beat = first.event.beat;
       const strong = style.breathes ? PLANNING.pointless : dir === 1 && first.chord ? PLANNING.strong : PLANNING.retake;
-      const breathes = !!style.breathes && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
+      const breathes = !!style.breathes && !first.again && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
       const leads = first.chord || beat === 1 || beat === 1 + style.beats / 2;
       const breath = !strokes[k - 1].apart ? PLANNING.retake : leads ? PLANNING.breath : PLANNING.smallBreath;
-      const most = Math.min(GIVEN_UP * sounds, sounds - LEFT_S);
+      const most = Math.max(0, Math.min(GIVEN_UP * sounds, sounds - LEFT_S));
       for (const w of ways) {
         for (const x of spots) {
           const takes = ease * retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
           const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
-          if (missing > most) continue;
-          const place = gap > REST_S || (twice && !(style.breathes && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
+          if (missing > (first.again ? 0 : most)) continue;
+          const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.breathes && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
           const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0) + (breathes ? PLANNING.air * Math.max(0, takes - gap) : 0);
           keep(starts, x, { cost, from: x, to: x, retake: true, before: w });
         }

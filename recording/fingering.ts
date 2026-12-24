@@ -23,6 +23,7 @@ export interface Fingered {
   grip: Grip;
   name: string; // tells it from the others for the same notes
   cost: number;
+  impossible?: boolean; // only the lowest is held
 }
 
 /** An octave is held with 1 and 4. "Fingered" ones (1-3 and 2-4 in turn, which spare a
@@ -50,6 +51,7 @@ export function waysToHold(stops: Stop[]): Fingered[] {
     }
     ways = found.map((grip) => ({
       grip,
+      ...(extra && { impossible: true }),
       name: `${grip.hand} ${grip.fingers.map((f) => f.finger).join("")}`,
       cost:
         extra +
@@ -61,6 +63,29 @@ export function waysToHold(stops: Stop[]): Fingered[] {
     known.set(key, ways);
   }
   return ways;
+}
+
+/** The ways to hold a rolled chord that no hand could hold at once: a grip for each of the
+ * bow's `steps`, and the seconds it takes to get from the first to the last, of the `has` a
+ * step lasts. A note that sounds in two steps keeps its finger. */
+export function waysToRoll(steps: Stop[][], has: number, ease: number): (Fingered & { grips: Grip[]; within: number })[] {
+  let found = waysToHold(steps[0]).filter((w) => !w.impossible).map((w) => ({ ...w, grips: [w.grip], within: 0 }));
+  steps.slice(1).forEach((stops, k) => {
+    const shared = stops.filter((s) => steps[k].some((b) => b.string === s.string && b.semis === s.semis));
+    const on = (grip: Grip, s: Stop): number | undefined => grip.fingers.find((f) => f.string === s.string && f.semis === s.semis)?.finger;
+    const best = new Map<string, (typeof found)[number]>();
+    for (const w of found) {
+      for (const next of waysToHold(stops)) {
+        if (next.impossible || (shared.length && w.grip.hand !== next.grip.hand) || shared.some((s) => on(w.grip, s) !== on(next.grip, s))) continue;
+        const { cost, needed } = costOfChange(w.grip, next.grip, has, ease);
+        const way = { ...next, name: `${w.name} ${next.name}`, cost: w.cost + cost + next.cost, grips: [...w.grips, next.grip], within: w.within + needed };
+        const key = `${w.grips[0].hand} ${w.grips[0].fingers.map((f) => f.finger).join("")} ${next.name}`;
+        if (way.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, way);
+      }
+    }
+    found = [...best.values()];
+  });
+  return found;
 }
 
 /** The price of going from one grip to the next in `has` seconds, and the seconds it needs,

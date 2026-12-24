@@ -517,9 +517,9 @@ export class Player {
 
   /** Carry the finger along the string by hand: a glissando, with no new attack. With
    * `pressure`, it has only that much of its weight, until it is moved again. */
-  slideFinger(position: number, string = this.state.stringIdx, pressure = 1): void {
+  slideFinger(position: number, string = this.state.stringIdx, pressure?: number): void {
     this.latest = string;
-    const eased = pressure < 1 ? pressure * LEFT_PRESSURE[this.state.leftMode] : null;
+    const eased = pressure === undefined ? null : pressure * LEFT_PRESSURE[this.state.leftMode];
     if (this.second?.string === string) {
       this.second.eased = eased;
       this.second.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);

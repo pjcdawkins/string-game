@@ -31,7 +31,8 @@ import type { BowStyle, Join, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
-import { costOfChange, waysToHold } from "./fingering";
+import { costOfChange, waysToHold, waysToRoll } from "./fingering";
+import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
 import { choosePace } from "./timing";
@@ -95,6 +96,9 @@ interface Choice {
   from: Choice | null;
   grip?: Grip; // if the player has a hand
   needed?: number; // seconds the hand wants, from the notes before to these
+  grips?: Grip[]; // for each step, if no hand could hold a chord at once: `grip` is the last
+  within?: number; // seconds the hand then moves for, in the chord
+  impossible?: boolean; // nor could it be rolled
 }
 
 const adjacent = (a: number, b: number): boolean => Math.abs(a - b) === 1;
@@ -360,17 +364,33 @@ export function planVoices(
           if (!stops.length) {
             // open strings: the hand stays, and is free
             const hand = from.grip?.hand;
-            offer(`${key} ${hand}`, { cost, held, steps: way, from, ...(hand !== undefined && { grip: { hand, fingers: [], strain: 0 } }) });
+            offer(`${key} ${hand}`, { cost, held, steps: way, from, ...(hand !== undefined && { grip: { hand, fingers: [], strain: 0 } }), ...(from.within && { needed: from.within }) });
             continue;
           }
           const under = keep && stopsOf(notes, [keep]);
-          for (const { grip, name, cost: awkward } of waysToHold(stops)) {
+          let ways: (Fingered & { grips?: Grip[]; within?: number })[] = waysToHold(stops);
+          // a rolled chord wider than the hand: each step then has a grip of its own
+          const wide = way.length > 1 && ways[0].impossible ? way.map((step) => stopsOf(notes, step)) : [];
+          if (wide.length && wide.every((s) => s.length)) {
+            const rolled = waysToRoll(wide, ROLL_S, ease);
+            if (rolled.length) ways = rolled;
+          }
+          for (const { grip, name, cost: awkward, impossible, grips, within } of ways) {
             const fingered = `${key} ${name}`;
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
             // a finger on a note that goes on cannot leave it
             if (under?.length && from.grip && !under.every((u) => fingerOn(from.grip!, u) === fingerOn(grip, u) && from.grip!.hand === grip.hand)) continue;
-            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grip, has, ease) : { cost: 0, needed: 0 };
-            offer(fingered, { cost: cost + awkward + moving, held, steps: way, from, grip, needed });
+            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease) : { cost: 0, needed: 0 };
+            offer(fingered, {
+              cost: cost + awkward + moving,
+              held,
+              steps: way,
+              from,
+              grip,
+              needed: needed + (from.within ?? 0),
+              ...(grips && { grips, within }),
+              ...(impossible && { impossible }),
+            });
           }
         }
       }
@@ -415,6 +435,10 @@ export function planVoices(
       p.end = at;
       compromises.push(`${where(notes[index].event)}: ${p.name} let go after ${((t - notes[index].start) / (WHOLE / 4)).toFixed(2)} of its ${((written - notes[index].start) / (WHOLE / 4)).toFixed(2)} beats`);
     }
+    if (choice.impossible) {
+      const names = [...choice.held, ...choice.steps.flat()].map((h) => pitchName(notes[h.note].pitch));
+      compromises.push(`${where(notes[choice.steps[0][0].note].event)}: no hand could hold ${[...new Set(names)].join(" ")}, played as written`);
+    }
     const next = Math.min(ticks[i + 1] ?? Infinity, ...choice.steps.flat().map((h) => notes[h.note].end));
     const way = choice.steps;
     const roll = Math.min(ROLL_S, (seconds(next) - at) / 2 / Math.max(1, way.length - 1));
@@ -429,6 +453,7 @@ export function planVoices(
       const open = semis(n, h.string) === 0;
       const freq = open ? OPEN_FREQ[h.string] : frequency(n.pitch, h.string).freq;
       const rolled = final < way.length - 1;
+      const grip = choice.grips?.[first] ?? choice.grip;
       const p: PlannedNote = {
         bar: n.event.bar,
         beat: n.event.beat,
@@ -442,7 +467,7 @@ export function planVoices(
         rolled,
         ...(n.event.grace && { grace: true }),
         ...(n.event.item.pizz && { plucked: true }),
-        ...(ease && { hand: choice.grip?.hand, finger: open ? 0 : choice.grip && fingerOn(choice.grip, { string: h.string, semis: semis(n, h.string) }) }),
+        ...(ease && { hand: grip?.hand, finger: open ? 0 : grip && fingerOn(grip, { string: h.string, semis: semis(n, h.string) }) }),
       };
       if (first > 0) ready.add(p.start);
       planned.push(p);
@@ -570,6 +595,7 @@ export function planVoices(
     }
   });
   const heard = slidesIn(planned, slides, style.baroque);
+  for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
