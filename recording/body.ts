@@ -142,9 +142,10 @@ export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
   (stroke ? BOW.stroke : 0) + BOW.crossing * crossed + BOW.roll * (pairs - 1);
 
 /** A retake: the bow is off the string for as long as it takes to lift and set it down
- * (seconds), and to carry it back. Its hair is some 65 cm long. */
-const RETAKE_S = 0.04;
-const ARM_ACCEL = 100; // m/s2
+ * (seconds), and to carry it back. Its hair is some 65 cm long. A quicker arm than any real
+ * one: this violin's next stroke takes 0.05 to 0.1 s more to speak, and the ear counts that in. */
+const RETAKE_S = 0.02;
+const ARM_ACCEL = 700; // m/s2
 const HAIR_M = 0.65;
 /** ...to a place this share of the hair away. */
 export const retakeTime = (share: number): number => RETAKE_S + 2 * Math.sqrt((share * HAIR_M) / ARM_ACCEL);

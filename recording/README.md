@@ -364,7 +364,7 @@ is what it was. What the body can do is kept apart from what the player makes of
   From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
 - *Octaves* (`fingering.ts`) are held with 1 and 4, and fingered (1-3, 2-4) only high up, where they are narrow enough.
 - *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
-  (`retakeTime`: 0.04 to 0.2 s, by how far the arm goes back). Some of that comes off the end of the note before. In the Caprice
+  (`retakeTime`: 0.02 to 0.08 s, by how far the arm goes back; quicker than a real arm, as the next stroke takes 0.05 to 0.1 s more to speak and the ear counts that in). Some of that comes off the end of the note before. In the Caprice
   retakes are spared: many strokes each a little faster or slower do instead, and what is left goes into rests and after long notes.
 - *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`. The user hears
   a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. It belongs to big chords and

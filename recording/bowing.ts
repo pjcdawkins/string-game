@@ -333,7 +333,7 @@ const PLANNING = {
   breath: 1.5, // the same in a baroque score, or on the half bar...
   smallBreath: 4, // ...and on another beat, unless the line runs on by step
   stopped: 6, // there, a second down bow that is not taken back
-  air: 40, // a second of silence in a breath
+  air: 100, // a second of silence in a breath
   shorter: 8, // times the share of the last note that a retake takes away
   heel: 1, // a chord on a down bow that starts at the tip, not at the heel
 };

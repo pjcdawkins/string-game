@@ -33,9 +33,9 @@ const retakes = (plan: Plan): { at: Action; gap: number; lost: number }[] =>
 
 describe("planning the bow", () => {
   it("takes longer to bring the bow back further, and is never instant", () => {
-    expect(retakeTime(0)).toBeGreaterThan(0.03);
+    expect(retakeTime(0)).toBeGreaterThan(0.01);
     expect(retakeTime(0.5)).toBeGreaterThan(retakeTime(0.1));
-    expect(retakeTime(1)).toBeLessThan(0.5);
+    expect(retakeTime(1)).toBeLessThan(0.15);
   });
 
   it("saves retakes where the score is not baroque, and leaves every note to start when it did", () => {
@@ -50,7 +50,7 @@ describe("planning the bow", () => {
     for (const { plan } of pieces) {
       expect(retakes(plan)).toHaveLength(plan.retakes);
       for (const { gap, lost } of retakes(plan)) {
-        expect(gap).toBeGreaterThan(0.035);
+        expect(gap).toBeGreaterThan(0.019);
         expect(lost).toBeLessThan(0.5);
       }
     }
@@ -65,7 +65,7 @@ describe("planning the bow", () => {
     expect(baroque[1].plan.retakes).toBeGreaterThan(8);
     expect(baroque[0].plan.retakes).toBeLessThanOrEqual(2);
     // a breath is heard in the tempo, and the bow is soon back
-    for (const { at, gap } of retakes(baroque[1].plan)) if (noteAt(baroque[1].plan, at.time).beat !== 1) expect(gap).toBeLessThan(0.22);
+    for (const { at, gap } of retakes(baroque[1].plan)) if (noteAt(baroque[1].plan, at.time).beat !== 1) expect(gap).toBeLessThan(0.1);
     const [, { plan }] = baroque;
     const all = strokes(plan);
     const twice = all.filter((a, i) => i && a.bow === 1 && all[i - 1].bow === 1 && Number.isInteger(noteAt(plan, a.time).beat));
