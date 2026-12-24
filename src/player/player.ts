@@ -39,8 +39,9 @@ export interface Violin {
   setBowOn(on: boolean): void;
   setBowHairWidth(width: number): void;
   setFinger(on: boolean, position: number, pressure: number): void;
-  /** `angle` is out of the bowing plane, in radians: see StringSim.pluck. */
-  pluck(position: number, force: number, contactWidth: number, angle: number): void;
+  /** `angle` is out of the bowing plane, in radians, and `at` where the string is
+   * plucked if not at the bow's `position`: see StringSim.pluck. */
+  pluck(position: number, force: number, contactWidth: number, angle: number, at?: number): void;
   /** Put the bow and finger on this string, or the bow on two neighbours. */
   selectString(index: number, second?: number): void;
   /** The finger on the second string. */
@@ -212,11 +213,7 @@ const CROSS_BRIDGE_DISTANCE = 0.16;
 const CROSS_SHIFT_HOLD_S = 0.1;
 const CROSS_SHIFT_EASE_S = 0.15;
 
-// Left-hand pizzicato: a finger pulls the string off sideways, close to the one
-// that stops it. Along the vibrating string the comb of a pluck is the same from
-// either end, and the model colours the string by its distance from the bridge, so
-// the pluck is made this far (of the vibrating length) from the bridge instead.
-const LEFT_PLUCK_AT = 0.12;
+// Left-hand pizzicato: a finger pulls the string off sideways.
 const LEFT_CONTACT = 0.08; // a fingertip, but its corner, not its pad
 const LEFT_PLUCK_FORCE = [1, 1, 1, 1.5]; // by string: the E rings least
 
@@ -622,17 +619,15 @@ export class Player {
     this.pluckAnim = { p, dx, life: 1 };
   }
 
-  /** Left-hand pizzicato: the string rings from the finger now on it (or open), while
-   * the right hand holds the bow off it. */
-  pluckLeftHand(): void {
+  /** Left-hand pizzicato, `at` (fraction from the nut) just past the finger now on the
+   * string, or on the open string, while the right hand holds the bow off it. */
+  pluckLeftHand(at: number): void {
     const { state } = this;
     this.bowDir = 0;
     if (state.fingerOn) this.fingerPressure = LEFT_PRESSURE.press; // down before the pull
-    const from = state.fingerOn ? fingerStop(state.fingerPos) : 0;
-    const p = clamp(1 - LEFT_PLUCK_AT * (1 - from), this.implementMin(), BOW_MAX);
-    this.violin.setBow(false, 0, 0, p);
-    this.violin.pluck(p, LEFT_PLUCK_FORCE[state.stringIdx], LEFT_CONTACT, PIZZ_KEY_ANGLE);
-    this.events.plucked?.(p, MAX_BEND * 0.6, from);
+    this.violin.setBowOn(false);
+    this.violin.pluck(Math.max(this.bowPos, this.implementMin()), LEFT_PLUCK_FORCE[state.stringIdx], LEFT_CONTACT, PIZZ_KEY_ANGLE, at);
+    this.events.plucked?.(at, MAX_BEND * 0.6, state.fingerOn ? fingerStop(state.fingerPos) : 0);
   }
 
   /** Pluck force for a string pulled to `bend01` of the maximum, scaled by the

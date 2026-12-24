@@ -268,11 +268,11 @@ export class Engine {
     this.controls.setSecondFinger(on, pos, pressure);
   }
 
-  /** `angle` (radians out of the bowing plane): see StringSim.pluck. */
-  pluck(position: number, force: number, contactWidth?: number, angle?: number): void {
+  /** `angle` (radians out of the bowing plane) and `at`: see StringSim.pluck. */
+  pluck(position: number, force: number, contactWidth?: number, angle?: number, at?: number): void {
     if (!this.node) return;
     this.setParam("bowPosition", position);
-    this.node.port.postMessage({ type: "pluck", position, force, contactWidth, angle });
+    this.node.port.postMessage({ type: "pluck", position, force, contactWidth, angle, at });
   }
 
   /** Move the bow/finger to another string. The strings all keep sounding —

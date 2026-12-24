@@ -13,7 +13,7 @@ npm run recording -- --repeats --tempo 66 --tuning equal --seed 2
 npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
-npm run recording -- --score paganini-op1-24       # Caprice No. 24, 2.6 minutes
+npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -303,9 +303,11 @@ Paganini's Caprice No. 24 is here as a challenge: a theme, eleven variations and
 where the Bach pieces stop at D6. It asked for things the scores could not say before:
 
 - *Left-hand pizzicato* (Var. 9): the bow leaves the string and a finger of the left hand plucks it.
-  A track can now hold plucks. They are made at 0.12 of the string from the bridge, which has the same
-  comb as 0.12 from the stopping finger, where the left hand would really pluck. The E string is
-  plucked harder than the others, as it rings least.
+  A track can now hold plucks. The string is plucked where the hand is: by the finger that stopped the
+  note before, as it leaves, if that was up to 5 semitones higher on the same string, and otherwise by the
+  next finger, 3 semitones above the note. That is 16 to 81 mm past the stopped (or open) end. The E
+  string is plucked harder than the others, as it rings least.
+- *Repeats* are played, in the app too, as the score says `repeats: yes`. `--no-repeats` leaves them out.
 - *Grace notes* are played before the beat, 50 ms each, but never in more than half the time of the
   note before. They are too short to judge, so the report leaves them out.
 - *Staccato under a slur* (Var. 1): each note starts afresh in the same bow, lifted between. It is not a
@@ -324,10 +326,15 @@ legato" bars of Var. 10 get one slur each. The last chord has its own bow, after
 makes a p less soft than in Bach, because the highest notes are weak already: those of Var. 10 are some
 15 dB below the loud variations at the instrument with the usual 0.5, and 0.65 gains 2 dB.
 
-10 seeds, played in four parts: 9.1 of 1279 judged notes a run fail, most of them an octave high. The
-most frequent are the B5s that a chord is slurred up to in Var. 11 and the finale, and the quick
-low A3 that starts bar 155. An open E slurred from the E an octave above went on ringing at the octave
+4 seeds, with the repeats: 9.0 +- 1.6 of 1597 judged notes a run fail. The most frequent are the C#6
+plucked in bar 113, too quiet, and the quick low A3 that starts bar 155, both every time. An open E slurred from the E an octave above went on ringing at the octave
 every time, so the planner no longer does that.
+
+It is also the piece for `npm run performance`. In a 4-core cloud container the violin model takes 3 to 4% of
+the time each audio block has, no more at the end than at the start. The heap of the page is the same after
+90 plays as after 45, and steady through the whole piece. Planning all the pieces, when the list first opens,
+holds up the page for 0.6 to 0.8 s there. It does not read the audio thread's own heap, but the memory of the
+whole renderer process levelled off too, over 60 plays.
 
 Not done: accents only count at the start of a bow, the fingering looks at each note and not at where the
 hand is, and there is no portamento or vibrato.

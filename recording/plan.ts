@@ -40,7 +40,7 @@ import { planVoices } from "./doublestops";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
-  repeats?: boolean;
+  repeats?: boolean; // default no, unless the score says `repeats: yes`
   bars?: [number, number]; // inclusive
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
@@ -78,8 +78,8 @@ export interface Action {
   speed?: number; // the app's bow-speed setting; without `bow`, a change during the stroke
   force?: number; // the app's pressure setting
   bowX?: number; // where along the hair the stroke starts, in the app's units
-  /** Pluck the string with the left hand. The bow is off it. */
-  pluck?: boolean;
+  /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
+  pluck?: number;
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on
 }
 
@@ -161,6 +161,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   const tempos: TempoMark[] = [];
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
+  const repeats = opts.repeats ?? score.meta.repeats === "yes";
   let tick = 0;
   let soft = false;
   // the last note of the first voice, across rests, and in bars left out
@@ -169,7 +170,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   for (const s of score.sections) {
     const tempo = pace * Number(s.meta?.tempo ?? main);
     const strings = s.meta?.strings?.split(/\s+/).map((name) => STRING_NAMES.indexOf(name));
-    const passes = opts.repeats && s.repeat ? 2 : 1;
+    const passes = repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
       let first = true;
       for (const b of s.bars) {

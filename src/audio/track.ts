@@ -68,7 +68,8 @@ export interface Track {
 
 export interface Pluck {
   time: number;
-  position: number;
+  position: number; // of the bow
+  at?: number; // where the string is plucked, if not there
   force: number;
   contactWidth: number;
   angle: number;

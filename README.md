@@ -53,8 +53,9 @@ Open the URL printed by Vite.
 | `npm run build` | Type-check and build the app into `dist/` |
 | `npm run e2e` | Build and run the Chromium smoke test |
 | `npm run recording` | Play a piece on the built app, to a WAV and a [report](recording/README.md) |
+| `npm run performance` | Time a long piece on the built app, and check that playing it does not leak memory |
 
-For the smoke test and the recording, run `npx playwright install chromium` first or set
+For the smoke test, the recording and the performance test, run `npx playwright install chromium` first or set
 `CHROMIUM_PATH` to an existing Chromium executable.
 
 ## How it works

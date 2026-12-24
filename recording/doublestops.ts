@@ -28,6 +28,19 @@ import { drawBow, liftAfter, lineStrokes, staccatoLift } from "./bowing";
 import type { BowStyle, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 
+/** Left-hand pizzicato. The finger that stopped the note before pulls the string as it
+ * leaves, if that was a little higher on the same string. Otherwise the next finger does,
+ * about this far above the note (semitones). */
+const PULL_OFF = { atMost: 5, within: 0.05, otherwise: 3 };
+
+/** Where a finger can pluck note `n`, as a fraction from the nut. */
+function pluckPoint(n: PlannedNote, planned: PlannedNote[]): number {
+  const before = planned.filter((o) => o.string === n.string && o.start < n.start - 1e-6).pop();
+  const above = before && n.start - before.end < PULL_OFF.within ? 12 * Math.log2((1 - n.stop) / (1 - before.stop)) : 0;
+  const semitones = above > 0.5 && above < PULL_OFF.atMost + 0.5 ? above : PULL_OFF.otherwise;
+  return 1 - (1 - n.stop) * 2 ** (-semitones / 12);
+}
+
 /** Time on each lower pair of a rolled chord, if the chord is long enough. Any
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
@@ -444,9 +457,10 @@ export function planVoices(
       if (hand.get(n.string) !== n.stop) a.stop = n.stop;
     }
     hand = new Map(now.map((n) => [n.string, n.stop]));
-    if (now.some((n) => n.plucked && atOnce(n.start, t))) {
+    const plucked = now.find((n) => n.plucked && atOnce(n.start, t));
+    if (plucked) {
       a.bow = 0;
-      a.pluck = true;
+      a.pluck = pluckPoint(plucked, planned);
     }
   });
   const retakes = drawBow(actions, bow, ends, style);

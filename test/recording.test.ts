@@ -119,6 +119,11 @@ describe("the Caprice", () => {
     expect(parts).toEqual(["Tema", ...Array.from({ length: 11 }, (_, i) => `Var. ${i + 1}`), "Finale"]);
   });
 
+  it("plays its repeats unless told otherwise", () => {
+    const bars = (repeats?: boolean): number => planPerformance(caprice, { repeats }).notes.filter((n) => n.bar === 1 && n.beat === 1).length;
+    expect([bars(), bars(false), bars(true)]).toEqual([2, 1, 2]);
+  });
+
   it("plays Var. 3 on G and D only, and holds the tenths of Var. 6", () => {
     expect(new Set(inBars(37, 48).map((n) => n.string))).toEqual(new Set([0, 1]));
     expect(inBars(73, 84).filter((n) => n.rolled)).toEqual([]);

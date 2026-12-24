@@ -31,11 +31,12 @@ import { QUANTUM, RATE, load, outputCeiling, replay, seededRandom } from "./reco
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const { values: args } = parseArgs({
+  allowNegative: true,
   options: {
     score: { type: "string", default: "bwv1004-1-allemanda" },
     tempo: { type: "string" },
     bars: { type: "string" },
-    repeats: { type: "boolean", default: false },
+    repeats: { type: "boolean" },
     tuning: { type: "string" },
     articulation: { type: "string" },
     together: { type: "string" },
@@ -55,7 +56,7 @@ if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
   --tempo 60          quarter notes a minute (default: the score's)
-  --repeats           play the repeats
+  --repeats           play the repeats, or --no-repeats (default: no, unless the score says so)
   --tuning NAME       how stopped notes are tuned (default: anchored-key):
 ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --articulation NAME how separate the bow strokes are (default: the score's, or held):
@@ -306,7 +307,7 @@ for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] -
 const name = [
   args.score,
   args.bars && `bars${args.bars}`,
-  args.repeats && "repeats",
+  args.repeats !== undefined && (args.repeats ? "repeats" : "no-repeats"),
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.articulation,

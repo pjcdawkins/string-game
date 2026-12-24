@@ -128,9 +128,9 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.bowShare = parameters.bowShare[0];
   }
 
-  private pluckNow({ position, force, contactWidth, angle }: Omit<Pluck, "time">): void {
+  private pluckNow({ position, force, contactWidth, angle, at }: Omit<Pluck, "time">): void {
     this.sim.bowPosition = position;
-    this.sim.pluck(force, contactWidth, angle);
+    this.sim.pluck(force, contactWidth, angle, at);
   }
 
   /** A pluck in a piece: the hands are where the piece has them now. */

@@ -82,7 +82,7 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
       track.controls.push({ time: now, name, value });
     }),
     selectString: (index, second) => track.strings.push({ time: now, index, ...(second !== undefined && { second }) }),
-    pluck: (position, force, contactWidth, angle) => track.plucks.push({ time: now, position, force, contactWidth, angle }),
+    pluck: (position, force, contactWidth, angle, at) => track.plucks.push({ time: now, position, force, contactWidth, angle, ...(at !== undefined && { at }) }),
   };
   const state: PlayerState = { ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press" };
   const player = new Player(state, violin, { plucked: (p, dx, stoppedAt) => plucks.push({ time: now, p, dx, stoppedAt }) });
@@ -125,7 +125,7 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
     if (a.contact !== undefined) player.bowPos = a.contact;
-    if (a.pluck) player.pluckLeftHand();
+    if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
 
   let t = 0;

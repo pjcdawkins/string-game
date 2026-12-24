@@ -126,6 +126,7 @@ const PIECES = [
       key: "A minor",
       stress: "light",
       soft: "0.7",
+      repeats: "yes",
       time: "2/4",
       tempo: "130", // the theme's; each variation has its own
     },
