@@ -19,6 +19,9 @@ const LEAST_MM = 8;
  * eases down to that and back, and is back this long (seconds) after the new note starts. */
 const LIGHT = 0.5;
 const BACK_S = 0.05;
+/** The finger's pressure there, as a share of a firm stop; it is firm again on arrival. Looser
+ * is softer still, but from about 0.35 the next note starts weak or an octave high. */
+const RELAXED = 0.45;
 /** How often finger and bow are moved on (seconds). */
 const STEP_S = 0.006;
 
@@ -68,7 +71,9 @@ export function slidesIn(notes: PlannedNote[], much: number): Slides {
     const lasts = much * Math.min(travelTime(Math.abs(carried)), SHARE * (t - since), LONGEST_S);
     const steps = Math.max(2, Math.round(lasts / STEP_S));
     for (let k = 1; k < steps; k++) {
-      const slide = ways.map(({ string, start, way, end }) => ({ string, stop: k === steps - 1 ? end : stopAt(start + way * eased(k / (steps - 1))) }));
+      const along = k / (steps - 1);
+      const press = k === steps - 1 ? 1 : 1 - (1 - RELAXED) * Math.sin(Math.PI * along) ** 2;
+      const slide = ways.map(({ string, start, way, end }) => ({ string, stop: k === steps - 1 ? end : stopAt(start + way * eased(along)), press }));
       out.actions.push({ time: t - lasts + (lasts * k) / steps, slide });
     }
     // down until the middle of the slide, then back until a little after it

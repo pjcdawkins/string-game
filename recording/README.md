@@ -357,7 +357,8 @@ is what it was. What the body can do is kept apart from what the player makes of
   player starts it broadly, sprints through the middle, faster than the hands could keep up, and settles at the end.
 - *Shifts* (`shifts.ts`), a skill: under a slur, a finger leaving a note of 0.2 s or more is carried along the string
   with the hand, for up to 0.12 s: gently at first, fast through the middle, then settling. The bow dips smoothly to half its speed
-  and pressure and is back 0.05 s after the beat. A new finger falls on the beat; one that slid all the way is there already,
+  and pressure and is back 0.05 s after the beat. The finger relaxes to 0.45 of a firm stop in the middle, which takes the edge off the high partials; at 0.35 the
+  next notes start to fail. A new finger falls on the beat; one that slid all the way is there already,
   with no new accent. (With the bow lightened in one step and an accent on arrival, slides sounded "electronicky".)
   From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
@@ -397,7 +398,7 @@ variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing lik
 With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
 Bach pieces `ease` 1 changes fingerings and not the time.
 
-By the report's count more notes go wrong, 12.6 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (8.6, from 5.0), where the new
+By the report's count more notes go wrong, 12.4 +- 0.7 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (8.0, from 5.0), where the new
 fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
 A slurred
 crossing to a string that last played an octave away is counted as wrong 18% of the time, others 1 to 3%: the string rings on

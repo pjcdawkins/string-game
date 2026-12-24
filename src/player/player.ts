@@ -71,6 +71,7 @@ interface SecondString {
   fingerPos: number;
   fingerPressure: number;
   glideTarget: number | null;
+  eased: number | null; // see slideFinger
   bite: Bite;
   fresh: boolean; // not yet met by the bow
 }
@@ -291,6 +292,7 @@ export class Player {
   private wasSteadyBowing = false;
   private strokeTime = 0; // seconds since the current steady stroke began
   private fingerGlideTarget: number | null = null;
+  private eased: number | null = null; // the finger's pressure on a slide, if not full
   private prevLeftMode: LeftMode;
 
   constructor(
@@ -388,6 +390,7 @@ export class Player {
         fingerPos: 0,
         fingerPressure: 0,
         glideTarget: null,
+        eased: null,
         bite: { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 },
         fresh: true,
       };
@@ -411,6 +414,7 @@ export class Player {
     s.fingerOn = on;
     s.fingerPos = p;
     s.glideTarget = null;
+    s.eased = null;
     if (ready && on) s.fingerPressure = target;
     this.events.changed?.();
   }
@@ -449,6 +453,7 @@ export class Player {
   /** The second string's part of a finger landing, moving or lifting. */
   private moveSecond(s: SecondString, on: boolean, position: number, glide: boolean): void {
     const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    s.eased = null;
     if (glide && s.fingerOn) s.glideTarget = p;
     else {
       s.fingerPos = p;
@@ -470,6 +475,7 @@ export class Player {
       fingerPos: this.fingerGlideTarget ?? state.fingerPos,
       fingerPressure: this.fingerPressure,
       glideTarget: null,
+      eased: this.eased,
       bite: this.mainBite,
       fresh: this.bowedString !== state.stringIdx,
     };
@@ -479,6 +485,7 @@ export class Player {
     this.fingerPressure = s.fingerPressure;
     this.pressureTarget = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
     this.fingerGlideTarget = null;
+    this.eased = s.eased;
     this.mainBite = s.bite;
     if (!s.fresh) this.bowedString = s.string; // already under the bow: no crossing
   }
@@ -489,6 +496,7 @@ export class Player {
   stopFinger(position: number, glide = false, string = this.state.stringIdx): void {
     const { state } = this;
     if (this.second?.string === string) return this.moveSecond(this.second, true, position, glide);
+    this.eased = null;
     this.latest = state.stringIdx;
     const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
     this.prevLeftMode = state.leftMode; // placed for this mode: nothing to roll
@@ -504,15 +512,19 @@ export class Player {
     this.events.changed?.();
   }
 
-  /** Carry the finger along the string by hand: a glissando, with no new attack. */
-  slideFinger(position: number, string = this.state.stringIdx): void {
+  /** Carry the finger along the string by hand: a glissando, with no new attack. With
+   * `pressure`, it has only that much of its weight, until it is moved again. */
+  slideFinger(position: number, string = this.state.stringIdx, pressure = 1): void {
     this.latest = string;
+    const eased = pressure < 1 ? pressure * LEFT_PRESSURE[this.state.leftMode] : null;
     if (this.second?.string === string) {
+      this.second.eased = eased;
       this.second.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
       this.second.glideTarget = null;
       this.events.changed?.();
       return;
     }
+    this.eased = eased;
     this.state.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
     this.prevLeftMode = this.state.leftMode;
     this.fingerGlideTarget = null; // the hand takes over from any glide
@@ -522,6 +534,7 @@ export class Player {
   liftFinger(string = this.state.stringIdx): void {
     if (this.second?.string === string) return this.moveSecond(this.second, false, this.second.fingerPos, false);
     this.state.fingerOn = false;
+    this.eased = null;
     this.pressureTarget = 0;
     this.fingerGlideTarget = null;
     this.rearticulate();
@@ -761,6 +774,7 @@ export class Player {
       (this.pressureTarget * (state.fingerOn ? 1 : 0) - this.fingerPressure) *
       Math.min(1, dt * rate);
     if (state.fingerOn) this.pressureTarget = LEFT_PRESSURE[state.leftMode];
+    if (this.eased !== null) this.fingerPressure = this.eased;
     state.fingerPressure = this.fingerPressure;
     this.violin.setFinger(state.fingerOn, state.fingerPos, this.fingerPressure);
 
@@ -774,6 +788,7 @@ export class Player {
       }
       const target = s.fingerOn ? LEFT_PRESSURE[state.leftMode] : 0;
       s.fingerPressure += (target - s.fingerPressure) * Math.min(1, dt * (target > s.fingerPressure ? 30 : 22));
+      if (s.eased !== null) s.fingerPressure = s.eased;
       this.violin.setSecondFinger(s.fingerOn, s.fingerPos, s.fingerPressure);
     }
   }

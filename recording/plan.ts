@@ -89,8 +89,9 @@ export interface Action {
   stop?: number; // 0 lifts the finger
   /** Hold two strings, instead of `string` and `stop`. */
   hold?: { string: number; stop: number }[];
-  /** Carry the fingers already down along their strings to here, without a new start. */
-  slide?: { string: number; stop: number }[];
+  /** Carry the fingers already down along their strings to here, without a new start, and
+   * with this share of their pressure. */
+  slide?: { string: number; stop: number; press: number }[];
   ready?: boolean; // the fingers of `hold` are down before the bow comes
   contact?: number;
   /** Start a stroke (direction ±1), or lift the bow (0). */

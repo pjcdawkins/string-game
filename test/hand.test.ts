@@ -220,6 +220,24 @@ describe("a piece played with a body", () => {
       expect(Math.max(...force) / Math.min(...force)).toBeLessThan(1.1);
     });
 
+    it("relaxes the finger on the way, without bending the pitch, and is firm on arrival", () => {
+      const plan = shift("F#5/2( F#6/2)");
+      const to = plan.notes[1];
+      const { track } = perform(plan.actions, plan.duration);
+      const slides = slid(plan);
+      const presses = slides.map((a) => a.slide![0].press);
+      expect(Math.min(...presses)).toBeGreaterThan(0.4);
+      expect(Math.min(...presses)).toBeLessThan(0.5);
+      expect(presses[presses.length - 1]).toBe(1);
+      const before = (name: string, time: number): number => track.controls.filter((c) => c.name === name && c.time <= time + 1e-9).pop()!.value;
+      for (const { time, slide } of slides.slice(0, -1)) {
+        const pressure = before("fingerPressure", time);
+        expect(pressure).toBeCloseTo(slide![0].press, 6);
+        expect(before("fingerPosition", time) + FINGER_RADIUS * pressure).toBeCloseTo(slide![0].stop, 6);
+      }
+      expect(before("fingerPressure", to.start)).toBeGreaterThan(0.95);
+    });
+
     it("is not heard with a new bow, from a quick note, or if not wanted", () => {
       expect(shift("F#5/2 F#6/2").slides).toBe(0);
       expect(shift("F#5/32( F#6/32) r/16 r/8 r/4 r/2").slides).toBe(0);

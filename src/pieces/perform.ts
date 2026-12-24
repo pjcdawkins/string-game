@@ -105,7 +105,8 @@ export function perform(actions: Action[], end: number, newStroke?: number): Per
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
-    for (const { string, stop } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS, string);
+    // a finger that presses less is less flat, and stops the string nearer its middle
+    for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
     if (a.bow === undefined && newStroke !== undefined && same(a.time, newStroke) && player.bowDir !== 0) {
       again(player.bowDir);
       strokes.push(a.time);
