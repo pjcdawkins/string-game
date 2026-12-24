@@ -355,6 +355,9 @@ is what it was. What the body can do is kept apart from what the player makes of
   fluent, never faster than written. The tempo then bends slowly between hard and easy bars.
 - *Runs* (`shortRuns` there), a skill: a hard run of up to 3 s between held notes does not slow the rest. The
   player starts it broadly, sprints through the middle, faster than the hands could keep up, and settles at the end.
+- *Shifts* (`shifts.ts`), a skill: under a slur, a finger leaving a note of 0.2 s or more is carried along the string
+  with the hand, for up to 0.12 s, while the bow eases to 0.7 of its speed and pressure. The next finger then falls on its beat.
+  From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
@@ -392,10 +395,12 @@ variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing lik
 With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
 Bach pieces `ease` 1 changes fingerings and not the time.
 
-More notes go wrong, 13.0 +- 0.7 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (8.9, from 5.0), where the new
+By the report's count more notes go wrong, 13.4 +- 0.7 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (9.0, from 5.0), where the new
 fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
-The search does not know which crossings the violin finds hard.
+A slurred
+crossing to a string that last played an octave away is counted as wrong 18% of the time, others 1 to 3%: the string rings on
+from before. A rule to avoid that was tried and taken out. The user finds the ringing "a nice touch a lot of the time", so
+those counts are not all faults.
 
 Not done: a retake still puts the bow down elsewhere on its hair in no time. How long that takes
-belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. The bow does not
-ease for a shift, and no slide is heard. With `ease`, planning the Caprice takes over a second.
+belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. With `ease`, planning the Caprice takes some seconds.

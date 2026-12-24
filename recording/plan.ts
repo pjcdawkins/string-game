@@ -54,6 +54,8 @@ export interface PlanOptions {
   /** How long the hands take over everything, as a share of what body.ts reckons; 0, the default
    * unless the score has an `ease:`, for hands that are anywhere at once. */
   ease?: number;
+  /** With `ease`: how much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
+  slides?: number;
   /** How far the tempo broadens towards the end of each section; 0, the default unless the
    * score has a `rubato:`, for only a small slowing at the very end. 1 is as measured. */
   rubato?: number;
@@ -78,6 +80,7 @@ export interface PlannedNote {
    * from the nut to the first finger, 2 in first position). */
   finger?: number;
   hand?: number;
+  slide?: number; // for the last this many seconds the finger is already on its way to the next note
 }
 
 export interface Action {
@@ -86,6 +89,8 @@ export interface Action {
   stop?: number; // 0 lifts the finger
   /** Hold two strings, instead of `string` and `stop`. */
   hold?: { string: number; stop: number }[];
+  /** Carry the fingers already down along their strings to here, without a new start. */
+  slide?: { string: number; stop: number }[];
   ready?: boolean; // the fingers of `hold` are down before the bow comes
   contact?: number;
   /** Start a stroke (direction ±1), or lift the bow (0). */
@@ -107,6 +112,7 @@ export interface Plan {
   tempos: number[]; // all that are played, slowest first
   compromises: string[];
   shifts: number; // of the left hand, with `ease`
+  slides: number; // that are heard
   /** With `ease`: how much slower than written each passage goes, to suit the body. */
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair
@@ -357,12 +363,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat, beats } = metre(score);
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato"): number => {
-    const given = opts[name] ?? Number(score.meta[name] ?? 0);
+  const share = (name: "ease" | "rubato" | "slides", usual = 0): number => {
+    const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato] = [share("ease"), share("rubato")];
+  const [ease, rubato, slides] = [share("ease"), share("rubato"), share("slides", 1)];
   const slowFrom =
     !rubato && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
@@ -400,6 +406,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  const { seconds: played, ...voices } = planVoices(events, extra, frequency, style, trills, opts.together, ease, passages);
+  const { seconds: played, ...voices } = planVoices(events, extra, frequency, style, trills, opts.together, ease, passages, ease ? slides : 0);
   return { ...voices, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

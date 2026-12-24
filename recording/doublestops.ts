@@ -32,6 +32,7 @@ import { OPEN_FREQ, agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { costOfChange, waysToHold } from "./fingering";
+import { slidesIn } from "./shifts";
 import { choosePace } from "./timing";
 import type { Passage } from "./timing";
 
@@ -237,6 +238,7 @@ export interface VoicesPlan {
   /** When each tick is played, at the tempo the body allows. */
   seconds: (tick: number) => number;
   shifts: number; // of the left hand, with `ease`
+  slides: number;
   slower: Map<string, number>; // than written, by passage
 }
 
@@ -248,7 +250,8 @@ export function planVoices(
   trills: { above: (p: Pitch) => Pitch; baroque: boolean },
   together: Together = "pure",
   ease = 0,
-  passages: Passage[] = []
+  passages: Passage[] = [],
+  slides = 0
 ): VoicesPlan {
   const strict = style.seconds;
   const compromises: string[] = [];
@@ -542,6 +545,8 @@ export function planVoices(
       a.pluck = pluckPoint(plucked, planned);
     }
   });
-  const retakes = drawBow(actions, bow, ends, bowStyle);
-  return { notes: planned, actions, compromises, retakes, seconds, shifts, slower };
+  const heard = slidesIn(planned, slides);
+  actions.push(...heard.actions);
+  const retakes = drawBow(actions, bow, ends, bowStyle, heard.light);
+  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.count, slower };
 }

@@ -3,6 +3,8 @@ import { changeBow, changeGrip, grips, placeOf } from "../recording/body";
 import type { Grip } from "../recording/body";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
+import { FINGER_RADIUS } from "../src/instrument";
+import { perform } from "../src/pieces/perform";
 import { broadenEnds, choosePace } from "../recording/timing";
 import capriceText from "../recording/scores/paganini-op1-24.txt?raw";
 import sarabandaText from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
@@ -177,5 +179,46 @@ describe("a piece played with a body", () => {
   it("refuses a negative ease or rubato", () => {
     expect(() => planPerformance(caprice, { ease: -1 })).toThrow(/ease/);
     expect(() => planPerformance(caprice, { rubato: -1 })).toThrow(/rubato/);
+  });
+
+  describe("shifting", () => {
+    const shift = (bars: string, slides?: number): ReturnType<typeof planPerformance> =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nsection A\nstrings: E\n1 | ${bars}\n2 | A5/1`), { ease: 1, slides });
+    const slid = (p: ReturnType<typeof shift>): typeof p.actions => p.actions.filter((a) => a.slide);
+
+    it("carries the finger towards the new note under a slur, and lightens the bow", () => {
+      const plan = shift("F#5/2( F#6/2)");
+      expect(plan.slides).toBe(1);
+      const [from, to] = plan.notes;
+      const stops = slid(plan).map((a) => a.slide![0].stop);
+      expect(stops.length).toBeGreaterThan(5);
+      stops.forEach((s, i) => expect(s).toBeGreaterThan(i ? stops[i - 1] : from.stop));
+      expect(stops[stops.length - 1]).toBeLessThanOrEqual(to.stop + 1e-9);
+      for (const a of slid(plan)) {
+        expect(a.time).toBeGreaterThan(to.start - 0.13);
+        expect(a.time).toBeLessThan(to.start);
+      }
+      expect(from.slide).toBeGreaterThan(0.05);
+      expect(to.slide).toBeUndefined();
+      const speeds = plan.actions.filter((a) => a.speed !== undefined && a.time <= to.start + 1e-6).map((a) => a.speed!);
+      expect(speeds[1] / speeds[0]).toBeCloseTo(0.7, 6);
+      expect(speeds[2]).toBeCloseTo(speeds[0], 6);
+    });
+
+    it("is not heard with a new bow, from a quick note, or if not wanted", () => {
+      expect(shift("F#5/2 F#6/2").slides).toBe(0);
+      expect(shift("F#5/32( F#6/32) r/16 r/8 r/4 r/2").slides).toBe(0);
+      expect(shift("F#5/2( F#6/2)", 0).slides).toBe(0);
+    });
+
+    it("bends the pitch before the note, which then starts in its place", () => {
+      const plan = shift("F#5/2( F#6/2)");
+      const { track } = perform(plan.actions, plan.duration);
+      const [from, to] = plan.notes;
+      const at = track.controls.filter((c) => c.name === "fingerPosition");
+      const during = at.filter((c) => c.time > from.start + 0.01 && c.time < to.start - 1e-6);
+      expect(during.length).toBeGreaterThan(5);
+      expect(at.find((c) => Math.abs(c.time - to.start) < 1e-6)!.value).toBeCloseTo(to.stop - FINGER_RADIUS, 6);
+    });
   });
 });

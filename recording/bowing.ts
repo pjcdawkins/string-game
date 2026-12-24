@@ -263,9 +263,10 @@ function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress,
 
 /**
  * Draws the strokes, each to its time in `ends`, and adds that to the hands' `actions`.
- * Returns the number of retakes.
+ * `lighter` says when the bow eases off and comes back, as a share of its speed and
+ * pressure. Returns the number of retakes.
  */
-export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[], style: BowStyle): number {
+export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[], style: BowStyle, lighter: { time: number; light: number }[] = []): number {
   const { stress, pattern, beats } = style;
   let bowX = 0;
   let retakes = 0;
@@ -283,15 +284,16 @@ export function drawBow(actions: Action[], strokes: BowStroke[], ends: number[],
 
     // what changes on the way: a p or f under a slur, and weaker beats
     const softer = style.dynamics.map(({ tick, soft }) => ({ time: style.seconds(tick), soft })).filter(({ time }) => time > first.start + 1e-6 && time < ends[k] - 1e-6);
-    let now = { soft: first.event.soft, weight: 1 };
-    const changes = [...softer, ...easing(stroke, ends[k], style)]
+    let now = { soft: first.event.soft, weight: 1, light: 1 };
+    const lightened = lighter.filter(({ time }) => time > first.start + 1e-6 && time < ends[k] - 1e-6);
+    const changes = [...softer, ...lightened, ...easing(stroke, ends[k], style)]
       .sort((a, b) => a.time - b.time)
       .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
-    const speedAt = (c: typeof now): number => c.weight * (c.soft ? style.soft : 1);
-    const forceAt = (c: typeof now): number => FORCE * (stress === "plain" ? 1 : weight * c.weight) * (c.soft ? style.soft : 1);
+    const speedAt = (c: typeof now): number => c.light * c.weight * (c.soft ? style.soft : 1);
+    const forceAt = (c: typeof now): number => FORCE * c.light * (stress === "plain" ? 1 : weight * c.weight) * (c.soft ? style.soft : 1);
 
     // the bow this takes, as seconds at the opening speed
-    const opening = { soft: first.event.soft, weight: 1 };
+    const opening = { soft: first.event.soft, weight: 1, light: 1 };
     let taken = ends[k] - first.start;
     changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? ends[k]) - c.time)));
     const share = shareBow(bowX, dir, taken, SPEED * BASE_SPEED * STRONGEST * weight * speedAt(opening));
