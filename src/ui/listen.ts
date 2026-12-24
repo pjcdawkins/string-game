@@ -249,6 +249,18 @@ const clock = (seconds: number): string => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
 
+/** A Creative Commons licence asks to be linked to: "CC BY-NC-SA 4.0". */
+function licence(name: string): HTMLElement | string {
+  const [, terms, version] = /^CC (BY[A-Z-]*) (\d\.\d)$/.exec(name) ?? [];
+  if (!terms) return name;
+  const a = document.createElement("a");
+  a.href = `https://creativecommons.org/licenses/${terms.toLowerCase()}/${version}/`;
+  a.target = "_blank";
+  a.rel = "noopener noreferrer license";
+  a.textContent = name;
+  return a;
+}
+
 /** Whose score it is, in small print. */
 function credit(piece: Piece): HTMLElement {
   const p = document.createElement("p");
@@ -263,6 +275,7 @@ function credit(piece: Piece): HTMLElement {
     a.textContent = source;
     source = a;
   }
-  p.append("Score: ", source, piece.licence ? `, ${piece.licence}` : "");
+  p.append("Score: ", source);
+  if (piece.licence) p.append(", ", licence(piece.licence));
   return p;
 }

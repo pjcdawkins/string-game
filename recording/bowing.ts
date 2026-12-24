@@ -137,6 +137,7 @@ export interface Stroke {
   chord: boolean;
   after: number; // seconds: the last note before it
   start?: "upbeat" | "bar"; // the direction is given, whatever came before
+  marked?: 1 | -1; // the score asks for this way
   again?: boolean; // goes on the way of the one before: staccato under a slur
 }
 
@@ -147,13 +148,15 @@ function chooseBowing(strokes: Stroke[], breathes = false): (1 | -1)[] {
   strokes.forEach((s, i) => {
     best.push(
       DIRS.map((dir, d) => {
-        if (s.start && (s.start === "bar") !== (dir === 1)) return { cost: Infinity, from: -1 };
+        if (s.marked) {
+          if (s.marked !== dir) return { cost: Infinity, from: -1 };
+        } else if (s.start && (s.start === "bar") !== (dir === 1)) return { cost: Infinity, from: -1 };
         const own = dir === 1 ? 0 : s.strength + (s.chord ? BOWING.chord : 0);
         if (i === 0) return { cost: own, from: -1 };
-        if (s.again) return { cost: best[i - 1][d].cost, from: d };
+        if (s.again && !s.marked) return { cost: best[i - 1][d].cost, from: d };
         const down = breathes && s.strength > 0 && s.after >= BREATHES_S ? BOWING.breath : BOWING.secondDown;
         const again = (dir === 1 ? down : BOWING.secondUp) + (s.after < HURRIED_S ? BOWING.hurried : 0);
-        const costs = best[i - 1].map((p, from) => p.cost + own + (from === d && !s.start ? again : 0));
+        const costs = best[i - 1].map((p, from) => p.cost + own + (from === d && !s.start && !s.marked ? again : 0));
         const from = costs[1 - d] <= costs[d] ? 1 - d : d;
         return { cost: costs[from], from };
       })
@@ -180,13 +183,10 @@ const STRONGEST = 1.08;
 export interface BowStyle {
   stress: Stress;
   soft: number; // bow speed and pressure under a p, as a share of the usual
-  pattern?: BeatPattern;
   articulation: Articulation;
   baroque: boolean;
   /** A baroque player with a body: the strong beats are sung out on down bows, and the bow is taken back for them. */
   breathes?: boolean;
-  beat: number; // ticks
-  beats: number; // in a bar
   seconds: (tick: number) => number;
   /** Every p and f, whether or not a note starts there. */
   dynamics: { tick: number; soft: boolean }[];
@@ -212,17 +212,18 @@ export interface BowStroke {
 }
 
 /** The strokes of a line, and which way they go. */
-export function lineStrokes(line: LineNote[], { beats, baroque, breathes }: BowStyle): BowStroke[] {
-  const strength = (b: number): number =>
+export function lineStrokes(line: LineNote[], { baroque, breathes }: BowStyle): BowStroke[] {
+  const strength = ({ beat: b, beats }: Event): number =>
     b === 1 ? BOWING.downbeat : b === 1 + beats / 2 ? BOWING.halfBar : Number.isInteger(b) ? BOWING.beat : 0;
   const first = line.flatMap((n, i) => (n.slurred ? [] : [i]));
   const timed = line.map((n) => ({ midi: n.midi, seconds: n.end - n.start }));
   const dirs = chooseBowing(
     first.map((i) => ({
-      strength: strength(line[i].event.beat),
+      strength: strength(line[i].event),
       chord: line[i].chord,
       after: i ? timed[i - 1].seconds : 0,
       start: line[i].event.start,
+      marked: line[i].event.item.bow,
       again: line[i].again,
     })),
     breathes
@@ -251,8 +252,9 @@ const EASE_STEPS = 6;
 
 /** Where a stroke that ends at `end` gives way to weaker beats, as the score weighs
  * them: its weight from each time on, as a share of what it starts with. */
-function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress, pattern, beat, beats, seconds }: BowStyle): { time: number; weight: number }[] {
+function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress, seconds }: BowStyle): { time: number; weight: number }[] {
   const eased: { time: number; weight: number }[] = [];
+  const { pattern, beats, beatTicks: beat } = event;
   if (!pattern) return eased;
   const at = (b: number): number => weightAt(b, beats, stress, pattern);
   const own = at(event.beat);
@@ -280,12 +282,12 @@ interface Drawn {
 }
 
 function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: { time: number; light: number }[]): Drawn {
-  const { stress, pattern, beats } = style;
+  const { stress } = style;
   const { notes, dir } = stroke;
   const [first] = notes;
   const slow = first.end - first.start > QUICK_S;
   const accent = notes.some((n) => n.event.item.accent && n.event.beat === first.event.beat); // also after its grace notes
-  const weight = accent ? 1 : (weightAt(first.event.beat, beats, stress, pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+  const weight = accent ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 
   // what changes on the way: a p or f under a slur, and weaker beats
   const softer = style.dynamics.map(({ tick, soft }) => ({ time: style.seconds(tick), soft })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
@@ -401,7 +403,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
       const beat = first.event.beat;
       const strong = style.breathes ? PLANNING.pointless : dir === 1 && first.chord ? PLANNING.strong : PLANNING.retake;
       const breathes = !!style.breathes && !first.again && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
-      const leads = first.chord || beat === 1 || beat === 1 + style.beats / 2;
+      const leads = first.chord || beat === 1 || beat === 1 + first.event.beats / 2;
       const breath = !strokes[k - 1].apart ? PLANNING.retake : leads ? PLANNING.breath : PLANNING.smallBreath;
       const most = Math.max(0, Math.min(GIVEN_UP * sounds, sounds - LEFT_S));
       for (const w of ways) {
