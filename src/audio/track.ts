@@ -143,7 +143,10 @@ export class TrackReader {
    * comes last, and needs the controls to be on the violin already. */
   advance(selectString: (index: number, second?: number) => void, pluck?: (p: Pluck) => void): boolean {
     this.prepare(selectString);
-    while (this.due(this.track.plucks[this.nextPluck]?.time)) pluck?.(this.track.plucks[this.nextPluck++]);
+    while (this.due(this.track.plucks[this.nextPluck]?.time)) {
+      const p = this.track.plucks[this.nextPluck++]; // moves on even if nobody listens
+      pluck?.(p);
+    }
     this.block++;
     return this.block <= this.blockAt(this.track.end);
   }

@@ -224,8 +224,9 @@ function playGraces(events: Event[], tempos: TempoMark[]): Event[] {
     const { graces, ...item } = event.item;
     if (event.start) slurred = false;
     if (graces) {
-      const { tempo } = [...tempos].reverse().find((t) => t.tick <= event.tick)!;
       const before = last(out);
+      // at a change of tempo, the time they take is still in the old one
+      const { tempo } = [...tempos].reverse().find((t) => (before ? t.tick < event.tick : t.tick <= event.tick))!;
       const room = (before ?? event).item.length * GRACE_SHARE;
       const each = Math.floor(Math.min(room / graces.length, (GRACE_S * tempo * WHOLE) / 240));
       const taken = each * graces.length;

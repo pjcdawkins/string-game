@@ -147,6 +147,14 @@ describe("the Caprice", () => {
 });
 
 describe("planning", () => {
+  it("times a grace note by the tempo of the note it borrows from", () => {
+    for (const [first, second] of [[60, 120], [120, 60]]) {
+      const score = parseScore(`title: T\ntime: 2/4\ntempo: 60\nsection A\ntempo: ${first}\n1 | A4/2\nsection B\ntempo: ${second}\n2 | {B4}C5/2`);
+      const grace = planPerformance(score).notes.find((n) => n.grace)!;
+      expect(grace.end - grace.start).toBeCloseTo(0.05, 2);
+    }
+  });
+
   it("plays grace notes before the beat, slurred to their note, and on it at the start", () => {
     const { notes } = planPerformance(tiny("1 | {C5}D5/4 A4/4 {G4 A4}B4/4 r/4\n2 | r/1"));
     expect(notes.map((n) => [n.name, n.slurred, !!n.grace])).toEqual([

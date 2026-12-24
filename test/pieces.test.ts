@@ -122,6 +122,14 @@ describe("left-hand pizzicato", () => {
     expect(at("G4/4 A4/4+")).toBeCloseTo(place(3), 2); // nothing above it: the next finger
   });
 
+  it("reads past plucks that nobody listens for", () => {
+    const { track } = preparePiece(readPiece("title: Tune\ntime: 2/4\ntempo: 60\nsection A\n1 | C5/4 B4/4+")).whole;
+    const reader = new TrackReader(packTrack(track), 0, RATE);
+    let blocks = 1;
+    while (reader.advance(() => {}) && blocks < 1e5) blocks++;
+    expect(blocks).toBe(Math.round(track.end * RATE) + 1);
+  });
+
   it("leaves out the plucks before the place where a track is joined", () => {
     const { track } = preparePiece(piece).whole;
     const from = track.plucks[1].time;
