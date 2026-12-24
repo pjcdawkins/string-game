@@ -146,6 +146,7 @@ function shortRuns(load: (number | undefined)[], needs: number[], time: (i: numb
 export interface End {
   tick: number;
   passage: boolean;
+  beat?: number; // its own beat, in ticks, where the metre changes
 }
 
 /** How much longer the last beats before an end are. Measured from one violinist's
@@ -165,11 +166,11 @@ export function remembered(seconds: (tick: number) => number): (tick: number) =>
 
 /** `seconds`, broadening towards each end; `rubato` scales by how much. */
 export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat: number, rubato: number): (tick: number) => number {
-  const steps = ends.flatMap(({ tick, passage }) => {
+  const steps = ends.flatMap(({ tick, passage, beat: own = beat }) => {
     const beats = passage ? BROADER.passage : BROADER.part;
     return Array.from({ length: beats.length * STEPS }, (_, i) => {
-      const from = tick - beats.length * beat + (i * beat) / STEPS;
-      const to = from + beat / STEPS;
+      const from = tick - beats.length * own + (i * own) / STEPS;
+      const to = from + own / STEPS;
       // each beat's figure holds at its middle
       const x = (i + 0.5) / STEPS - 0.5;
       const k = Math.floor(x);
@@ -193,6 +194,7 @@ export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat
 export interface Breath {
   tick: number;
   seconds: number;
+  beat?: number; // as for End
 }
 /** What is heard of a breath is the tempo, not the gap: the music makes room for all of the
  * retake, and for this much of a beat more. */
@@ -214,18 +216,18 @@ export function takeBreaths(seconds: (tick: number) => number, breaths: Breath[]
   /** How late a note then would be, if any speed would do. */
   const wanted = (tick: number): number => {
     let sum = 0;
-    for (const { tick: at, seconds: takes } of breaths) {
-      const away = (tick - at) / beat;
+    for (const { tick: at, seconds: takes, beat: own = beat } of breaths) {
+      const away = (tick - at) / own;
       if (away <= -GIVE || away >= TAKE) continue;
-      const late = takes + LINGER * (seconds(at) - seconds(at - beat));
+      const late = takes + LINGER * (seconds(at) - seconds(at - own));
       sum += late * (away < 0 ? (1 + away / GIVE) ** 2 : (1 + Math.cos((Math.PI * away) / TAKE)) / 2);
     }
     return sum;
   };
   // where that would hurry too much, how late it is instead
   const step = beat / GRID;
-  const first = Math.floor(Math.min(...breaths.map((b) => b.tick)) / step) - GIVE * GRID;
-  const last = Math.max(...breaths.map((b) => b.tick)) + TAKE * beat;
+  const first = Math.floor(Math.min(...breaths.map((b) => b.tick - GIVE * (b.beat ?? beat))) / step);
+  const last = Math.max(...breaths.map((b) => b.tick + TAKE * (b.beat ?? beat)));
   const points = [{ time: seconds(first * step), late: wanted(first * step), held: false }];
   for (let i = first + 1; ; i++) {
     const before = points[points.length - 1];

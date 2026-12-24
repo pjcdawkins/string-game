@@ -42,12 +42,23 @@ function writeOut(voice: Timed[]): Timed[] {
     const other = tremolo.kind === "start" ? voice[i + 1] : note;
     const count = (item.length + (other === note ? 0 : (other?.item.length ?? NaN))) / tremolo.unit;
     if (!Number.isInteger(count) || (other !== note && (other.tremolo?.kind !== "stop" || count % 2))) throw new Error("a tremolo that does not come out even");
+    const struck = { ...item };
+    delete struck.tie;
+    const fermata = item.fermata || other.item.fermata;
     return Array.from({ length: count }, (_, k) => {
       const { pitches } = k % 2 ? other.item : item;
       const [first, final] = [k === 0, k === count - 1];
       return {
         start: start + k * tremolo.unit,
-        item: { ...(first && item), pitches, length: tremolo.unit, slurStart: first && item.slurStart, slurEnd: final && other.item.slurEnd },
+        item: {
+          ...(first && struck),
+          pitches,
+          length: tremolo.unit,
+          slurStart: first && item.slurStart,
+          slurEnd: final && other.item.slurEnd,
+          ...(fermata && { fermata }), // all of it is held longer
+          ...(final && other.item.tie && { tie: true }),
+        },
       };
     });
   });
@@ -86,7 +97,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
   let rit = false;
   let graces: Pitch[] = [];
   let below: Turn = "";
-  let graceSlur = false; // the slur from the grace notes to the note itself
+  let graceSlurs = 0; // from the grace notes to the note itself
   for (const [el, tag] of xml.matchAll(/<(note|backup|forward|direction)[\s>][\s\S]*?<\/\1>/g)) {
     if (tag === "direction") {
       const written = /<dynamics[^>]*>\s*<([\w-]+)/.exec(el)?.[1];
@@ -115,7 +126,8 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
         continue;
       }
       const before = last(main)?.item;
-      if (spread && before && /<slur[^>]*type="stop"/.test(el)) {
+      const slurred = (type: string): number => Number(new RegExp(`<slur[^>]*type="${type}"`).test(el));
+      if (spread && before && !graceSlurs && /<slur[^>]*type="stop"/.test(el)) {
         // slurred from the note before: it takes a quarter of that one's time
         const length = before.length / 4;
         if (!isWritable(length) || !isWritable(3 * length)) throw new Error(`${where}: no room for a grace note`);
@@ -126,7 +138,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
         continue;
       }
       graces.push(pitchOf(el));
-      if (/<slur[^>]*type="start"/.test(el)) graceSlur = true;
+      graceSlurs = Math.max(0, graceSlurs - slurred("stop")) + slurred("start");
       continue;
     }
     const start = chord ? chordStart : time;
@@ -146,7 +158,9 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
       slurEnd: /<slur[^>]*type="stop"/.test(el),
     };
     const count = (type: string): number => el.match(new RegExp(`<slur[^>]*type="${type}"`, "g"))?.length ?? 0;
-    counted.set(item, { starts: count("start"), ends: count("stop") });
+    // a slur from its own grace notes says nothing of those around
+    const ends = Math.max(0, count("stop") - (chord ? 0 : graceSlurs));
+    counted.set(item, { starts: count("start"), ends });
     if (/<tie[^>]*type="start"/.test(el)) item.tie = true;
     if (/<trill-mark[\s/>]/.test(el)) item.trill = true;
     if (/<staccato[\s/>]/.test(el)) item.staccato = true;
@@ -172,10 +186,10 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
     }
     if (first && graces.length) {
       if (rest) throw new Error(`${where}: grace notes before a rest are not supported`);
-      if (graceSlur) item.slurEnd = false;
+      item.slurEnd = ends > 0;
       item.graces = graces;
       graces = [];
-      graceSlur = false;
+      graceSlurs = 0;
     }
     if (first || !rest) (first ? main : extra).push({ start, item, ...(tremolo && { tremolo }), ...(chord && { inChord: true }) });
     chordStart = start;
@@ -294,6 +308,7 @@ export function convertMusicXml(xml: string, from: number, count: number, option
   let ending = 0; // bars so far of a first ending: played, but not counted on
   // the first bar of a section can be short without being marked as an upbeat
   const timeIn = (m: string): RegExpExecArray | null => /<beats>(\d+)<\/beats>\s*<beat-type>(\d+)</.exec(m);
+  const sameTime = (a: RegExpExecArray, b?: RegExpExecArray | null): boolean => a[1] === b?.[1] && a[2] === b[2];
   const usual = measures.map(timeIn).find(Boolean);
   let time = usual;
   let part: { name: string; tempo?: string; sections: number } | undefined;
@@ -304,14 +319,14 @@ export function convertMusicXml(xml: string, from: number, count: number, option
       open = false;
     }
     if (starts[i + 1]) open = false;
+    if (/<repeat direction="forward"/.test(m)) open = false; // a repeat can start in mid-piece
     const changed = timeIn(m);
     if (changed) {
-      if (open && changed[0] !== time?.[0]) throw new Error(`measure ${from + i + 1}: another metre needs a section of its own`);
+      if (open && !sameTime(changed, time)) throw new Error(`measure ${from + i + 1}: another metre needs a section of its own`);
       time = changed;
     }
     const full = time ? (Number(time[1]) * WHOLE) / Number(time[2]) : 0;
     if (/<ending[^>]*number="1"[^>]*type="start"/.test(m)) ending = 1;
-    if (/<repeat direction="forward"/.test(m)) open = false; // a repeat can start in mid-piece
     const music = readMeasure(m, divisions, `measure ${from + i + 1}`, options, slurs);
     const short = music.items.reduce((sum, it) => sum + it.length, 0) < full;
     const upbeat = !ending && (/^<measure[^>]*implicit="yes"/.test(m) || (!open && short)) && !/<repeat direction="backward"/.test(m);
@@ -331,7 +346,7 @@ export function convertMusicXml(xml: string, from: number, count: number, option
       music.items[0].trill = true;
     }
     const own = starts[i + 1];
-    const metre = time && usual && time[0] !== usual[0] ? { time: `${time[1]}/${time[2]}` } : undefined;
+    const metre = time && usual && !sameTime(time, usual) ? { time: `${time[1]}/${time[2]}` } : undefined;
     if (!open && own) sections.push({ name: own.name, repeat: false, bars: [], meta: { ...metre, ...own.meta } });
     else if (!open && part) {
       const meta = { ...metre, ...(part.tempo && { tempo: part.tempo }), ...partMeta[part.name] };

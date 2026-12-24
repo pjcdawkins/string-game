@@ -153,7 +153,7 @@ function chooseBowing(strokes: Stroke[], breathes = false): (1 | -1)[] {
         } else if (s.start && (s.start === "bar") !== (dir === 1)) return { cost: Infinity, from: -1 };
         const own = dir === 1 ? 0 : s.strength + (s.chord ? BOWING.chord : 0);
         if (i === 0) return { cost: own, from: -1 };
-        if (s.again) return { cost: best[i - 1][d].cost, from: d };
+        if (s.again && !s.marked) return { cost: best[i - 1][d].cost, from: d };
         const down = breathes && s.strength > 0 && s.after >= BREATHES_S ? BOWING.breath : BOWING.secondDown;
         const again = (dir === 1 ? down : BOWING.secondUp) + (s.after < HURRIED_S ? BOWING.hurried : 0);
         const costs = best[i - 1].map((p, from) => p.cost + own + (from === d && !s.start && !s.marked ? again : 0));

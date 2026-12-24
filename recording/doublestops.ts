@@ -584,7 +584,7 @@ export function planVoices(
 
   // a rest is breath enough
   const breaths = bow.flatMap(({ dir, notes: [{ event }] }, k) =>
-    k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes }] : []
+    k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
   );
 
   if (together === "pure") {

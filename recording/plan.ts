@@ -262,7 +262,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
       }
       if (tick === began) continue;
       if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
-      ends.push({ tick, passage: false });
+      ends.push({ tick, passage: false, beat });
     }
   }
   if (ends.length) last(ends)!.passage = true;
@@ -298,7 +298,7 @@ function playGraces(events: Event[], tempos: TempoMark[]): Event[] {
           ...event,
           grace: true,
           tick: from + i * each,
-          item: { pitches: [pitch], length: each, slurStart: first && !slurred, slurEnd: false, ...(first && item.dynamic && { dynamic: item.dynamic }) },
+          item: { pitches: [pitch], length: each, slurStart: first && !slurred, slurEnd: false, ...(first && item.dynamic && { dynamic: item.dynamic }), ...(first && item.bow && { bow: item.bow }) },
           start: first ? event.start : undefined,
           before: first ? event.before : midi(graces[i - 1]),
         });

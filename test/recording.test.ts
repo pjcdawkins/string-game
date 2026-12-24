@@ -106,6 +106,28 @@ describe("MusicXML", () => {
     expect(bar(note("C", 2, slur("start", "start")) + note("D", 2, slur("stop")) + note("E", 2, slur("start")) + note("F", 2, slur("stop", "stop")))).toContain("| C4/4( D4/4 E4/4 F4/4)\n");
   });
 
+  it("holds and ties the whole of a tremolo", () => {
+    const eighths = '<type>quarter</type><tie type="start"/><notations><ornaments><tremolo type="single">1</tremolo></ornaments><fermata/></notations>';
+    const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("C", 2, eighths)}${note("C", 2, '<tie type="stop"/>')}</measure></score>`;
+    expect(formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 1, { marks: true }) })).toContain("| C4/8^ C4/8~^ C4/4\n");
+  });
+
+  it("keeps the slur around a note that has a slur from its grace note", () => {
+    const slur = (type: string, more = ""): string => `<notations><slur type="${type}"/>${more}</notations>`;
+    const bar = (end: string): string => `<score><measure><attributes><divisions>2</divisions></attributes>${note("C", 2, slur("start"))}${note("E", 0, `<grace/>${slur("start")}`)}${end}</measure></score>`;
+    const read = (end: string): string => formatScore({ meta: {}, sections: convertMusicXml(bar(end), 0, 1) });
+    expect(read(note("D", 2, slur("stop")) + note("F", 2, slur("stop")))).toContain("| C4/4( {E4}D4/4 F4/4)\n");
+    expect(read(note("D", 2, slur("stop", '<slur type="stop"/>')) + note("F", 2))).toContain("| C4/4( {E4}D4/4) F4/4\n");
+  });
+
+  it("takes a new metre at a repeat, and the same one written otherwise for no change", () => {
+    const time = (beats: number, gap = ""): string => `<attributes><divisions>2</divisions><time><beats>${beats}</beats>${gap}<beat-type>4</beat-type></time></attributes>`;
+    const xml = (second: string): string => `<score><measure>${time(1)}${note("C", 2)}</measure><measure>${second}</measure></score>`;
+    const sections = (second: string): string[] => formatScore({ meta: {}, sections: convertMusicXml(xml(second), 0, 2) }).split("\n").filter((l) => /^(section|time)/.test(l));
+    expect(sections(`${time(1, "\n  ")}${note("C", 2)}`)).toEqual(["section A"]);
+    expect(sections(`${time(2)}<barline><repeat direction="forward"/></barline>${note("C", 4)}`)).toEqual(["section A", "section B", "time: 2/4"]);
+  });
+
   it("reads fermatas, bow marks and other dynamics only if asked, and sections of its own", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
       ${note("C", 4, "<notations><technical><up-bow/></technical><fermata/></notations>")}</measure>
@@ -234,6 +256,19 @@ describe("turns, fermatas and marked bows", () => {
   it("bows as marked, also at the start of a section and on a triplet", () => {
     const ways = plan("1 | D5/4v E5/4n F5/4n G5/8tn A5/8t G5/8t").actions.flatMap((a) => (a.bow ? [a.bow] : []));
     expect(ways.slice(0, 4)).toEqual([-1, 1, 1, 1]);
+  });
+
+  it("bows as marked from a grace note, and against a staccato slur", () => {
+    const ways = (bars: string): number[] => plan(bars).actions.flatMap((a) => (a.bow ? [a.bow] : []));
+    expect(ways("1 | {C5}D5/1v")).toEqual([-1]);
+    expect(ways("1 | D5/4'n( E5/4'v F5/4') G5/4")).toEqual([1, -1, -1, 1]);
+  });
+
+  it("broadens each cadence by its own beat", () => {
+    const score = parseScore("time: 6/8\ntempo: 60\nsection A\ntempo: 60\n1 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\nsection B\ntime: 1/4\ntempo: 61\n3 | D5/4\n4 | D5/4\n5 | D5/4\n6 | D5/4\n7 | D5/4");
+    const starts = planPerformance(score, { rubato: 1 }).notes.map((n) => n.start);
+    // all four dotted quarters before section B, not only its last four quarters
+    expect(starts[3]).toBeGreaterThan(1.5 + 0.02);
   });
 
   it("weighs the beats of each section by its own metre", () => {
