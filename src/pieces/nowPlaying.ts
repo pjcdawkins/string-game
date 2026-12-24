@@ -63,7 +63,7 @@ export class NowPlaying {
     audio.play().catch(() => {}); // the piece plays on without it
     const session = navigator.mediaSession;
     if (!session) return;
-    session.metadata = new MediaMetadata(titles);
+    if (typeof MediaMetadata !== "undefined") session.metadata = new MediaMetadata(titles);
     session.playbackState = "playing";
     this.handle({
       play: () => this.controls?.play(),

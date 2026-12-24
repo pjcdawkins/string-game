@@ -72,8 +72,9 @@ impossible until the bowing finger lifted.
   After a pause or a move it goes on from the start of the note there, with a
   new bow stroke even if the note was under a slur. It plays on while the tab is
   hidden, with the system's media notification and lock screen controls
-  (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it falls silent
-  and goes on from that note when the user returns. While nothing plays, the
+  (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it goes on
+  from the note where it broke off; if that soon happens again, it waits in silence for the
+  user to return, or pauses if they are there. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
 - **String picker** — G / D / A / E (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the

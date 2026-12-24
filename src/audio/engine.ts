@@ -50,6 +50,8 @@ function heardTime(ctx: AudioContext): number {
 
 /** Behind the clock by this many seconds, the audio is started afresh before it is used. */
 const BEHIND_S = 0.5;
+/** The most the audio's clock and the page's may differ in rate. */
+const CLOCK_DRIFT = 0.001;
 
 export class Engine {
   private ctx: AudioContext | null = null;
@@ -65,8 +67,8 @@ export class Engine {
       // Already built. Safari/iOS suspends the context (e.g. after the tab is
       // backgrounded, or if the very first resume lost its gesture), so make
       // sure it is awake again. This runs inside the triggering user gesture.
-      if (this.stalled || this.compareClocks() > BEHIND_S) return this.dropBacklog();
-      this.resumeNow();
+      if (this.behind) this.dropBacklog();
+      else this.resumeNow();
       return;
     }
     if (this.starting) {
@@ -109,36 +111,53 @@ export class Engine {
    * must be invoked directly from the event handler, never after an await. */
   private resumeNow(): void {
     const ctx = this.ctx;
-    if (ctx && ctx.state !== "running") void ctx.resume().catch(() => {});
+    if (!ctx || (ctx.state === "running" && !this.resting)) return;
+    this.resting = false;
+    void ctx.resume().catch(() => {});
   }
 
+  private resting = false; // suspended by rest(), though `state` may not say so yet
   private stalled = false; // the worklet fell behind, and has gone silent
-  private clockLead = Infinity; // of the page's clock over the audio's, at its least since the context started
+  private clockLead = Infinity; // of the page's clock over the audio's, at its least
+  private comparedAt = 0;
 
   /** How far the audio has fallen behind the clock, in seconds. */
   private compareClocks(): number {
     if (this.ctx?.state !== "running") return 0;
-    const lead = performance.now() / 1000 - this.ctx.currentTime;
-    this.clockLead = Math.min(this.clockLead, lead);
+    const now = performance.now() / 1000;
+    const lead = now - this.ctx.currentTime;
+    // no two clocks run at quite the same rate: let the least creep up, or in an hour or
+    // two that would look like falling behind
+    this.clockLead = Math.min(this.clockLead + CLOCK_DRIFT * (now - this.comparedAt), lead);
+    this.comparedAt = now;
     return lead - this.clockLead;
+  }
+
+  private get behind(): boolean {
+    return this.stalled || this.compareClocks() > BEHIND_S;
   }
 
   /** However the audio fell behind, the browser may still want every block it missed, and
    * whatever is asked of the worklet waits for them. It forgets them when the context is
-   * suspended. */
-  private async dropBacklog(): Promise<void> {
+   * suspended. Nothing is awaited, as iOS wants the resume() within the gesture: the two
+   * take effect in order. */
+  private dropBacklog(): void {
+    this.rest();
+    this.resumeNow();
+  }
+
+  private rest(): void {
     this.stalled = false;
     this.clockLead = Infinity;
-    await this.ctx?.suspend();
-    this.resumeNow();
+    this.resting = true;
+    void this.ctx?.suspend().catch(() => {});
   }
 
   /** In the background only a piece needs the sound. Left running for nothing the audio
    * would fall behind, as the system gives it little time. */
   private restWhileHidden(): void {
-    if (!this.ctx) return;
     if (!globalThis.document?.hidden) this.resumeNow();
-    else if (!this.pieceMoving && this.ctx.state === "running") void this.ctx.suspend().catch(() => {});
+    else if (!this.pieceMoving) this.rest();
   }
 
   /** iOS mutes Web Audio entirely while the device is in Silent Mode, because
@@ -369,7 +388,7 @@ export class Engine {
     this.piece = null;
     this.node?.port.postMessage({ type: "release" });
     this.pieceMoving = false;
-    if (this.stalled) void this.dropBacklog().catch(() => {});
+    if (this.behind) this.dropBacklog();
     this.restWhileHidden();
     this.selectString(index, second);
   }
