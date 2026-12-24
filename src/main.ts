@@ -78,8 +78,7 @@ function frame(now: number): void {
 
   player.update(dt);
   // a piece's hands, or the user's own
-  const piece = pieces.update();
-  const hands = piece ?? { state, player };
+  const hands = pieces.update() ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
   view.setActiveString(hand.stringIdx);
@@ -144,7 +143,7 @@ function frame(now: number): void {
   view.render();
 
   hud.setUserSecond(player.secondString?.string);
-  hud.updateMeters(hand, second, dt, piece !== null);
+  hud.updateMeters(hand, second);
 }
 
 // World-x for the bow group so that the contact point sits at the given

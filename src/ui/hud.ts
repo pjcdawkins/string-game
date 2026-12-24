@@ -4,7 +4,6 @@ import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { heldFreq } from "../harmonics";
 import { engine } from "../audio/engine";
-import { Settled } from "./settled";
 
 /** localStorage flag: the intro help has been dismissed once already. */
 const HELP_SEEN_KEY = "stringGame.helpSeen";
@@ -33,9 +32,7 @@ interface Held {
 
 export class Hud {
   private root: HTMLElement;
-  private tunerEl!: HTMLElement;
   private noteEl!: HTMLElement;
-  private settled = new Settled();
   private centsEl!: HTMLElement;
   private centsNeedle!: HTMLElement;
   private freqEl!: HTMLElement;
@@ -107,7 +104,7 @@ export class Hud {
       <a class="gh-link" id="menuGithub" href="https://github.com/pjcdawkins/string-game" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Source on GitHub <span class="ext" aria-hidden="true">↗</span></a>
       <p class="last-updated">Last updated <time datetime="${__LAST_UPDATED__}">${lastUpdated()}</time></p>
     </div>
-    <div class="panel tuner quiet">
+    <div class="panel tuner">
       <div class="note" id="note">&nbsp;</div>
       <div class="cents-bar"><div class="needle" id="needle"></div></div>
       <div class="tuner-row"><span id="cents" class="cents">±0¢</span><span id="freq" class="freq"></span><span id="slip" class="slip"></span></div>
@@ -201,7 +198,6 @@ export class Hud {
 
   private bind(): void {
     const $ = <T extends HTMLElement>(sel: string): T => this.root.querySelector(sel) as T;
-    this.tunerEl = $(".tuner");
     this.noteEl = $("#note");
     this.centsEl = $("#cents");
     this.centsNeedle = $("#needle");
@@ -448,9 +444,7 @@ export class Hud {
    * `second` is the other string of a double stop. */
   updateMeters(
     hand: Pick<PlayerState, "stringIdx" | "fingerOn" | "fingerPos" | "leftMode">,
-    second: Held | null,
-    dt: number,
-    performing: boolean
+    second: Held | null
   ): void {
     // Audio-status pill: the engine prewarms at page load but the context
     // stays muted until the first user gesture (autoplay policy) — and on a
@@ -471,23 +465,31 @@ export class Hud {
           .map((h) => freqToNote(heldFreq(h.string, h.fingerOn ? h.fingerPos : null, hand.leftMode))?.name ?? "—")
           .join(" + ")
       : null;
-    const reading = this.settled.update(state.meter.rms > 0.001 ? f : 0, pair, dt);
-    // what was there fades, as it stood; the panel keeps its size
-    this.tunerEl.classList.toggle("quiet", reading === null);
-    if (reading) {
-      const { freq, names } = reading;
-      const n = freqToNote(freq);
-      this.noteEl.classList.toggle("pair", names !== null);
-      this.centsNeedle.classList.toggle("off", names !== null);
-      this.noteEl.textContent = names ?? n?.name ?? "";
-      this.centsEl.textContent = n ? `${n.cents >= 0 ? "+" : ""}${n.cents}¢` : "";
-      this.freqEl.textContent = n ? `${freq.toFixed(1)} Hz` : "";
-      if (n) this.centsNeedle.style.left = `${50 + Math.max(-50, Math.min(50, n.cents))}%`;
+    this.noteEl.classList.toggle("pair", pair !== null);
+    this.centsNeedle.classList.toggle("off", pair !== null);
+    if (pair !== null) {
+      this.noteEl.textContent = pair;
+      this.centsEl.textContent = "";
+      this.freqEl.textContent = "";
+    } else if (f > 0 && state.meter.rms > 0.001) {
+      const n = freqToNote(f);
+      if (n) {
+        this.noteEl.textContent = n.name;
+        this.centsEl.textContent = `${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
+        this.freqEl.textContent = `${f.toFixed(1)} Hz`;
+        this.centsNeedle.style.left = `${50 + Math.max(-50, Math.min(50, n.cents))}%`;
+        this.centsNeedle.style.opacity = "1";
+      }
+    } else {
+      // blank (not an em-dash — that reads as a drag handle on the panel);
+      // the nbsp holds the line's height so the panel doesn't shrink
+      this.noteEl.innerHTML = "&nbsp;";
+      this.centsEl.textContent = "";
+      this.freqEl.textContent = "";
+      this.centsNeedle.style.opacity = "0.2";
     }
     const m = state.meter;
-    // a piece changes these as fast as its notes; the user's own hand sees them at once
-    const legible = reading !== null || !performing;
-    if (m.bowing && m.rms > 0.002 && legible) {
+    if (m.bowing && m.rms > 0.002) {
       // prolonged sticking = overpressure ("pressed"/raucous); mostly
       // slipping = the bow skating over the string ("surface" whistle)
       const txt = m.slipRatio < 0.04 ? "pressed" : m.slipRatio > 0.6 ? "surface" : "stick–slip";
@@ -501,7 +503,7 @@ export class Hud {
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
     const f0 = STRINGS[hand.stringIdx].spec.f0;
-    if (second || !legible) {
+    if (second) {
       this.posNoteEl.innerHTML = "&nbsp;";
     } else if (hand.fingerOn) {
       const n = freqToNote(f0 / (1 - stopAt(hand.fingerPos, hand.leftMode)));
