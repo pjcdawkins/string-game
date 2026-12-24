@@ -1,0 +1,127 @@
+---
+name: score-interpretation
+description: Build or refine an interpretation of a score for this repo's violin player - tempo, articulation, stress, bowing, fingering, shifts, rubato, ornaments. Use when adding a piece to recording/scores, when a piece sounds mechanical, rushed, careful or "electronic", or when changing how recording/ plans a performance.
+---
+
+# Interpreting a score
+
+An interpretation is everything the notes do not say. Here it is made of a few lines in a score,
+the rules that read them, and the user's ear, which decides. `recording/README.md` has the
+measurements and the reasons; read "Style" and "A player with a body" there first.
+
+## Keep the layers apart
+
+| Layer | Where | It may know |
+|---|---|---|
+| The music's own choices | header lines in `recording/scores/*.txt`, written by `scripts/import-score.mjs` | this piece |
+| The player's skill | `fingering.ts`, `shifts.ts`, `bowing.ts`, `timing.ts` | score, style, what the body can do |
+| The player's body | `body.ts` | reach, travel, time; no music |
+| The violin | `src/audio/dsp` | controls only; never the player |
+
+Ask which layer a complaint belongs to before touching anything. "No hand could do that" is the body.
+"A violinist would not do that" is skill. "This piece should not do that" is a score line. Do not fix a
+musical choice by bending a physical constant. The one exception so far is in `retakeTime`, and says why.
+
+## 1. Read the piece
+
+Before choosing, write down for each section:
+
+- **Character**: dance, song, study or show piece? What would a dancer or singer do?
+- **Where the weight is**: which beats of the bar, and what carries it (long notes, big chords).
+- **Texture**: a running line, a melody with rests, chords, double stops.
+- **What is hard**: thirds, tenths, leaps, high positions; how long each hard stretch lasts, and what is around it.
+- **Style**: `style: baroque` turns on conventions that are wrong elsewhere (see `BowStyle` and the README).
+
+## 2. Choose the score lines
+
+Leave a line out where the default is right. Scores are generated, so edit the entry in
+`scripts/import-score.mjs` and run it, not the `.txt`.
+
+| Line | Use it for |
+|---|---|
+| `tempo:` (also per section) | the character. A variation that is slow by choice gets it here, not from `ease` |
+| `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
+| `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
+| `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
+| `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |
+| `soft:` | how soft a p is; less so for music that is high and weak anyway |
+| `strings: G D` (per section) | a colour the source asks for |
+| `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
+| `rubato: 1` | each section broadens at its end |
+
+`ease` and `rubato` default to 0 and no score sets them yet. Try them with `--ease 1 --rubato 1`, and
+only write them into a score when the user asks, as that changes what the app plays.
+
+## 3. What a good player does
+
+Learned by ear, mostly by getting it wrong first.
+
+**Time**
+- Never add time where a difficulty falls. It is heard as a rhythm in a surprising place. A player has practised one
+  tempo at which the whole passage flows; choose that.
+- Do not slow a whole variation for a few hard bars. A short hard run starts broadly, hurries through the middle and
+  settles at the end. Only long hard stretches need a steadier tempo.
+- Give and take. Broaden little by little before an event, then win the time back after it, so that the pulse returns.
+- Skilful beats careful: if in doubt, go a little faster than is comfortable.
+- Fast runs of double stops are hard on every note, not only at shifts.
+
+**Bow**
+- Going down on the beat sings out, going up breathes in, and a retake is a very short breath. It is heard in
+  the tempo, not as a gap.
+- Retakes are rare. They belong to big chords (three notes often go down, four nearly always) and to strong beats
+  after a long note, as in a sarabande, which they make dance. In a running line, as in an allemande, more than one or two
+  sound like a mistake: alternate, and get back up the hair with freer up bows. Small lifts are fine.
+- Plan the bow over the whole piece, so that it never has to be taken back merely for want of hair.
+- A strong stroke lands already moving; a light one is placed.
+
+**Left hand**
+- Octaves are 1-4. Fingered octaves (1-3, 2-4) are for high positions.
+- A shift under a slur can be heard; from a quick note, or with a new bow, a good player hides it.
+- Which finger slides matters: the same one, the old one (discreet, and going down), the new one (expressive, going up into a
+  beat), or a blend.
+- In a slide, everything eases: the hand moves fastest in the middle, the bow lightens most there, the finger relaxes,
+  and nothing accents the arrival. Any step or corner sounds electronic.
+- No two are alike. Vary them, by a rule that gives the same plan every time.
+
+**Ornaments**
+- A trill leans, then beats faster and faster, then stops on its note. Even ones grate. Short ones have no room for shape.
+
+**The violin**
+- A string that rings on from before is not a flaw, even where the report calls the note wrong.
+
+## 4. Change one thing, and let the user hear it
+
+1. Say what a violinist would do, and where in the score it matters.
+2. Look at the present plan first: list the events in question (`planPerformance` with the options) with bar, beat,
+   length and gap. Most surprises were visible there: retakes in a running line, octaves held with 2-3.
+3. Change the layer it belongs to. Prefer one rule that a player would recognise to several special cases.
+4. Record before and after, and cut a short clip: old version, a second of silence, new version. Send that first, then the whole piece.
+5. Ask one concrete question about it. You cannot hear it, so say what was measured and leave the verdict to the user.
+6. When the user corrects a choice, put the reason in the README in a line or two, with the numbers.
+
+If the user approves a passage, keep it: check afterwards that its timing and fingering are still the same.
+
+## 5. Measure
+
+```bash
+npm run recording -- --score NAME --bars 1-8 --ease 1 --rubato 1            # quick
+npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wrong notes, a few minutes
+```
+
+- Judge wrong notes over 20 seeds, with their error; one run says little. **Player faults** must be none, or explained.
+- The count misses a note that is right but weak, and one that speaks late. Compare levels too, note by note.
+- A recording starts with `LEAD_S` (0.2 s) of silence: add it to the plan's times.
+- What is heard as a gap is the silence and the time the next stroke takes to speak, some 0.05 to 0.1 s.
+- A real violinist's recording is a good check of tempo and rubato. Use one that is free to use, only to
+  measure from, and do not commit it. It is one player: a guide, not a target.
+- Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
+  note where it is.
+
+Before committing: `npm run lint`, `npm run build`, `npm test`. With `ease` and `rubato` at 0 every plan has to stay
+exactly as it was, unless changing it is the point.
+
+## Not done yet
+
+*Phrasing*: shaping a line over several bars, by harmony and contour. The Allemanda needs it most and is
+metronomic without it. It comes from reading the music, not from the body, so it should be a module and an
+option of its own, and not part of `ease`.
