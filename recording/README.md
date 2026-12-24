@@ -14,6 +14,7 @@ npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
+npm run recording -- --score paganini-op1-24 --ease 1 --rubato 1   # by a player with a body
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -229,6 +230,8 @@ where there are none. 12 seeds, failed notes a run, and the level heard (seed 1)
 The Giga loses most because strong stress only lightens the weaker beats, and has the most
 to take off.
 
+How to choose all this for a piece, and to work on it with the user, is in `.claude/skills/score-interpretation/SKILL.md`.
+
 Left for later:
 
 - *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
@@ -336,5 +339,85 @@ the time each audio block has, no more at the end than at the start. The heap of
 the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
 whole renderer process levelled off too, over 60 plays.
 
-Not done: accents only count at the start of a bow, the fingering looks at each note and not at where the
-hand is, and there is no portamento or vibrato.
+Not done: accents only count at the start of a bow, and there is no portamento or vibrato. Without
+`ease` (below) the fingering looks at each note and not at where the hand is.
+
+## A player with a body
+
+The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
+that, each also a line in a score (`ease: 1`, `rubato: 1`). No score has either yet, and without them every plan
+is what it was. What the body can do is kept apart from what the player makes of it:
+
+- *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and the least time both
+  hands need from one note to the next: for a finger to fall, two to land together in tune, the hand to travel,
+  the bow to turn, cross or roll. It knows no music, and the violin model knows nothing of it. `ease` scales its times.
+- *Fingering* (`fingering.ts`), a skill: sparing the hand. The search in `doublestops.ts` goes over strings,
+  fingers and hand positions together.
+- *Pace* (`choosePace` in `timing.ts`), a skill: one tempo for each variation, at which its harder stretches are
+  fluent, never faster than written. The tempo then bends slowly between hard and easy bars.
+- *Runs* (`shortRuns` there), a skill: a hard run of up to 3 s between held notes does not slow the rest. The
+  player starts it broadly, sprints through the middle, faster than the hands could keep up, and settles at the end.
+- *Shifts* (`shifts.ts`), a skill: under a slur, a finger leaving a note of 0.2 s or more is carried along the string
+  with the hand, for up to 0.12 s: gently at first, fast through the middle, then settling. The bow dips smoothly, to some 0.43 of its
+  speed and pressure in a rising shift onto a beat and 0.28 in one to be hidden, each up to 0.08 more or less, and is back 0.05 s after the beat. The finger relaxes to 0.45 of a firm stop in the middle, which takes the edge off the high partials; at 0.35 the
+  next notes start to fail. The finger heard is the same one (octaves), the old one (going down, and always in a baroque score;
+  the new one falls on the beat), the new one (going up onto a beat: it takes over at once and slides into its note), or a blend
+  (going up between beats: they change over half way). One that is there before the beat gets no new accent. (With the bow lightened in one step and an accent on arrival, slides sounded "electronicky".)
+  From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
+- *Octaves* (`fingering.ts`) are held with 1 and 4, and fingered (1-3, 2-4) only high up, where they are narrow enough.
+- *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
+  (`retakeTime`: 0.02 to 0.08 s, by how far the arm goes back; quicker than a real arm, as the next stroke takes 0.05 to 0.1 s more to speak and the ear counts that in). Some of that comes off the end of the note before. In the Caprice
+  retakes are spared: many strokes each a little faster or slower do instead, and what is left goes into rests and after long notes.
+- *Landing* (`LANDING` there): after a retake a strong stroke lands moving at 0.3 of its speed, and is 2 to 4 dB louder in its first 0.1 s.
+  At 0.5 a D4 in the Sarabanda jumped an octave in 6 of 20 runs. Light strokes start from rest: landing left them up to 7 dB weaker throughout.
+- *Breaths* (`takeBreaths` in `timing.ts`), a skill, only with `style: baroque`. The user hears
+  a down bow on the beat as singing out, an up bow as breathing in, and a retake as a very short breath. It belongs to big chords and
+  strong beats that go down again after a note of a third of a second or more: a dozen in the Sarabanda, which makes it dance. A line of quick
+  notes alternates instead, and a retake in it sounds like a mistake; so the Allemanda has one, between its halves, and short up bows are free
+  to go further up the hair. A breath is heard in the tempo, not as a hole: the two beats before broaden little by little, by the time the arm
+  needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
+- *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
+
+At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
+a violinist has practised a tempo at which the passage flows. And as only shifts took time, runs of thirds and tenths
+stayed far too fast. Then all of Var. 6 went at 75, and the user found it too slow, suggesting that a violinist would
+rather shape the runs. So does the one below: her sixteenths there take about 225 and 220 ms at the start of a run, 155 to 175 in
+the middle, and 215 or more at the end. Here they take about 165,
+130 and 165, and the held notes 1.13 times their length. At 180, 140 and 180 it was "slightly on the side of careful".
+
+The figures were set against one violinist's bar-by-bar tempo: Elizaveta Lutsenko, a
+[studio recording of 2007](https://archive.org/details/art-without-borders-2007) that its uploader marks as public
+domain. It was aligned with the strict recording made here (dynamic time warping on semitone bands). Repeats agree
+within some 6%. Quarters a minute, the median over the bars:
+
+| | written | violinist | `--ease 1` |
+|---|---|---|---|
+| Theme | 130 | 131-141 | 130 |
+| Var. 1, 2 | 130 | 119-128 | 130 |
+| Var. 3 | 100 | 62-71 | 100 |
+| Var. 4 | 140 | 133-158 | 140 |
+| Var. 5 | 140 | 108-125 | 140 |
+| Var. 6 | 130 | 66-82 | 115, and about 79 to 115 in the runs |
+| Var. 7 | 130 | 96-108 | 126 |
+| Var. 8 | 130 | 127-135 | 122 |
+| Var. 9 | 130 | 115-130 | 130 |
+| Var. 10 | 100 | 64-67 | 100 |
+| Var. 11 | 110 | 65-73 | 83 |
+| Finale | 110 | 106 | 85, but 99 in its easy bars |
+
+It is one player, and the figures were fitted by hand to these few tempos, so they are no more than plausible. Var. 3
+and 10 are slow by choice, not because the hands need it: that would be a `tempo:` in the score. The leaps of Var. 5 are still
+too easy. In the violinist's rubato the last beat of a first half takes 1.13 times its length, and the last four of a
+variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
+
+With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
+Bach pieces `ease` 1 changes the time only for breaths.
+
+By the report's count more notes go wrong, 14.2 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (9.3, from 5.0), where the new
+fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
+A slurred
+crossing to a string that last played an octave away is counted as wrong 18% of the time, others 1 to 3%: the string rings on
+from before. A rule to avoid that was tried and taken out. The user finds the ringing "a nice touch a lot of the time", so
+those counts are not all faults.
+
+With `ease`, planning the Caprice takes some seconds.

@@ -79,7 +79,11 @@ export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "ra
     ),
   ].sort((a, b) => a.block - b.block);
   let next = 0;
-  const late = (n: PlannedNote): number => n.start + 0.9 * (n.end - n.start);
+  // before any slide away from it
+  const late = (n: PlannedNote): number => {
+    const usual = n.start + 0.9 * (n.end - n.start);
+    return n.slide ? Math.min(usual, n.end - n.slide - 0.005) : usual;
+  };
   for (const n of [...rec.plan.notes].sort((a, b) => late(a) - late(b))) {
     // late in the note, when the finger is down and the bow up to speed
     const block = (late(n) * rec.rate) / rec.quantum;

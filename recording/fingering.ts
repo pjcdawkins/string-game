@@ -1,0 +1,98 @@
+/**
+ * Which finger plays what: the player's skill at sparing the hand. body.ts says how a
+ * hand can hold the notes and how long it takes to move; this weighs one way against
+ * another, for doublestops.ts to add up over the piece.
+ */
+import { changeGrip, grips, placeOf } from "./body";
+import type { Grip, Stop } from "./body";
+
+/** On the scale of COST in plan.ts. */
+export const HAND_COST = {
+  fourth: 0.3, // the weakest finger
+  strain: 2, // one at the end of its reach
+  shift: 1.5, // moving the hand at all...
+  perMm: 0.02, // ...and how far
+  hop: 0.8, // one finger for two notes running
+  high: 0.05, // per semitone above first position
+  late: 40, // per second that a change takes too long
+  octave: 3, // one that is not held with 1 and 4, but see awkwardOctave
+  impossible: 100, // no hand could hold these; the lowest is held as if alone
+};
+
+export interface Fingered {
+  grip: Grip;
+  name: string; // tells it from the others for the same notes
+  cost: number;
+  impossible?: boolean; // only the lowest is held
+}
+
+/** An octave is held with 1 and 4. "Fingered" ones (1-3 and 2-4 in turn, which spare a
+ * shift) are practical high up, where it is no wider than this (mm): from about the seventh
+ * above the lower open string. */
+const NARROW_MM = 45;
+const awkwardOctave = ({ fingers: [a, b, more] }: Grip): boolean => {
+  if (!b || more || b.string !== a.string + 1 || b.semis !== a.semis + 5) return false;
+  const apart = b.finger - a.finger;
+  return apart < 2 || (apart === 2 && placeOf(b.semis) - placeOf(a.semis) > NARROW_MM);
+};
+
+const known = new Map<string, Fingered[]>();
+
+/** The ways to hold these stops, open strings left out, and how awkward each is. */
+export function waysToHold(stops: Stop[]): Fingered[] {
+  const key = stops.map((s) => `${s.string}:${s.semis}`).join(" ");
+  let ways = known.get(key);
+  if (!ways) {
+    let extra = 0;
+    let found = grips(stops);
+    if (!found.length) {
+      found = grips([stops.reduce((a, b) => (b.semis < a.semis ? b : a))]);
+      extra = HAND_COST.impossible;
+    }
+    ways = found.map((grip) => ({
+      grip,
+      ...(extra && { impossible: true }),
+      name: `${grip.hand} ${grip.fingers.map((f) => f.finger).join("")}`,
+      cost:
+        extra +
+        HAND_COST.strain * grip.strain +
+        (awkwardOctave(grip) ? HAND_COST.octave : 0) +
+        HAND_COST.high * Math.max(0, grip.hand - 2) +
+        (grip.fingers.some((f) => f.finger === 4) ? HAND_COST.fourth : 0),
+    }));
+    known.set(key, ways);
+  }
+  return ways;
+}
+
+/** The ways to hold a rolled chord that no hand could hold at once: a grip for each of the
+ * bow's `steps`, and the seconds it takes to get from the first to the last, of the `has` a
+ * step lasts. A note that sounds in two steps keeps its finger. */
+export function waysToRoll(steps: Stop[][], has: number, ease: number): (Fingered & { grips: Grip[]; within: number })[] {
+  let found = waysToHold(steps[0]).filter((w) => !w.impossible).map((w) => ({ ...w, grips: [w.grip], within: 0 }));
+  steps.slice(1).forEach((stops, k) => {
+    const shared = stops.filter((s) => steps[k].some((b) => b.string === s.string && b.semis === s.semis));
+    const on = (grip: Grip, s: Stop): number | undefined => grip.fingers.find((f) => f.string === s.string && f.semis === s.semis)?.finger;
+    const best = new Map<string, (typeof found)[number]>();
+    for (const w of found) {
+      for (const next of waysToHold(stops)) {
+        if (next.impossible || (shared.length && w.grip.hand !== next.grip.hand) || shared.some((s) => on(w.grip, s) !== on(next.grip, s))) continue;
+        const { cost, needed } = costOfChange(w.grip, next.grip, has, ease);
+        const way = { ...next, name: `${w.name} ${next.name}`, cost: w.cost + cost + next.cost, grips: [...w.grips, next.grip], within: w.within + needed };
+        const key = `${w.grips[0].hand} ${w.grips[0].fingers.map((f) => f.finger).join("")} ${next.name}`;
+        if (way.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, way);
+      }
+    }
+    found = [...best.values()];
+  });
+  return found;
+}
+
+/** The price of going from one grip to the next in `has` seconds, and the seconds it needs,
+ * if `ease` scales how long everything takes. */
+export function costOfChange(from: Grip, to: Grip, has: number, ease: number): { cost: number; needed: number } {
+  const { seconds, shiftMm, hopMm } = changeGrip(from, to);
+  const needed = seconds * ease;
+  const moving = shiftMm ? HAND_COST.shift + HAND_COST.perMm * shiftMm : hopMm ? HAND_COST.hop : 0;
+  return { cost: moving + HAND_COST.late * Math.max(0, needed - has), needed };
+}
