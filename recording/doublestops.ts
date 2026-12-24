@@ -23,9 +23,9 @@
  *   leans on it. Elsewhere the note above keeps its own place.
  */
 import { WHOLE, midi, pitchName } from "./score";
-import type { Pitch } from "./score";
+import type { Pitch, Turn } from "./score";
 import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
-import { COST, MAX_STOP, OPEN_MIDI, contactFor, trillLean, trillNotes, trillText } from "./plan";
+import { COST, MAX_STOP, OPEN_MIDI, contactFor, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { drawBow, liftAfter, lineStrokes, planBow, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
@@ -63,6 +63,7 @@ const DOUBLE_COST = {
   fifth: 1, // one finger across two strings
   cut: 3, // per quarter note that a held note loses
   gap: 8, // a chord with a string missing in the middle...
+  skip: 10, // a broken chord of grace notes that leaves out a string on its way
   apart: 40, // ...or two notes that cannot be held together for it
 };
 
@@ -80,8 +81,9 @@ interface Sounding {
   start: number; // ticks
   end: number;
   event: Event;
-  /** For a trill: the note above, and when the trill ends (ticks; a tie can go on). */
-  trill?: { pitch: Pitch; midi: number; until: number };
+  /** For a trill: the note above, and when the trill ends (ticks; a tie can go on).
+   * A turn has a note below as well. */
+  trill?: { pitch: Pitch; midi: number; until: number; below?: { pitch: Pitch; midi: number } };
 }
 
 interface Held {
@@ -153,7 +155,8 @@ function* placements(notes: Sounding[], fresh: number[], from = 0): Generator<He
   }
   for (let string = from; string < 4; string++) {
     const s = semis(notes[fresh[0]], string);
-    if (s < 0 || s > MAX_STOP || (allowed && !allowed.includes(string))) continue;
+    const { trill } = notes[fresh[0]];
+    if (s < 0 || s > MAX_STOP || (trill?.below && trill.below.midi < OPEN_MIDI[string]) || (allowed && !allowed.includes(string))) continue;
     for (const rest of placements(notes, fresh.slice(1), string + 1)) yield [{ note: fresh[0], string }, ...rest];
   }
 }
@@ -223,11 +226,12 @@ function placeByEar(notes: PlannedNote[], speedAt: (time: number) => number): vo
 /** Splits a trilled note into its short ones, slurred on the same string. `above` is the
  * other note's place by the key, and `lean` its place where the trill leans on it. The
  * short ones are too quick to beat against the other string. */
-function playTrill(n: PlannedNote, notes: TrillNote[], name: string, above: number, lean: number): PlannedNote[] {
-  return notes.map(({ above: up, at, lasts }, i) => {
+function playTrill(n: PlannedNote, notes: TrillNote[], name: string, above: number, lean: number, under?: { name: string; freq: number; open: boolean }): PlannedNote[] {
+  return notes.map(({ above: up, below, at, lasts }, i) => {
     const freq = !up ? n.freq : i === 0 ? lean : above;
     return {
       ...n,
+      ...(below && under ? { name: under.name, freq: under.freq, stop: under.open ? 0 : 1 - OPEN_FREQ[n.string] / under.freq } : {}),
       ...(up ? { name, freq, stop: 1 - OPEN_FREQ[n.string] / freq } : {}),
       start: n.start + at,
       end: i < notes.length - 1 ? n.start + at + lasts : n.end,
@@ -254,7 +258,7 @@ export function planVoices(
   extra: Event[],
   frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
   style: BowStyle,
-  trills: { above: (p: Pitch) => Pitch; baroque: boolean },
+  trills: { above: (p: Pitch) => Pitch; below: (p: Pitch, turn: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
   ease = 0,
   passages: Passage[] = [],
@@ -293,11 +297,12 @@ export function planVoices(
       }
       if (item.tie) tied.push(note);
     }
-    if (item.trill) {
+    if (item.trill || item.turn !== undefined) {
       const top = notes.filter((n) => n.event === event).sort((a, b) => b.midi - a.midi)[0];
       if (top && top.midi === Math.max(...item.pitches.map(midi))) {
         const pitch = trills.above(top.pitch);
-        top.trill = { pitch, midi: midi(pitch), until: end };
+        const below = item.turn === undefined ? undefined : trills.below(top.pitch, item.turn);
+        top.trill = { pitch, midi: midi(pitch), until: end, ...(below && { below: { pitch: below, midi: midi(below) } }) };
       } else if (!notes.some((n) => n.trill?.until === end)) compromises.push(`${where(event)}: trill on a note tied to the one before, played plain`);
     }
     if (!main.has(event)) continue;
@@ -328,10 +333,14 @@ export function planVoices(
     if (ease) choices.sort((a, b) => a.cost - b.cost); // the dearer ones then rarely need a second look
     for (const from of choices) {
       const still = from.held.filter((h) => notes[h.note].end > t);
+      // two notes in turn under a held one, as in a tremolo: the finger is where it was
+      const twoBack = fresh.length === 1 && !main.has(notes[fresh[0]].event) && still.length ? from.from : null;
+      const returns = twoBack?.held.find((h) => notes[h.note].midi === notes[fresh[0]].midi);
       for (const placed of placements(notes, fresh)) {
         const way = steps(placed);
         const arrival = way[way.length - 1];
-        const own = placed.reduce((sum, h) => {
+        const stays = returns?.string === placed[0].string;
+        const own = stays ? 0 : placed.reduce((sum, h) => {
           const s = semis(notes[h.note], h.string);
           if (ease && s > 0) return sum;
           if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string).avoidOpen ? COST.falseOpen : 0);
@@ -351,13 +360,14 @@ export function planVoices(
           const rings = strokes.has(t)
             ? 0
             : placed.filter((h) => semis(notes[h.note], h.string) === 0 && from.held.some((b) => b.string === h.string && semis(notes[b.note], b.string) === 12)).length;
-          const cost = from.cost + own + gaps + moved + rings * COST.openOctave + cut * DOUBLE_COST.cut;
+          const skips = notes[fresh[0]].event.grace && !strokes.has(t) && from.held.length && Math.abs(middle(first) - middle(from.held)) > 1.5 ? DOUBLE_COST.skip : 0;
+          const cost = from.cost + own + gaps + moved + skips + rings * COST.openOctave + cut * DOUBLE_COST.cut;
           const key = held.map((h) => `${h.note}:${h.string}`).sort().join(" ");
           const offer = (key: string, choice: Choice): void => {
             if (choice.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, choice);
           };
           if (!ease) {
-            offer(key, { cost: cost + reach(notes, keep ? held : placed), held, steps: way, from });
+            offer(key, { cost: cost + (stays && keep ? 0 : reach(notes, keep ? held : placed)), held, steps: way, from });
             continue;
           }
           const stops = stopsOf(notes, keep ? [...placed, keep] : placed);
@@ -482,17 +492,23 @@ export function planVoices(
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
   if (together === "pure") tuneTogether(planned);
   const whole = planned;
+  const lowerNote = ({ pitch, midi }: { pitch: Pitch; midi: number }, string: number): { name: string; freq: number; open: boolean } => {
+    const open = midi === OPEN_MIDI[string];
+    return { name: pitchName(pitch), freq: open ? OPEN_FREQ[string] : frequency(pitch, string).freq, open };
+  };
   planned = whole.flatMap((p) => {
     const n = trilled.get(p);
     if (!n?.trill) return [p];
-    const { pitch, until } = n.trill;
-    const trill = trillNotes(Math.min(seconds(until), p.end) - p.start, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
+    const { pitch, until, below } = n.trill;
+    const time = Math.min(seconds(until), p.end) - p.start;
+    const trill = below ? turnNotes(time) : trillNotes(time, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
     compromises.push(`${where(n.event)}: ${trillText(p.name, trill)}`);
     const above = frequency(pitch, p.string).freq;
     const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
-    const short = playTrill(p, trill, pitchName(pitch), above, other ? pureWith(above, other.freq) : above);
+    const short = playTrill(p, trill, pitchName(pitch), above, other && !below ? pureWith(above, other.freq) : above, below && lowerNote(below, p.string));
     short.forEach((s, i) => {
-      origin.set(s, { ...n, midi: trill[i].above ? n.trill!.midi : n.midi });
+      origin.set(s, { ...n, midi: trill[i].above ? n.trill!.midi : trill[i].below ? below!.midi : n.midi });
+      if (trill[i].below && s.finger) s.finger = s.stop ? Math.max(1, s.finger - 1) : 0;
       if (trill[i].above && upper.has(p)) s.finger = upper.get(p);
     });
     return short;

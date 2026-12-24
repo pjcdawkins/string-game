@@ -142,6 +142,56 @@ const PIECES = [
       ["158 | [A3 E4 C#5 A5]/8) r/8 r/4", "158 | [A3 E4 C#5 A5]/8 r/8 r/4"],
     ],
   },
+  {
+    file: "la-folia",
+    source: "la-folia.mxl",
+    from: 0,
+    count: 212,
+    meta: {
+      title: "La Folia",
+      composer: "A. Corelli, arr. F. Kreisler",
+      source: "https://musescore.com/user/33798709/scores/6033109, transcribed by David Bookstaber",
+      licence: "CC BY-NC-SA 4.0",
+      key: "D minor",
+      stress: "light",
+      soft: "0.7", // its softest mark is mp
+      time: "3/4",
+      tempo: "60",
+    },
+    options: {
+      dynamics: { mp: "p", mf: "f", ff: "f" },
+      marks: true,
+      topOrnaments: true,
+      spread: true,
+      // the source has double bars, metres and tempos, but no names. The theme leans on its
+      // second beat, as a sarabande does.
+      sections: {
+        1: { name: "Theme", meta: { tempo: "60", beats: "strong strong weak" } },
+        17: { name: "Var. 1", meta: { tempo: "110", beats: "strong strong weak" } },
+        33: { name: "Var. 2", meta: { tempo: "110" } },
+        49: { name: "Var. 3", meta: { tempo: "110" } },
+        65: { name: "Var. 4", meta: { tempo: "70" } },
+        81: { name: "Var. 5", meta: { tempo: "110" } },
+        97: { name: "Var. 6", meta: { tempo: "90" } },
+        113: { name: "Var. 7", meta: { tempo: "90" } },
+        129: { name: "Var. 8", meta: { tempo: "80" } },
+        145: { name: "Theme again", meta: { tempo: "80", beats: "strong strong weak" } },
+        161: { name: "Var. 9", meta: { tempo: "80" } },
+        169: { name: "Var. 10", meta: { tempo: "110" } },
+        177: { name: "Var. 11", meta: { tempo: "70" } },
+        185: { name: "Var. 12", meta: { tempo: "100" } },
+        197: { name: "Finale", meta: { tempo: "70" } },
+        205: { name: "Coda", meta: { tempo: "70", beats: "strong strong weak" } },
+      },
+    },
+    changes: [
+      // as bar 47, or three grace notes would have 23 ms each
+      ["31 | F5/8.( E5/16) {D5 E5 F5}E5/4..tr( D5/16)", "31 | F5/8( E5/8) {D5 E5 F5}E5/4..tr( D5/16)"],
+      // the upbeat has its own bow, so that the variation can start on a down bow
+      ["160 | D5/2^ r/8. A4/16(", "160 | D5/2^ r/8. A4/16"],
+      ["161 | p D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | p D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],
+    ],
+  },
 ];
 
 for (const { file, source, from, count, meta, options, changes = [] } of PIECES) {

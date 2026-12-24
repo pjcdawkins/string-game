@@ -293,6 +293,12 @@ with its eighth, so that the D5 is on its own. Such changes are listed in the im
 same licence, published at <https://musescore.com/user/13502736/scores/5582243>. It has not been
 compared with another edition. See "The Caprice" below.
 
+`scores/la-folia.txt` is *La Folia*, Corelli's variations in Fritz Kreisler's arrangement of 1910, "tweaked"
+and transcribed by David Bookstaber, published at <https://musescore.com/user/33798709/scores/6033109>. It is
+under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not CC0: no commercial use, and
+the `.txt` and recordings of it stay under that licence. `scores/la-folia.mxl` is the file as
+published. It has not been compared with another edition. See "La Folia" below.
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
@@ -341,6 +347,39 @@ whole renderer process levelled off too, over 60 plays.
 
 Not done: accents only count at the start of a bow, and there is no portamento or vibrato. Without
 `ease` (below) the fingering looks at each note and not at where the hand is.
+
+## La Folia
+
+A theme of 16 bars and its variations, for violin alone, 8.1 minutes. The source has tempos, metres and double bars, but
+no names: "Var. 1" and so on are ours. It needed these:
+
+- *A metre for each section* (`time:`), from 3/4 to 12/8, and `beats:` for each. The theme leans on its second
+  beat, like a sarabande, so it has `beats: strong strong weak` wherever it returns, and so does Var. 1, which starts on that beat.
+- *Turns* (`tu`; `TURN` in `plan.ts`): note above, note, note below, note, at most 70 ms each, on the beat. The source's sharps
+  and naturals for the note below are kept. The notes next door in a turn or trill are never an augmented second away, so
+  C#5 turns through B, not Bb, also where the source does not say so.
+- *Tremolos* are written out: a chord struck again (Var. 11, 12), or two notes in turn under a held melody (Var. 4), 107 ms each. There the
+  fingers stay where they are, so only the first two notes count in choosing strings; before that, the planner let
+  the melody go after its first few notes.
+- *Fermatas* (`^`) hold a note 1.5 times its length, `rit` comes down to 0.75 of the tempo, and `n` and `v` are the source's down and up
+  bows. The importer reads them only if asked to (`marks`), as the other scores have some that they do without.
+
+Where it differs from the source:
+
+- mp is played as p (with `soft: 0.7`), and mf and ff as f. Hairpins and breath marks are left out.
+- The five notes marked as natural harmonics (bars 9, 18, 86, 96 and 153) are stopped as usual.
+- Grace notes that are chords are played one by one from the lowest, before the beat. In bars 3 and 11 the
+  grace note is slurred from the note before, and played as the sixteenth that bar 147 writes there.
+- A trill or turn on a double stop is on its top note. The file does not say which, but in bar 168 the notes after the
+  trill lead to the top one.
+- Bar 31 starts with two even eighths, as bar 47 does. With the source's dotted ones, its three grace notes
+  would have 23 ms each, too short for the bow to get going.
+- The upbeat to bar 161 has its own bow, so that Var. 9 starts down.
+
+6 seeds in three stretches: 8.7 of 2696 judged notes a run fail (1.0 +- 0.6 in bars 1 to 64, 4.5 +- 0.3 to 128 and
+3.2 +- 0.9 to the end). The most frequent are the last C5 of bar 76, cut to 9 ms by the grace notes after it, every time, and the slurred
+E5 that enters on the E string in bars 97 and 103. Two notes held together are typically 0.5 to 1.2 cents from the interval
+planned. In bar 79 the first D6 is let go after a thirty-second, as the hand moves for the tremolo below.
 
 ## A player with a body
 

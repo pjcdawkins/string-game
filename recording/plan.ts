@@ -18,10 +18,10 @@
  * - Contact: the bow stays at the app's default contact point.
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
- *   bar of the piece.
+ *   bar of the piece. The score can also ask to hold a note (FERMATA) or slow down (RIT).
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note, quickening, and
- *   stopping on it (see TRILL).
+ *   stopping on it (see TRILL). Turns are played on the note, before what follows (see TURN).
  * - Style: a score that says `style: baroque` also gets the conventions of that
  *   music, which would be wrong in Brahms. Steps are "on" and leaps "off": where
  *   strokes are lifted, a note with its own bow is still held if the next is a
@@ -34,11 +34,11 @@
  *   which chooses the strings and moves the hands. What concerns the bow is in bowing.ts.
  */
 import { WHOLE, last, metre, midi } from "./score";
-import type { Item, Pitch, Score } from "./score";
+import type { Item, Pitch, Score, Turn } from "./score";
 import { OPEN_FREQ, noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
-import type { Articulation, BowStyle, Stress } from "./bowing";
+import type { Articulation, BeatPattern, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
 import { broadenEnds, takeBreaths } from "./timing";
 import type { End, Passage } from "./timing";
@@ -144,6 +144,13 @@ const TRILL = {
   plain: 0.28, // a trill shorter than this has no shape, only
   even: 0.07, // notes of about this length
 };
+/** A turn is the note above, the note, the one below and the note again, each this long at most
+ * (seconds). What time is left holds the note first, or if it is less than `held`, last. */
+const TURN = { each: 0.07, held: 0.12 };
+/** How many times its length a note with a fermata is held. */
+const FERMATA = 1.5;
+/** The tempo that a "rit" comes down to, as a share, just before the last note. */
+const RIT = 0.75;
 /** Extra length of the last bar's beats. */
 const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
@@ -164,6 +171,9 @@ const FALSE_OPEN_CENTS = 15;
 export interface Event {
   bar: number;
   beat: number;
+  beats: number; // in its bar
+  beatTicks: number;
+  pattern?: BeatPattern;
   tick: number; // position in the whole performance
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
@@ -177,12 +187,12 @@ export interface Event {
 interface TempoMark {
   tick: number;
   tempo: number;
+  bent?: boolean; // for a fermata or a "rit": not a tempo of its own
 }
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
 function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[] } {
-  const { bar: full, beat } = metre(score);
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
@@ -202,10 +212,16 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
     const strings = s.meta?.strings?.split(/\s+/).map((name) => STRING_NAMES.indexOf(name));
     // "Var. 1" and "Var. 1, second half" go together; a piece in one tempo is one passage
     const name = s.meta?.tempo ? s.name.split(",")[0] : "";
+    const { bar: full, beat, beats } = metre(score, s);
+    // the score's own pattern is for its own metre
+    const pattern = readBeats(s.meta?.beats ?? (s.meta?.time ? undefined : score.meta.beats), beats);
+    const inBar = { beats, beatTicks: beat, pattern };
+    const written = s.bars.flatMap((b) => b.items);
     const passes = repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
       let first = true;
       const began = tick;
+      let rit: { from: number; to: number } | undefined;
       for (const b of s.bars) {
         if (b.firstEnding && pass === passes - 1) continue;
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
@@ -217,21 +233,27 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
           continue;
         }
         if (last(passages)?.name !== name) passages.push({ from: tick, name });
-        if (last(tempos)?.tempo !== tempo) tempos.push({ tick, tempo });
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
         for (const voice of b.voices ?? []) {
           let into = 0;
           let last: number | undefined; // these voices come and go with the bar
           for (const item of voice) {
-            if (item.pitches.length) extra.push({ bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last, strings });
+            if (item.pitches.length) extra.push({ ...inBar, bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last, strings });
             last = topOf(item) ?? last;
             into += item.length;
           }
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
-          events.push({ bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
+          if (item.rit) {
+            const rest = written.slice(written.indexOf(item), -1);
+            rit = { from: tick, to: tick + rest.reduce((sum, it) => sum + it.length, 0) };
+          }
+          const slowed = rit && tick < rit.to ? 1 - ((1 - RIT) * (tick - rit.from)) / (rit.to - rit.from) : 1;
+          const now = (tempo * slowed) / (item.fermata ? FERMATA : 1);
+          if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
+          events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
           first = false;
           before = topOf(item) ?? before;
           at += item.length;
@@ -296,16 +318,21 @@ function playGraces(events: Event[], tempos: TempoMark[]): Event[] {
   return out;
 }
 
-/** The next note up the scale of the key: what a trill alternates with. */
-function noteAbove(p: Pitch, tonic: string | undefined, mode: string | undefined): Pitch {
-  const letter = "CDEFGABC"["CDEFGAB".indexOf(p.letter) + 1];
+/** The next note up (1) or down (-1) the scale of the key: what a trill alternates with. It is a
+ * semitone or a tone away even where the note itself is not in the key (B, not Bb, below C#). */
+function neighbour(p: Pitch, way: 1 | -1, tonic: string | undefined, mode: string | undefined, turn: Turn = ""): Pitch {
+  const letter = "BCDEFGABC"["CDEFGAB".indexOf(p.letter) + 1 + way];
+  const octave = p.octave + (way === 1 && letter === "C" ? 1 : way === -1 && letter === "B" ? -1 : 0);
+  if (turn) return { letter, alter: turn === "#" ? 1 : turn === "b" ? -1 : 0, octave };
   const fifths = tonic ? "FCGDAEB".indexOf(tonic[0]) - 1 + (tonic[1] === "b" ? -7 : tonic[1] === "#" ? 7 : 0) - (mode === "minor" ? 3 : 0) : 0;
   const alter = "FCGDAEB".indexOf(letter) < fifths ? 1 : "BEADGCF".indexOf(letter) < -fifths ? -1 : 0;
-  return { letter, alter, octave: p.octave + (letter === "C" ? 1 : 0) };
+  const away = way * (midi({ letter, alter, octave }) - midi(p));
+  return { letter, alter: alter + way * (Math.min(2, Math.max(1, away)) - away), octave };
 }
 
 export interface TrillNote {
   above: boolean; // the note above, not the written one
+  below?: boolean; // the one below, in a turn
   at: number; // seconds into the trill
   lasts: number;
 }
@@ -349,8 +376,21 @@ export function trillNotes(time: number, share: number): TrillNote[] {
   });
 }
 
+/** The notes of a turn that has `time` seconds (see TURN). */
+export function turnNotes(time: number): TrillNote[] {
+  const each = Math.min(TURN.each, time / 4);
+  const left = time - 4 * each;
+  const first = left >= TURN.held ? left : 0;
+  const turn = [{ above: true }, { above: false }, { above: false, below: true }, { above: false }].map((n, i) => ({
+    ...n,
+    at: first + i * each,
+    lasts: i === 3 && !first ? each + left : each,
+  }));
+  return first ? [{ above: false, at: 0, lasts: first }, ...turn] : turn;
+}
+
 export const trillText = (name: string, notes: TrillNote[]): string =>
-  `trill on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
+  `${notes.some((n) => n.below) ? "turn" : "trill"} on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
@@ -363,7 +403,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
-  const { beat, beats } = metre(score);
+  const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
   const share = (name: "ease" | "rubato" | "slides", usual = 0): number => {
@@ -405,15 +445,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ tick, soft }] : []));
   const soft = Number(score.meta.soft ?? SOFT);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
-  const style: BowStyle = { stress, soft, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds, dynamics };
+  const style: BowStyle = { stress, soft, articulation, baroque, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
-  const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
+  const trills = {
+    above: (p: Pitch): Pitch => neighbour(p, 1, tonic, mode),
+    below: (p: Pitch, turn: Turn): Pitch => neighbour(p, -1, tonic, mode, turn),
+    baroque,
+  };
   const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
     planVoices(events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(takeBreaths(seconds, voices.breaths, beat));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
-  return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
+  return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

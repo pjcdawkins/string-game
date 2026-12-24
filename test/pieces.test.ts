@@ -24,7 +24,7 @@ const RATE = 48000 / 128;
 
 describe("the catalog", () => {
   it("lists the scores by their headers, without the test sheet", () => {
-    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
+    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "La Folia", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
     expect(corrente).toMatchObject({
       work: "Partita No. 2 in D minor, BWV 1004",
       composer: "J. S. Bach",

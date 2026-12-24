@@ -104,3 +104,11 @@ MuseScore ([Bach](https://musescore.com/musemeister),
 [Paganini](https://musescore.com/user/13502736/scores/5582243)) under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
 [recording notes](recording/README.md#scores).
+
+*La Folia* is by Arcangelo Corelli in Fritz Kreisler's arrangement of 1910, transcribed and
+adapted by David Bookstaber and [published on MuseScore](https://musescore.com/user/33798709/scores/6033109)
+under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). Unlike the others,
+it may not be used commercially, and what is made from it has to be shared under the same licence. That
+covers [the source](recording/scores/la-folia.mxl), [the score made from it](recording/scores/la-folia.txt)
+and recordings of it. Changes: converted to this project's format, with
+[a few differences](recording/README.md#la-folia).

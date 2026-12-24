@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { planPerformance, trillNotes } from "../recording/plan";
+import { planPerformance, trillNotes, turnNotes } from "../recording/plan";
 import { shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
@@ -12,6 +12,7 @@ import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import correnteText from "../recording/scores/bwv1004-2-corrente.txt?raw";
 import gigaText from "../recording/scores/bwv1004-4-giga.txt?raw";
 import capriceText from "../recording/scores/paganini-op1-24.txt?raw";
+import foliaText from "../recording/scores/la-folia.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
 const allemanda = parseScore(text);
@@ -95,11 +96,33 @@ describe("MusicXML", () => {
     expect(formatScore(parseScore(written))).toBe(written);
   });
 
+  it("writes out tremolos, and keeps the outer of two slurs", () => {
+    const tremolo = (type: string, beams: number): string => `<type>quarter</type><notations><ornaments><tremolo type="${type}">${beams}</tremolo></ornaments></notations>`;
+    const slur = (...types: string[]): string => `<notations>${types.map((t, i) => `<slur type="${t}" number="${i + 1}"/>`).join("")}</notations>`;
+    const bar = (notes: string): string => formatScore({ meta: {}, sections: convertMusicXml(`<score><measure><attributes><divisions>2</divisions></attributes>${notes}</measure></score>`, 0, 1) });
+    expect(bar(note("C", 2, tremolo("single", 1)) + note("E", 2, "<chord/>"))).toContain("| [C4 E4]/8 [C4 E4]/8\n");
+    expect(bar(note("C", 1, tremolo("start", 2)) + note("E", 1, tremolo("stop", 2)))).toContain("| C4/16 E4/16 C4/16 E4/16\n");
+    expect(() => bar(note("C", 1, tremolo("start", 2)) + note("E", 1))).toThrow(/tremolo/);
+    expect(bar(note("C", 2, slur("start", "start")) + note("D", 2, slur("stop")) + note("E", 2, slur("start")) + note("F", 2, slur("stop", "stop")))).toContain("| C4/4( D4/4 E4/4 F4/4)\n");
+  });
+
+  it("reads fermatas, bow marks and other dynamics only if asked, and sections of its own", () => {
+    const xml = `<score><measure><attributes><divisions>2</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
+      ${note("C", 4, "<notations><technical><up-bow/></technical><fermata/></notations>")}</measure>
+      <measure><attributes><time><beats>1</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><dynamics><mp/></dynamics></direction-type></direction>${note("D", 2)}</measure></score>`;
+    expect(() => convertMusicXml(xml, 0, 2)).toThrow(/section of its own/);
+    const sections = { 2: { name: "Var. 1", meta: { tempo: "90" } } };
+    expect(() => convertMusicXml(xml, 0, 2, { sections })).toThrow(/<mp>/);
+    const read = (marks: boolean): string => formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 2, { sections, marks, dynamics: { mp: "p" } }) }).trim();
+    expect(read(true)).toBe("section A\n1  | C4/2^v\n\nsection Var. 1\ntime: 1/4\ntempo: 90\n2  | p D4/4");
+    expect(read(false)).toContain("1  | C4/2\n");
+  });
+
   it("refuses what it cannot represent", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
     expect(() => convertMusicXml(xml, 0, 1)).toThrow(/grace notes at the end/);
     expect(() => convertMusicXml(xml.replace("<grace/>", '<notations><ornaments><wavy-line type="stop"/></ornaments></notations>'), 0, 1)).toThrow(/measure 1: a trill goes on/);
-    expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><turn/></ornaments></notations>"), 0, 1)).toThrow(/<turn>/);
+    expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><mordent/></ornaments></notations>"), 0, 1)).toThrow(/<mordent>/);
     for (const jump of ['<barline><ending number="3" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
       const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
       expect(() => convertMusicXml(bars, 0, 1)).toThrow(/ending|dacapo/);
@@ -144,6 +167,80 @@ describe("the Caprice", () => {
   it("does not slur from a note to the open string an octave below it", () => {
     const e6 = inBars(62, 62).findIndex((n) => n.name === "E6");
     expect(inBars(62, 62)[e6 + 1]).toMatchObject({ name: "E5", string: 2 });
+  });
+});
+
+describe("La Folia", () => {
+  const folia = parseScore(foliaText);
+  const { notes, compromises, tempos } = planPerformance(folia);
+  const inBar = (bar: number): PlannedNote[] => notes.filter((n) => n.bar === bar);
+
+  it("is complete and valid, with a metre for each section", () => {
+    expect(validateScore(folia)).toEqual([]);
+    expect(formatScore(folia)).toBe(foliaText.replace(/^#.*\n/, ""));
+    expect(folia.sections.flatMap((s) => s.bars)).toHaveLength(212);
+    expect(new Set(folia.sections.map((s) => s.meta?.time ?? folia.meta.time))).toEqual(new Set(["3/4", "6/8", "9/8", "4/4", "12/8", "2/4"]));
+    expect(folia.meta.licence).toBe("CC BY-NC-SA 4.0");
+    expect(tempos).toEqual([60, 70, 80, 90, 100, 110]); // not those of fermatas and the rit.
+  });
+
+  it("holds the melody over the tremolos of Var. 4", () => {
+    const [f4] = inBar(65).filter((n) => n.name === "F4");
+    expect(f4.end - f4.start).toBeCloseTo((1.5 * 60) / 70, 2);
+    expect(inBar(65).filter((n) => n.name === "A3")).toHaveLength(18);
+    // but for the ends of voices cut by a grace note, only one is let go
+    const early = compromises.filter((c) => c.includes("let go") && !c.includes("beat 3.92"));
+    expect(early.map((c) => c.split(":")[0])).toEqual(["bar 79, beat 1"]);
+  });
+
+  it("plays broken chords of grace notes over neighbouring strings", () => {
+    expect(inBar(201).slice(0, 4).map((n) => [n.name, n.string])).toEqual([["F4", 1], ["C5", 2], ["A5", 3], ["F6", 3]]);
+  });
+});
+
+describe("turns, fermatas and marked bows", () => {
+  const plan = (bars: string, key = "D minor"): ReturnType<typeof planPerformance> => planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: ${key}\nsection A\n${bars}`));
+
+  it("turns through the neighbours in the key, or as marked, but no augmented second", () => {
+    const names = (bar: string): string => plan(`1 | ${bar} r/2.`).notes.map((n) => n.name).join(" ");
+    expect(names("F5/4tu")).toBe("F5 G5 F5 E5 F5");
+    expect(names("F5/16tu r/8.")).toBe("G5 F5 E5 F5");
+    expect(names("E5/16tu# r/8.")).toBe("F5 E5 D#5 E5");
+    expect(names("C#5/16tu r/8.")).toBe("D5 C#5 B4 C#5");
+    expect(names("C5/16tu r/8.")).toBe("D5 C5 Bb4 C5");
+    expect(names("E5/16tu r/8.")).toBe("F5 E5 D5 E5");
+    expect(plan("1 | E5/16tu r/8. r/2.").notes.every((n) => n.string === 2)).toBe(true); // D5 is not on the E string
+  });
+
+  it("fills the time of a turn", () => {
+    for (const time of [0.2, 0.3, 0.375, 1]) {
+      const turn = turnNotes(time);
+      expect(turn.reduce((sum, n) => sum + n.lasts, 0)).toBeCloseTo(time);
+      turn.slice(1).forEach((n, i) => expect(n.at).toBeCloseTo(turn[i].at + turn[i].lasts));
+    }
+  });
+
+  it("holds a fermata, slows for a rit, and takes the tempo up again", () => {
+    const starts = (bars: string): number[] => plan(bars).notes.map((n) => n.start);
+    const last = "\n2 | A4/1\n3 | A4/1"; // the last bar slows of itself
+    expect(starts(`1 | D5/4 E5/4^ F5/2${last}`).slice(0, 4)).toEqual([0, 1, 2.5, 4.5].map((t) => expect.closeTo(t, 6)));
+    const [, a, b, c, d] = starts(`1 | rit D5/4 E5/4 F5/4 G5/4\n2 | A5/1`).map((t, i, all) => t - (all[i - 1] ?? 0));
+    expect(a).toBeCloseTo(1);
+    expect(b).toBeGreaterThan(a);
+    expect(c).toBeGreaterThan(b);
+    expect(d).toBeLessThan(1 / 0.75);
+  });
+
+  it("bows as marked, also at the start of a section and on a triplet", () => {
+    const ways = plan("1 | D5/4v E5/4n F5/4n G5/8tn A5/8t G5/8t").actions.flatMap((a) => (a.bow ? [a.bow] : []));
+    expect(ways.slice(0, 4)).toEqual([-1, 1, 1, 1]);
+  });
+
+  it("weighs the beats of each section by its own metre", () => {
+    const score = parseScore("time: 4/4\nstress: strong\nsection A\n1 | D5/4 D5/4 D5/4 D5/4\nsection B\ntime: 6/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8");
+    expect(validateScore(score)).toEqual([]);
+    expect(planPerformance(score).notes.filter((n) => n.bar === 2).map((n) => +n.beat.toFixed(2))).toEqual([1, 1.33, 1.67, 2, 2.33, 2.67]);
+    expect(validateScore(parseScore("time: 4/4\nsection A\ntime: 3/4\n1 | D5/1"))[0]).toMatch(/bar 1/);
   });
 });
 
