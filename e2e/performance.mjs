@@ -78,6 +78,32 @@ async function timeModel() {
 
 // --- the app -----------------------------------------------------------------
 
+/** Press Listen, and see how long the page goes without answering until every length shows. */
+const openList = (page) =>
+  page.evaluate(async () => {
+    const started = performance.now();
+    let last = started;
+    let longest = 0;
+    const { port1, port2 } = new MessageChannel();
+    const tick = () => new Promise((resolve) => {
+      port1.onmessage = resolve;
+      port2.postMessage(0);
+    });
+    document.querySelector("#listenBtn").click();
+    for (let done = false; !done; ) {
+      await tick();
+      const now = performance.now();
+      longest = Math.max(longest, now - last);
+      last = now;
+      const lengths = [...document.querySelectorAll(".piece-length")];
+      done = lengths.length > 0 && lengths.every((el) => el.textContent);
+      if (now - started > 30000) throw new Error("the lengths never came");
+    }
+    document.querySelector("#pieces").close();
+    port1.close();
+    return { took: last - started, longest };
+  });
+
 async function timeApp() {
   const server = await preview({ root, logLevel: "error", preview: { port: 5199, strictPort: false } });
   const browser = await chromium.launch({
@@ -102,6 +128,14 @@ async function timeApp() {
 
     console.log("App, main thread:");
     show("at rest", await read());
+    for (const slowdown of [1, 6]) {
+      await page.reload();
+      await page.waitForFunction(() => window.__debug !== undefined);
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: slowdown });
+      const list = await openList(page);
+      console.log(`  opening the list${slowdown > 1 ? `, page slowed ${slowdown} times` : ""}: lengths all there in ${list.took.toFixed(0)} ms, page held up for at most ${list.longest.toFixed(0)} ms`);
+    }
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 });
     const cost = await page.evaluate(async (title) => {
       const time = (f) => {
         const started = performance.now();
@@ -109,15 +143,13 @@ async function timeApp() {
         return [value, performance.now() - started];
       };
       const catalog = await window.__debug.loadPieces();
-      const [, lengths] = time(() => catalog.pieces.forEach(catalog.pieceLength));
       const piece = catalog.pieces.find((p) => p.score.meta.title === title);
       const [prepared, prepare] = time(() => catalog.preparePiece(piece));
       window.__perf = { catalog, piece };
       const slurred = prepared.starts.filter((t) => !prepared.whole.strokes.includes(t));
       const seeks = [0.1, 0.3, 0.5, 0.7, 0.9].map((q) => time(() => prepared.startingAt(slurred[Math.floor(q * slurred.length)]))[1]);
-      return { lengths, prepare, frames: prepared.whole.frames.length, seek: Math.max(...seeks) };
+      return { prepare, frames: prepared.whole.frames.length, seek: Math.max(...seeks) };
     }, /^title: (.*)$/m.exec(text)[1]);
-    console.log(`  planning every piece, when the list first opens: ${cost.lengths.toFixed(0)} ms`);
     console.log(`  preparing this one, when it is chosen: ${cost.prepare.toFixed(0)} ms (${cost.frames} frames)`);
     console.log(`  a jump into the middle of a slur: up to ${cost.seek.toFixed(0)} ms`);
 
