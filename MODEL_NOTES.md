@@ -1279,8 +1279,30 @@ softening all leave it within 1 to 2 dB. Slowing down before the turn does not:
 | 30 ms, then ramp 0.1 s, bite 1.4 | -27 | 14 |
 
 Less weight around the turn, at full speed, gains 1 dB. The trial above (0.035 / 2.6)
-loses 1. So rasp trades against the dip, and the ear has to choose. Not built: these were
-made by reshaping the recording's logged controls. Failed notes were not counted.
+loses 1.
+
+*An elastic wrist does both* (the user's suggestion, as a violinist). The hair swings through
+zero without stopping, and the give of the hand takes the weight off for a moment, so the
+string rings through the turn instead of being damped by a slow, pressing bow. Speed: a
+quarter sine down to 0 over the last `a`, up to full over the next `b`. Weight: 97% off at the
+turn, a squared cosine from `c` before it to `d` after. Bite as a share of the setting, over
+0.25 s. Same bars, 4 seeds; the rasp is the first 20 ms, and a wrong note is one whose period
+0.12 s after the turn is not that of today's stroke:
+
+| a / b, c / d, bite | rasp, same string | dip | wrong | rasp, crossing | dip | wrong |
+|---|---|---|---|---|---|---|
+| today | -20 dB | 13.0 dB | 2.5% | -19 dB | 6.9 dB | 2.1% |
+| 30 / 50, 30 / 15 ms, 2 | -24 | 10.3 | 2.5 | -24 | 7.8 | 2.8 |
+| 20 / 40, 20 / 15 ms, 2 | -23 | 8.8 | 0.5 | -21 | 6.7 | 6.2 |
+| 30 / 50 ms, no unweighting, 2 | -26 | 14.7 | 5.5 | -25 | 13.1 | 1.4 |
+
+- The weight must be back soon after the turn. Taken off for 30 to 60 ms more, crossings go
+  wrong up to 11% of the time: the new string has no motion of its own to ring on.
+- A hand modelled as a lag alone (two-pole smoothing, 10 or 20 ms, of a 35 or 50 ms ramp)
+  does not help: it blurs the start as much as the turn, and the rasp stays.
+
+Not built: all of these reshape the recording's logged controls. The turn starts before the
+stroke ends, so the player has to know it is coming: a piece does, a key press does not.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
