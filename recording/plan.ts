@@ -27,6 +27,9 @@
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
  *   of steps. Trills start from the note above if the line comes down to them.
+ * - Body: with `ease`, the left hand is a hand, with four fingers and a place on the neck,
+ *   and the music broadens where it has to move further than there is time for.
+ *   See body.ts (what it can do), fingering.ts and timing.ts (what the player makes of it).
  * - Two notes at once are a double stop, and bigger chords are rolled: see doublestops.ts,
  *   which chooses the strings and moves the hands. What concerns the bow is in bowing.ts.
  */
@@ -46,6 +49,9 @@ export interface PlanOptions {
   articulation?: Articulation; // default from the score, or held
   stress?: Stress; // default from the score, or light
   together?: Together; // default pure
+  /** How long the hand takes to move, as a share of what body.ts reckons; 0, the default
+   * unless the score has an `ease:`, for hands that are anywhere at once. */
+  ease?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -63,6 +69,10 @@ export interface PlannedNote {
   rolled: boolean; // a lower chord note, only touched in passing
   grace?: boolean; // likewise
   plucked?: boolean; // by the left hand
+  /** With `ease`: the finger that stops it (0 = open), and where the hand is (semitones
+   * from the nut to the first finger, 2 in first position). */
+  finger?: number;
+  hand?: number;
 }
 
 export interface Action {
@@ -91,6 +101,7 @@ export interface Plan {
   tempo: number; // where a section has none of its own
   tempos: number[]; // all that are played, slowest first
   compromises: string[];
+  hand: { shifts: number; late: number }; // with `ease`: how often it moves, and is waited for
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
 
@@ -358,12 +369,15 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
-  const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ time: seconds(tick), soft }] : []));
+  const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ tick, soft }] : []));
   const soft = Number(score.meta.soft ?? SOFT);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
   const style: BowStyle = { stress, soft, pattern: readBeats(score.meta.beats, beats), articulation, baroque, beat, beats, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
   const trills = { above: (p: Pitch): Pitch => noteAbove(p, tonic, mode), baroque };
-  return { ...planVoices(events, extra, frequency, style, trills, opts.together), duration: seconds(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
+  const ease = opts.ease ?? Number(score.meta.ease ?? 0);
+  if (!(ease >= 0)) throw new Error(`ease: is 0 or more, not "${score.meta.ease}"`);
+  const { seconds: played, ...voices } = planVoices(events, extra, frequency, style, trills, opts.together, ease);
+  return { ...voices, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.map((t) => t.tempo))].sort((a, b) => a - b) };
 }

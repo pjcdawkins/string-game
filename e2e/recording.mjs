@@ -41,6 +41,7 @@ const { values: args } = parseArgs({
     articulation: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
+    ease: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -65,6 +66,8 @@ ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                     
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
+  --ease 1            how long the left hand takes to move, as a share of what
+                      recording/body.ts reckons (default: the score's, or 0: no time)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -111,6 +114,7 @@ const plan = planPerformance(score, {
   articulation: args.articulation,
   together: args.together,
   stress: args.stress,
+  ease: args.ease === undefined ? undefined : Number(args.ease),
   bars,
 });
 for (const n of plan.notes) {
@@ -313,6 +317,7 @@ const name = [
   args.articulation,
   args.together,
   args.stress,
+  args.ease && `ease${args.ease}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

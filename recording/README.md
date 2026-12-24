@@ -14,6 +14,7 @@ npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
+npm run recording -- --score paganini-op1-24 --ease 1   # by a player with a hand
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -336,5 +337,33 @@ the time each audio block has, no more at the end than at the start. The heap of
 the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
 whole renderer process levelled off too, over 60 plays.
 
-Not done: accents only count at the start of a bow, the fingering looks at each note and not at where the
-hand is, and there is no portamento or vibrato.
+Not done: accents only count at the start of a bow, and there is no portamento or vibrato. Without
+`ease` (below) the fingering looks at each note and not at where the hand is.
+
+## A player with a hand
+
+The planner's left hand can be anywhere at once, and the time is as strict as a machine's. With
+`--ease 1`, or a line `ease: 1` in a score, the player has a body, and the music gives way where that finds
+something hard. No score has the line yet, and without it every plan is what it was. Three parts are kept apart:
+
+- *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and how long a move
+  takes, speeding up half the way and slowing down the other half. It knows no music, and the violin model
+  knows nothing of it. `ease` scales its times: 0.5 is a quicker hand, 2 a slower one.
+- *Fingering* (`fingering.ts`): the skill of sparing the hand. The search in `doublestops.ts` goes over
+  strings, fingers and hand positions together, and likes to shift on open strings, rests and long notes.
+- *Timing* (`timing.ts`): the skill of hiding what is left. A note before a shift can lose half its written
+  length to the move. Beyond that the notes before it broaden, and those after pick up the tempo. Nothing is random.
+
+The hand's accelerations are guesses, for somebody better than any violinist. Measured shifts take
+[0.29 to 0.46 s](https://pmc.ncbi.nlm.nih.gov/articles/PMC4636401/) at any tempo, but that is from the first stirring
+of the arm, mostly under the note before.
+
+In the Caprice without repeats, `ease` 1 makes 152 shifts, waits for 76 moves (shifts, or one finger used
+twice running), and lasts 158.8 s, not 155.3. The most delayed are the arpeggios of Var. 11 and the Finale (bars 134, 146,
+150 and 155, by 16 to 26%) and bar 62 of Var. 5 (21%). The Bach pieces gain less than 1%: they lie in the low positions.
+Wrong notes are no more frequent: 9.9 +- 0.6 of 1597 a run, from 9.4 +- 0.6 (20 seeds, with repeats). They do
+move: the E5 at bar 142 beat 1.75 now settles an octave high 15 times in 20.
+
+Not done: the bow arm. A retake still puts the bow down elsewhere on its hair in no time. How long that takes
+belongs in `body.ts`, and planning the bow so that it is seldom needed in `bowing.ts`. Nor does the bow
+ease for a shift, and no slide is heard.
