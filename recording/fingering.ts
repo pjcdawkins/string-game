@@ -3,7 +3,7 @@
  * hand can hold the notes and how long it takes to move; this weighs one way against
  * another, for doublestops.ts to add up over the piece.
  */
-import { changeGrip, grips } from "./body";
+import { changeGrip, grips, placeOf } from "./body";
 import type { Grip, Stop } from "./body";
 
 /** On the scale of COST in plan.ts. */
@@ -15,6 +15,7 @@ export const HAND_COST = {
   hop: 0.8, // one finger for two notes running
   high: 0.05, // per semitone above first position
   late: 40, // per second that a change takes too long
+  octave: 3, // one that is not held with 1 and 4, but see awkwardOctave
   impossible: 100, // no hand could hold these; the lowest is held as if alone
 };
 
@@ -23,6 +24,16 @@ export interface Fingered {
   name: string; // tells it from the others for the same notes
   cost: number;
 }
+
+/** An octave is held with 1 and 4. "Fingered" ones (1-3 and 2-4 in turn, which spare a
+ * shift) are practical high up, where it is no wider than this (mm): from about the seventh
+ * above the lower open string. */
+const NARROW_MM = 45;
+const awkwardOctave = ({ fingers: [a, b, more] }: Grip): boolean => {
+  if (!b || more || b.string !== a.string + 1 || b.semis !== a.semis + 5) return false;
+  const apart = b.finger - a.finger;
+  return apart < 2 || (apart === 2 && placeOf(b.semis) - placeOf(a.semis) > NARROW_MM);
+};
 
 const known = new Map<string, Fingered[]>();
 
@@ -43,6 +54,7 @@ export function waysToHold(stops: Stop[]): Fingered[] {
       cost:
         extra +
         HAND_COST.strain * grip.strain +
+        (awkwardOctave(grip) ? HAND_COST.octave : 0) +
         HAND_COST.high * Math.max(0, grip.hand - 2) +
         (grip.fingers.some((f) => f.finger === 4) ? HAND_COST.fourth : 0),
     }));

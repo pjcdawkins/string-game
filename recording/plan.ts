@@ -42,6 +42,7 @@ import type { Articulation, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
 import { broadenEnds, takeBreaths } from "./timing";
 import type { End, Passage } from "./timing";
+import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
@@ -113,7 +114,7 @@ export interface Plan {
   tempos: number[]; // all that are played, slowest first
   compromises: string[];
   shifts: number; // of the left hand, with `ease`
-  slides: number; // that are heard
+  slides: ShiftKind[]; // the shifts that are heard
   /** With `ease`: how much slower than written each passage goes, to suit the body. */
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair

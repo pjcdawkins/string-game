@@ -4,6 +4,9 @@ import type { Grip } from "../recording/body";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { FINGER_RADIUS } from "../src/instrument";
+import { waysToHold } from "../recording/fingering";
+import { slidesIn } from "../recording/shifts";
+import type { PlannedNote } from "../recording/plan";
 import { perform } from "../src/pieces/perform";
 import { broadenEnds, choosePace } from "../recording/timing";
 import capriceText from "../recording/scores/paganini-op1-24.txt?raw";
@@ -188,7 +191,7 @@ describe("a piece played with a body", () => {
 
     it("carries the finger towards the new note under a slur, and lightens the bow", () => {
       const plan = shift("F#5/2( F#6/2)");
-      expect(plan.slides).toBe(1);
+      expect(plan.slides).toHaveLength(1);
       const [from, to] = plan.notes;
       const stops = slid(plan).map((a) => a.slide![0].stop);
       expect(stops.length).toBeGreaterThan(5);
@@ -201,7 +204,8 @@ describe("a piece played with a body", () => {
       expect(from.slide).toBeGreaterThan(0.05);
       expect(to.slide).toBeUndefined();
       const speeds = plan.actions.filter((a) => a.speed !== undefined && a.time <= to.start + 1e-6).map((a) => a.speed!);
-      expect(Math.min(...speeds) / speeds[0]).toBeCloseTo(0.5, 6);
+      expect(Math.min(...speeds) / speeds[0]).toBeGreaterThan(0.18);
+      expect(Math.min(...speeds) / speeds[0]).toBeLessThan(0.52);
       const all = plan.actions.filter((a) => a.speed !== undefined && a.time < to.end - 0.1).map((a) => a.speed!);
       expect(all[all.length - 1]).toBeCloseTo(speeds[0], 6);
       // smoothly, both ways
@@ -210,7 +214,7 @@ describe("a piece played with a body", () => {
 
     it("has a finger that slides all the way there before the note, without a new accent", () => {
       const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), { ease: 1 });
-      expect(plan.slides).toBe(1);
+      expect(plan.slides).toHaveLength(1);
       const to = plan.notes.filter((n) => n.bar === 1 && n.slurred);
       expect(to).toHaveLength(2);
       const last = plan.actions.filter((a) => a.slide).pop()!;
@@ -238,10 +242,72 @@ describe("a piece played with a body", () => {
       expect(before("fingerPressure", to.start)).toBeGreaterThan(0.95);
     });
 
+    // two notes on the E string, for the hand to go from one place to another
+    const PLACE = [5, 12].map(placeOfSemis);
+    function placeOfSemis(semis: number): number {
+      return 1 - 2 ** (-semis / 12);
+    }
+    const pair = (up: boolean, beat: number, fingers: [number, number]): PlannedNote[] => {
+      const [low, high] = [
+        { stop: PLACE[0], hand: 4, freq: 880 },
+        { stop: PLACE[1], hand: 10, freq: 1319 },
+      ];
+      const [a, b] = up ? [low, high] : [high, low];
+      const both = { bar: 1, name: "", string: 3, rolled: false };
+      return [
+        { ...both, ...a, beat: 1, start: 0, end: 1, slurred: false, finger: fingers[0] },
+        { ...both, ...b, beat, start: 1, end: 2, slurred: true, finger: fingers[1] },
+      ];
+    };
+    const stopsOf = (notes: PlannedNote[], baroque = false): number[] => slidesIn(notes, 1, baroque).actions.map((a) => a.slide![0].stop);
+
+    it("lets the same, the old or the new finger be heard, or a blend", () => {
+      expect(slidesIn(pair(true, 2, [1, 1]), 1).kinds).toEqual(["same"]);
+      expect(slidesIn(pair(true, 2, [1, 2]), 1).kinds).toEqual(["new"]);
+      expect(slidesIn(pair(true, 2.5, [1, 2]), 1).kinds).toEqual(["blend"]);
+      expect(slidesIn(pair(false, 2, [2, 1]), 1).kinds).toEqual(["old"]);
+      expect(slidesIn(pair(true, 2, [1, 2]), 1, true).kinds).toEqual(["old"]);
+    });
+
+    it("starts from the old note with the old finger, and ends on the new one with the new", () => {
+      const ends = (s: number[]): number[] => [s[0], s[s.length - 1]];
+      const step = (s: number[]): number => Math.max(...s.slice(1).map((x, i) => x - s[i]));
+      const [from, to] = PLACE;
+      const fresh = ends(stopsOf(pair(true, 2, [1, 2])));
+      expect(fresh[0]).toBeGreaterThan(from + 0.01);
+      expect(fresh[1]).toBe(to);
+      const old = ends(stopsOf(pair(true, 2, [1, 2]), true));
+      expect(old[0]).toBeCloseTo(from, 2);
+      expect(old[1]).toBeLessThan(to - 0.01);
+      const blend = stopsOf(pair(true, 2.5, [1, 2]));
+      expect(ends(blend)[0]).toBeCloseTo(from, 2);
+      expect(ends(blend)[1]).toBe(to);
+      expect(step(blend)).toBeGreaterThan(step(stopsOf(pair(true, 2, [1, 1]))));
+    });
+
+    it("lightens the bow more for a shift that is hidden, and never quite alike", () => {
+      const lightest = (notes: PlannedNote[]): number => Math.min(...slidesIn(notes, 1).light.map((l) => l.light));
+      expect(lightest(pair(false, 2, [2, 1]))).toBeLessThan(lightest(pair(true, 2, [1, 2])) - 0.1);
+      const later = pair(false, 2, [2, 1]).map((n) => ({ ...n, start: n.start + 2, end: n.end + 2 }));
+      const { light } = slidesIn([...pair(false, 2, [2, 1]), ...later], 1);
+      const dips = [light.filter((l) => l.time < 2), light.filter((l) => l.time > 2)].map((part) => Math.min(...part.map((l) => l.light)));
+      expect(Math.abs(dips[0] - dips[1])).toBeGreaterThan(0.01);
+      for (const d of dips) expect(d).toBeGreaterThan(0.18);
+    });
+
+    it("holds octaves with 1 and 4, and fingers them only high up", () => {
+      const best = (low: number): string => {
+        const ways = waysToHold([{ string: 0, semis: low }, { string: 1, semis: low + 5 }]);
+        return ways.reduce((a, b) => (b.cost < a.cost ? b : a)).grip.fingers.map((f) => f.finger).join("");
+      };
+      for (let low = 2; low <= 10; low++) expect(best(low)).toBe("14");
+      expect(["13", "24"]).toContain(best(16));
+    });
+
     it("is not heard with a new bow, from a quick note, or if not wanted", () => {
-      expect(shift("F#5/2 F#6/2").slides).toBe(0);
-      expect(shift("F#5/32( F#6/32) r/16 r/8 r/4 r/2").slides).toBe(0);
-      expect(shift("F#5/2( F#6/2)", 0).slides).toBe(0);
+      expect(shift("F#5/2 F#6/2").slides).toHaveLength(0);
+      expect(shift("F#5/32( F#6/32) r/16 r/8 r/4 r/2").slides).toHaveLength(0);
+      expect(shift("F#5/2( F#6/2)", 0).slides).toHaveLength(0);
     });
 
     it("bends the pitch before the note, which then starts in its place", () => {
@@ -251,7 +317,7 @@ describe("a piece played with a body", () => {
       const at = track.controls.filter((c) => c.name === "fingerPosition");
       const during = at.filter((c) => c.time > from.start + 0.01 && c.time < to.start - 1e-6);
       expect(during.length).toBeGreaterThan(5);
-      expect(at.find((c) => Math.abs(c.time - to.start) < 1e-6)!.value).toBeCloseTo(to.stop - FINGER_RADIUS, 6);
+      expect(at.filter((c) => c.time <= to.start + 1e-6).pop()!.value).toBeCloseTo(to.stop - FINGER_RADIUS, 6);
     });
   });
 });

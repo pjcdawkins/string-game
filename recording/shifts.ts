@@ -1,9 +1,14 @@
 /**
- * What is heard of the hand when it shifts: the player's choice. Under a slur the finger
- * that stopped the last note stays on the string and is carried along with the hand, so
- * that a little of the way is heard, and the bow lightens meanwhile. The finger for the new
- * note then falls on its beat. From a quick note, with a new bow, or on another string, nothing slides.
- * body.ts says how a hand travels.
+ * What is heard of the hand when it shifts: the player's choice. Under a slur a finger
+ * stays on the string and is carried along with the hand, so that a little of the way is
+ * heard, and the bow lightens meanwhile. It can be
+ * - the same finger, if it plays both notes: it goes all the way;
+ * - the old finger: it goes with the hand, and the new one falls on the beat;
+ * - the new finger: it takes over at once and slides up into its note, which is there on the beat;
+ * - a blend: the old finger sets out and the new one arrives, changing over half way, where
+ *   the bow is lightest.
+ * With a new bow, on another string or from a quick note, nothing slides. body.ts says how
+ * a hand travels.
  */
 import { placeOf, semisAt, travelTime } from "./body";
 import type { Action, PlannedNote } from "./plan";
@@ -15,10 +20,14 @@ const LONGEST_S = 0.12;
 const SINGS_S = 0.2;
 /** Nothing smaller (mm) is worth hearing. */
 const LEAST_MM = 8;
-/** The bow's weight and speed in the middle of a slide, as a share of what they are. It
- * eases down to that and back, and is back this long (seconds) after the new note starts. */
-const LIGHT = 0.5;
+/** The bow's weight and speed in the middle of a slide, as a share of what they are: in a
+ * shift that sings, and in one the player would rather hide. No two are alike: each is up to
+ * `varies` more or less. At 0.1 the next note starts to fail. */
+const LIGHT = { sung: 0.43, hidden: 0.28, varies: 0.08 };
+/** The bow eases down to that and back, and is back this long (seconds) after the new note starts. */
 const BACK_S = 0.05;
+/** -1 to 1, evenly spread, and the same every time for the nth shift of a piece. */
+const chance = (n: number): number => 2 * ((n * 0.618034) % 1) - 1;
 /** The finger's pressure there, as a share of a firm stop; it is firm again on arrival. Looser
  * is softer still, but from about 0.35 the next note starts weak or an octave high. */
 const RELAXED = 0.45;
@@ -29,10 +38,26 @@ const STEP_S = 0.006;
  * hurries through the middle and settles. */
 const eased = (share: number): number => (share < 0.5 ? 4 * share ** 3 : 1 - 4 * (1 - share) ** 3);
 
+/** Which finger is heard. */
+export type ShiftKind = "same" | "old" | "new" | "blend";
+/** After what share of the slide the new finger takes over. */
+const HANDOVER: Record<ShiftKind, number> = { same: 1, old: 1, new: 0, blend: 0.5 };
+
+/** Going up, the new finger may slide into a note on the beat, which is the one to sing; to one
+ * between beats it is a blend. Going down, and in a baroque score, the old finger leaves
+ * discreetly. */
+function chooseShift(a: PlannedNote, b: PlannedNote, baroque: boolean): { kind: ShiftKind; sung: boolean } {
+  const onBeat = Number.isInteger(b.beat);
+  const up = b.freq > a.freq;
+  const sung = up && onBeat && !baroque;
+  if (a.finger === b.finger) return { kind: "same", sung };
+  return { kind: !up || baroque ? "old" : onBeat ? "new" : "blend", sung };
+}
+
 export interface Slides {
   actions: Action[]; // the finger on its way
   light: { time: number; light: number }[]; // when the bow lightens, and comes back
-  count: number;
+  kinds: ShiftKind[];
 }
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
@@ -41,8 +66,8 @@ const mmOf = (stop: number): number => placeOf(-12 * Math.log2(1 - stop));
 
 /** The slides in these notes, sorted by start, and marks the notes that end in one. `much`
  * scales how long they are. */
-export function slidesIn(notes: PlannedNote[], much: number): Slides {
-  const out: Slides = { actions: [], light: [], count: 0 };
+export function slidesIn(notes: PlannedNote[], much: number, baroque = false): Slides {
+  const out: Slides = { actions: [], light: [], kinds: [] };
   if (!much) return out;
   const starts = [...new Set(notes.map((n) => n.start))];
   for (const t of starts) {
@@ -58,22 +83,30 @@ export function slidesIn(notes: PlannedNote[], much: number): Slides {
     const carried = placeOf(b.hand) - placeOf(a.hand);
     const ways = pairs.map(({ a, b }) => {
       const [start, goal] = [mmOf(a.stop), mmOf(b!.stop)];
-      if (Math.sign(goal - start) !== Math.sign(carried)) return { string: a.string, start, way: 0, end: a.stop };
-      // the same finger goes all the way, closing or opening the hand as it goes, and is
-      // there already when the note starts; another goes with the hand, not past the note
-      if (a.finger === b!.finger) return { string: a.string, start, way: goal - start, end: b!.stop };
-      const way = Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start));
-      return { string: a.string, start, way, end: stopAt(start + way) };
+      // towards the new note, and never past it; the same finger goes all the way, closing
+      // or opening the hand as it goes
+      const on = Math.sign(goal - start) === Math.sign(carried);
+      const way = !on ? 0 : a.finger === b!.finger ? goal - start : Math.sign(carried) * Math.min(Math.abs(carried), Math.abs(goal - start));
+      // alone: the hand goes the other way, and the new finger waits for the beat
+      return { string: a.string, start, goal, way, arrives: b!.stop, alone: !on };
     });
     if (Math.max(...ways.map((w) => Math.abs(w.way))) < LEAST_MM) continue;
     const since = Math.max(...from.map((n) => n.start));
     if (t - since < SINGS_S) continue;
     const lasts = much * Math.min(travelTime(Math.abs(carried)), SHARE * (t - since), LONGEST_S);
+    const other = pairs.find(({ a, b }) => a.finger !== b!.finger) ?? pairs[0];
+    const { kind, sung } = chooseShift(other.a, other.b!, baroque);
     const steps = Math.max(2, Math.round(lasts / STEP_S));
     for (let k = 1; k < steps; k++) {
       const along = k / (steps - 1);
       const press = k === steps - 1 ? 1 : 1 - (1 - RELAXED) * Math.sin(Math.PI * along) ** 2;
-      const slide = ways.map(({ string, start, way, end }) => ({ string, stop: k === steps - 1 ? end : stopAt(start + way * eased(along)), press }));
+      const slide = ways.map(({ string, start, goal, way, arrives, alone }) => {
+        const there = along > HANDOVER[kind] || way === goal - start;
+        if (!there || alone) return { string, stop: stopAt(start + way * eased(along)), press };
+        // exactly there at the end, so that the finger does not land afresh on the beat
+        if (k === steps - 1) return { string, stop: arrives, press };
+        return { string, stop: stopAt(goal - way * (1 - eased(along))), press };
+      });
       out.actions.push({ time: t - lasts + (lasts * k) / steps, slide });
     }
     // down until the middle of the slide, then back until a little after it
@@ -81,10 +114,11 @@ export function slidesIn(notes: PlannedNote[], much: number): Slides {
       const n = Math.ceil((to - from) / STEP_S);
       for (let k = 1; k <= n; k++) out.light.push({ time: from + ((to - from) * k) / n, light: a + ((b - a) * (1 - Math.cos((Math.PI * k) / n))) / 2 });
     };
-    dip(t - lasts, t - lasts / 2, 1, LIGHT);
-    dip(t - lasts / 2, t + BACK_S, LIGHT, 1);
+    const light = (sung ? LIGHT.sung : LIGHT.hidden) + LIGHT.varies * chance(out.kinds.length + 1);
+    dip(t - lasts, t - lasts / 2, 1, light);
+    dip(t - lasts / 2, t + BACK_S, light, 1);
     for (const n of from) n.slide = lasts;
-    out.count++;
+    out.kinds.push(kind);
   }
   return out;
 }

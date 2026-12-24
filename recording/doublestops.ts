@@ -33,6 +33,7 @@ import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { costOfChange, waysToHold } from "./fingering";
 import { slidesIn } from "./shifts";
+import type { ShiftKind } from "./shifts";
 import { choosePace } from "./timing";
 import type { Breath } from "./timing";
 import type { Passage } from "./timing";
@@ -240,7 +241,7 @@ export interface VoicesPlan {
   /** When each tick is played, at the tempo the body allows. */
   seconds: (tick: number) => number;
   shifts: number; // of the left hand, with `ease`
-  slides: number;
+  slides: ShiftKind[];
   slower: Map<string, number>; // than written, by passage
 }
 
@@ -568,8 +569,8 @@ export function planVoices(
       a.pluck = pluckPoint(plucked, planned);
     }
   });
-  const heard = slidesIn(planned, slides);
+  const heard = slidesIn(planned, slides, style.baroque);
   actions.push(...heard.actions);
   const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);
-  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.count, slower, breaths };
+  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
