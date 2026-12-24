@@ -825,6 +825,10 @@ await page.waitForFunction(() => window.__debug.pieces.elapsed > 1.5, null, { ti
 const heard = await piece();
 if (heard.status !== "playing" || heard.rms < 0.003) fail(`the piece is not sounding (${JSON.stringify(heard)})`);
 else ok(`a piece plays, rms=${heard.rms.toFixed(4)} at ${heard.elapsed.toFixed(1)} s`);
+/** The tuner and the guide lines, which are the user's own. */
+const aids = () => page.evaluate(() => [getComputedStyle(document.querySelector(".tuner")).visibility === "visible", window.__debug.view.guideLinesWhite.visible]);
+if ((await aids()).some(Boolean)) fail(`the tuner or the guides show during a piece (${await aids()})`);
+else ok("a piece hides the tuner and the guides");
 await page.click("#pieceToggle");
 const paused = await piece();
 await page.waitForTimeout(1500);
@@ -867,6 +871,9 @@ await page.keyboard.press("Escape");
 if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
 else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);
 else ok("a piece leaves the user's settings as they were");
+await page.waitForTimeout(100);
+if (!(await aids()).every(Boolean)) fail(`the tuner and the guides did not come back (${await aids()})`);
+else ok("the tuner and the guides come back after a piece");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Giga");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });

@@ -912,8 +912,8 @@ dialog.overlay::backdrop {
   touch-action: none;
 }
 
-/* the user's own controls have no part in a piece */
-.performing :is(.top-left, .right-station, .wordmark) {
+/* the user's own controls have no part in a piece, and the tuner cannot keep up */
+.performing :is(.top-left, .right-station, .wordmark, .tuner) {
   visibility: hidden;
 }
 

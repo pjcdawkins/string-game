@@ -71,15 +71,23 @@ await desktop.waitForTimeout(800);
 await expectPair(desktop, "mouse-button", "E4 + A4", "DA");
 await desktop.keyboard.up("Shift");
 
-// a piece's own double stops are drawn and named, while the buttons keep the
+// a piece's own double stops are drawn, while the buttons keep the
 // user's; stopped, it gives back both of the user's strings
 await desktop.keyboard.up("Space");
 await desktop.click("#listenBtn");
 await desktop.click(".piece >> text=Sarabanda");
 const during = await desktop
-  .waitForFunction(() => window.__debug.pieces.update()?.player.secondString && document.querySelector("#note").textContent.includes("+"), null, { timeout: 15000 })
-  .then(() => look(desktop));
-check("a piece's double stop is named", during.lit === "DA", during);
+  .waitForFunction(() => {
+    const { pieces, view, state } = window.__debug;
+    const hands = pieces.update();
+    const second = hands?.player.secondString?.string;
+    if (second === undefined || !view.second?.visual.group.visible || view.second.index !== second) return null;
+    const strings = [hands.state.stringIdx, second];
+    return strings.every((s) => state.meter.stringLevels[s] > 0.003) && { strings };
+  }, null, { timeout: 15000 })
+  .then((found) => found.jsonValue(), () => null);
+check("a piece's double stop is drawn and sounds", during !== null, during);
+check("the buttons keep the user's strings", (await look(desktop)).lit === "DA", await look(desktop));
 await desktop.screenshot({ path: path.join(root, "e2e", "double-stop-piece.png") });
 await desktop.click("#pieceStop");
 await desktop.keyboard.down("ArrowRight"); // Space would press Listen, which has the focus
