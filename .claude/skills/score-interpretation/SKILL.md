@@ -49,7 +49,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
 | `rubato: 1` | each section broadens at its end |
 
-`ease` and `rubato` default to 0 and no score sets them yet. Try them with `--ease 1 --rubato 1`, and
+`ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
 only write them into a score when the user asks, as that changes what the app plays.
 
 ## 3. What a good player does
@@ -75,6 +75,8 @@ Learned by ear, mostly by getting it wrong first.
 - A strong stroke lands already moving; a light one is placed.
 
 **Left hand**
+- Baroque: mostly first position, for the open sound of long strings. Go up for what is out of reach or for a phrase, then come home.
+  Elsewhere the hand may stay up to save shifts. On the lower strings high notes jump an octave more easily.
 - Octaves are 1-4. Fingered octaves (1-3, 2-4) are for high positions.
 - A shift under a slur can be heard; from a quick note, or with a new bow, a good player hides it.
 - Which finger slides matters: the same one, the old one (discreet, and going down), the new one (expressive, going up into a
@@ -117,7 +119,7 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
 - Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
   note where it is.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `ease` and `rubato` at 0 every plan has to stay
+Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0` every plan has to stay
 exactly as it was, unless changing it is the point.
 
 ## Not done yet

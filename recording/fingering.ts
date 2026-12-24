@@ -4,7 +4,7 @@
  * another, for doublestops.ts to add up over the piece.
  */
 import { changeGrip, grips, placeOf } from "./body";
-import type { Grip, Stop } from "./body";
+import type { Change, Grip, Stop } from "./body";
 
 /** On the scale of COST in plan.ts. */
 export const HAND_COST = {
@@ -25,6 +25,9 @@ export interface Fingered {
   cost: number;
   impossible?: boolean; // only the lowest is held
 }
+
+/** The highest place of the hand in first position (semitones, for the first finger). */
+const FIRST = 2;
 
 /** An octave is held with 1 and 4. "Fingered" ones (1-3 and 2-4 in turn, which spare a
  * shift) are practical high up, where it is no wider than this (mm): from about the seventh
@@ -57,7 +60,7 @@ export function waysToHold(stops: Stop[]): Fingered[] {
         extra +
         HAND_COST.strain * grip.strain +
         (awkwardOctave(grip) ? HAND_COST.octave : 0) +
-        HAND_COST.high * Math.max(0, grip.hand - 2) +
+        HAND_COST.high * Math.max(0, grip.hand - FIRST) +
         (grip.fingers.some((f) => f.finger === 4) ? HAND_COST.fourth : 0),
     }));
     known.set(key, ways);
@@ -88,10 +91,24 @@ export function waysToRoll(steps: Stop[][], has: number, ease: number): (Fingere
   return found;
 }
 
+/** What a baroque player gives to be in first position, where the strings are long and open, per
+ * note played above it: they go up for what is out of reach, or for a phrase, and come home. */
+export const HOME = { away: 1, higher: 0.1 }; // ...and more per semitone
+export const awayFromHome = (grip: Grip): number => (grip.hand > FIRST ? HOME.away + HOME.higher * (grip.hand - FIRST) : 0);
+
+const changes = new WeakMap<Grip, WeakMap<Grip, Change>>(); // a search compares the same grips over and over
+function change(from: Grip, to: Grip): Change {
+  let known = changes.get(from);
+  if (!known) changes.set(from, (known = new WeakMap()));
+  let found = known.get(to);
+  if (!found) known.set(to, (found = changeGrip(from, to)));
+  return found;
+}
+
 /** The price of going from one grip to the next in `has` seconds, and the seconds it needs,
  * if `ease` scales how long everything takes. */
 export function costOfChange(from: Grip, to: Grip, has: number, ease: number): { cost: number; needed: number } {
-  const { seconds, shiftMm, hopMm } = changeGrip(from, to);
+  const { seconds, shiftMm, hopMm } = change(from, to);
   const needed = seconds * ease;
   const moving = shiftMm ? HAND_COST.shift + HAND_COST.perMm * shiftMm : hopMm ? HAND_COST.hop : 0;
   return { cost: moving + HAND_COST.late * Math.max(0, needed - has), needed };

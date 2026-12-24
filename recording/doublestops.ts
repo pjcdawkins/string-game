@@ -31,7 +31,7 @@ import type { BowStyle, Join, LineNote } from "./bowing";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
-import { costOfChange, waysToHold, waysToRoll } from "./fingering";
+import { awayFromHome, costOfChange, waysToHold, waysToRoll } from "./fingering";
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
@@ -324,30 +324,50 @@ export function planVoices(
     if (!strokes.has(t) && !slurredFrom.has(t) && !notes.some((n) => n.start < t && n.end > t)) strokes.add(t);
   }
 
+  /** Every way for the hand to hold these; none if all are open strings, or without a hand. */
+  type Hold = Fingered & { grips?: Grip[]; within?: number };
+  const holds = (held: Held[], way: Held[][]): Hold[] => {
+    const stops = ease ? stopsOf(notes, held) : [];
+    if (!stops.length) return [];
+    let found: Hold[] = waysToHold(stops);
+    // a rolled chord wider than the hand: each step then has a grip of its own
+    const wide = way.length > 1 && found[0].impossible ? way.map((step) => stopsOf(notes, step)) : [];
+    if (wide.length && wide.every((s) => s.length)) {
+      const rolled = waysToRoll(wide, ROLL_S, ease);
+      if (rolled.length) found = rolled;
+    }
+    return style.baroque ? found.map((h) => ({ ...h, cost: h.cost + awayFromHome(h.grip) })) : found;
+  };
+
   // --- strings, over the whole piece
   let choices: Choice[] = [{ cost: 0, held: [], steps: [], from: null }];
   ticks.forEach((t, index) => {
     const fresh = groups.get(t)!;
     const best = new Map<string, Choice>();
     const has = index ? strict(t) - strict(ticks[index - 1]) : 0;
+    let least = Infinity; // of the choices so far: one that costs HOPELESS more goes no further
     if (ease) choices.sort((a, b) => a.cost - b.cost); // the dearer ones then rarely need a second look
+    // what it takes to play these on each choice of strings, wherever the hand was before
+    const ways = [...placements(notes, fresh)].map((placed) => {
+      const way = steps(placed);
+      const arrival = way[way.length - 1];
+      const own = placed.reduce((sum, h) => {
+        const s = semis(notes[h.note], h.string);
+        if (ease && s > 0) return sum;
+        if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string).avoidOpen ? COST.falseOpen : 0);
+        return sum + (s < 7 ? 0 : s === 7 ? COST.fourthFinger : COST.shift + (s - 8) * COST.shiftStep);
+      }, 0);
+      const strings = placed.map((h) => h.string);
+      const gaps = strings.slice(1).filter((s, i) => s - strings[i] > 1).length * (placed.length === 2 ? DOUBLE_COST.apart : DOUBLE_COST.gap);
+      return { placed, way, arrival, own, gaps, holds: holds(placed, way) };
+    });
     for (const from of choices) {
       const still = from.held.filter((h) => notes[h.note].end > t);
       // two notes in turn under a held one, as in a tremolo: the finger is where it was
       const twoBack = fresh.length === 1 && !main.has(notes[fresh[0]].event) && still.length ? from.from : null;
       const returns = twoBack?.held.find((h) => notes[h.note].midi === notes[fresh[0]].midi);
-      for (const placed of placements(notes, fresh)) {
-        const way = steps(placed);
-        const arrival = way[way.length - 1];
+      for (const { placed, way, arrival, own, gaps, holds: alone } of ways) {
         const stays = returns?.string === placed[0].string;
-        const own = stays ? 0 : placed.reduce((sum, h) => {
-          const s = semis(notes[h.note], h.string);
-          if (ease && s > 0) return sum;
-          if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string).avoidOpen ? COST.falseOpen : 0);
-          return sum + (s < 7 ? 0 : s === 7 ? COST.fourthFinger : COST.shift + (s - 8) * COST.shiftStep);
-        }, 0);
-        const strings = placed.map((h) => h.string);
-        const gaps = strings.slice(1).filter((s, i) => s - strings[i] > 1).length * (placed.length === 2 ? DOUBLE_COST.apart : DOUBLE_COST.gap);
         const companions = way.length === 1 && arrival.length === 1 ? still.filter((h) => adjacent(h.string, arrival[0].string)) : [];
         for (const keep of [undefined, ...companions]) {
           const held = keep ? [...arrival, keep] : arrival;
@@ -361,31 +381,27 @@ export function planVoices(
             ? 0
             : placed.filter((h) => semis(notes[h.note], h.string) === 0 && from.held.some((b) => b.string === h.string && semis(notes[b.note], b.string) === 12)).length;
           const skips = notes[fresh[0]].event.grace && !strokes.has(t) && from.held.length && Math.abs(middle(first) - middle(from.held)) > 1.5 ? DOUBLE_COST.skip : 0;
-          const cost = from.cost + own + gaps + moved + skips + rings * COST.openOctave + cut * DOUBLE_COST.cut;
+          const cost = from.cost + (stays ? 0 : own) + gaps + moved + skips + rings * COST.openOctave + cut * DOUBLE_COST.cut;
+          if (ease && cost > least + HOPELESS) continue;
           const key = held.map((h) => `${h.note}:${h.string}`).sort().join(" ");
           const offer = (key: string, choice: Choice): void => {
             if (choice.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, choice);
+            least = Math.min(least, choice.cost);
           };
           if (!ease) {
             offer(key, { cost: cost + (stays && keep ? 0 : reach(notes, keep ? held : placed)), held, steps: way, from });
             continue;
           }
-          const stops = stopsOf(notes, keep ? [...placed, keep] : placed);
-          if (!stops.length) {
+          const hands = keep ? holds([...placed, keep], way) : alone;
+          if (!hands.length) {
             // open strings: the hand stays, and is free at once
             const hand = from.grip?.hand;
             offer(`${key} ${hand}`, { cost, held, steps: way, from, ...(hand !== undefined && { grip: { hand, fingers: [], strain: 0 } }), ...(from.within && { needed: from.within }) });
             continue;
           }
           const under = keep && stopsOf(notes, [keep]);
-          let ways: (Fingered & { grips?: Grip[]; within?: number })[] = waysToHold(stops);
-          // a rolled chord wider than the hand: each step then has a grip of its own
-          const wide = way.length > 1 && ways[0].impossible ? way.map((step) => stopsOf(notes, step)) : [];
-          if (wide.length && wide.every((s) => s.length)) {
-            const rolled = waysToRoll(wide, ROLL_S, ease);
-            if (rolled.length) ways = rolled;
-          }
-          for (const { grip, name, cost: awkward, impossible, grips, within } of ways) {
+          for (const { grip, name, cost: awkward, impossible, grips, within } of hands) {
+            if (cost + awkward > least + HOPELESS) continue;
             const fingered = `${key} ${name}`;
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
             // a finger on a note that goes on cannot leave it

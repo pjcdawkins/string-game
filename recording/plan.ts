@@ -40,7 +40,7 @@ import type { Tuning } from "../src/intonation";
 import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
 import type { Articulation, BeatPattern, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
-import { broadenEnds, takeBreaths } from "./timing";
+import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
 import type { ShiftKind } from "./shifts";
 
@@ -431,7 +431,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     });
     return time + (extra * 60) / last(tempos)!.tempo;
   };
-  const seconds = rubato ? broadenEnds(even, ends, beat, rubato) : even;
+  const strict = remembered(even);
+  const seconds = rubato ? remembered(broadenEnds(strict, ends, beat, rubato)) : strict;
 
   const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
   /** Is the open string too far from where the tuning puts this note? */
@@ -457,7 +458,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     planVoices(events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
-  if (baroque && voices.breaths.length) voices = playedIn(takeBreaths(seconds, voices.breaths, beat));
+  if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
   return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

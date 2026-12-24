@@ -166,7 +166,7 @@ describe("holding two strings", () => {
   });
 
   it("slurs bar 3 of the Sarabanda in pairs over held notes, and leaves its last note alone", () => {
-    const plan = planPerformance(sarabanda, { bars: [3, 3] });
+    const plan = planPerformance(sarabanda, { bars: [3, 3], ease: 0, rubato: 0 });
     const beat = 60 / plan.tempo;
     const at = (beats: number): string[] => sounding(plan, beats * beat);
     expect([0.4, 0.75, 1.4, 1.75, 2.4].map(at)).toEqual([["F4", "A4"], ["F4", "Bb4"], ["E4", "Bb4"], ["E4", "A4"], ["D4", "A4"]]);
