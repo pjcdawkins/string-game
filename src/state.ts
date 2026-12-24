@@ -1,3 +1,4 @@
+import type { InstrumentName } from "./instrument";
 import type { PlayerState } from "./player/player";
 
 /** Scale drawn as subtle fret-like guide lines on the fingerboard — and,
@@ -23,6 +24,7 @@ export interface AudioMeter {
 /** Everything the controls show and set. The player follows its own part of it
  * (PlayerState); the rest is for the display and the input layer. */
 export interface AppState extends PlayerState {
+  instrument: InstrumentName; // the user's own; pieces are always played on the violin
   markers: MarkersMode; // when the harmonic-node markers show (see MarkersMode)
   guides: GuideMode; // fret-like guide lines on the fingerboard (the snap's scale too)
   snap: boolean; // snap a pressed finger onto the guides
@@ -35,7 +37,7 @@ export interface AppState extends PlayerState {
 /** How the app starts, and how a piece is played whatever the controls now say. */
 export const PLAYER_DEFAULTS: Readonly<PlayerState> = {
   tool: "bow",
-  stringIdx: 2, // A string
+  stringIdx: 2, // A string (D on a cello)
   leftMode: "press",
   autoBow: false,
   bowForce: 0.45,
@@ -48,6 +50,7 @@ export const PLAYER_DEFAULTS: Readonly<PlayerState> = {
 
 export const state: AppState = {
   ...PLAYER_DEFAULTS,
+  instrument: "violin",
   markers: "touch", // node markers show in Touch mode, hidden while pressing
   guides: "chromatic", // subtle semitone guides out of the box; Off in the ☰ menu
   snap: true, // and a pressed finger gently settles onto them

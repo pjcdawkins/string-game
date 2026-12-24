@@ -261,11 +261,11 @@ describe("the player's double stops", () => {
       p.hands.doubleStop({ string: 1, position: low }, { string: 2, position: high }, true);
       p.hands.bowDir = 1;
       const taps = p.play(0.6);
-      const freqs = [heldFreq(1, low, mode), heldFreq(2, high, mode)];
+      const freqs = [heldFreq(STRINGS[1].spec.f0, low, mode), heldFreq(STRINGS[2].spec.f0, high, mode)];
       expect(freqs.map((f) => freqToNote(f)?.name).join(" ")).toBe(names);
       freqs.forEach((f, i) => expect(Math.abs(cents(taps[i + 1], f))).toBeLessThan(25));
     }
-    expect(heldFreq(1, 0.02, "touch")).toBe(0); // no harmonic so near the nut
+    expect(heldFreq(STRINGS[1].spec.f0, 0.02, "touch")).toBe(0); // no harmonic so near the nut
   });
 
   it("keeps the bow clear of both fingers", () => {

@@ -1,5 +1,6 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
-import { STRINGS, fingerStop } from "../instrument";
+import { STRINGS_OF, fingerStop } from "../instrument";
+import type { InstrumentName } from "../instrument";
 import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { heldFreq } from "../harmonics";
@@ -21,6 +22,7 @@ export interface HudActions {
   liftFinger(): void;
   /** Play this string open, or with `add` as well as the neighbour held. */
   openString(idx: number, add: boolean): void;
+  setInstrument(name: InstrumentName): void;
 }
 
 /** One finger, or none, on a string. */
@@ -56,9 +58,9 @@ export class Hud {
   }
 
   private template(): string {
-    const stringBtns = STRINGS.map(
-      (s, i) =>
-        `<button class="seg str" data-str="${i}" title="${s.numeral} string">${s.name[0]}<sub>${s.name.slice(1)}</sub></button>`
+    // named in sync(), for the instrument in hand
+    const stringBtns = STRINGS_OF.violin.map(
+      (s, i) => `<button class="seg str" data-str="${i}" title="${s.numeral} string"></button>`
     ).join("");
     return `
     <div class="wordmark" aria-hidden="true">String Game<div class="wordmark-rule"></div></div>
@@ -84,6 +86,10 @@ export class Hud {
       <div class="sidebar-divider"><div class="sidebar-diamond"></div></div>
       <button class="seg menu-item" id="menuHelp"><span class="menu-label">How to play…</span></button>
       <button class="seg menu-item" id="menuAbout"><span class="menu-label">About…</span></button>
+      <div class="seg menu-item select-row" id="menuInstrument"><label class="menu-label" for="instrumentSel">Instrument</label><select id="instrumentSel" class="scale-sel">
+        <option value="violin">Violin</option>
+        <option value="cello">Cello</option>
+      </select></div>
       <div class="menu-section-label">Practice aids</div>
       <div class="seg menu-item select-row" id="menuNodes"><label class="menu-label" for="nodesSel">Node markers</label><select id="nodesSel" class="scale-sel">
         <option value="off">Off</option>
@@ -136,7 +142,7 @@ export class Hud {
         <div class="card-body">
         <p><b>Bow</b> by dragging sideways below the fingerboard. Reverse at each end.</p>
         <p><b>Change pitch.</b> Tap the fingerboard, then bow again. Drag up or down to slide between notes. Tap <b>Lift</b> for the open string.</p>
-        <p><b>Switch strings.</b> Tap G, D, A or E.</p>
+        <p><b>Switch strings.</b> Tap <span class="string-names"></span>.</p>
         <p><b>Pluck.</b> Choose <b>Pizz</b> for a soft sound or <b>Pick</b> for a brighter one.
         Pull the string sideways and let go.</p>
         <h3>Try next</h3>
@@ -144,6 +150,7 @@ export class Hud {
         <p>To play two strings at once, hold a note and put a second finger to its left or right.
         For an open string, tap its button instead.
         <span class="desktop-only">With a mouse, hold <kbd>Shift</kbd> and click the next string or its button.</span></p>
+        <p>To play the cello, open ☰ and change the <b>Instrument</b>.</p>
         <p>Tap <b>Listen</b> to watch the violin play some Bach.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
@@ -154,8 +161,8 @@ export class Hud {
           <h3>Keyboard shortcuts</h3>
           <p>Hold <kbd>Space</kbd> to keep bowing, or use <kbd>←</kbd> <kbd>→</kbd> for single strokes.
           In Pizz or Pick, each press plucks once.</p>
-          <p><kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Select string · <kbd>Page Up</kbd> <kbd>Page Down</kbd> Step between strings</p>
-          <p><kbd>Shift</kbd> + <kbd>G</kbd> <kbd>D</kbd> <kbd>A</kbd> <kbd>E</kbd> Add the next string. Number keys then move its finger.</p>
+          <p><span class="string-keys"></span> Select string · <kbd>Page Up</kbd> <kbd>Page Down</kbd> Step between strings</p>
+          <p><kbd>Shift</kbd> + <span class="string-keys"></span> Add the next string. Number keys then move its finger.</p>
           <p><kbd>1</kbd>–<kbd>9</kbd> Add semitones. Hold keys together for higher notes (9 + 3 = octave).<br>
           Hold <kbd>Shift</kbd> to slide. Press <kbd>0</kbd> to lift.</p>
           <p><kbd>S</kbd> Press · <kbd>B</kbd> Half · <kbd>H</kbd> Touch · <kbd>P</kbd> Pizz · <kbd>&#92;</kbd> Pick · Repeat P or &#92; to bow.</p>
@@ -181,12 +188,12 @@ export class Hud {
           <button class="seg close-x" id="closeAboutX" aria-label="Close about">✕</button>
         </div>
         <div class="card-body">
-        <p><b>String Game</b> simulates four violin strings in your browser.
+        <p><b>String Game</b> simulates the four strings of a violin or a cello in your browser.
         Your gestures shape every sound, right down to the scratches and whistles.</p>
         <p>As you bow, the hair grips and releases the string hundreds of times a second.
         The animation slows the motion down so you can see the wave travel.</p>
-        <p>All four strings share a bridge. Play an open A, then listen as the other
-        strings ring along. Violinists call this <i>sympathetic resonance</i>.</p>
+        <p>All four strings share a bridge. Play an open string, then listen as the other
+        strings ring along. Players call this <i>sympathetic resonance</i>.</p>
         </div>
         <div class="card-foot about-foot">
           <a class="gh-link" href="https://github.com/pjcdawkins/string-game" target="_blank" rel="noopener noreferrer">${GITHUB_ICON}Source on GitHub <span class="ext" aria-hidden="true">↗</span></a>
@@ -278,6 +285,11 @@ export class Hud {
     tap($("#menuAbout"), () => {
       setMenu(false);
       about.classList.remove("hidden");
+    });
+    const instrumentSel = $<HTMLSelectElement>("#instrumentSel");
+    instrumentSel.addEventListener("change", () => {
+      this.actions.setInstrument(instrumentSel.value as InstrumentName);
+      instrumentSel.blur(); // hand the keys back to playing
     });
     // Node markers: a native select (no tap() — that would preventDefault the
     // pointerdown that opens its dropdown), like Guides below.
@@ -400,8 +412,29 @@ export class Hud {
     this.sync();
   }
 
+  private named: InstrumentName | null = null;
+
+  /** Show the names of this instrument's strings, wherever they are. */
+  private nameStrings(): void {
+    if (this.named === state.instrument) return;
+    this.named = state.instrument;
+    const names = STRINGS_OF[state.instrument].map((s) => s.name);
+    this.root.querySelectorAll<HTMLButtonElement>(".str").forEach((b, i) => {
+      b.innerHTML = `${names[i][0]}<sub>${names[i].slice(1)}</sub>`;
+    });
+    const letters = names.map((n) => n[0]);
+    this.root.querySelectorAll(".string-names").forEach((e) => {
+      e.textContent = `${letters.slice(0, -1).join(", ")} or ${letters[letters.length - 1]}`;
+    });
+    this.root.querySelectorAll(".string-keys").forEach((e) => {
+      e.innerHTML = letters.map((l) => `<kbd>${l}</kbd>`).join(" ");
+    });
+    (this.root.querySelector("#instrumentSel") as HTMLSelectElement).value = state.instrument;
+  }
+
   /** Reflect state into the controls. */
   private sync(): void {
+    this.nameStrings();
     this.root.querySelectorAll<HTMLButtonElement>(".tool").forEach((b) =>
       b.classList.toggle("on", b.dataset.tool === state.tool)
     );
@@ -457,12 +490,13 @@ export class Hud {
       this.soundHintEl.classList.toggle("off", hint === "");
     }
     const f = state.detectedFreq;
+    const strings = STRINGS_OF[state.instrument];
     // Two notes have no one pitch to detect (a third reads as the note two
     // octaves below), so name the ones that are held, lower string first
     const pair = second
       ? [{ string: hand.stringIdx, fingerOn: hand.fingerOn, fingerPos: hand.fingerPos }, second]
           .sort((a, b) => a.string - b.string)
-          .map((h) => freqToNote(heldFreq(h.string, h.fingerOn ? h.fingerPos : null, hand.leftMode))?.name ?? "—")
+          .map((h) => freqToNote(heldFreq(strings[h.string].spec.f0, h.fingerOn ? h.fingerPos : null, hand.leftMode))?.name ?? "—")
           .join(" + ")
       : null;
     this.noteEl.classList.toggle("pair", pair !== null);
@@ -502,7 +536,7 @@ export class Hud {
     // note under the finger, or a guide for the hovered position. The finger
     // acts on the string at its patch's bridge-side edge when pressed but
     // under its middle for a Touch-mode brush (see fingerNode in StringSim)
-    const f0 = STRINGS[hand.stringIdx].spec.f0;
+    const f0 = strings[hand.stringIdx].spec.f0;
     if (second) {
       this.posNoteEl.innerHTML = "&nbsp;";
     } else if (hand.fingerOn) {
@@ -510,7 +544,7 @@ export class Hud {
       if (n) this.posNoteEl.textContent = `stop: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else if (this.hoverS !== null && this.hoverS > 0.01) {
       // guide on the *hovered* lane: a touch there would catch that string
-      const hf0 = STRINGS[this.hoverLane].spec.f0;
+      const hf0 = strings[this.hoverLane].spec.f0;
       const n = freqToNote(hf0 / (1 - stopAt(this.hoverS, hand.leftMode)));
       if (n) this.posNoteEl.textContent = `here: ${n.name} ${n.cents >= 0 ? "+" : ""}${n.cents}¢`;
     } else {

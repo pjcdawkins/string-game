@@ -27,6 +27,11 @@ const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
   openString: (idx, add) => input.openString(idx, add),
+  setInstrument: (name) => {
+    state.instrument = name;
+    engine.setInstrument(name);
+    player.selectString(state.stringIdx); // the same place on the new one, on one string
+  },
 });
 const player = new Player(state, engineViolin, {
   changed: notify,
@@ -83,6 +88,7 @@ function frame(now: number): void {
   const hands = piece ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
+  view.setInstrument(piece ? "violin" : state.instrument);
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;
   if (engine.analyser) {

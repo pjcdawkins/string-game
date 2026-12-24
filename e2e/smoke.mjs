@@ -882,6 +882,41 @@ const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status,
 if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
 else ok("a playing key takes the violin back");
 
+// the cello: its strings, keys, sound and picture, and a piece in between on the violin
+await page.keyboard.press("Escape");
+const chooseInstrument = async (name) => {
+  await page.click("#menuBtn");
+  await page.selectOption("#instrumentSel", name);
+  await page.click("#menuClose");
+};
+const violinBow = await page.evaluate(() => window.__debug.view.bowMeshScale);
+await chooseInstrument("cello");
+const labels = () => page.$$eval(".str", (b) => b.map((e) => e.textContent).join(" "));
+if ((await labels()) !== "C2 G2 D3 A3") fail(`cello strings are named ${await labels()}`);
+else ok("the cello's strings are named");
+await page.keyboard.press("c");
+await page.evaluate(() => (window.__debug.state.bowForce = 0.45));
+res = await keyboardBowUntil(65.2);
+if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`cello's open C at ${res.freq.toFixed(1)} Hz (expected ~65.2)`);
+else ok(`cello's open C at ${res.freq.toFixed(1)} Hz`);
+const bowScale = () => page.evaluate(() => window.__debug.view.bowMeshScale);
+if ((await bowScale()) > violinBow / 1.8) fail("the cello's bow is not drawn to its scale");
+await page.screenshot({ path: "e2e/cello.png" });
+await page.click("#listenBtn");
+await page.click(".piece >> text=Giga");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });
+const duringPiece = await bowScale();
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+if (duringPiece !== violinBow || (await bowScale()) === violinBow) fail("a piece is not on the violin, or the cello did not come back");
+else ok("a piece is played on the violin, and then the cello is back");
+res = await keyboardBowUntil(65.2);
+if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`after a piece the cello's open C is at ${res.freq.toFixed(1)} Hz`);
+else ok("and it still sounds");
+await chooseInstrument("violin");
+if ((await labels()) !== "G3 D4 A4 E5") fail(`violin strings are named ${await labels()}`);
+else ok("the violin is back");
+
 if (errors.length) {
   fail("page errors:\n" + errors.join("\n"));
 } else {

@@ -6,7 +6,9 @@
  * profiles" in MODEL_NOTES.md).
  */
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
-import { fingerStop, STRINGS } from "../src/instrument";
+import { BODY_OF } from "../src/audio/dsp/bodyModes";
+import { fingerStop, STRINGS_OF } from "../src/instrument";
+import type { InstrumentName } from "../src/instrument";
 import { Player } from "../src/player/player";
 import { state } from "../src/state";
 
@@ -15,6 +17,7 @@ export const FRAME_S = 1 / 30;
 const BLOCK = 128;
 
 export interface Setup {
+  instrument?: InstrumentName; // the violin, if not given
   string: number;
   /** Bow-speed setting, pressure and contact point. */
   speed: number;
@@ -22,6 +25,7 @@ export interface Setup {
   contact?: number;
   /** Stopping node (0..1 from the nut), or 0 for the open string. */
   stop?: number;
+  hair?: number;
   seconds: number;
   /** Where along its travel the bow rests before Space goes down. */
   bowX?: number;
@@ -64,7 +68,9 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
   state.bowForce = s.force ?? 0.45;
   state.fingerOn = false;
 
-  const sim = new ViolinSim(FS, STRINGS.map((x) => x.spec), s.string);
+  const strings = STRINGS_OF[s.instrument ?? "violin"];
+  const sim = new ViolinSim(FS, strings.map((x) => x.spec), s.string, BODY_OF[s.instrument ?? "violin"]);
+  sim.bowHairWidth = s.hair ?? 0;
   if (stop > 0) {
     sim.fingerOn = true;
     sim.fingerPosition = stop - fingerStop(0);
@@ -98,7 +104,7 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
     }
   }
   state.autoBow = false;
-  return { audio, frames, strokes, f0: STRINGS[s.string].spec.f0 / (1 - stop) };
+  return { audio, frames, strokes, f0: strings[s.string].spec.f0 / (1 - stop) };
 }
 
 /** Normalised autocorrelation at `lag` over n samples from a. */

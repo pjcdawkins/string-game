@@ -1538,6 +1538,38 @@ because the measurements and the option space outlive that PR. The core
 question: why does this model need a slower, more choreographed attack than
 a real violin, and what would make it as responsive as the real thing?
 
+## Cello (added later than the notes below)
+
+The cello is the same model with other data: `CELLO_STRINGS` in `src/instrument.ts`,
+`CELLO_BODY` in `bodyModes.ts`. `ViolinSim` and the player do not know which they have. All
+numbers here are at 48 kHz, keyboard strokes unless noted, on open strings and stops 2, 5, 7
+and 12 semitones up.
+
+- *Body.* No open measurement of a cello's bridge was found (searched December 2026), so the
+  measured violin's modes are all lowered by one factor, 2.57. That puts the air mode at
+  104 Hz, where Bynum & Rossing found it by holography ("Holographic studies of cello
+  vibrations", Institute of Acoustics; read as a search excerpt only). The violin's main wood
+  modes land at 171 and 212 Hz. It is a guess in the details: a real cello is not a scaled
+  violin, its ribs are deeper and its bridge taller. A fitted admittance should replace it.
+  The gain is 1.4 times the violin's.
+- *Loss and darkness act once per period.* A cello's periods are three times as long, so the
+  violin's values would ring three times as long and too brightly. With 1–1.6 for `loss`,
+  open plucks fall 40 dB in 3.4 (A) to 7.9 s (C), the violin's in 1.0 to 3.4 s.
+- *A heavier bow* (`bowWeight` 1.3). With the violin's, the open C had a bad patch exactly at
+  the default pressure: over 12 noise seeds it caught the fundamental 3 times at 0.45, but
+  12 times at 0.35 and at 0.55. More darkness, loss, torsion or thermal softening
+  helped only partly. At 1.3 it is 12 of 12, and all strings and stops lock at the
+  default setting (140 of 140 readings). A cello bow does weigh about 80 g to a violin's 60.
+  The bad patch has moved, not gone: with a bow a third faster than the default, the open C
+  catches 6 times in 12.
+- *Crossings and double stops* needed nothing: at the default speed 189 of 192 crossings
+  catch the new note (violin 192), and all double stops.
+- *Tuner.* The open C is 65.2 Hz, so `detectPitch` now looks down to 60 Hz, not 70.
+- *Not done.* `bodyCoupling` (experimental, off) still has the violin's admittance and string
+  impedances. `FINGER_RADIUS` is the violin's share of the string, on a cello about
+  twice a real fingertip; it is not heard, as every aim allows for it. The pieces and their
+  planner are for the violin alone.
+
 ## The problem
 
 A bow attack does not automatically produce Helmholtz motion (the fundamental

@@ -1,0 +1,135 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { playAutoBow, regimeAt } from "./autoBowDriver";
+import { BODY_OF } from "../src/audio/dsp/bodyModes";
+import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { detectPitch } from "../src/audio/pitch";
+import { CONTROLS, packTrack } from "../src/audio/track";
+import { CELLO_STRINGS, STRINGS } from "../src/instrument";
+import { isPlayingKey } from "../src/input/keyboard";
+import { BOW_HAIR_UI_MAX } from "../src/player/player";
+import { state } from "../src/state";
+
+const FS = 48000;
+
+afterEach(() => {
+  state.instrument = "violin";
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+it("is tuned C2 G2 D3 A3, in pure fifths", () => {
+  const f = CELLO_STRINGS.map((s) => s.spec.f0);
+  expect(f[3]).toBe(220);
+  for (let i = 0; i < 3; i++) expect(f[i + 1] / f[i]).toBeCloseTo(1.5, 10);
+  // its top two are the octave below the violin's middle two
+  expect(f[2]).toBeCloseTo(STRINGS[1].spec.f0 / 2, 10);
+});
+
+describe("under the automatic bow", () => {
+  it.each([0, 1, 2, 3])("string %i locks onto the note in every stroke, open and stopped", (string) => {
+    for (const stop of [0, 0.3326]) {
+      const take = playAutoBow({ instrument: "cello", string, stop, speed: 0.22, seconds: 6.6 });
+      for (let i = 0; i < 2; i++) {
+        const [t0, t1] = [take.frames[take.strokes[i]].t, take.frames[take.strokes[i + 1]].t];
+        for (const u of [0.25, 0.5, 0.75, 0.9]) {
+          const heard = regimeAt(take.audio, t0 + u * (t1 - t0), take.f0);
+          const where = `stop ${stop} stroke ${i} at ${u}`;
+          expect(heard.regime, where).toBe("ok");
+          expect(Math.abs(heard.cents), where).toBeLessThan(20);
+        }
+      }
+    }
+  });
+
+  it("the open C speaks however flat the hair and whatever the bow's noise", () => {
+    for (const hair of [0, BOW_HAIR_UI_MAX / 2, BOW_HAIR_UI_MAX]) {
+      for (let n = 0; n < 4; n++) {
+        const take = playAutoBow({ instrument: "cello", string: 0, hair, speed: 0.22, seconds: 1.2 });
+        for (const t of [0.5, 0.8, 1.1]) expect(regimeAt(take.audio, t, take.f0).regime, `hair ${hair}`).toBe("ok");
+      }
+    }
+  });
+});
+
+it("the tuner reads every open string, down to the C", () => {
+  CELLO_STRINGS.forEach(({ spec }, k) => {
+    const v = new ViolinSim(FS, CELLO_STRINGS.map((s) => s.spec), k, BODY_OF.cello);
+    v.pluck(0.5, 0.16);
+    const out = new Float32Array(FS / 2);
+    v.process(out);
+    for (let at = 4800; at < 19200; at += 2400) {
+      const analyser = { getFloatTimeDomainData: (b: Float32Array) => b.set(out.subarray(at, at + b.length)) };
+      expect(Math.abs(detectPitch(analyser as unknown as AnalyserNode, FS) / spec.f0 - 1)).toBeLessThan(0.02);
+    }
+  });
+});
+
+it("C is a playing key on the cello, and E is not", () => {
+  vi.stubGlobal("HTMLElement", class {});
+  const plays = (key: string): boolean => isPlayingKey({ key, code: `Key${key.toUpperCase()}`, target: null } as KeyboardEvent);
+  expect([plays("c"), plays("e")]).toEqual([false, true]);
+  state.instrument = "cello";
+  expect([plays("c"), plays("e")]).toEqual([true, false]);
+});
+
+describe("in the worklet", () => {
+  type Sim = { strings: { getSpec(): { f0: number } }[] };
+  type Processor = { port: { onmessage(e: unknown): void }; sim: Sim; process(i: unknown, o: Float32Array[][], p: unknown): boolean };
+  const worklet = async (options?: unknown) => {
+    let Made!: new (o?: unknown) => Processor;
+    vi.resetModules();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.stubGlobal("sampleRate", FS);
+    vi.stubGlobal("currentTime", 0);
+    vi.stubGlobal("AudioWorkletProcessor", class { port = { postMessage: () => {} }; });
+    vi.stubGlobal("registerProcessor", (_: string, ctor: typeof Made) => (Made = ctor));
+    await import("../src/audio/processor.worklet");
+    const p = new Made(options);
+    const live = Object.fromEntries(CONTROLS.map((c) => [c.name, Float32Array.of(c.defaultValue)]));
+    return {
+      send: (data: unknown): void => p.port.onmessage({ data }),
+      lowest: (): number => p.sim.strings[0].getSpec().f0,
+      run: (blocks: number): number[] =>
+        Array.from({ length: blocks }, () => {
+          const out = new Float32Array(128);
+          p.process([], [[out]], live);
+          return Math.max(...out.map(Math.abs));
+        }),
+    };
+  };
+  const pluck = { type: "pluck", position: 0.85, force: 1, contactWidth: 0.1, angle: 0.5 };
+  const [C, G] = [CELLO_STRINGS[0].spec.f0, STRINGS[0].spec.f0];
+
+  it("starts with the instrument chosen before the sound was ready", async () => {
+    expect((await worklet({ processorOptions: { instrument: "cello" } })).lowest()).toBe(C);
+    expect((await worklet()).lowest()).toBe(G);
+  });
+
+  it("fades out the instrument put down, which is silent when taken up again", async () => {
+    const { send, run, lowest } = await worklet();
+    send(pluck);
+    const before = Math.max(...run(100).slice(-10));
+    send({ type: "instrument", name: "cello" });
+    expect(lowest()).toBe(C);
+    const after = run(20);
+    expect(after[0]).toBeGreaterThan(before / 10);
+    expect(after.slice(8)).toEqual(Array(12).fill(0));
+    send({ type: "instrument", name: "violin" });
+    expect(Math.max(...run(20))).toBe(0);
+  });
+
+  it("plays a piece on the violin, then gives the cello back", async () => {
+    const { send, run, lowest } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    expect(lowest()).toBe(G);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" }); // in the middle of a jump
+    expect(lowest()).toBe(C);
+    run(20);
+    send(pluck);
+    expect(Math.max(...run(20))).toBeGreaterThan(0.05);
+  });
+});

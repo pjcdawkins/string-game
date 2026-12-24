@@ -122,6 +122,8 @@ export interface StringSpec {
    * through the shared tension and the bow damping the second direction.
    */
   polarisation?: number;
+  /** Bow force on the string per unit of `bowForce`: 1, or omitted, for a violin's bow. */
+  bowWeight?: number;
 }
 
 export interface SimState {
@@ -1033,7 +1035,7 @@ export class StringSim {
     this.rfSm.setTimeConstant(fingerTau);
     this.halfSm.setTimeConstant(fingerTau); // a half-press must not linger either
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
-    this.tgtForce = this.bowOn ? this.bowForce : 0;
+    this.tgtForce = this.bowOn ? this.bowForce * (this.spec.bowWeight ?? 1) : 0;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
   }
 

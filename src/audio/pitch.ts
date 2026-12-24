@@ -11,6 +11,9 @@ const OCTAVE_MARGIN = 0.02;
 
 const BUF = new Float32Array(2048);
 
+/** A little below the lowest note, a cello's open C (65.2 Hz). */
+const LOWEST_HZ = 60;
+
 export function detectPitch(analyser: AnalyserNode, sampleRate: number): number {
   analyser.getFloatTimeDomainData(BUF);
   let energy = 0;
@@ -18,7 +21,7 @@ export function detectPitch(analyser: AnalyserNode, sampleRate: number): number 
   if (energy / BUF.length < 1e-7) return 0;
 
   const minLag = Math.floor(sampleRate / 2200);
-  const maxLag = Math.floor(sampleRate / 70);
+  const maxLag = Math.floor(sampleRate / LOWEST_HZ);
   const n = BUF.length;
   const d = new Float32Array(maxLag + 2);
   for (let tau = 1; tau <= maxLag + 1; tau++) {
