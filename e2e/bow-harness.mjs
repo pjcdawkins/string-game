@@ -1,7 +1,7 @@
 /**
  * Review the actual bow meshes at both ends and across a full stroke.
  * Run with CHROMIUM_PATH set for system Chromium, or use Playwright's browser.
- *   node e2e/bow-harness.mjs [out.png]
+ *   node e2e/bow-harness.mjs [out.png] [violin|cello]
  */
 import { chromium } from "playwright";
 import { createServer } from "vite";
@@ -15,14 +15,14 @@ try {
     contentType: "text/html", body: '<body style="margin:0"></body>',
   }));
   await page.goto(server.resolvedUrls.local[0] + "review.html");
-  await page.evaluate(async () => {
+  await page.evaluate(async (instrument) => {
     const THREE = await import("/node_modules/three/build/three.module.js");
     const { makeBow, setBowFlex } = await import("/src/scene/tools.ts");
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(1500, 650);
     document.body.append(renderer.domElement);
     const scene = new THREE.Scene();
-    const bow = makeBow();
+    const bow = makeBow(instrument);
     scene.add(bow);
     renderer.setClearColor(0xffffff);
     renderer.clear();
@@ -44,7 +44,7 @@ try {
     draw(0, 125, 1500, 125, -0.08, 3.36, 0xece8df);
     setBowFlex(bow, 1, -0.15, 1);
     draw(0, 0, 1500, 125, -0.08, 3.36, 0x0b0e14);
-  });
+  }, process.argv[3] ?? "violin");
   await page.screenshot({ path: process.argv[2] ?? "bow.png" });
 } finally {
   await browser.close();

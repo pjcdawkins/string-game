@@ -11,11 +11,12 @@
  *   Ab Eb Bb  F  C | G  D  A  E | B  F# C# G# D#
  *   -7 -6 -5 -4 -3 |-2 -1  0  1 | 2  3  4  5  6
  *
- * The middle four are the open strings, which are tuned in pure fifths. If the
+ * The middle four are the violin's open strings (a cello has C for E), which are tuned in pure fifths. If the
  * pure fifths go on in both directions the tuning is Pythagorean; the others
  * are given as cents away from that.
  */
 import { STRINGS } from "./instrument";
+import type { InstrumentName } from "./instrument";
 
 export interface Pitch {
   letter: string; // A..G
@@ -39,6 +40,8 @@ export const isTuning = (name: string): name is Tuning => Object.prototype.hasOw
 export interface NoteContext {
   /** The string it is played on, 0 = G .. 3 = E. string-meantone needs it. */
   string?: number;
+  /** Whose open strings the anchored tunings leave alone; a violin's by default. */
+  instrument?: InstrumentName;
   /** The tonic without its octave, such as "D" or "Bb". key-meantone and
    * anchored-key need it. */
   tonic?: string;
@@ -61,7 +64,9 @@ export const COMMA_CENTS = 4 * (PURE_FIFTH_CENTS - MEANTONE_FIFTH_CENTS);
 
 /** Where a note is on the chain of fifths, counted from A. */
 const chainOf = (letter: string, alter: number): number => FIFTHS[letter] + 7 * alter;
-const OPEN_CHAIN = [-2, -1, 0, 1];
+/** The open strings there. */
+const OPEN_CHAINS: Record<InstrumentName, number[]> = { violin: [-2, -1, 0, 1], cello: [-3, -2, -1, 0] };
+const OPEN_CHAIN = OPEN_CHAINS.violin;
 
 function tonicChain(tonic: string | undefined): number {
   const m = /^([A-G])(#|b)?$/.exec(tonic ?? "");
@@ -143,24 +148,30 @@ export function candidates(p: Pick<Pitch, "letter" | "alter">): Candidate[] {
  * - C major is the odd one out, as no C suits both open G and open E. C goes with G,
  *   and F with C. Then A and E have to come down a comma to be pure thirds above F
  *   and C, which means stopping them: the player avoids those two open strings.
+ *
+ * On a cello C is an open string and E is not, so E goes down with the sharps: in G major it is a
+ * pure sixth above G and third above C. In C major too, C stays, and so does the open A.
  */
-function keyOffset(chain: number, tonic: number, mode: "major" | "minor"): number {
+function keyOffset(chain: number, tonic: number, mode: "major" | "minor", instrument: InstrumentName): number {
   const [C, G] = [FIFTHS.C, FIFTHS.G];
-  if (mode === "major" && tonic === C) return chain >= FIFTHS.A ? -COMMA_CENTS : 0;
-  if (OPEN_CHAIN.includes(chain)) return 0;
-  if (mode === "minor" && chain - tonic >= 3) return keyOffset(chain - 4, tonic, mode) - COMMA_CENTS;
-  if (mode === "major" && tonic === G && chain < 0) return 0;
+  const violin = instrument === "violin";
+  if (violin && mode === "major" && tonic === C) return chain >= FIFTHS.A ? -COMMA_CENTS : 0;
+  if (OPEN_CHAINS[instrument].includes(chain)) return 0;
+  if (mode === "minor" && chain - tonic >= 3) return keyOffset(chain - 4, tonic, mode, instrument) - COMMA_CENTS;
+  if (mode === "major" && (tonic === G || tonic === C) && chain < 0) return 0;
   return (mode === "major" ? -COMMA_CENTS : -COMMA_CENTS / 2) * Math.sign(chain);
 }
 
 function offset(p: Pitch, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): number {
+  const instrument = ctx.instrument ?? "violin";
+  const strings = OPEN_CHAINS[instrument];
   const chain = chainOf(p.letter, p.alter);
   const quarter = COMMA_CENTS / 4;
   switch (tuning) {
     case "pythagorean":
       return 0;
     case "string-meantone": {
-      const open = OPEN_CHAIN[ctx.string ?? -1];
+      const open = strings[ctx.string ?? -1];
       if (open === undefined) throw new Error("string-meantone needs the string the note is played on");
       return -quarter * (chain - open);
     }
@@ -169,12 +180,13 @@ function offset(p: Pitch, tuning: Exclude<Tuning, "equal">, ctx: NoteContext): n
       return -quarter * (chain - tonicChain(ctx.tonic));
     }
     case "anchored-meantone":
-      return -quarter * (chain > 1 ? chain - 1 : chain < -2 ? chain + 2 : 0); // fifths past E or G
+      return -quarter * (chain > strings[3] ? chain - strings[3] : chain < strings[0] ? chain - strings[0] : 0); // fifths past E or G
     case "anchored-pure":
+      if (instrument !== "violin") throw new Error("anchored-pure is only worked out for a violin");
       return candidates(p)[0].cents;
     case "anchored-key":
       if (!ctx.mode) throw new Error("anchored-key needs to know whether the key is major or minor");
-      return keyOffset(chain, tonicChain(ctx.tonic), ctx.mode);
+      return keyOffset(chain, tonicChain(ctx.tonic), ctx.mode, instrument);
   }
 }
 
@@ -211,5 +223,5 @@ export function agreement(low: number, high: number): Agreement | null {
   return null;
 }
 
-/** The open strings, G to E. */
+/** The violin's open strings, G to E. */
 export const OPEN_FREQ = STRINGS.map((s) => s.spec.f0);

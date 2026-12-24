@@ -3,6 +3,7 @@
  * style as the instrument (see scene.ts): layered unlit shapes. */
 import * as THREE from "three";
 import { profile } from "./profile";
+import type { InstrumentName } from "../instrument";
 
 function flat(color: number): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide });
@@ -35,7 +36,29 @@ const FLEX_FROG = 1.26; // support at the frog's front edge
 const FLEX_SPAN = FLEX_FROG - FLEX_TIP;
 const FLEX_MAX = 0.03;
 
+/** How a cello's bow differs, for its length, from the violin's drawn below. It is 716 mm
+ * long to the violin's 740, but some 80 g to 60: a stouter stick, a wider ribbon of hair, a
+ * broader head, and a taller, bigger frog with its heel rounded off, where the violin's
+ * is square. The weights, lengths and shapes are from makers' and dealers' descriptions; no
+ * drawing with measurements was found, so these proportions are by eye. */
+interface BowDesign {
+  /** Everything across the bow: the stick, its clearance over the hair, head and frog. */
+  depth: number;
+  /** The head, along the bow. */
+  head: number;
+  /** Where the frog ends, and the radius of its heel. */
+  frogEnd: number;
+  heel: number;
+  eye: number;
+}
+const BOWS: Record<InstrumentName, BowDesign> = {
+  violin: { depth: 1, head: 1, frogEnd: 1.41, heel: 0, eye: 1 },
+  cello: { depth: 1.28, head: 1.2, frogEnd: 1.428, heel: 0.042, eye: 1.3 },
+};
+const THROAT = -1.5785; // the inside of the head, where it meets the hair
+
 interface BowFlex {
+  depth: number;
   strips: { mesh: THREE.Mesh; base: Float32Array }[];
   pressure: number; // smoothed applied weight, 0..1
   contact: number; // smoothed contact point, bow-local x
@@ -43,16 +66,18 @@ interface BowFlex {
 }
 
 /**
- * Violin bow, lying along x with the hair ribbon through the group origin
+ * A bow, lying along x with the hair ribbon through the group origin
  * (y = 0 is the contact line on the string). Frog to the right (+x), tip to
  * the left. Drawn slim, at the proportions of a real bow, and — like the frog
  * — in profile (side view): a fine tapered stick with a gentle camber that
  * brings it closest to the hair mid-bow, a Tourte swan head whose forward-
  * leaning face drops to an ivory-plated beak at the hair line, a compact
  * ebony frog with a pearl eye and silver ferrule, and a
- * short silver winding and leather thumb grip near the frog.
+ * short silver winding and leather thumb grip near the frog. The coordinates are
+ * the violin's; a cello's are reshaped from them at the end (see BowDesign).
  */
-export function makeBow(): THREE.Group {
+export function makeBow(name: InstrumentName = "violin"): THREE.Group {
+  const { depth, head: headScale, frogEnd, heel: r, eye: eyeScale } = BOWS[name];
   const g = new THREE.Group();
 
   const ebony = 0x141419;
@@ -171,8 +196,10 @@ export function makeBow(): THREE.Group {
   // The frog seats against the stick, with an open U above the ferrule.
   const frog = new THREE.Shape();
   frog.moveTo(1.26, 0.082);
-  frog.lineTo(1.41, 0.091);
-  frog.lineTo(1.41, -0.008);
+  frog.lineTo(frogEnd, 0.091);
+  // the heel is round in the finished bow, so flatter here by its depth
+  frog.lineTo(frogEnd, -0.008 + r / depth);
+  frog.quadraticCurveTo(frogEnd, -0.008, frogEnd - r, -0.008);
   frog.lineTo(1.28, -0.008);
   frog.lineTo(1.28, 0.012);
   frog.bezierCurveTo(1.308, 0.012, 1.308, 0.058, 1.28, 0.058);
@@ -181,16 +208,20 @@ export function makeBow(): THREE.Group {
   // Polished bottom and rear edges keep the ebony legible in dark mode.
   const heel = new THREE.Shape();
   heel.moveTo(1.28, -0.008);
-  heel.lineTo(1.41, -0.008);
-  heel.lineTo(1.41, 0.088);
-  heel.lineTo(1.406, 0.087);
-  heel.lineTo(1.405, -0.004);
+  heel.lineTo(frogEnd - r, -0.008);
+  heel.quadraticCurveTo(frogEnd, -0.008, frogEnd, -0.008 + r / depth);
+  heel.lineTo(frogEnd, 0.088);
+  heel.lineTo(frogEnd - 0.004, 0.087);
+  heel.lineTo(frogEnd - 0.005, -0.004 + r / depth);
+  heel.quadraticCurveTo(frogEnd - 0.005, -0.004, frogEnd - 0.005 - r, -0.004);
   heel.lineTo(1.28, -0.005);
   fill(heel, 0x675a51, 0.016);
   band(1.255, 1.284, -0.009, 0.013, silver, 0.025);
+  const eyes: THREE.Mesh[] = [];
   for (const [radius, color, z] of [[0.016, 0x79706a, 0.026], [0.012, 0xfff4d9, 0.027]]) {
-    const eye = new THREE.Mesh(new THREE.CircleGeometry(radius, 32), flat(color));
-    eye.position.set(1.355, 0.038, z);
+    const eye = new THREE.Mesh(new THREE.CircleGeometry(radius * eyeScale, 32), flat(color));
+    eye.position.set((1.3 + frogEnd) / 2, 0.038 * depth, z);
+    eyes.push(eye);
     g.add(eye);
   }
   // A regular hexagon seen side-on shows three faces in a 1:2:1 ratio.
@@ -209,7 +240,19 @@ export function makeBow(): THREE.Group {
   shaft([section(1.497, button), section(1.5, -0.0022)],
     facets(0x56575d, 0xc3bfb1, 0x92949e));
 
+  if (depth !== 1) {
+    for (const mesh of g.children as THREE.Mesh[]) {
+      if (eyes.includes(mesh)) continue;
+      const { position: p } = mesh.geometry.attributes;
+      for (let i = 0; i < p.count; i++) {
+        const beyond = Math.min(0, p.getX(i) - THROAT);
+        p.setXY(i, p.getX(i) + beyond * (headScale - 1), p.getY(i) * depth);
+      }
+    }
+  }
+
   const flex: BowFlex = {
+    depth,
     strips: sticks.map(mesh => ({
       mesh, base: new Float32Array(mesh.geometry.getAttribute("position").array),
     })),
@@ -246,7 +289,7 @@ export function setBowFlex(bow: THREE.Group, pressure: number, contactX: number,
   const b = L - a;
   // point-load deflection of a simply supported beam, normalised by the
   // mid-span case's maximum (L³/48) so FLEX_MAX is the worst-case sag
-  const amp = (FLEX_MAX * flex.pressure * 48) / (L * L * L);
+  const amp = (FLEX_MAX * flex.depth * flex.pressure * 48) / (L * L * L);
   const sag = (x: number): number => {
     const u = Math.min(Math.max(x - FLEX_TIP, 0), L);
     return u <= a
@@ -302,8 +345,8 @@ export interface ToolSet {
   secondFinger?: THREE.Group;
 }
 
-export function makeTools(parent: THREE.Group): ToolSet {
-  const bow = makeBow();
+export function makeTools(parent: THREE.Group, instrument: InstrumentName): ToolSet {
+  const bow = makeBow(instrument);
   const pick = makePlectrum();
   const rightFinger = makeFinger();
   const leftFinger = makeFinger();

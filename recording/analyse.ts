@@ -131,7 +131,8 @@ export function analyseNotes({ dry, bowed, ringing, strings }: Signals, rate: nu
     const frames: { t: number; freq: number; verdict: Verdict }[] = [];
     for (let t = HOP_S; t < length; t += HOP_S) {
       const at = (note.start + t) * rate;
-      const loud = db(spread(x, at - 0.005 * rate, at + 0.005 * rate));
+      const half = Math.max(0.005, 0.5 / note.freq) * rate; // a whole period of the lowest notes
+      const loud = db(spread(x, at - half, at + half));
       const freq = loud > SILENT_DB ? framePitch(x, at, rate, note.freq) : 0;
       frames.push({ t, freq, verdict: loud > SILENT_DB ? judge(freq, note.freq, previous) : "silent" });
     }

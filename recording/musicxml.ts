@@ -6,7 +6,7 @@
  * rather than slurs of their own. Of slurs inside a slur only the outer one is kept.
  * Tremolos are written out: a note struck again, or two in turn. Fermatas and bow marks are
  * read only if asked for. A harmonic is played as an ordinary note.
- * Also staccato, accents, grace notes and left-hand pizzicato, and for variations a
+ * Also mordents, staccato, accents, grace notes and left-hand pizzicato, and for variations a
  * name and tempo each (see ConvertOptions).
  * Anything else that carries sound is an error, so nothing is dropped silently. There is no DOM in Node, so tags are matched as text; that is safe
  * for the elements used here, which never nest inside themselves.
@@ -114,7 +114,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
       continue;
     }
     for (const [, name] of elements(el, "ornaments").join("").matchAll(/<([\w-]+)/g)) {
-      if (!["ornaments", "trill-mark", "wavy-line", "turn", "tremolo"].includes(name)) throw new Error(`${where}: <${name}> is not supported`);
+      if (!["ornaments", "trill-mark", "wavy-line", "turn", "mordent", "tremolo"].includes(name)) throw new Error(`${where}: <${name}> is not supported`);
     }
     const chord = el.includes("<chord/>");
     if (/<grace[\s/>]/.test(el)) {
@@ -163,6 +163,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
     counted.set(item, { starts: count("start"), ends });
     if (/<tie[^>]*type="start"/.test(el)) item.tie = true;
     if (/<trill-mark[\s/>]/.test(el)) item.trill = true;
+    if (/<mordent[\s/>]/.test(el)) item.mordent = true;
     if (/<staccato[\s/>]/.test(el)) item.staccato = true;
     if (/<accent[\s/>]/.test(el)) item.accent = true;
     if (/<stopped[\s/>]/.test(el)) item.pizz = true; // a "+": for a violin, the left hand plucks
@@ -212,13 +213,16 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
         if (below.turn !== undefined) top.turn = below.turn;
         top.trill ||= below.trill;
         delete below.trill;
+        top.mordent ||= below.mordent;
+        delete below.mordent;
       }
-      if (below.trill || (below.turn !== undefined && !topOrnaments)) throw new Error(`${where}: a trill or turn below the top note is not supported`);
+      if (below.trill || below.mordent || (below.turn !== undefined && !topOrnaments)) throw new Error(`${where}: a trill, mordent or turn below the top note is not supported`);
       if (host.item.bow && item.bow && host.item.bow !== item.bow) throw new Error(`${where}: a chord marked both up and down bow`);
       host.item.bow ??= item.bow;
       host.item.fermata ||= item.fermata;
       if (top.tie) host.item.tie = true;
       if (top.trill) host.item.trill = true;
+      if (top.mordent) host.item.mordent = true;
       if (top.turn !== undefined) host.item.turn = top.turn;
       host.item.pitches.push(...item.pitches);
       host.item.pitches.sort((a, b) => midi(a) - midi(b));
@@ -289,7 +293,7 @@ export interface ConvertOptions {
   dynamics?: Record<string, Dynamic>;
   /** Read fermatas, "rit." and up and down bows. */
   marks?: boolean;
-  /** A trill or turn on any note of a chord is meant for its top note: MuseScore puts it on the lowest. */
+  /** A trill, mordent or turn on any note of a chord is meant for its top note: MuseScore puts it on the lowest. */
   topOrnaments?: boolean;
   /** Play grace notes that are chords, or in a lower voice, one by one from the lowest, and
    * those slurred from the note before in its time. */

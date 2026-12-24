@@ -299,6 +299,10 @@ under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/), not
 the `.txt` and recordings of it stay under that licence. `scores/la-folia.mxl` is the file as
 published. It has not been compared with another edition. See "La Folia" below.
 
+`scores/bwv1007.mxl` is the whole Suite No. 1 in G major for cello, transcribed by mooing and published at
+<https://musescore.com/score/1640691> as CC0 1.0 Universal. The six `scores/bwv1007-*.txt` come from it, with
+`instrument: cello`: `npm run recording -- --score bwv1007-1-prelude`. See "The Cello Suite" below.
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
@@ -380,6 +384,58 @@ Where it differs from the source:
 3.2 +- 0.9 to the end). The most frequent are the last C5 of bar 76, cut to 9 ms by the grace notes after it, every time, and the slurred
 E5 that enters on the E string in bars 97 and 103. Two notes held together are typically 0.5 to 1.2 cents from the interval
 planned. In bar 79 the first D6 is let go after a thirty-second, as the hand moves for the tremolo below.
+
+## The Cello Suite
+
+`instrument: cello` in a score's header picks the strings, the tuning of the hand and the body
+(`strings.ts`). A cellist's hand spans less, in semitones, than a violinist's, so the planner changes string
+or position sooner.
+
+With `ease` it is a cellist's (`HANDS` in `body.ts`): neighbouring fingers a semitone apart, so a minor third from
+first to fourth, or a major one with the hand extended (a tone from first to second is then some 67 mm; one teacher says
+about 7 cm). A shift costs as much for the same interval as on the violin, though it is twice as far. No measured shift
+times were found, so the times are the violinist's. The thumb stays behind the neck: no first finger above the octave.
+
+Only the Sarabande has `ease: 1` and `rubato: 1`, as the user suggested. It then shifts four times, for the trills in bars 6 and
+10, takes eight breaths with the bow, and lasts 74 s, not 72. As many notes go wrong as without (1.4 +- 0.6 of 184,
+20 seeds each).
+
+Compared with the Mutopia Project's encoding, bars and note lengths agree but for one ornament in the
+Sarabande. Five slips in the source break the pattern around them and are corrected as Mutopia has them
+(`changes` in the import script): Prélude bar 5 (second note E3, not G3) and bar 11 (last note D3, not F3),
+Allemande bar 29 (G2, not A2, under the chord), Courante bar 27 (four notes a step low), and Menuet I bar 19
+(second note E3, not D3; also where it returns, bar 67). Other differences could be either's, so the source is
+kept. Nobody has looked these up in a manuscript:
+
+| | here | Mutopia |
+|---|---|---|
+| Prélude bar 22, beat 2 | B3 | A3 |
+| Allemande bar 29, the two notes before beat 3 | G3 F#3 | F#3 D3 |
+| Courante bar 7, beat 2.5 | D3 | B2 |
+| Sarabande bar 2, second and third notes | G3 A3 | A3 B3 |
+| Sarabande bar 3, end of beat 2 | D3 C3 B2 | E3 D3 C3 B2 |
+| Sarabande bar 4, note before beat 2, and beat 2 | A3, chord D2 A2 F#3 | G3, F#3 alone |
+| Menuet II bar 31, last E | E2 | Eb2 |
+
+The tempos are the source's, but for the Sarabande: 40 rather than its 30, which is very slow. The first
+Menuet is played again after the second, as bars 49 to 72. A mordent is the note, the one below, and the note.
+
+The Courante is `held`. Lifted strokes leave its sixteenths 81 ms, and a cello string takes 50 to 70 ms to
+speak: 24.0 +- 0.6 of 417 notes a run had no clear pitch, against 2.5 +- 0.6 held (8 seeds each).
+
+Wrong notes a run, over 8 seeds (the Sarabande 20):
+
+| | judged | failed |
+|---|---|---|
+| Prélude | 655 | 2.5 +- 0.4 |
+| Allemande | 503 | 2.1 +- 0.8 |
+| Courante | 417 | 2.5 +- 0.6 |
+| Sarabande | 182 | 1.1 +- 0.4 |
+| Menuets | 406 | 1.4 +- 0.6 |
+| Gigue | 218 | 0.4 +- 0.3 |
+
+Two fail in most runs: the D4 that starts the trill in Courante bar 10, and the F#3 that starts the mordent in
+Allemande bar 8. Both are too short for a pitch to settle.
 
 ## A player with a body
 

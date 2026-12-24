@@ -882,6 +882,87 @@ const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status,
 if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
 else ok("a playing key takes the violin back");
 
+// the cello: its strings, keys, sound and picture, a violin piece in between, and a cello piece
+await page.keyboard.press("Escape");
+const chooseInstrument = async (name) => {
+  await page.click("#menuBtn");
+  await page.selectOption("#instrumentSel", name);
+  await page.click("#menuClose");
+};
+const violinBow = await page.evaluate(() => window.__debug.view.bowMeshScale);
+await chooseInstrument("cello");
+const labels = () => page.$$eval(".str", (b) => b.map((e) => e.textContent).join(" "));
+if ((await labels()) !== "C2 G2 D3 A3") fail(`cello strings are named ${await labels()}`);
+else ok("the cello's strings are named");
+await page.keyboard.press("c");
+await page.evaluate(() => (window.__debug.state.bowForce = 0.45));
+res = await keyboardBowUntil(65.2);
+if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`cello's open C at ${res.freq.toFixed(1)} Hz (expected ~65.2)`);
+else ok(`cello's open C at ${res.freq.toFixed(1)} Hz`);
+const bowScale = () => page.evaluate(() => window.__debug.view.bowMeshScale);
+if ((await bowScale()) > violinBow / 1.8) fail("the cello's bow is not drawn to its scale");
+await page.screenshot({ path: "e2e/cello.png" });
+await page.click("#listenBtn");
+await page.click(".piece >> text=Giga");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });
+const duringPiece = await bowScale();
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+if (duringPiece !== violinBow || (await bowScale()) === violinBow) fail("a violin piece is not on the violin, or the cello did not come back");
+else ok("a violin piece is played on the violin, and then the cello is back");
+res = await keyboardBowUntil(65.2);
+if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`after a piece the cello's open C is at ${res.freq.toFixed(1)} Hz`);
+else ok("and it still sounds");
+await chooseInstrument("violin");
+if ((await labels()) !== "G3 D4 A4 E5") fail(`violin strings are named ${await labels()}`);
+else ok("the violin is back");
+await page.click("#listenBtn");
+await page.click(".piece >> text=Prélude");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 1, null, { timeout: 5000 });
+const suite = { bow: await bowScale(), rms: await page.evaluate(() => window.__debug.engine.meter.rms) };
+await page.screenshot({ path: "e2e/suite.png" });
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+if (suite.bow === violinBow || !(suite.rms > 0.003) || (await bowScale()) !== violinBow) fail(`a cello piece is not on the cello, or the violin did not come back (${JSON.stringify(suite)})`);
+else ok("a cello piece is played on the cello, and then the violin is back");
+
+// each instrument has an address, and / opens the one chosen last
+const shown = async () => `${new URL(page.url()).pathname} ${await page.evaluate(() => window.__debug.state.instrument)} ${await page.inputValue("#instrumentSel")}`;
+const isShown = async (expected, what) => {
+  await page.waitForTimeout(100);
+  const now = await shown();
+  if (now !== expected) fail(`${what}: ${now}, not ${expected}`);
+  else ok(what);
+};
+const open = async (path) => {
+  await page.goto(url + path);
+  await page.waitForFunction(() => window.__debug !== undefined);
+};
+await isShown("/violin violin violin", "the address follows the menu");
+await page.evaluate(() => localStorage.removeItem("stringGame.instrument"));
+await open("");
+await isShown("/ violin violin", "/ opens the violin at first");
+await chooseInstrument("cello");
+await isShown("/cello cello cello", "choosing the cello shows its address");
+await page.goBack();
+await isShown("/ violin violin", "back returns to the violin");
+await page.goForward();
+await isShown("/cello cello cello", "and forward to the cello");
+await open("");
+await isShown("/ cello cello", "/ opens the instrument chosen last");
+await open("violin");
+await isShown("/violin violin violin", "/violin opens the violin all the same");
+await open("");
+await isShown("/ cello cello", "which is not taken for a choice");
+await open("cello");
+await isShown("/cello cello cello", "/cello opens the cello");
+await page.keyboard.press("c");
+await page.evaluate(() => (window.__debug.state.bowForce = 0.45));
+res = await keyboardBowUntil(65.2);
+if ((await labels()) !== "C2 G2 D3 A3" || Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`/cello has ${await labels()} and its open C is at ${res.freq.toFixed(1)} Hz`);
+else ok("and it sounds like one from the start");
+await chooseInstrument("violin");
+
 if (errors.length) {
   fail("page errors:\n" + errors.join("\n"));
 } else {

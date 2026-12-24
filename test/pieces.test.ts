@@ -24,7 +24,7 @@ const RATE = 48000 / 128;
 
 describe("the catalog", () => {
   it("lists the scores by their headers, without the test sheet", () => {
-    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "La Folia", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
+    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "Prélude", "Allemande", "Courante", "Sarabande", "Menuets I and II", "Gigue", "La Folia", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
     expect(corrente).toMatchObject({
       work: "Partita No. 2 in D minor, BWV 1004",
       composer: "J. S. Bach",
@@ -38,6 +38,21 @@ describe("the catalog", () => {
     const piece = readPiece("title: Tune\ntime: 4/4\nsection A\n1 | D4/1");
     expect(piece).toMatchObject({ work: "Tune", title: "Tune", source: undefined, sourceUrl: undefined });
     expect(preparePiece(piece).whole.strokes).toEqual([LEAD_S]);
+  });
+});
+
+describe("the instrument", () => {
+  it("is a violin, or what the score names", async () => {
+    vi.useFakeTimers();
+    const played: Track[] = [];
+    const engine = { trackTime: 0, ensureStarted: () => Promise.resolve(), playTrack: (t: Track) => void played.push(t), pauseTrack: () => {}, releaseTrack: () => {} };
+    const player = new PiecePlayer(engine, () => [2]);
+    const on = async (title: string): Promise<string[]> => {
+      await player.play(preparePiece(pieces.find((p) => p.title === title)!));
+      return [player.instrument, packTrack(played[played.length - 1]).instrument];
+    };
+    expect(await on("Sarabande")).toEqual(["cello", "cello"]);
+    expect(await on("Sarabanda")).toEqual(["violin", "violin"]);
   });
 });
 

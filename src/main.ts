@@ -14,7 +14,9 @@ import { NowPlaying } from "./pieces/nowPlaying";
 import type { Hands } from "./pieces/perform";
 import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
+import type { InstrumentName } from "./instrument";
 import { state, notify } from "./state";
+import { choseInstrument, onInstrumentVisited, openingInstrument } from "./route";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";
@@ -23,11 +25,24 @@ import "./style.css";
 const canvas = document.getElementById("c") as HTMLCanvasElement;
 const uiRoot = document.getElementById("ui") as HTMLElement;
 
+state.instrument = openingInstrument(); // before anything is built for it
+engine.setInstrument(state.instrument);
 const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
   openString: (idx, add) => input.openString(idx, add),
+  setInstrument: (name) => {
+    choseInstrument(name);
+    takeUp(name);
+  },
 });
+function takeUp(name: InstrumentName): void {
+  if (name === state.instrument) return;
+  state.instrument = name;
+  engine.setInstrument(name);
+  player.selectString(state.stringIdx); // the same place on the new one, on one string
+}
+onInstrumentVisited(takeUp);
 const player = new Player(state, engineViolin, {
   changed: notify,
   plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),
@@ -35,7 +50,7 @@ const player = new Player(state, engineViolin, {
 const input = new Interactions(view, canvas, player);
 new Keyboard(player, input);
 
-// pieces that the violin plays by itself
+// pieces that the violin or the cello plays by itself
 const loadPieces = () => import("./pieces/catalog");
 const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status), (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
@@ -83,6 +98,7 @@ function frame(now: number): void {
   const hands = piece ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
+  view.setInstrument(piece ? pieces.instrument : state.instrument);
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;
   if (engine.analyser) {

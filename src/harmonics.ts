@@ -1,4 +1,4 @@
-import { FINGER_RADIUS, STRINGS, fingerStop } from "./instrument";
+import { FINGER_RADIUS, fingerStop } from "./instrument";
 import { LEFT_PRESSURE } from "./player/player";
 import type { LeftMode } from "./player/player";
 
@@ -54,10 +54,9 @@ export function lowestNodeMode(p: number): number {
   return 0;
 }
 
-/** The pitch a string is held at: open (null), stopped, or for a light touch the
+/** The pitch a string tuned to `f0` is held at: open (null), stopped, or for a light touch the
  * harmonic with a node there. 0 where a touch finds no harmonic. */
-export function heldFreq(string: number, position: number | null, mode: LeftMode): number {
-  const { f0 } = STRINGS[string].spec;
+export function heldFreq(f0: number, position: number | null, mode: LeftMode): number {
   if (position === null) return f0;
   if (mode === "touch") return f0 * lowestNodeMode(position + FINGER_RADIUS * LEFT_PRESSURE.touch);
   return f0 / (1 - fingerStop(position, LEFT_PRESSURE[mode]));

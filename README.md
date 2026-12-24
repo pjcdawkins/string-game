@@ -1,7 +1,7 @@
 # String Game
 
 [Play String Game](https://string.ligetiquartet.com/) in your browser.
-Bow or pluck four violin strings and watch them vibrate in slow motion.
+Bow or pluck the strings of a violin or a cello and watch them vibrate in slow motion.
 Your device generates the sound as you play.
 
 ## Play your first note
@@ -29,11 +29,14 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 - **Practise a scale.** Choose **☰ → Guides → Major** or **Minor**. Tap along the lines
   to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 
+- **Play the cello.** Choose **☰ → Instrument → Cello**. Its strings are C, G, D and A.
+  Or go straight to `/cello` or `/violin`; `/` opens the one you chose last.
+
 ## Listen
 
-Tap **Listen** and choose a piece. The violin plays it live, with the bow and fingers
-moving on screen, a little differently each time. Touch the violin or use a playing key
-to take over: it is as you left it.
+Tap **Listen** and choose a piece. The violin, or the cello for a Bach suite, plays it live, with the
+bow and fingers moving on screen, a little differently each time, whichever you have yourself. Touch it
+or use a playing key to take over: your instrument is as you left it.
 
 ## Run locally
 
@@ -76,7 +79,7 @@ fingertip shapes the sound.
 
 [All four strings](src/audio/dsp/ViolinSim.ts) share a bridge, so playing one
 can set the others ringing. The [body](src/audio/dsp/bodyModes.ts) has 45
-resonances fitted to measurements of a real violin. The [audio worklet](src/audio/processor.worklet.ts)
+resonances fitted to measurements of a real violin; the cello's are the same, moved down to where a cello's lie. The [audio worklet](src/audio/processor.worklet.ts)
 runs the simulation. The [Three.js scene](src/scene/) uses live measurements
 to show the motion at a speed you can follow.
 
@@ -97,13 +100,17 @@ The body resonances are derived from the
 Ballesteros (2026), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
 was fitted to one of its bridge admittances, with output gains derived from its
-recordings.
+recordings. The cello's body is that model at lower frequencies.
 
 The Bach and Paganini scores were transcribed by Quasi Cantando and published on
 MuseScore ([Bach](https://musescore.com/musemeister),
 [Paganini](https://musescore.com/user/13502736/scores/5582243)) under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
 [recording notes](recording/README.md#scores).
+
+The first Cello Suite was [transcribed by mooing](https://musescore.com/score/1640691), under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) too. Five slips in it are
+[corrected](recording/README.md#scores).
 
 *La Folia* is by Arcangelo Corelli in Fritz Kreisler's arrangement of 1910, transcribed and
 adapted by David Bookstaber and [published on MuseScore](https://musescore.com/user/33798709/scores/6033109)

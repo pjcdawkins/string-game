@@ -37,7 +37,7 @@ import { SceneView, STRING_LEN } from "../scene/scene";
 import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
-import { FINGERBOARD_END, STRINGS } from "../instrument";
+import { FINGERBOARD_END } from "../instrument";
 import { BOW_END } from "../player/player";
 import type { Player } from "../player/player";
 import { state } from "../state";
@@ -245,7 +245,7 @@ export class Interactions {
     if (e.pointerType !== "touch" || this.second || c.s > this.leftS + HAND_SPAN) return false;
     // the outer strings have only one neighbour, whichever side this is
     const side = c.x < this.leftX ? -1 : 1;
-    const string = this.leftString + (this.leftString + side in STRINGS ? side : -side);
+    const string = this.leftString + (this.leftString + side >= 0 && this.leftString + side < N_LANES ? side : -side);
     if (!this.player.addString(string, at)) return false;
     // the first finger is staying: it is no longer a tap that may lift or pluck
     this.leftOnFinger = false;

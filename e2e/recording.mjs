@@ -135,7 +135,7 @@ const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) *
 const seedScript = `Math.random = (${seededRandom})(${seed});`;
 
 /** Runs in the page before the app: swaps the browser's audio for an offline context. */
-function substituteBrowser({ frames, rate, seedScript }) {
+function substituteBrowser({ frames, rate, seedScript, instrument }) {
   (0, eval)(seedScript);
   window.requestAnimationFrame = () => 0; // the app's own frame loop never runs
 
@@ -164,18 +164,19 @@ function substituteBrowser({ frames, rate, seedScript }) {
     return ctx;
   };
   window.AudioWorkletNode = class extends NativeNode {
-    constructor(...a) {
-      super(...a);
+    constructor(ctx, name, options) {
+      // in hand from the start, so that no other instrument has used up any of the noise
+      super(ctx, name, { ...options, processorOptions: { instrument } });
       rec.dry(this);
     }
   };
 }
 
 /** Has the app perform the plan, and renders it. */
-async function perform({ actions, end, rate, quantum }) {
+async function perform({ actions, end, instrument, rate, quantum }) {
   const { engine, loadPieces } = window.__debug;
   const { ctx } = window.__rec;
-  const { track, maxDrift, outOfBow } = (await loadPieces()).perform(actions, end);
+  const { track, maxDrift, outOfBow } = (await loadPieces()).perform(actions, end, instrument);
   // while suspended, the message is sure to arrive before the next block
   void ctx.suspend(quantum / rate).then(async () => {
     engine.playTrack(track, quantum / rate);
@@ -207,11 +208,11 @@ async function record() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    await page.addInitScript(substituteBrowser, { frames, rate: RATE, seedScript });
+    await page.addInitScript(substituteBrowser, { frames, rate: RATE, seedScript, instrument: plan.instrument });
     await page.goto(server.resolvedUrls.local[0]);
     await page.waitForFunction(() => window.__debug !== undefined);
     await page.evaluate(() => window.__debug.engine.ensureStarted());
-    const { ms, track, player } = await page.evaluate(perform, { actions: plan.actions, end: frames / RATE, rate: RATE, quantum: QUANTUM });
+    const { ms, track, player } = await page.evaluate(perform, { actions: plan.actions, end: frames / RATE, instrument: plan.instrument, rate: RATE, quantum: QUANTUM });
     const block = (time) => Math.round((time * RATE) / QUANTUM);
     const messages = track.strings.map(({ time, ...string }) => ({ time, data: { type: "selectString", ...string } }));
     const log = {
@@ -309,7 +310,7 @@ if (args.log) {
   await writeFile(path.resolve(args.log), lines.join("\n") + "\n");
 }
 const [left, right, dry] = channels;
-const inNode = await replay(log, seed, frames);
+const inNode = await replay(log, seed, frames, plan.instrument);
 let mismatch = 0;
 for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] - inNode.out[i]));
 

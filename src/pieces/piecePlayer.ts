@@ -1,12 +1,13 @@
 /**
- * Plays a piece on the app's violin: play, pause, stop, and where it is. The sound
+ * Plays a piece on the app's violin or cello: play, pause, stop, and where it is. The sound
  * is the audio worklet's business, so this only says when to start and stop, and
  * follows the audio clock for the picture.
  *
  * The user's own player and settings take no part: they wait as they were, and have
- * the violin back at the end.
+ * their instrument back at the end.
  */
 import type { Track } from "../audio/track";
+import type { InstrumentName } from "../instrument";
 import { LEAD_S, TAIL_S } from "./perform";
 import type { NowPlaying, Titles } from "./nowPlaying";
 import type { Hands, Performance, PreparedPiece } from "./perform";
@@ -145,7 +146,7 @@ export class PiecePlayer {
     this.cursor = 0;
   }
 
-  /** Give the violin back. */
+  /** Give the user's instrument back. */
   stop(): void {
     if (!this.performance) return;
     this.performance = this.piece = null;
@@ -156,6 +157,11 @@ export class PiecePlayer {
     this.setStatus("stopped");
   }
 
+  /** What the piece is played on. */
+  get instrument(): InstrumentName {
+    return this.performance?.track.instrument ?? "violin";
+  }
+
   /** Seconds of music played, and in all. */
   get elapsed(): number {
     return Math.min(this.total, Math.max(0, this.time - LEAD_S));
@@ -164,7 +170,7 @@ export class PiecePlayer {
     return this.performance ? this.performance.track.end - LEAD_S - TAIL_S : 0;
   }
 
-  /** Call every frame: the hands to draw, or null if the violin is the user's. */
+  /** Call every frame: the hands to draw, or null if the instrument is the user's. */
   update(): Hands | null {
     this.stopIfOver();
     if (!this.performance) return null;
