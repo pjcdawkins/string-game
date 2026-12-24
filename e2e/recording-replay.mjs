@@ -26,10 +26,11 @@ export const seededRandom = (s) => () => {
  * the output it taps each string at the bridge, which the browser cannot give:
  * `bowed` is what is under the bow alone, one string or two, `ringing` all the others.
  */
-export async function replay(log, seed, frames) {
+export async function replay(log, seed, frames, instrument) {
   const { ViolinSim } = await load("src/audio/dsp/ViolinSim.ts");
-  const { STRINGS } = await load("src/instrument.ts");
-  const sim = new ViolinSim(RATE, STRINGS.map((s) => s.spec), 2);
+  const { STRINGS_OF } = await load("src/instrument.ts");
+  const { BODY_OF } = await load("src/audio/dsp/bodyModes.ts");
+  const sim = new ViolinSim(RATE, STRINGS_OF[instrument].map((s) => s.spec), 2, BODY_OF[instrument]);
   const events = [
     ...log.messages.map((m) => ({ block: m.block, run: () => m.data.type === "selectString" && sim.selectString(m.data.index, m.data.second) })),
     ...log.params.map((p) => ({
@@ -87,7 +88,7 @@ if (!isMainThread && workerData?.recordingSeeds) {
   const { judgeRun } = await load("recording/report.ts");
   const ceiling = await outputCeiling();
   parentPort.on("message", async (seed) => {
-    const { out, ...taps } = await replay(log, seed, frames);
+    const { out, ...taps } = await replay(log, seed, frames, plan.instrument);
     parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, ceiling, rate: RATE, ...taps }) });
   });
 }

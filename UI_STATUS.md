@@ -125,8 +125,8 @@ impossible until the bowing finger lifted.
   until the page is reloaded. It keeps the finger, the tool and the string's place
   (A on the violin is D on the cello), renames the string buttons and keys (C/G/D/A),
   and changes the sound and the picture. The strings are drawn to the same length and
-  spacing, so both play alike under the finger. Pieces are always played on the violin,
-  which is shown meanwhile,
+  spacing, so both play alike under the finger. A piece is played on the instrument
+  its score is for, which is shown meanwhile,
   *Node markers* is a select (Off / Touch mode / Always; Touch mode is the
   default) setting `state.markers`, controlling when the harmonic-node dots
   drawn by `src/scene/scene.ts` show — never, only in Touch mode, or always —

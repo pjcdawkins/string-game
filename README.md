@@ -33,9 +33,9 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 
 ## Listen
 
-Tap **Listen** and choose a piece. The violin plays it live, with the bow and fingers
-moving on screen, a little differently each time, even if you have the cello. Touch it or use a playing key
-to take over: your instrument is as you left it.
+Tap **Listen** and choose a piece. The violin, or the cello for a Bach suite, plays it live, with the
+bow and fingers moving on screen, a little differently each time, whichever you have yourself. Touch it
+or use a playing key to take over: your instrument is as you left it.
 
 ## Run locally
 
@@ -106,6 +106,10 @@ MuseScore ([Bach](https://musescore.com/musemeister),
 [Paganini](https://musescore.com/user/13502736/scores/5582243)) under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Details are in the
 [recording notes](recording/README.md#scores).
+
+The first Cello Suite was [transcribed by mooing](https://musescore.com/score/1640691), under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) too. Five slips in it are
+[corrected](recording/README.md#scores).
 
 *La Folia* is by Arcangelo Corelli in Fritz Kreisler's arrangement of 1910, transcribed and
 adapted by David Bookstaber and [published on MuseScore](https://musescore.com/user/33798709/scores/6033109)

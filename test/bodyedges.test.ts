@@ -87,7 +87,7 @@ describe("a player with a body, in scores unlike the pieces", () => {
     const notes = [note(0, 1, 0.1), note(1, 1.004, 0.2)];
     const at = (block: number, name: string, value: number) => ({ block, name, value });
     const params = [at(0, "string", 1), at(0, "fingerOn", 1), at(0, "bowOn", 1), at(0, "bowVelocity", 0.2), at(0, "fingerPosition", 0.1 - FINGER_RADIUS), at(1000, "fingerPosition", 0.2 - FINGER_RADIUS)];
-    const rec = { plan: { notes }, log: { params, messages: [] }, player: { outOfBow: 0, maxDrift: 0 }, rate: 1000, quantum: 1 };
+    const rec = { plan: { notes, instrument: "violin" }, log: { params, messages: [] }, player: { outOfBow: 0, maxDrift: 0 }, rate: 1000, quantum: 1 };
     expect(checkPlayer(rec as unknown as Parameters<typeof checkPlayer>[0])).toEqual([]);
   });
 

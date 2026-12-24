@@ -6,8 +6,8 @@
  * Continuous controls arrive as k-rate AudioParams (smoothed further inside
  * the sim); discrete events (plucks, string selection) arrive via the port.
  * A piece arrives whole, as a track, and is then played from here in place of the
- * live controls until it is released (see track.ts). Pieces are for the violin, so one
- * is played on it even if the user has the cello.
+ * live controls until it is released (see track.ts). It says which instrument it is for, and
+ * is played on that one whichever the user has.
  * The processor periodically posts state (rms / slip / freq) back for the
  * visualisation.
  */
@@ -72,7 +72,7 @@ class StringProcessor extends AudioWorkletProcessor {
           return;
         case "release":
           this.piece = null;
-          if (this.take(this.instrument)) this.jump = null; // the violin is fading out already
+          if (this.take(this.instrument)) this.jump = null; // the piece's instrument is fading out already
           if (this.stalled) {
             this.stalled = false;
             this.sim.reset();
@@ -87,7 +87,7 @@ class StringProcessor extends AudioWorkletProcessor {
           if (!this.piece && !this.jump) this.take(m.name);
           return;
       }
-      if (this.piece) return; // the violin is in other hands
+      if (this.piece) return; // the instrument is in other hands
       switch (m.type) {
         case "pluck":
           // the bowPosition param only arrives with the next process() call
@@ -132,7 +132,7 @@ class StringProcessor extends AudioWorkletProcessor {
   }
 
   private play(to: TrackReader, id: number, jump: boolean): void {
-    this.take("violin");
+    this.take(to.track.instrument);
     if (jump || this.jump || this.stalled) {
       // after a stall there is nothing to fade out
       const age = this.stalled ? FADE : Math.min(this.jump?.age ?? 0, FADE);

@@ -6,7 +6,7 @@
  * rather than slurs of their own. Of slurs inside a slur only the outer one is kept.
  * Tremolos are written out: a note struck again, or two in turn. Fermatas and bow marks are
  * read only if asked for. A harmonic is played as an ordinary note.
- * Also staccato, accents, grace notes and left-hand pizzicato, and for variations a
+ * Also mordents, staccato, accents, grace notes and left-hand pizzicato, and for variations a
  * name and tempo each (see ConvertOptions).
  * Anything else that carries sound is an error, so nothing is dropped silently. There is no DOM in Node, so tags are matched as text; that is safe
  * for the elements used here, which never nest inside themselves.
@@ -114,7 +114,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
       continue;
     }
     for (const [, name] of elements(el, "ornaments").join("").matchAll(/<([\w-]+)/g)) {
-      if (!["ornaments", "trill-mark", "wavy-line", "turn", "tremolo"].includes(name)) throw new Error(`${where}: <${name}> is not supported`);
+      if (!["ornaments", "trill-mark", "wavy-line", "turn", "mordent", "tremolo"].includes(name)) throw new Error(`${where}: <${name}> is not supported`);
     }
     const chord = el.includes("<chord/>");
     if (/<grace[\s/>]/.test(el)) {
@@ -163,6 +163,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
     counted.set(item, { starts: count("start"), ends });
     if (/<tie[^>]*type="start"/.test(el)) item.tie = true;
     if (/<trill-mark[\s/>]/.test(el)) item.trill = true;
+    if (/<mordent[\s/>]/.test(el)) item.mordent = true;
     if (/<staccato[\s/>]/.test(el)) item.staccato = true;
     if (/<accent[\s/>]/.test(el)) item.accent = true;
     if (/<stopped[\s/>]/.test(el)) item.pizz = true; // a "+": for a violin, the left hand plucks

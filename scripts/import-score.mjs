@@ -1,5 +1,5 @@
 /**
- * Convert a solo-violin movement from MusicXML into the performance format
+ * Convert a movement for violin or cello alone from MusicXML into the performance format
  * read by `npm run recording` (see recording/score.ts), checking it on the way.
  * Needs `unzip` for compressed .mxl files.
  *
@@ -7,6 +7,7 @@
  *
  * To add a piece, put its .mxl beside the others and add an entry to PIECES.
  * `options` are musicxml.ts's ConvertOptions.
+ * `daCapo` is how many of the first measures are played again at the end, without repeats.
  * `changes` are lines to play otherwise than the source has them: [as imported, as played].
  */
 import { writeFile } from "node:fs/promises";
@@ -19,6 +20,26 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const scores = path.join(root, "recording/scores");
 const { convertMusicXml } = (await runnerImport(path.join(root, "recording/musicxml.ts"))).module;
 const { formatScore, parseScore, validateScore } = (await runnerImport(path.join(root, "recording/score.ts"))).module;
+
+/** The first Cello Suite. The `changes` are slips in the source: each breaks the pattern around it, and
+ * the Mutopia Project's edition has it as here (recording/README.md, "Scores"). `from` and `count` are measures of the file, upbeats included. */
+const suite = (n, name, from, count, meta, rest) => ({
+  file: `bwv1007-${n}-${name.toLowerCase().replace("é", "e").replace(/ .*/, "")}`,
+  source: "bwv1007.mxl",
+  from,
+  count,
+  meta: {
+    title: `Cello Suite No. 1 in G major, BWV 1007: ${name}`,
+    composer: "J. S. Bach",
+    source: "https://musescore.com/score/1640691, transcribed by mooing",
+    licence: "CC0 1.0 Universal",
+    instrument: "cello",
+    key: "G major",
+    style: "baroque",
+    ...meta,
+  },
+  ...rest,
+});
 
 const PIECES = [
   {
@@ -115,6 +136,33 @@ const PIECES = [
       tempo: "130",
     },
   },
+  suite(1, "Prélude", 0, 42, { stress: "light", time: "4/4", tempo: "72" }, {
+    options: { marks: true },
+    changes: [
+      ["5  | G2/16( G3/16 B3/16) A3/16 B3/16 G3/16 F#3/16 G3/16 E3/16 G3/16 F#3/16 G3/16 B2/16 D3/16 C#3/16 B2/16", "5  | G2/16( E3/16 B3/16) A3/16 B3/16 G3/16 F#3/16 G3/16 E3/16 G3/16 F#3/16 G3/16 B2/16 D3/16 C#3/16 B2/16"],
+      ["B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 F3/16", "B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 D3/16"], // bar 11
+    ],
+  }),
+  suite(2, "Allemande", 42, 34, { stress: "light", time: "4/4", tempo: "66" }, {
+    changes: [["[A2 D3 B3]/8. r/16 E3/16 G3/16 A3/16 C#4/16", "[G2 D3 B3]/8. r/16 E3/16 G3/16 A3/16 C#4/16"]], // bar 29
+  }),
+  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120" }, {
+    changes: [["27 | G2/8 B3/8 G3/16( F#3/16) E3/16( D3/16) B2/8 D#3/8", "27 | G2/8 B3/8 A3/16( G3/16) F#3/16( E3/16) B2/8 D#3/8"]],
+  }),
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "40", beats: "strong strong weak" }), // the source's 30 is very slow
+  suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light" }, {
+    daCapo: 24,
+    changes: [19, 67].map((bar) => [`${bar} | C#3/8( D3/8 A3/4) E3/8( F#3/16 G3/16)`, `${bar} | C#3/8( E3/8 A3/4) E3/8( F#3/16 G3/16)`]),
+    options: {
+      sections: {
+        1: { name: "Menuet I" },
+        9: { name: "Menuet I, second half" },
+        25: { name: "Menuet II", meta: { key: "G minor" } },
+        33: { name: "Menuet II, second half", meta: { key: "G minor" } },
+      },
+    },
+  }),
+  suite(6, "Gigue", 184, 36, { stress: "strong", time: "6/8", tempo: "132", articulation: "lifted" }), // dotted quarter = 88
   {
     file: "paganini-op1-24",
     source: "paganini-op1-24.mxl",
@@ -198,12 +246,18 @@ const PIECES = [
   },
 ];
 
-for (const { file, source, from, count, meta, options, changes = [] } of PIECES) {
+for (const { file, source, from, count, meta, options, daCapo, changes = [] } of PIECES) {
   const xml = execFileSync("unzip", ["-p", path.join(scores, source), "score.xml"], {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
   });
   const score = { meta, sections: convertMusicXml(xml, from, count, options) };
+  if (daCapo) {
+    const bars = Math.max(...score.sections.flatMap((s) => s.bars.map((b) => b.number)));
+    for (const s of convertMusicXml(xml, from, daCapo, options)) {
+      score.sections.push({ ...s, name: `${s.name}, da capo`, repeat: false, bars: s.bars.map((b) => ({ ...b, number: b.number + bars })) });
+    }
+  }
   let text = formatScore(score);
   for (const [imported, played] of changes) {
     if (text.split(`${imported}\n`).length !== 2) throw new Error(`${file}: not there exactly once: ${imported}`);

@@ -1,10 +1,11 @@
 /**
- * A track: everything a performance does to the violin, with the time of each
+ * A track: everything a performance does to the instrument, with the time of each
  * change. It is worked out beforehand (pieces/perform.ts) and handed to the audio
  * worklet in one go, so that the notes keep time however busy the page is.
  */
+import type { InstrumentName } from "../instrument";
 
-/** The violin's continuous controls, as the worklet's parameters. */
+/** The instrument's continuous controls, as the worklet's parameters. */
 export const CONTROLS = [
   { name: "bowOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "bowVelocity", defaultValue: 0, minValue: -1, maxValue: 1, automationRate: "k-rate" },
@@ -58,6 +59,8 @@ export function controlSetters(set: (name: ControlName, value: number) => void) 
 
 /** Times are in seconds from the start of the track, in order. */
 export interface Track {
+  /** What it is played on; a violin if it does not say. */
+  instrument?: InstrumentName;
   controls: { time: number; name: ControlName; value: number }[];
   /** The string, or two, under the bow. */
   strings: { time: number; index: number; second?: number }[];
@@ -77,6 +80,7 @@ export interface Pluck {
 
 /** A track as it is sent to the worklet. */
 export interface PackedTrack {
+  instrument: InstrumentName;
   times: Float64Array;
   names: Uint8Array; // indices into CONTROLS
   values: Float32Array;
@@ -85,9 +89,10 @@ export interface PackedTrack {
   end: number;
 }
 
-export function packTrack({ controls, strings, plucks, end }: Track): PackedTrack {
+export function packTrack({ instrument = "violin", controls, strings, plucks, end }: Track): PackedTrack {
   const index = new Map(CONTROLS.map(({ name }, i) => [name as string, i]));
   return {
+    instrument,
     times: Float64Array.from(controls, (c) => c.time),
     names: Uint8Array.from(controls, (c) => index.get(c.name)!),
     values: Float32Array.from(controls, (c) => c.value),
@@ -108,7 +113,7 @@ export class TrackReader {
   private nextPluck = 0;
 
   constructor(
-    private readonly track: PackedTrack,
+    readonly track: PackedTrack,
     from: number,
     private readonly blocksPerSecond: number
   ) {

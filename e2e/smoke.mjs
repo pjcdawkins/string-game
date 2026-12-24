@@ -882,7 +882,7 @@ const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status,
 if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
 else ok("a playing key takes the violin back");
 
-// the cello: its strings, keys, sound and picture, and a piece in between on the violin
+// the cello: its strings, keys, sound and picture, a violin piece in between, and a cello piece
 await page.keyboard.press("Escape");
 const chooseInstrument = async (name) => {
   await page.click("#menuBtn");
@@ -908,14 +908,23 @@ await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { ti
 const duringPiece = await bowScale();
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-if (duringPiece !== violinBow || (await bowScale()) === violinBow) fail("a piece is not on the violin, or the cello did not come back");
-else ok("a piece is played on the violin, and then the cello is back");
+if (duringPiece !== violinBow || (await bowScale()) === violinBow) fail("a violin piece is not on the violin, or the cello did not come back");
+else ok("a violin piece is played on the violin, and then the cello is back");
 res = await keyboardBowUntil(65.2);
 if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`after a piece the cello's open C is at ${res.freq.toFixed(1)} Hz`);
 else ok("and it still sounds");
 await chooseInstrument("violin");
 if ((await labels()) !== "G3 D4 A4 E5") fail(`violin strings are named ${await labels()}`);
 else ok("the violin is back");
+await page.click("#listenBtn");
+await page.click(".piece >> text=Prélude");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 1, null, { timeout: 5000 });
+const suite = { bow: await bowScale(), rms: await page.evaluate(() => window.__debug.engine.meter.rms) };
+await page.screenshot({ path: "e2e/suite.png" });
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+if (suite.bow === violinBow || !(suite.rms > 0.003) || (await bowScale()) !== violinBow) fail(`a cello piece is not on the cello, or the violin did not come back (${JSON.stringify(suite)})`);
+else ok("a cello piece is played on the cello, and then the violin is back");
 
 if (errors.length) {
   fail("page errors:\n" + errors.join("\n"));

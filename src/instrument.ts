@@ -14,7 +14,7 @@ export interface InstrumentString {
   spec: StringSpec;
 }
 
-/** The instruments the app has. Scores and their planning (recording/) are for the violin. */
+/** The instruments the app has. A score says which it is for (recording/). */
 export type InstrumentName = "violin" | "cello";
 
 /** Relative string tension for the whole set (see StringSpec.tension). 1 is the

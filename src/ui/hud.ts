@@ -151,7 +151,7 @@ export class Hud {
         For an open string, tap its button instead.
         <span class="desktop-only">With a mouse, hold <kbd>Shift</kbd> and click the next string or its button.</span></p>
         <p>To play the cello, open ☰ and change the <b>Instrument</b>.</p>
-        <p>Tap <b>Listen</b> to watch the violin play some Bach.</p>
+        <p>Tap <b>Listen</b> to watch the violin or the cello play some Bach.</p>
         <p>Bow near the bridge for a glassy sound. Slide <b>Hair</b> right for a warmer tone.
         If the bow scratches, reduce <b>Pressure</b>.</p>
         <p>For a buzz, choose <b>Half</b>, tap a note and bow.</p>

@@ -40,7 +40,7 @@ const player = new Player(state, engineViolin, {
 const input = new Interactions(view, canvas, player);
 new Keyboard(player, input);
 
-// pieces that the violin plays by itself
+// pieces that the violin or the cello plays by itself
 const loadPieces = () => import("./pieces/catalog");
 const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status), (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
@@ -88,7 +88,7 @@ function frame(now: number): void {
   const hands = piece ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
-  view.setInstrument(piece ? "violin" : state.instrument);
+  view.setInstrument(piece ? pieces.instrument : state.instrument);
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;
   if (engine.analyser) {

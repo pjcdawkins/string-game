@@ -118,7 +118,17 @@ describe("in the worklet", () => {
     expect(Math.max(...run(20))).toBe(0);
   });
 
-  it("plays a piece on the violin, then gives the cello back", async () => {
+  it("plays a cello piece on the cello, then gives the violin back", async () => {
+    const { send, run, lowest } = await worklet();
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    expect(lowest()).toBe(C);
+    send({ type: "release" });
+    expect(lowest()).toBe(G);
+  });
+
+  it("plays a violin piece on the violin, then gives the cello back", async () => {
     const { send, run, lowest } = await worklet({ processorOptions: { instrument: "cello" } });
     const track = { controls: [], strings: [], plucks: [], end: 10 };
     send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
