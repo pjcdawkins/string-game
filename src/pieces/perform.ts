@@ -10,6 +10,7 @@ import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
 import { FINGER_RADIUS } from "../instrument";
+import type { InstrumentName } from "../instrument";
 import { BOW_END, Player } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
 import { PLAYER_DEFAULTS } from "../state";
@@ -56,19 +57,19 @@ export interface PreparedPiece {
 
 const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 
-export function prepare(actions: Action[], starts: number[], end: number): PreparedPiece {
-  const whole = perform(actions, end);
+export function prepare(actions: Action[], starts: number[], end: number, instrument?: InstrumentName): PreparedPiece {
+  const whole = perform(actions, end, instrument);
   return {
     whole,
     starts,
     // a string will not speak cleanly from the middle of a stroke
-    startingAt: (start) => (whole.strokes.some((t) => same(t, start)) ? whole : perform(actions, end, start)),
+    startingAt: (start) => (whole.strokes.some((t) => same(t, start)) ? whole : perform(actions, end, instrument, start)),
   };
 }
 
 /** With `newStroke`, the bow also starts afresh at the note then. */
-export function perform(actions: Action[], end: number, newStroke?: number): Performance {
-  const track: Track = { controls: [], strings: [], plucks: [], end };
+export function perform(actions: Action[], end: number, instrument: InstrumentName = "violin", newStroke?: number): Performance {
+  const track: Track = { instrument, controls: [], strings: [], plucks: [], end };
   const frames: Performance["frames"] = [];
   const strokes: number[] = [];
   const plucks: Performance["plucks"] = [];

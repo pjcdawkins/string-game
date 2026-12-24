@@ -35,7 +35,7 @@ describe("scores in several voices", () => {
       <measure number="2">${note("C", 5, 4, 1, '<tie type="stop"/><notations><ornaments><trill-mark/></ornaments></notations>')}</measure></score>`;
     const sections = convertMusicXml(xml, 0, 2);
     expect(formatScore({ meta: {}, sections }).trim()).toBe("section A\n1  | A4/8 B4/8 C5/4~\n+  | D4/4 r/4\n2  | C5/2tr");
-    expect(() => convertMusicXml(xml.replace("trill-mark", "mordent"), 0, 2)).toThrow(/mordent/);
+    expect(() => convertMusicXml(xml.replace("trill-mark", "inverted-mordent"), 0, 2)).toThrow(/inverted-mordent/);
   });
 
   it("pads a voice with any length the format can write", () => {

@@ -6,13 +6,16 @@
  */
 import type { StringSpec } from "./audio/dsp/StringSim";
 
-export interface ViolinString {
+export interface InstrumentString {
   name: string;
   /** Classical string number, counted from the highest string: I = E on a
    * violin, IV = G ("the fourth string"; a viola's IV would be its C). */
   numeral: "I" | "II" | "III" | "IV";
   spec: StringSpec;
 }
+
+/** The instruments the app has. A score says which it is for (recording/). */
+export type InstrumentName = "violin" | "cello";
 
 /** Relative string tension for the whole set (see StringSpec.tension). 1 is the
  * model's original reference; above 1 the strings are tighter and more pitch-
@@ -62,12 +65,31 @@ export const PLUCK_POLARISATION = 1;
 // a few to ~+9 cents sharp — an open A tuned to 440 sounded ~441. Referencing
 // each string to its own ordinario keeps ordinary bowing in tune while a
 // louder-than-ordinario stroke (higher amp²) still pushes sharp, as it should.
-export const STRINGS: ViolinString[] = [
+export const STRINGS: InstrumentString[] = [
   { name: "G3", numeral: "IV", spec: { f0: 440 * (2 / 3) * (2 / 3), darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION } },
   { name: "D4", numeral: "III", spec: { f0: 440 * (2 / 3), darkness: 0.35, loss: 0.3, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.25, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION } },
   { name: "A4", numeral: "II", spec: { f0: 440.0, darkness: 0.28, loss: 0.3, stiffness: 0.15, nonlinearity: 0.15, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.45, thermal: 0.3, polarisation: PLUCK_POLARISATION } },
   { name: "E5", numeral: "I", spec: { f0: 440 * (3 / 2), darkness: 0.15, loss: 0.25, stiffness: 0.1, nonlinearity: 0.06, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25, polarisation: PLUCK_POLARISATION } },
 ];
+
+/** A cello bow is heavier, and its player leans on it more: the same Pressure is this
+ * much more force. With the violin's, the open C would often start on an overtone. */
+const CELLO_BOW_WEIGHT = 1.3;
+
+/** A cello's strings: C2 to A3, in pure fifths from the A an octave below the violin's.
+ * The model's `darkness` and `loss` act once per period, and a cello's periods are three
+ * times as long, so with the violin's values its strings would ring for three times as long,
+ * and too brightly. `loss` may well be above 1 for that reason. The rest follows
+ * the violin's grading. See MODEL_NOTES.md, "Cello". */
+export const CELLO_STRINGS: InstrumentString[] = [
+  { name: "C2", numeral: "IV", spec: { f0: 220 * (2 / 3) ** 3, darkness: 0.8, loss: 1.6, stiffness: 0.3, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "G2", numeral: "III", spec: { f0: 220 * (2 / 3) ** 2, darkness: 0.7, loss: 1.4, stiffness: 0.25, nonlinearity: 0.3, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "D3", numeral: "II", spec: { f0: 220 * (2 / 3), darkness: 0.6, loss: 1.2, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "A3", numeral: "I", spec: { f0: 220, darkness: 0.5, loss: 1, stiffness: 0.15, nonlinearity: 0.2, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+];
+
+/** Each instrument's strings, all in the same order: lowest first. */
+export const STRINGS_OF: Record<InstrumentName, InstrumentString[]> = { violin: STRINGS, cello: CELLO_STRINGS };
 
 /** Fraction of the string length (from the nut) covered by the fingerboard.
  * The whole board is playable with the left hand, as on a real violin. */

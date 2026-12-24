@@ -163,7 +163,7 @@ describe("MusicXML", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2, "<grace/>")}</measure></score>`;
     expect(() => convertMusicXml(xml, 0, 1)).toThrow(/grace notes at the end/);
     expect(() => convertMusicXml(xml.replace("<grace/>", '<notations><ornaments><wavy-line type="stop"/></ornaments></notations>'), 0, 1)).toThrow(/measure 1: a trill goes on/);
-    expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><mordent/></ornaments></notations>"), 0, 1)).toThrow(/<mordent>/);
+    expect(() => convertMusicXml(xml.replace("<grace/>", "<notations><ornaments><inverted-mordent/></ornaments></notations>"), 0, 1)).toThrow(/<inverted-mordent>/);
     for (const jump of ['<barline><ending number="3" type="start"/></barline>', '<direction><sound dacapo="yes"/></direction>']) {
       const bars = `<score><measure><attributes><divisions>2</divisions></attributes>${note("D", 2)}${jump}</measure></score>`;
       expect(() => convertMusicXml(bars, 0, 1)).toThrow(/ending|dacapo/);
@@ -340,7 +340,7 @@ describe("planning", () => {
     expect(starts()).toEqual([0, 4, 6]);
     expect(planPerformance(score).tempos).toEqual([60, 120]);
     expect(starts(120)).toEqual([0, 2, 3]);
-    expect(() => parseScore("section A\nkey: D minor\n1 | D4/1")).toThrow(/does not belong/);
+    expect(() => parseScore("section A\nstyle: baroque\n1 | D4/1")).toThrow(/does not belong/);
   });
 
   it("starts each staccato note under a slur afresh, in the same bow", () => {

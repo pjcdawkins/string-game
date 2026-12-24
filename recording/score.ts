@@ -12,7 +12,7 @@
  * a length of 1, 2, 4, 8, 16 or 32, plus "." for dotted, ".." for double dotted or "t" for a note of a
  * triplet, or 4:7 and 4:9 for a quarter divided into seven or nine. "(" and ")" after a note open and close a slur, [..] is a chord and
  * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
- * "tr" is a trill on the (top) note, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
+ * "tr" is a trill on the (top) note, "mo" a mordent, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
  * sharp, flat or natural against the key) and "~" ties it to the next one, so
  * C#5/4tr or E5/8~. A "p" or "f" between notes is soft or loud from there on.
  *
@@ -31,12 +31,13 @@
  * is part of a first ending.
  *
  * A section's name can be several words. Lines such as `tempo: 100` right after it are
- * for that section only: `tempo`, `time`, `beats` (see bowing.ts), and `strings: G D` for the
- * only strings to play it on.
+ * for that section only: `tempo`, `time`, `key`, `beats` (see bowing.ts), and `strings: G D` for the
+ * only strings to play it on. `instrument: cello` at the top is for a cello, not a violin.
  */
 
 import { midi } from "../src/intonation";
 import type { Pitch } from "../src/intonation";
+import { strungFor } from "./strings";
 
 export { midi };
 export type { Pitch };
@@ -53,6 +54,7 @@ export interface Item {
   tie?: boolean; // its top note is held into the next item
   trill?: boolean; // on its top note
   turn?: Turn; // likewise
+  mordent?: boolean; // likewise
   dynamic?: Dynamic; // from this item on
   staccato?: boolean;
   accent?: boolean;
@@ -97,7 +99,7 @@ for (const n of [1, 2, 4, 8, 16, 32]) {
 for (const n of [7, 9]) LENGTHS.set(`4:${n}`, WHOLE / 4 / n);
 const LENGTH_NAMES = new Map([...LENGTHS].map(([name, ticks]) => [ticks, name]));
 
-export const SECTION_META = ["tempo", "time", "beats", "strings"];
+export const SECTION_META = ["tempo", "time", "key", "beats", "strings"];
 
 /** Can this length be written in the format? */
 export const isWritable = (ticks: number): boolean => LENGTH_NAMES.has(ticks);
@@ -151,7 +153,7 @@ export function parseScore(text: string): Score {
         continue;
       }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
-      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr|tu[#b=]?)?(~)?(')?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
+      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr|mo|tu[#b=]?)?(~)?(')?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
       const length = LENGTHS.get(tail[1]) ?? fail(`bad length "${tail[1]}"`);
       const [, graces, head] = /^(?:\{(.*)\})?(.*)$/.exec(m[1])!;
       const names = head === "r" ? [] : head.replace(/[[\]]/g, "").trim().split(/\s+/);
@@ -165,6 +167,7 @@ export function parseScore(text: string): Score {
       if (rit) item.rit = true;
       rit = false;
       if (tail[2] === "tr") item.trill = true;
+      else if (tail[2] === "mo") item.mordent = true;
       else if (tail[2]) item.turn = tail[2].slice(2) as Turn;
       if (tail[3]) item.tie = true;
       if (dynamic) item.dynamic = dynamic;
@@ -196,7 +199,7 @@ export function formatScore(score: Score): string {
         const items = voice.map((it) => {
           const names = it.pitches.map(pitchName);
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-          const marks = [it.trill && "tr", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
+          const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
           const graces = it.graces ? `{${it.graces.map(pitchName).join(" ")}}` : "";
           return `${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
         });
@@ -222,13 +225,15 @@ export function metre(score: Score, section?: Section): { bar: number; beat: num
 /** Everything structurally wrong with a score, as readable messages. */
 export function validateScore(score: Score): string[] {
   const problems: string[] = [];
+  const { names, midi: open } = strungFor(score);
+  const low = `note below ${names[0]}${Math.floor(open[0] / 12) - 1}`;
   const length = (items: Item[]): number => items.reduce((sum, it) => sum + it.length, 0);
   const ticks = (b: Bar): number => length(b.items);
   let expected = 1;
   for (const s of score.sections) {
     const full = metre(score, s).bar;
     if (s.meta?.tempo && !(Number(s.meta.tempo) > 0)) problems.push(`section ${s.name}: bad tempo`);
-    if (s.meta?.strings?.split(/\s+/).some((n) => !/^[GDAE]$/.test(n))) problems.push(`section ${s.name}: strings are G, D, A and E`);
+    if (s.meta?.strings?.split(/\s+/).some((n) => !names.includes(n))) problems.push(`section ${s.name}: strings are ${names.slice(0, -1).join(", ")} and ${names[3]}`);
     const upbeat = s.bars[0]?.upbeat ? ticks(s.bars[0]) : 0;
     const bars = s.bars.filter((b) => !b.upbeat);
     let slurred = false;
@@ -245,9 +250,9 @@ export function validateScore(score: Score): string[] {
       for (const voice of b.voices ?? []) {
         if (length(voice) !== want) problems.push(`bar ${b.number}: a voice has ${length(voice)} ticks, expected ${want}`);
         for (const it of voice) {
-          if (it.graces || it.pizz || it.staccato || it.fermata || it.bow || it.rit || it.turn !== undefined) problems.push(`bar ${b.number}: grace notes, turns and marks other than trills belong in the first voice`);
+          if (it.graces || it.pizz || it.staccato || it.fermata || it.bow || it.rit || it.turn !== undefined || it.mordent) problems.push(`bar ${b.number}: grace notes, turns and marks other than trills belong in the first voice`);
           if (it.slurStart || it.slurEnd || it.dynamic) problems.push(`bar ${b.number}: slurs, p and f belong in the first voice`);
-          if (it.pitches.some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
+          if (it.pitches.some((p) => midi(p) < open[0])) problems.push(`bar ${b.number}: ${low}`);
         }
       }
       for (const it of b.items) {
@@ -260,11 +265,11 @@ export function validateScore(score: Score): string[] {
         if (tied && it.dynamic) problems.push(`bar ${b.number}: p or f on a tied note is not supported`);
         tied = it.tie ? top : undefined;
         if ((it.tie || it.trill) && !top) problems.push(`bar ${b.number}: tie or trill on a rest`);
-        if ((it.staccato || it.accent || it.pizz || it.graces || it.bow || it.turn !== undefined) && !top) problems.push(`bar ${b.number}: mark or grace note on a rest`);
+        if ((it.staccato || it.accent || it.pizz || it.graces || it.bow || it.turn !== undefined || it.mordent) && !top) problems.push(`bar ${b.number}: mark or grace note on a rest`);
         if (it.pizz && (it.pitches.length > 1 || it.tie || it.trill || it.graces || it.slurStart || it.slurEnd || slurred || b.voices)) {
           problems.push(`bar ${b.number}: only a single note, outside slurs and other voices, can be plucked`);
         }
-        if ([...it.pitches, ...(it.graces ?? [])].some((p) => midi(p) < 55)) problems.push(`bar ${b.number}: note below G3`);
+        if ([...it.pitches, ...(it.graces ?? [])].some((p) => midi(p) < open[0])) problems.push(`bar ${b.number}: ${low}`);
         if (it.slurEnd) {
           if (!slurred) problems.push(`bar ${b.number}: slur ends without starting`);
           slurred = false;

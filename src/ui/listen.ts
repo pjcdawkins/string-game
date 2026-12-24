@@ -47,7 +47,7 @@ export class Listen {
           <button class="seg close-x" id="closePieces" aria-label="Close">✕</button>
         </div>
         <div class="card-body">
-          <p>The violin plays these itself, a little differently each time. Touch it to take over.</p>
+          <p>The violin and the cello play these by themselves, a little differently each time. Touch the strings to take over.</p>
           <div id="pieceList"></div>
         </div>
       </div>

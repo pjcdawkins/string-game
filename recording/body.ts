@@ -6,29 +6,58 @@
  *
  * Stops are in semitones above the open string, and distances in mm along it.
  */
+import type { InstrumentName } from "../src/instrument";
 
-/** From nut to bridge. */
-const STRING_MM = 328;
-export const placeOf = (semis: number): number => STRING_MM * (1 - 2 ** (-semis / 12));
+/** A left hand on its instrument. */
+export interface Hand {
+  stringMm: number; // from nut to bridge
+  /** Where each finger can fall, from where the first one rests. Between `from` and `easy`
+   * it takes no effort; beyond, it stretches, as far as `least` and `most`. */
+  fingers: { least: number; from: number; easy: number; most: number }[];
+  fingerMm: number; // the narrowest two fingers on the same or neighbouring strings can be...
+  spanMm: number; // ...and the widest
+  highest: number; // the highest the first finger goes (semitones)
+  stringGapMm: number; // between two strings
+}
 
-export const semisAt = (mm: number): number => -12 * Math.log2(1 - mm / STRING_MM);
+export const HANDS: Record<InstrumentName, Hand> = {
+  // neighbouring fingers are a semitone (some 18 mm) or a tone (36) apart in first position,
+  // and squeeze together higher up
+  violin: {
+    stringMm: 328,
+    fingers: [
+      { least: -20, from: 0, easy: 0, most: 0 },
+      { least: 10, from: 12, easy: 38, most: 50 },
+      { least: 20, from: 24, easy: 58, most: 74 },
+      { least: 30, from: 36, easy: 76, most: 96 },
+    ],
+    fingerMm: 7,
+    spanMm: 112, // a tenth in first position
+    highest: 26,
+    stringGapMm: 12,
+  },
+  // Neighbours are a semitone apart (some 35 mm in first position), so that the first and
+  // fourth hold a minor third. Extended, the first reaches back a semitone, or the others
+  // forward: a tone from first to second (67 mm), a major third in all. The thumb stays
+  // behind the neck, which is as high as the first Suite goes.
+  cello: {
+    stringMm: 690,
+    fingers: [
+      { least: -37, from: 0, easy: 0, most: 0 },
+      { least: 18, from: 22, easy: 38, most: 70 },
+      { least: 40, from: 46, easy: 71, most: 101 },
+      { least: 55, from: 66, easy: 103, most: 131 },
+    ],
+    fingerMm: 15,
+    spanMm: 138,
+    highest: 12,
+    stringGapMm: 16,
+  },
+};
 
-/** Where each finger can fall, from where the first one rests. Between `from` and `easy`
- * it takes no effort; beyond, it stretches, as far as `least` and `most`. Neighbouring
- * fingers are a semitone (some 18 mm) or a tone (36) apart in first position, and squeeze
- * together higher up. */
-const FINGERS = [
-  { least: -20, from: 0, easy: 0, most: 0 },
-  { least: 10, from: 12, easy: 38, most: 50 },
-  { least: 20, from: 24, easy: 58, most: 74 },
-  { least: 30, from: 36, easy: 76, most: 96 },
-];
-/** The narrowest two fingers on the same or neighbouring strings can be. */
-const FINGER_MM = 7;
-/** The widest they can be: a tenth in first position. */
-const SPAN_MM = 112;
-/** The highest the first finger goes (semitones). */
-const HIGHEST = 26;
+export const placeOf = (semis: number, hand = HANDS.violin): number => hand.stringMm * (1 - 2 ** (-semis / 12));
+
+export const semisAt = (mm: number, hand = HANDS.violin): number => -12 * Math.log2(1 - mm / hand.stringMm);
 
 /** How hard the player can throw the hand along the neck, and one finger (m/s²), and what it
  * takes to let go of the string and press again (seconds). */
@@ -50,9 +79,6 @@ const BOW = {
   crossing: 0.015, // for each string it moves over
   roll: 0.13, // for each further pair of strings in a chord
 };
-/** Between two strings. */
-const STRING_GAP_MM = 12;
-
 export interface Stop {
   string: number;
   semis: number; // above 0: an open string needs no finger
@@ -68,27 +94,28 @@ export interface Grip {
 const sameSpot = (a: number, b: number): boolean => Math.abs(a - b) < 0.01;
 
 /** Every way to put down these stops together; none if no hand can. */
-export function grips(stops: Stop[]): Grip[] {
+export function grips(stops: Stop[], body = HANDS.violin): Grip[] {
+  const place = (semis: number): number => placeOf(semis, body);
   const sorted = [...stops].sort((a, b) => a.semis - b.semis || a.string - b.string);
   const out: Grip[] = [];
   if (!sorted.length) return out;
-  if (placeOf(sorted[sorted.length - 1].semis) - placeOf(sorted[0].semis) > SPAN_MM) return out;
-  for (let hand = 1; hand <= HIGHEST; hand++) {
+  if (place(sorted[sorted.length - 1].semis) - place(sorted[0].semis) > body.spanMm) return out;
+  for (let hand = 1; hand <= body.highest; hand++) {
     const add = (i: number, fingers: Grip["fingers"], strain: number): void => {
       if (i === sorted.length) {
         out.push({ hand, fingers, strain });
         return;
       }
-      const offset = placeOf(sorted[i].semis) - placeOf(hand);
+      const offset = place(sorted[i].semis) - place(hand);
       const before = fingers[i - 1];
-      FINGERS.forEach(({ least, from, easy, most }, k) => {
+      body.fingers.forEach(({ least, from, easy, most }, k) => {
         if (offset < least - 0.01 || offset > most + 0.01) return;
         const finger = k + 1;
         if (before) {
           // one finger can lie across strings, but not stop two places
           const flat = sameSpot(before.semis, sorted[i].semis) && before.string !== sorted[i].string;
           if (flat ? finger < before.finger : finger <= before.finger) return;
-          if (!flat && placeOf(sorted[i].semis) - placeOf(before.semis) < FINGER_MM * (finger - before.finger)) return;
+          if (!flat && place(sorted[i].semis) - place(before.semis) < body.fingerMm * (finger - before.finger)) return;
         }
         const over = offset < from ? (from - offset) / (from - least) : offset > easy ? (offset - easy) / (most - easy) : 0;
         add(i + 1, [...fingers, { ...sorted[i], finger }], strain + over);
@@ -112,8 +139,9 @@ export interface Change {
 
 /** What it takes the left hand to get from one grip to the next. It travels by speeding up
  * half the way and slowing down the other half, and the fingers take their shape on the way. */
-export function changeGrip(a: Grip, b: Grip): Change {
-  const shiftMm = a.hand === b.hand ? 0 : Math.abs(placeOf(a.hand) - placeOf(b.hand));
+export function changeGrip(a: Grip, b: Grip, body = HANDS.violin): Change {
+  const place = (semis: number): number => placeOf(semis, body);
+  const shiftMm = a.hand === b.hand ? 0 : Math.abs(place(a.hand) - place(b.hand));
   let hopMm = 0;
   const landing = new Set<number>();
   for (const to of b.fingers) {
@@ -121,7 +149,7 @@ export function changeGrip(a: Grip, b: Grip): Change {
     if (!shiftMm && was.some((f) => f.string === to.string && sameSpot(f.semis, to.semis))) continue; // it is there
     landing.add(to.finger);
     if (shiftMm || !was.length) continue;
-    hopMm = Math.max(hopMm, Math.min(...was.map((f) => Math.hypot(placeOf(f.semis) - placeOf(to.semis), STRING_GAP_MM * (f.string - to.string)))));
+    hopMm = Math.max(hopMm, Math.min(...was.map((f) => Math.hypot(place(f.semis) - place(to.semis), body.stringGapMm * (f.string - to.string)))));
   }
   const fall = landing.size ? EACH.finger : 0; // lifting one, for an open string, takes no time
   const travel = shiftMm ? throwTime(shiftMm, HAND_ACCEL) : hopMm ? throwTime(hopMm, FINGER_ACCEL) : 0;
@@ -142,7 +170,7 @@ export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
 
 /** A retake: the bow is off the string for as long as it takes to lift and set it down
  * (seconds), and to carry it back. Its hair is some 65 cm long. A quicker arm than any real
- * one: this violin's next stroke takes 0.05 to 0.1 s more to speak, and the ear counts that in. */
+ * one: the next stroke takes 0.05 to 0.1 s more to speak, and the ear counts that in. */
 const RETAKE_S = 0.02;
 const ARM_ACCEL = 700; // m/s2
 const HAIR_M = 0.65;

@@ -6,10 +6,11 @@
 import { analyseNotes, checkSignal, leftStrings, median, ringAfter } from "./analyse";
 import type { Agreement } from "../src/intonation";
 import type { LeftString, NoteResult, Verdict } from "./analyse";
-import { STRING_NAMES } from "./plan";
+import { STRUNG } from "./strings";
+import type { InstrumentName } from "../src/instrument";
 import type { Plan, PlannedNote } from "./plan";
 import { FINGER_RADIUS } from "../src/instrument";
-import { OPEN_FREQ, agreement } from "../src/intonation";
+import { agreement } from "../src/intonation";
 
 export interface ControlLog {
   params: { block: number; name: string; value: number }[];
@@ -52,8 +53,9 @@ const LIMITS = {
   heardPeak: 10 ** (-1 / 20),
   /** Below the piece's median note level, a note is as good as missing. */
   quietDb: 25,
-  /** A lifted bow must leave the sound at least this far down after RING_S. */
-  ringDb: -20,
+  /** A lifted bow must leave the sound at least this far down after RING_S. A cello's open
+   * low strings ring for longer. */
+  ringDb: { violin: -20, cello: -15 },
   /** A stopped string the bow has left must not break out at its open pitch
    * this loud against the bowed string. Clearly audible as a stray note. */
   strayOpenDb: -20,
@@ -62,12 +64,13 @@ const LIMITS = {
 };
 const RING_S = 1.5;
 
-const noteAt = (n: PlannedNote): string =>
-  `bar ${String(n.bar).padStart(2)} beat ${n.beat.toFixed(2)} ${n.name.padEnd(3)} on ${STRING_NAMES[n.string]}`;
+const noteAt = (n: PlannedNote, names: string[]): string =>
+  `bar ${String(n.bar).padStart(2)} beat ${n.beat.toFixed(2)} ${n.name.padEnd(3)} on ${names[n.string]}`;
 
 /** Does the control log ask for each planned note? */
 export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "rate" | "quantum">): Fault[] {
   const faults: Fault[] = [];
+  const { names } = STRUNG[rec.plan.instrument];
   const add = (text: string): void => void faults.push({ whose: "player", text });
   const now: Record<string, number> = { string: 2, second: -1 };
   const events = [
@@ -89,17 +92,17 @@ export function checkPlayer(rec: Pick<Recording, "plan" | "log" | "player" | "ra
     const block = (late(n) * rec.rate) / rec.quantum;
     while (events[next]?.block <= block) now[events[next].name] = events[next++].value;
     if (now.string !== n.string && now.second !== n.string) {
-      add(`${noteAt(n)}: string ${STRING_NAMES[now.string]} was selected`);
+      add(`${noteAt(n, names)}: string ${names[now.string]} was selected`);
       continue;
     }
     const [on, position] = now.string === n.string ? [now.fingerOn, now.fingerPosition] : [now.secondFingerOn, now.secondFingerPosition];
     const stop = on > 0.5 ? position + FINGER_RADIUS : 0;
-    if (Math.abs(1200 * Math.log2((1 - stop) / (1 - n.stop))) > 1) add(`${noteAt(n)}: the finger was in the wrong place`);
+    if (Math.abs(1200 * Math.log2((1 - stop) / (1 - n.stop))) > 1) add(`${noteAt(n, names)}: the finger was in the wrong place`);
     if (n.plucked) {
       const at = Math.round((n.start * rec.rate) / rec.quantum);
-      if (!rec.log.plucks?.some((p) => p.block === at)) add(`${noteAt(n)}: it was not plucked`);
-      if (now.bowOn > 0.5) add(`${noteAt(n)}: the bow was on the string`);
-    } else if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n)}: the bow was not moving`);
+      if (!rec.log.plucks?.some((p) => p.block === at)) add(`${noteAt(n, names)}: it was not plucked`);
+      if (now.bowOn > 0.5) add(`${noteAt(n, names)}: the bow was on the string`);
+    } else if (!(now.bowOn > 0.5) || Math.abs(now.bowVelocity) < 0.05) add(`${noteAt(n, names)}: the bow was not moving`);
   }
   if (rec.player.outOfBow) add(`the bow ran out of hair (${rec.player.outOfBow} frames)`);
   if (rec.player.maxDrift > 0.1) {
@@ -117,13 +120,14 @@ const FAULT_TEXT: Partial<Record<Verdict, string>> = {
   silent: "is silent",
 };
 
-export function judgeNotes(results: NoteResult[]): (Fault & { result: NoteResult })[] {
+export function judgeNotes(results: NoteResult[], instrument: InstrumentName = "violin"): (Fault & { result: NoteResult })[] {
+  const { names } = STRUNG[instrument];
   const typical = median(results.map((r) => r.level));
   return results.flatMap((r) => {
     if (r.note.rolled || r.note.grace) return []; // touched in passing: listed, not judged
     const what =
       r.level < typical - LIMITS.quietDb ? FAULT_TEXT.silent : r.verdict === "ok" ? undefined : FAULT_TEXT[r.verdict];
-    return what ? [{ result: r, whose: "violin" as const, text: `${noteAt(r.note)}: ${what}, ${r.note.slurred ? "slurred" : "new bow"}` }] : [];
+    return what ? [{ result: r, whose: "violin" as const, text: `${noteAt(r.note, names)}: ${what}, ${r.note.slurred ? "slurred" : "new bow"}` }] : [];
   });
 }
 
@@ -164,11 +168,11 @@ export function judgeRun(
   const at = new Map(notes.map((n, i) => [n, i]));
   const results = analyseNotes(rec, rec.rate, notes);
   return {
-    failed: judgeNotes(results).map(({ result: r }) => ({
+    failed: judgeNotes(results, rec.plan.instrument).map(({ result: r }) => ({
       note: at.get(r.note)!,
       verdict: r.verdict === "ok" ? "silent" : r.verdict, // in tune but failed: too quiet
     })),
-    stray: countStray(leftStrings(rec.strings, rec.bowed, rec.rate, notes, OPEN_FREQ)),
+    stray: countStray(leftStrings(rec.strings, rec.bowed, rec.rate, notes, STRUNG[rec.plan.instrument].freq)),
     saturated: checkSignal([rec.dry], LIMITS.saturation * rec.ceiling).saturated,
     cents: results.map((r) => Number(r.cents.toFixed(2))),
     ringing: results.map((r) => Number(r.ringing.toFixed(2))),
@@ -187,6 +191,7 @@ function spreadOf(values: number[], digits = 1): string {
 
 /** Several seeds side by side: how often things fail, and which notes. */
 export function reportSeeds(plan: Plan, runs: (Run & { seed: number })[]): string {
+  const { names } = STRUNG[plan.instrument];
   const judged = plan.notes.filter((n) => !n.rolled && !n.grace);
   const slurred = (run: Run, want: boolean): number => run.failed.filter((f) => plan.notes[f.note].slurred === want).length;
   const lines = [
@@ -203,13 +208,14 @@ export function reportSeeds(plan: Plan, runs: (Run & { seed: number })[]): strin
   lines.push(`  notes that failed more than once (${often.length}; another ${byNote.size - often.length} failed once):`);
   for (const [i, verdicts] of often) {
     const kinds = [...new Set(verdicts)].map((k) => `${verdicts.filter((v) => v === k).length} ${k}`).join(", ");
-    lines.push(`    ${noteAt(plan.notes[i])}, ${plan.notes[i].slurred ? "slurred" : "new bow"}: ${verdicts.length} of ${runs.length} (${kinds})`);
+    lines.push(`    ${noteAt(plan.notes[i], names)}, ${plan.notes[i].slurred ? "slurred" : "new bow"}: ${verdicts.length} of ${runs.length} (${kinds})`);
   }
   return lines.join("\n");
 }
 
 export function report(rec: Recording): { text: string; faults: Fault[]; results: object[] } {
   const { plan } = rec;
+  const { names } = STRUNG[plan.instrument];
   const started = performance.now();
   const results = analyseNotes(rec, rec.rate, plan.notes);
   const faults = checkPlayer(rec);
@@ -230,12 +236,12 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   );
   for (const n of rests) {
     const drop = ringAfter(rec.dry, rec.rate, n, RING_S);
-    if (drop > LIMITS.ringDb) violin(`${noteAt(n)}: still ringing at ${fixed(drop)} dB ${RING_S} s after the bow left`);
+    if (drop > LIMITS.ringDb[plan.instrument]) violin(`${noteAt(n, names)}: still ringing at ${fixed(drop)} dB ${RING_S} s after the bow left`);
   }
-  const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, OPEN_FREQ);
+  const left = leftStrings(rec.strings, rec.bowed, rec.rate, plan.notes, STRUNG[rec.plan.instrument].freq);
   const stray = countStray(left);
   if (stray) violin(`${stray} of ${left.length} stopped strings sound their open pitch when the bow leaves them (above ${LIMITS.strayOpenDb} dB)`);
-  const noteFaults = judgeNotes(results);
+  const noteFaults = judgeNotes(results, plan.instrument);
   faults.push(...noteFaults.map(({ whose, text }) => ({ whose, text })));
 
   // --- text
@@ -257,7 +263,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   say(`Level: heard ${fixed(mix.rmsDb, 1)} dB RMS, peak ${mix.peak.toFixed(2)}; dry ${fixed(dry.rmsDb, 1)} dB RMS, peak ${dry.peak.toFixed(2)} of ${rec.ceiling.toFixed(2)}`);
   say();
   say(`Tuning (settled part, in-tune frames): median ${fixed(median(tuned.map((r) => r.cents)), 1)} cents, typical error ${fixed(median(abs), 1)}, 95% within ${fixed(percentile(abs, 0.95), 1)}`);
-  STRING_NAMES.forEach((name, s) => {
+  names.forEach((name, s) => {
     const mine = tuned.filter((r) => r.note.string === s);
     if (mine.length) say(`  ${name}: ${String(mine.length).padStart(3)} notes, median ${fixed(median(mine.map((r) => r.cents)), 1)} cents, level ${fixed(median(mine.map((r) => r.level)), 1)} dB`);
   });
@@ -292,7 +298,7 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
     .sort((a, b) => Number(failed.includes(b)) - Number(failed.includes(a)) || a.inTune - b.inTune || (b.onset || 9) - (a.onset || 9))
     .slice(0, Math.max(15, failed.length));
   for (const r of worst) {
-    say(`  ${noteAt(r.note)}  ${r.note.slurred ? "slur" : "bow "} ${fixed((r.note.end - r.note.start) * 1000)} ms: ${r.verdict}, ${fixed(r.inTune * 100)}% in tune, ${fixed(r.cents, 1)} cents, speaks after ${fixed(r.onset * 1000)} ms, ${fixed(r.level, 1)} dB`);
+    say(`  ${noteAt(r.note, names)}  ${r.note.slurred ? "slur" : "bow "} ${fixed((r.note.end - r.note.start) * 1000)} ms: ${r.verdict}, ${fixed(r.inTune * 100)}% in tune, ${fixed(r.cents, 1)} cents, speaks after ${fixed(r.onset * 1000)} ms, ${fixed(r.level, 1)} dB`);
   }
   say();
   say(`Compromises: ${plan.retakes} bow retakes; ${plan.compromises.length ? "" : "no chords"}`);
@@ -300,12 +306,12 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   for (const whose of ["player", "violin"] as const) {
     const mine = faults.filter((f) => f.whose === whose);
     say();
-    say(`${whose === "player" ? "Player" : "Violin"} faults: ${mine.length || "none"}`);
+    say(`${whose === "player" ? "Player" : plan.instrument === "cello" ? "Cello" : "Violin"} faults: ${mine.length || "none"}`);
     for (const f of mine) say(`  FAIL ${f.text}`);
   }
   return {
     text: lines.join("\n"),
     faults,
-    results: results.map(({ note, ...r }) => ({ bar: note.bar, beat: note.beat, name: note.name, string: STRING_NAMES[note.string], open: note.stop === 0, freq: note.freq, slurred: note.slurred, rolled: note.rolled, ms: Math.round((note.end - note.start) * 1000), ...r })),
+    results: results.map(({ note, ...r }) => ({ bar: note.bar, beat: note.beat, name: note.name, string: names[note.string], open: note.stop === 0, freq: note.freq, slurred: note.slurred, rolled: note.rolled, ms: Math.round((note.end - note.start) * 1000), ...r })),
   };
 }

@@ -24,11 +24,12 @@
  */
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch, Turn } from "./score";
-import type { Action, Event, PlannedNote, Together, TrillNote } from "./plan";
-import { COST, MAX_STOP, OPEN_MIDI, contactFor, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
+import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { drawBow, liftAfter, lineStrokes, planBow, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote } from "./bowing";
-import { OPEN_FREQ, agreement } from "../src/intonation";
+import type { Strung } from "./strings";
+import { agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { awayFromHome, costOfChange, waysToHold, waysToRoll } from "./fingering";
@@ -57,8 +58,8 @@ function pluckPoint(n: PlannedNote, planned: PlannedNote[]): number {
 const ROLL_S = 0.12;
 
 const DOUBLE_COST = {
-  reach: 4, // two fingers six semitones apart along the strings...
-  stretch: 6, // ...or more, as in tenths, if they are no further apart than STRETCH...
+  reach: 4, // two fingers as far apart along the strings as `span` in strings.ts (six semitones on a violin)...
+  stretch: 6, // ...or more, as in tenths, if they are no further apart than `widest`...
   tooFar: 100, // ...and beyond that
   fifth: 1, // one finger across two strings
   cut: 3, // per quarter note that a held note loses
@@ -71,19 +72,15 @@ const DOUBLE_COST = {
  * moving over to the better one costs less. */
 const HOPELESS = 12;
 
-/** The widest stretch between two fingers, as a share of the string: some 11 cm, for a
- * tenth in first position (A3 C5). Semitones get closer together up the string. */
-const STRETCH = 0.34;
-
 interface Sounding {
   pitch: Pitch;
   midi: number;
   start: number; // ticks
   end: number;
   event: Event;
-  /** For a trill: the note above, and when the trill ends (ticks; a tie can go on).
+  /** For a trill: the note above (for a mordent, below), and when the trill ends (ticks; a tie can go on).
    * A turn has a note below as well. */
-  trill?: { pitch: Pitch; midi: number; until: number; below?: { pitch: Pitch; midi: number } };
+  trill?: { pitch: Pitch; midi: number; until: number; mordent?: boolean; below?: { pitch: Pitch; midi: number } };
 }
 
 interface Held {
@@ -118,27 +115,27 @@ function steps(notes: Held[]): Held[][] {
   return out;
 }
 
-const semis = (n: Sounding, string: number): number => n.midi - OPEN_MIDI[string];
+const semis = (on: Strung, n: Sounding, string: number): number => n.midi - on.midi[string];
 
 /** What it takes to hold these at once, a trill's upper note included. */
-function reach(notes: Sounding[], held: Held[]): number {
+function reach(on: Strung, notes: Sounding[], held: Held[]): number {
   const stops = held
-    .flatMap(({ note, string }) => [notes[note].midi, notes[note].trill?.midi ?? notes[note].midi].map((m) => m - OPEN_MIDI[string]))
+    .flatMap(({ note, string }) => [notes[note].midi, notes[note].trill?.midi ?? notes[note].midi].map((m) => m - on.midi[string]))
     .filter((s) => s > 0);
   if (stops.length < 2) return 0;
   const span = Math.max(...stops) - Math.min(...stops);
   const apart = 2 ** (-Math.min(...stops) / 12) - 2 ** (-Math.max(...stops) / 12);
   const barred = held.some((a) =>
-    held.some((b) => adjacent(a.string, b.string) && stops.length && semis(notes[a.note], a.string) > 0 && semis(notes[a.note], a.string) === semis(notes[b.note], b.string))
+    held.some((b) => adjacent(a.string, b.string) && stops.length && semis(on, notes[a.note], a.string) > 0 && semis(on, notes[a.note], a.string) === semis(on, notes[b.note], b.string))
   );
-  return (span > 6 ? (apart > STRETCH ? DOUBLE_COST.tooFar : DOUBLE_COST.stretch) : span === 6 ? DOUBLE_COST.reach : 0) + (barred ? DOUBLE_COST.fifth : 0);
+  return (span > on.span ? (apart > on.widest ? DOUBLE_COST.tooFar : DOUBLE_COST.stretch) : span === on.span ? DOUBLE_COST.reach : 0) + (barred ? DOUBLE_COST.fifth : 0);
 }
 
 /** The stopped notes among these, a trill's upper one included. */
-const stopsOf = (notes: Sounding[], held: Held[]): Stop[] =>
+const stopsOf = (on: Strung, notes: Sounding[], held: Held[]): Stop[] =>
   held.flatMap(({ note, string }) => {
     const { midi, trill } = notes[note];
-    return [midi, ...(trill ? [trill.midi] : [])].map((m) => ({ string, semis: m - OPEN_MIDI[string] })).filter((s) => s.semis > 0);
+    return [midi, ...(trill ? [trill.midi] : [])].map((m) => ({ string, semis: m - on.midi[string] })).filter((s) => s.semis > 0);
   });
 
 const fingerOn = (grip: Grip, { string, semis }: Stop): number | undefined =>
@@ -147,17 +144,17 @@ const fingerOn = (grip: Grip, { string, semis }: Stop): number | undefined =>
 const middle = (held: Held[]): number => held.reduce((sum, h) => sum + h.string, 0) / held.length;
 
 /** Every way to put `fresh` (low to high) on rising strings. */
-function* placements(notes: Sounding[], fresh: number[], from = 0): Generator<Held[]> {
+function* placements(on: Strung, notes: Sounding[], fresh: number[], from = 0): Generator<Held[]> {
   const allowed = notes[fresh[0]]?.event.strings;
   if (!fresh.length) {
     yield [];
     return;
   }
   for (let string = from; string < 4; string++) {
-    const s = semis(notes[fresh[0]], string);
+    const s = semis(on, notes[fresh[0]], string);
     const { trill } = notes[fresh[0]];
-    if (s < 0 || s > MAX_STOP || (trill?.below && trill.below.midi < OPEN_MIDI[string]) || (allowed && !allowed.includes(string))) continue;
-    for (const rest of placements(notes, fresh.slice(1), string + 1)) yield [{ note: fresh[0], string }, ...rest];
+    if (s < 0 || s > MAX_STOP || (trill && (trill.below ?? trill).midi < on.midi[string]) || (allowed && !allowed.includes(string))) continue;
+    for (const rest of placements(on, notes, fresh.slice(1), string + 1)) yield [{ note: fresh[0], string }, ...rest];
   }
 }
 
@@ -170,35 +167,27 @@ function pureWith(freq: number, other: number): number {
 /**
  * Tuning by context: each note that enters against another goes where the two are
  * pure, if they are a consonance. What is sounding already stays, and so do open
- * strings. Of two stopped notes that start together, G, D, A and E stay, as everywhere
+ * strings. Of two stopped notes that start together, G, D, A and E (on a cello C, G, D and A) stay, as everywhere
  * the notes that match the open strings; failing that the lower one does. A note alone
  * keeps its fixed place, so the same note can differ by up to a comma nearby.
  */
-function tuneTogether(notes: PlannedNote[]): void {
+function tuneTogether(on: Strung, notes: PlannedNote[]): void {
   const settled = new Set<PlannedNote>();
-  const anchor = (n: PlannedNote): number => (n.stop === 0 ? 2 : /^[GDAE]\d/.test(n.name) ? 1 : 0);
+  const anchor = (n: PlannedNote): number => (n.stop === 0 ? 2 : /^[A-G]\d/.test(n.name) && on.names.includes(n.name[0]) ? 1 : 0);
   const order = [...notes].sort((a, b) => a.start - b.start || anchor(b) - anchor(a) || a.freq - b.freq);
   for (const n of order) {
     const other = n.stop > 0 && [...settled].find((o) => o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
     settled.add(n);
     if (!other) continue;
     n.freq = pureWith(n.freq, other.freq);
-    n.stop = 1 - OPEN_FREQ[n.string] / n.freq;
+    n.stop = 1 - on.freq[n.string] / n.freq;
   }
 }
 
-/** How far a string sounds from where it is stopped, in cents, by bow speed (the app's
- * setting): sharp when driven hard, most of all if open and low, and otherwise a little
- * flat. Fitted, to about a cent, to MODEL_NOTES "Double stops", "By ear". */
-const SHARPENING = [
-  { at: 10, perSpeed: 180, perSemitone: 1.7 }, // G; `at` is for the open string at 0.2
-  { at: 4.7, perSpeed: 133, perSemitone: 1.25 },
-  { at: 1.8, perSpeed: 70, perSemitone: 0.9 },
-  { at: -0.6, perSpeed: 33, perSemitone: 0.45 },
-];
-function drift(string: number, stop: number, speed: number): number {
+/** How far a string sounds from where it is stopped, in cents (see `sharpening` in strings.ts). */
+function drift(on: Strung, string: number, stop: number, speed: number): number {
   const semitones = -12 * Math.log2(1 - stop);
-  const { at, perSpeed, perSemitone } = SHARPENING[string];
+  const { at, perSpeed, perSemitone } = on.sharpening[string];
   return Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (speed - 0.2) - perSemitone * semitones);
 }
 
@@ -208,7 +197,7 @@ function drift(string: number, stop: number, speed: number): number {
  * tuneTogether, what sounds already stays, and so do open strings and, of two that start
  * together, the lower. A note played again keeps its finger where it was.
  */
-function placeByEar(notes: PlannedNote[], speedAt: (time: number) => number): void {
+function placeByEar(on: Strung, notes: PlannedNote[], speedAt: (time: number) => number): void {
   const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
   for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
     const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
@@ -216,8 +205,8 @@ function placeByEar(notes: PlannedNote[], speedAt: (time: number) => number): vo
     let cents = 0;
     if (n.stop > 0 && other) {
       const speed = speedAt(n.start);
-      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(other.string, other.stop, speed) - drift(n.string, n.stop, speed);
-      n.stop = 1 - (OPEN_FREQ[n.string] / n.freq) * 2 ** (-cents / 1200);
+      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed) - drift(on, n.string, n.stop, speed);
+      n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
     }
     off.set(n, cents);
   }
@@ -226,13 +215,13 @@ function placeByEar(notes: PlannedNote[], speedAt: (time: number) => number): vo
 /** Splits a trilled note into its short ones, slurred on the same string. `above` is the
  * other note's place by the key, and `lean` its place where the trill leans on it. The
  * short ones are too quick to beat against the other string. */
-function playTrill(n: PlannedNote, notes: TrillNote[], name: string, above: number, lean: number, under?: { name: string; freq: number; open: boolean }): PlannedNote[] {
+function playTrill(on: Strung, n: PlannedNote, notes: TrillNote[], name: string, above: number, lean: number, under?: { name: string; freq: number; open: boolean }): PlannedNote[] {
   return notes.map(({ above: up, below, at, lasts }, i) => {
     const freq = !up ? n.freq : i === 0 ? lean : above;
     return {
       ...n,
-      ...(below && under ? { name: under.name, freq: under.freq, stop: under.open ? 0 : 1 - OPEN_FREQ[n.string] / under.freq } : {}),
-      ...(up ? { name, freq, stop: 1 - OPEN_FREQ[n.string] / freq } : {}),
+      ...(below && under ? { name: under.name, freq: under.freq, stop: under.open ? 0 : 1 - on.freq[n.string] / under.freq } : {}),
+      ...(up ? { name, freq, stop: 1 - on.freq[n.string] / freq } : {}),
       start: n.start + at,
       end: i < notes.length - 1 ? n.start + at + lasts : n.end,
       slurred: n.slurred || i > 0,
@@ -254,11 +243,12 @@ export interface VoicesPlan {
 }
 
 export function planVoices(
+  on: Strung,
   events: Event[],
   extra: Event[],
-  frequency: (p: Pitch, string: number) => { freq: number; avoidOpen: boolean },
+  frequency: (p: Pitch, string: number, key: Key) => { freq: number; avoidOpen: boolean },
   style: BowStyle,
-  trills: { above: (p: Pitch) => Pitch; below: (p: Pitch, turn: Turn) => Pitch; baroque: boolean },
+  trills: { above: (p: Pitch, key: Key) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
   ease = 0,
   passages: Passage[] = [],
@@ -297,12 +287,12 @@ export function planVoices(
       }
       if (item.tie) tied.push(note);
     }
-    if (item.trill || item.turn !== undefined) {
+    if (item.trill || item.turn !== undefined || item.mordent) {
       const top = notes.filter((n) => n.event === event).sort((a, b) => b.midi - a.midi)[0];
       if (top && top.midi === Math.max(...item.pitches.map(midi))) {
-        const pitch = trills.above(top.pitch);
-        const below = item.turn === undefined ? undefined : trills.below(top.pitch, item.turn);
-        top.trill = { pitch, midi: midi(pitch), until: end, ...(below && { below: { pitch: below, midi: midi(below) } }) };
+        const pitch = (item.mordent ? trills.below : trills.above)(top.pitch, event.key);
+        const below = item.turn === undefined ? undefined : trills.below(top.pitch, event.key, item.turn);
+        top.trill = { pitch, midi: midi(pitch), until: end, ...(item.mordent && { mordent: true }), ...(below && { below: { pitch: below, midi: midi(below) } }) };
       } else if (!notes.some((n) => n.trill?.until === end)) compromises.push(`${where(event)}: trill on a note tied to the one before, played plain`);
     }
     if (!main.has(event)) continue;
@@ -324,16 +314,17 @@ export function planVoices(
     if (!strokes.has(t) && !slurredFrom.has(t) && !notes.some((n) => n.start < t && n.end > t)) strokes.add(t);
   }
 
-  /** Every way for the hand to hold these; none if all are open strings, or without a hand. */
+  /** Every way for the hand to hold these; none if all are open strings, without a hand, or if
+   * even the lowest is out of its reach. */
   type Hold = Fingered & { grips?: Grip[]; within?: number };
   const holds = (held: Held[], way: Held[][]): Hold[] => {
-    const stops = ease ? stopsOf(notes, held) : [];
+    const stops = ease ? stopsOf(on, notes, held) : [];
     if (!stops.length) return [];
-    let found: Hold[] = waysToHold(stops);
+    let found: Hold[] = waysToHold(stops, on.hand);
     // a rolled chord wider than the hand: each step then has a grip of its own
-    const wide = way.length > 1 && found[0].impossible ? way.map((step) => stopsOf(notes, step)) : [];
+    const wide = way.length > 1 && found[0]?.impossible ? way.map((step) => stopsOf(on, notes, step)) : [];
     if (wide.length && wide.every((s) => s.length)) {
-      const rolled = waysToRoll(wide, ROLL_S, ease);
+      const rolled = waysToRoll(wide, ROLL_S, ease, on.hand);
       if (rolled.length) found = rolled;
     }
     return style.baroque ? found.map((h) => ({ ...h, cost: h.cost + awayFromHome(h.grip) })) : found;
@@ -348,19 +339,19 @@ export function planVoices(
     let least = Infinity; // of the choices so far: one that costs HOPELESS more goes no further
     if (ease) choices.sort((a, b) => a.cost - b.cost); // the dearer ones then rarely need a second look
     // what it takes to play these on each choice of strings, wherever the hand was before
-    const ways = [...placements(notes, fresh)].map((placed) => {
+    const ways = [...placements(on, notes, fresh)].map((placed) => {
       const way = steps(placed);
       const arrival = way[way.length - 1];
       const own = placed.reduce((sum, h) => {
-        const s = semis(notes[h.note], h.string);
+        const s = semis(on, notes[h.note], h.string);
         if (ease && s > 0) return sum;
-        if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string).avoidOpen ? COST.falseOpen : 0);
-        return sum + (s < 7 ? 0 : s === 7 ? COST.fourthFinger : COST.shift + (s - 8) * COST.shiftStep);
+        if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string, notes[h.note].event.key).avoidOpen ? COST.falseOpen : 0);
+        return sum + (s <= on.easy ? 0 : s <= on.home ? COST.fourthFinger : COST.shift + (s - on.home - 1) * COST.shiftStep);
       }, 0);
       const strings = placed.map((h) => h.string);
       const gaps = strings.slice(1).filter((s, i) => s - strings[i] > 1).length * (placed.length === 2 ? DOUBLE_COST.apart : DOUBLE_COST.gap);
       return { placed, way, arrival, own, gaps, holds: holds(placed, way) };
-    });
+    }).filter((w) => !ease || w.holds.length || !stopsOf(on, notes, w.placed).length); // no hand goes that high
     for (const from of choices) {
       const still = from.held.filter((h) => notes[h.note].end > t);
       // two notes in turn under a held one, as in a tremolo: the finger is where it was
@@ -379,7 +370,7 @@ export function planVoices(
             : 0;
           const rings = strokes.has(t)
             ? 0
-            : placed.filter((h) => semis(notes[h.note], h.string) === 0 && from.held.some((b) => b.string === h.string && semis(notes[b.note], b.string) === 12)).length;
+            : placed.filter((h) => semis(on, notes[h.note], h.string) === 0 && from.held.some((b) => b.string === h.string && semis(on, notes[b.note], b.string) === 12)).length;
           const skips = notes[fresh[0]].event.grace && !strokes.has(t) && from.held.length && Math.abs(middle(first) - middle(from.held)) > 1.5 ? DOUBLE_COST.skip : 0;
           const cost = from.cost + (stays ? 0 : own) + gaps + moved + skips + rings * COST.openOctave + cut * DOUBLE_COST.cut;
           if (ease && cost > least + HOPELESS) continue;
@@ -389,7 +380,7 @@ export function planVoices(
             least = Math.min(least, choice.cost);
           };
           if (!ease) {
-            offer(key, { cost: cost + (stays && keep ? 0 : reach(notes, keep ? held : placed)), held, steps: way, from });
+            offer(key, { cost: cost + (stays && keep ? 0 : reach(on, notes, keep ? held : placed)), held, steps: way, from });
             continue;
           }
           const hands = keep ? holds([...placed, keep], way) : alone;
@@ -399,14 +390,14 @@ export function planVoices(
             offer(`${key} ${hand}`, { cost, held, steps: way, from, ...(hand !== undefined && { grip: { hand, fingers: [], strain: 0 } }), ...(from.within && { needed: from.within }) });
             continue;
           }
-          const under = keep && stopsOf(notes, [keep]);
+          const under = keep && stopsOf(on, notes, [keep]);
           for (const { grip, name, cost: awkward, impossible, grips, within } of hands) {
             if (cost + awkward > least + HOPELESS) continue;
             const fingered = `${key} ${name}`;
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
             // a finger on a note that goes on cannot leave it
             if (under?.length && from.grip && !under.every((u) => fingerOn(from.grip!, u) === fingerOn(grip, u) && from.grip!.hand === grip.hand)) continue;
-            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease) : { cost: 0, needed: 0 };
+            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease, on.hand) : { cost: 0, needed: 0 };
             offer(fingered, {
               cost: cost + awkward + moving,
               held,
@@ -476,8 +467,8 @@ export function planVoices(
       const n = notes[h.note];
       const first = way.findIndex((step) => step.includes(h));
       const final = way.reduce((found, step, k) => (step.includes(h) ? k : found), 0);
-      const open = semis(n, h.string) === 0;
-      const freq = open ? OPEN_FREQ[h.string] : frequency(n.pitch, h.string).freq;
+      const open = semis(on, n, h.string) === 0;
+      const freq = open ? on.freq[h.string] : frequency(n.pitch, h.string, n.event.key).freq;
       const rolled = final < way.length - 1;
       const grip = choice.grips?.[first] ?? choice.grip;
       const p: PlannedNote = {
@@ -486,42 +477,42 @@ export function planVoices(
         name: pitchName(n.pitch),
         freq,
         string: h.string,
-        stop: open ? 0 : 1 - OPEN_FREQ[h.string] / freq,
+        stop: open ? 0 : 1 - on.freq[h.string] / freq,
         start: at + first * roll,
         end: rolled ? at + (final + 1) * roll : seconds(n.end),
         slurred: first > 0 || !strokes.has(t),
         rolled,
         ...(n.event.grace && { grace: true }),
         ...(n.event.item.pizz && { plucked: true }),
-        ...(ease && { hand: grip?.hand, finger: open ? 0 : grip && fingerOn(grip, { string: h.string, semis: semis(n, h.string) }) }),
+        ...(ease && { hand: grip?.hand, finger: open ? 0 : grip && fingerOn(grip, { string: h.string, semis: semis(on, n, h.string) }) }),
       };
       if (first > 0) ready.add(p.start);
       planned.push(p);
       origin.set(p, n);
       if (n.trill) {
         trilled.set(p, n);
-        if (choice.grip) upper.set(p, fingerOn(choice.grip, { string: h.string, semis: n.trill.midi - OPEN_MIDI[h.string] }));
+        if (choice.grip) upper.set(p, fingerOn(choice.grip, { string: h.string, semis: n.trill.midi - on.midi[h.string] }));
       }
       if (!rolled) sounding.set(h.note, p);
     }
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
-  if (together === "pure") tuneTogether(planned);
+  if (together === "pure") tuneTogether(on, planned);
   const whole = planned;
-  const lowerNote = ({ pitch, midi }: { pitch: Pitch; midi: number }, string: number): { name: string; freq: number; open: boolean } => {
-    const open = midi === OPEN_MIDI[string];
-    return { name: pitchName(pitch), freq: open ? OPEN_FREQ[string] : frequency(pitch, string).freq, open };
+  const lowerNote = ({ pitch, midi }: { pitch: Pitch; midi: number }, string: number, key: Key): { name: string; freq: number; open: boolean } => {
+    const open = midi === on.midi[string];
+    return { name: pitchName(pitch), freq: open ? on.freq[string] : frequency(pitch, string, key).freq, open };
   };
   planned = whole.flatMap((p) => {
     const n = trilled.get(p);
     if (!n?.trill) return [p];
-    const { pitch, until, below } = n.trill;
+    const { pitch, until, below, mordent } = n.trill;
     const time = Math.min(seconds(until), p.end) - p.start;
-    const trill = below ? turnNotes(time) : trillNotes(time, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
-    compromises.push(`${where(n.event)}: ${trillText(p.name, trill)}`);
-    const above = frequency(pitch, p.string).freq;
+    const trill = mordent ? mordentNotes(time) : below ? turnNotes(time) : trillNotes(time, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
+    compromises.push(`${where(n.event)}: ${trillText(p.name, trill, mordent)}`);
+    const above = lowerNote(n.trill, p.string, n.event.key).freq;
     const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
-    const short = playTrill(p, trill, pitchName(pitch), above, other && !below ? pureWith(above, other.freq) : above, below && lowerNote(below, p.string));
+    const short = playTrill(on, p, trill, pitchName(pitch), above, other && !below ? pureWith(above, other.freq) : above, below && lowerNote(below, p.string, n.event.key));
     short.forEach((s, i) => {
       origin.set(s, { ...n, midi: trill[i].above ? n.trill!.midi : trill[i].below ? below!.midi : n.midi });
       if (trill[i].below && s.finger) s.finger = s.stop ? Math.max(1, s.finger - 1) : 0;
@@ -590,7 +581,7 @@ export function planVoices(
   if (together === "pure") {
     const strokes: Action[] = [];
     drawBow(strokes, bow, ends, bowStyle, [], places);
-    placeByEar(planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
+    placeByEar(on, planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
   }
 
   // --- hands: at every start and end, what is held
@@ -626,7 +617,7 @@ export function planVoices(
       a.pluck = pluckPoint(plucked, planned);
     }
   });
-  const heard = slidesIn(planned, slides, style.baroque);
+  const heard = slidesIn(planned, slides, style.baroque, on.hand);
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);

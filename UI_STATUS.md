@@ -45,7 +45,8 @@ over it still reaches the string. On those same small screens the camera
 zooms in on the playable string — the nut-to-bridge stretch fills the height,
 cropping the body flanks and the belly below the bridge (`applyZoom` in
 `src/scene/scene.ts`); the screen↔string mapping follows the camera as it
-resizes. A 740 mm bow and 328 mm speaking string share one scale. The bow
+resizes. A 740 mm bow and 328 mm speaking string share one scale (on the cello, 716 and
+690 mm, so its bow looks half the size). The bow
 can run past either screen edge, especially in portrait. Pointer travel is
 scaled separately so a phone swipe can still cover the playing hair.
 
@@ -76,7 +77,7 @@ impossible until the bowing finger lifted.
   from the note where it broke off; if that soon happens again, it waits in silence for the
   user to return, or pauses if they are there. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
-- **String picker** — G / D / A / E (top-left, with the left-hand controls);
+- **String picker** — G / D / A / E, or C / G / D / A on the cello (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the
   board instead). Shift-click, two buttons held together, or a button tapped
@@ -120,6 +121,13 @@ impossible until the bowing finger lifted.
 - **☰ menu** (top-right) — a floating sidebar drawer (over a dimming scrim;
   press the ✕, the scrim, `Esc`, or outside it to close). *How to play…* opens
   the help overlay (also auto-opens on first visit, and `?` reopens it),
+  *Instrument* is a select (Violin / Cello) setting `state.instrument`. The address
+  follows it (`/violin`, `/cello`; `src/route.ts`), so back and forward undo and redo it. `/` opens
+  the one last chosen here (`localStorage`), or the violin; opening `/cello` is not a choice. It keeps the finger, the tool and the string's place
+  (A on the violin is D on the cello), renames the string buttons and keys (C/G/D/A),
+  and changes the sound and the picture. The strings are drawn to the same length and
+  spacing, so both play alike under the finger. A piece is played on the instrument
+  its score is for, which is shown meanwhile,
   *Node markers* is a select (Off / Touch mode / Always; Touch mode is the
   default) setting `state.markers`, controlling when the harmonic-node dots
   drawn by `src/scene/scene.ts` show — never, only in Touch mode, or always —

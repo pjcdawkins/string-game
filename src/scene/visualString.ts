@@ -26,7 +26,7 @@ import { WaveString } from "./waveString";
 import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
 import type { Grab } from "../player/player";
 import { lowestNodeMode } from "../harmonics";
-import { laneX, LANE_LINEWIDTH } from "./lanes";
+import { laneX } from "./lanes";
 import type { SceneTheme } from "./theme";
 
 export const NPTS = 160;
@@ -170,12 +170,11 @@ export class VisualString {
 
   /** Move the string onto lane `idx`, ending on the bridge at `yBottom`
    * (the crown is lower toward its edges, so the outer lanes break over it
-   * slightly below the middle ones). The gauge follows the lane: G heavy,
-   * E fine. */
-  setLane(idx: number, yBottom: number): void {
+   * slightly below the middle ones). */
+  setLane(idx: number, yBottom: number, lineWidth: number): void {
     this.lane = idx;
     this.yLen = this.yTop - yBottom;
-    this.lineMat.linewidth = LANE_LINEWIDTH[idx];
+    this.lineMat.linewidth = lineWidth;
   }
 
   /** At rest, as if never played. */

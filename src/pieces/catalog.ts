@@ -86,12 +86,12 @@ async function planInWorker(planned: (piece: Piece) => void): Promise<void> {
 /** In seconds, to the end of the last note. */
 export const pieceLength = (piece: Piece): number => planOf(piece).duration;
 
-/** Everything the violin and the hands do in a piece. */
+/** Everything the instrument and the hands do in a piece. */
 export function preparePiece(piece: Piece): PreparedPiece {
   const plan = planOf(piece);
   const actions = plan.actions.map((a) => ({ ...a, time: a.time + LEAD_S }));
   const starts = plan.notes
     .filter((n, i) => n.bar !== plan.notes[i - 1]?.bar || n.beat !== plan.notes[i - 1].beat)
     .map((n) => n.start + LEAD_S);
-  return prepare(actions, starts, LEAD_S + plan.duration + TAIL_S);
+  return prepare(actions, starts, LEAD_S + plan.duration + TAIL_S, plan.instrument);
 }

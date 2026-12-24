@@ -15,7 +15,7 @@
  * right hand plucks instead: → and ← each pluck (as does Space), ↑/↓ still
  * place where the pluck lands, and [ / ] set how hard. All of it combines
  * mid-stroke. The string is chosen with Page Up/Page Down (one string at a
- * time, no looping) or by its letter name (G/D/A/E). Shift + a letter adds that
+ * time, no looping) or by its letter name (G/D/A/E, or C/G/D/A on the cello). Shift + a letter adds that
  * string to its neighbour, open, for a double stop: the digits (and 0) then
  * finger the string named last, and a plain letter goes back to one. , and . nudge the bow
  * speed down/up (manual and auto alike, even mid-stroke); S sets the firm
@@ -24,11 +24,12 @@
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
 import { engine } from "../audio/engine";
-import { STRINGS, FINGER_RADIUS } from "../instrument";
+import { STRINGS_OF, FINGER_RADIUS } from "../instrument";
 import { LEFT_PRESSURE } from "../player/player";
 import type { Player } from "../player/player";
 import { state, notify } from "../state";
 import type { Interactions } from "./interactions";
+import { N_LANES } from "../scene/lanes";
 import { snapFinger } from "./snap";
 
 /** Semitones above the open string contributed by each held finger key. */
@@ -46,13 +47,10 @@ const FINGER_KEYS: Record<string, number> = {
 
 const BOW_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
-/** Letter keys that jump straight to a named open string (G/D/A/E on a
- * violin). Derived from the string set's note names, so adding a viola/cello
- * (with a C string) extends this automatically. */
-const STRING_BY_LETTER: Record<string, number> = {};
-STRINGS.forEach((s, i) => {
-  STRING_BY_LETTER[s.name[0].toUpperCase()] = i;
-});
+/** The open string that a letter key jumps straight to (G/D/A/E on a violin,
+ * C/G/D/A on a cello), or -1. */
+const stringOfLetter = (letter: string): number =>
+  STRINGS_OF[state.instrument].findIndex((s) => s.name[0] === letter);
 
 /** Releasing a chord of digits "together" really means several keyup events a
  * few milliseconds apart. Wait this long before treating a lone keyup as
@@ -82,7 +80,7 @@ export function isPlayingKey(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey) return false;
   if (e.key === "\\") return true;
   const letter = e.key.toUpperCase();
-  return !e.altKey && (letter in STRING_BY_LETTER || MODE_LETTERS.has(letter));
+  return !e.altKey && (stringOfLetter(letter) >= 0 || MODE_LETTERS.has(letter));
 }
 
 export class Keyboard {
@@ -165,13 +163,14 @@ export class Keyboard {
       this.selectString(state.stringIdx + (e.code === "PageUp" ? 1 : -1));
       return;
     }
-    // letter keys jump to a named open string (G/D/A/E)
+    // letter keys jump to a named open string
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
       const letter = e.key.toUpperCase();
-      if (letter in STRING_BY_LETTER) {
+      const named = stringOfLetter(letter);
+      if (named >= 0) {
         e.preventDefault();
         if (e.repeat) return;
-        if (!e.shiftKey || !this.addString(STRING_BY_LETTER[letter])) this.selectString(STRING_BY_LETTER[letter]);
+        if (!e.shiftKey || !this.addString(named)) this.selectString(named);
         return;
       }
       // S = "stop" with the left hand: the firm Press mode (as in the HUD)
@@ -390,7 +389,7 @@ export class Keyboard {
 
   /** Switch to string `idx`, clamped to the ends (no wrap-around). */
   private selectString(idx: number): void {
-    const next = Math.max(0, Math.min(STRINGS.length - 1, idx));
+    const next = Math.max(0, Math.min(N_LANES - 1, idx));
     if (next !== state.stringIdx || this.player.secondString) this.player.selectString(next);
   }
 }

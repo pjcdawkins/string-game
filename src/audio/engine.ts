@@ -5,7 +5,8 @@
  */
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { roomImpulse } from "./reverb";
-import { STRINGS } from "../instrument";
+import { STRINGS_OF } from "../instrument";
+import type { InstrumentName } from "../instrument";
 import type { AudioMeter } from "../state";
 import { peakCatcher } from "./peakCatcher";
 import { controlSetters, packTrack } from "./track";
@@ -220,6 +221,7 @@ export class Engine {
         numberOfInputs: 0,
         numberOfOutputs: 1,
         outputChannelCount: [1],
+        processorOptions: { instrument: this.instrument },
       });
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
@@ -344,7 +346,16 @@ export class Engine {
    * neighbouring `second` string the bow sounds both (see setSecondFinger). */
   selectString(index: number, second?: number): void {
     this.node?.port.postMessage({ type: "selectString", index, ...(second !== undefined && { second }) });
-    this.meter.freq = STRINGS[index].spec.f0;
+    this.meter.freq = STRINGS_OF[this.instrument][index].spec.f0;
+  }
+
+  private instrument: InstrumentName = "violin";
+
+  /** Take up another instrument; the one put down is damped. Say which string next, as
+   * for a piece handed back (selectString). A piece now playing keeps its own. */
+  setInstrument(name: InstrumentName): void {
+    this.instrument = name;
+    this.node?.port.postMessage({ type: "instrument", name });
   }
 
   mute(): void {
@@ -382,7 +393,7 @@ export class Engine {
     this.restWhileHidden();
   }
 
-  /** Give the violin back to the live controls, on string `index`, and
+  /** Give the user's instrument back to the live controls, on string `index`, and
    * `second` too if the user holds a double stop. */
   releaseTrack(index: number, second?: number): void {
     this.piece = null;

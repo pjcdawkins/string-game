@@ -35,11 +35,13 @@
  */
 import { WHOLE, last, metre, midi } from "./score";
 import type { Item, Pitch, Score, Turn } from "./score";
-import { OPEN_FREQ, noteFrequency } from "../src/intonation";
+import { noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
 import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
 import type { Articulation, BeatPattern, BowStyle, Stress } from "./bowing";
 import { planVoices } from "./doublestops";
+import { strungFor } from "./strings";
+import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
 import type { ShiftKind } from "./shifts";
@@ -69,7 +71,7 @@ export interface PlannedNote {
   beat: number; // 1-based, fractional; a dotted quarter in 12/8
   name: string;
   freq: number; // what it should sound at
-  string: number; // 0 = G .. 3 = E
+  string: number; // 0 is the lowest: G .. E, or on a cello C .. A
   stop: number; // where the string is stopped, fraction from the nut; 0 = open
   start: number; // seconds
   end: number;
@@ -107,6 +109,7 @@ export interface Action {
 }
 
 export interface Plan {
+  instrument: InstrumentName;
   notes: PlannedNote[];
   actions: Action[];
   duration: number; // to the end of the last note
@@ -120,10 +123,6 @@ export interface Plan {
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
-
-export const STRING_NAMES = ["G", "D", "A", "E"];
-/** The notes nearest the open strings. */
-export const OPEN_MIDI = OPEN_FREQ.map((f) => Math.round(69 + 12 * Math.log2(f / 440)));
 
 /** The app's default contact point (Player.bowPos). */
 export const CONTACT = 0.88;
@@ -144,6 +143,8 @@ const TRILL = {
   plain: 0.28, // a trill shorter than this has no shape, only
   even: 0.07, // notes of about this length
 };
+/** A mordent is the note, the one below and the note again, the first two this long at most. */
+const MORDENT_S = 0.07;
 /** A turn is the note above, the note, the one below and the note again, each this long at most
  * (seconds). What time is left holds the note first, or if it is less than `held`, last. */
 const TURN = { each: 0.07, held: 0.12 };
@@ -156,7 +157,7 @@ const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
 /** Fingering costs; the total over the piece is minimised. */
 export const COST = {
-  fourthFinger: 1, // a fifth above the open string
+  fourthFinger: 1, // a fifth above the open string (on a cello a tritone: see `home` in strings.ts)
   shift: 4, // anything higher leaves first position...
   shiftStep: 1, // ...more so per semitone
   crossing: 0.5, // per string moved at a bow change
@@ -167,6 +168,16 @@ export const COST = {
 export const MAX_STOP = 26;
 /** An open string this far from where the tuning puts the note is avoided. */
 const FALSE_OPEN_CENTS = 15;
+
+/** A key such as "D minor". The mode is missing if the name says neither major nor minor. */
+export interface Key {
+  tonic?: string;
+  mode?: "major" | "minor";
+}
+function readKey(line = ""): Key {
+  const [tonic, named] = line.split(" ");
+  return { tonic, mode: named === "major" || named === "minor" ? named : undefined };
+}
 
 export interface Event {
   bar: number;
@@ -180,6 +191,7 @@ export interface Event {
   soft: boolean; // under a p
   before?: number; // the top note before it in its voice (midi)
   strings?: number[]; // the only ones allowed
+  key: Key;
   grace?: boolean;
 }
 
@@ -209,13 +221,13 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
   for (const s of score.sections) {
     const tempo = pace * Number(s.meta?.tempo ?? main);
-    const strings = s.meta?.strings?.split(/\s+/).map((name) => STRING_NAMES.indexOf(name));
+    const strings = s.meta?.strings?.split(/\s+/).map((name) => strungFor(score).names.indexOf(name));
     // "Var. 1" and "Var. 1, second half" go together; a piece in one tempo is one passage
     const name = s.meta?.tempo ? s.name.split(",")[0] : "";
     const { bar: full, beat, beats } = metre(score, s);
     // the score's own pattern is for its own metre
     const pattern = readBeats(s.meta?.beats ?? (s.meta?.time ? undefined : score.meta.beats), beats);
-    const inBar = { beats, beatTicks: beat, pattern };
+    const inBar = { beats, beatTicks: beat, pattern, key: readKey(s.meta?.key ?? score.meta.key) };
     const written = s.bars.flatMap((b) => b.items);
     const passes = repeats && s.repeat ? 2 : 1;
     for (let pass = 0; pass < passes; pass++) {
@@ -329,7 +341,7 @@ function playGraces(events: Event[], tempos: TempoMark[]): Event[] {
 
 /** The next note up (1) or down (-1) the scale of the key: what a trill alternates with. It is a
  * semitone or a tone away even where the note itself is not in the key (B, not Bb, below C#). */
-function neighbour(p: Pitch, way: 1 | -1, tonic: string | undefined, mode: string | undefined, turn: Turn = ""): Pitch {
+function neighbour(p: Pitch, way: 1 | -1, { tonic, mode }: Key, turn: Turn = ""): Pitch {
   const letter = "BCDEFGABC"["CDEFGAB".indexOf(p.letter) + 1 + way];
   const octave = p.octave + (way === 1 && letter === "C" ? 1 : way === -1 && letter === "B" ? -1 : 0);
   if (turn) return { letter, alter: turn === "#" ? 1 : turn === "b" ? -1 : 0, octave };
@@ -340,7 +352,7 @@ function neighbour(p: Pitch, way: 1 | -1, tonic: string | undefined, mode: strin
 }
 
 export interface TrillNote {
-  above: boolean; // the note above, not the written one
+  above: boolean; // the note above, not the written one; the one below in a mordent
   below?: boolean; // the one below, in a turn
   at: number; // seconds into the trill
   lasts: number;
@@ -385,6 +397,12 @@ export function trillNotes(time: number, share: number): TrillNote[] {
   });
 }
 
+/** The notes of a mordent that has `time` seconds. */
+export function mordentNotes(time: number): TrillNote[] {
+  const each = Math.min(MORDENT_S, time / 4);
+  return [0, 1, 2].map((i) => ({ above: i === 1, at: i * each, lasts: i < 2 ? each : time - 2 * each }));
+}
+
 /** The notes of a turn that has `time` seconds (see TURN). */
 export function turnNotes(time: number): TrillNote[] {
   const each = Math.min(TURN.each, time / 4);
@@ -398,16 +416,16 @@ export function turnNotes(time: number): TrillNote[] {
   return first ? [{ above: false, at: 0, lasts: first }, ...turn] : turn;
 }
 
-export const trillText = (name: string, notes: TrillNote[]): string =>
-  `${notes.some((n) => n.below) ? "turn" : "trill"} on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
+export const trillText = (name: string, notes: TrillNote[], mordent = false): string =>
+  `${mordent ? "mordent" : notes.some((n) => n.below) ? "turn" : "trill"} on ${name} played as ${notes.length} notes of ${notes.map((n) => Math.round(n.lasts * 1000)).join(" ")} ms`;
 
 export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tempo = opts.tempo ?? Number(score.meta.tempo ?? 60);
   if (score.meta.style && score.meta.style !== "baroque") throw new Error(`unknown style "${score.meta.style}" (baroque, or none)`);
   const baroque = score.meta.style === "baroque";
-  const [tonic, named] = (score.meta.key ?? "").split(" "); // "D minor"
-  const mode = named === "major" || named === "minor" ? named : undefined;
-  const tuning = opts.tuning ?? (mode ? "anchored-key" : "pythagorean");
+  const strung = strungFor(score);
+  const { instrument } = strung;
+  const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
   const { events, extra, tempos, passages, ends } = unfold(score, opts);
 
   // --- time: constant in each section, but for the last bar of the piece
@@ -443,10 +461,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const strict = remembered(even);
   const seconds = rubato ? remembered(broadenEnds(strict, ends, beat, rubato)) : strict;
 
-  const target = (p: Pitch, string: number): number => noteFrequency(p, tuning, { string, tonic, mode });
+  const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });
   /** Is the open string too far from where the tuning puts this note? */
-  const avoidOpen = (p: Pitch, open: number): boolean =>
-    Math.abs(1200 * Math.log2(target(p, open) / OPEN_FREQ[open])) > FALSE_OPEN_CENTS;
+  const avoidOpen = (p: Pitch, open: number, key: Key): boolean =>
+    Math.abs(1200 * Math.log2(target(p, open, key) / strung.freq[open])) > FALSE_OPEN_CENTS;
 
   const stress = opts.stress ?? score.meta.stress ?? "light";
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
@@ -457,17 +475,17 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
   const style: BowStyle = { stress, soft, articulation, baroque, seconds, dynamics };
 
-  const frequency = (p: Pitch, string: number): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string), avoidOpen: avoidOpen(p, string) });
+  const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
-    above: (p: Pitch): Pitch => neighbour(p, 1, tonic, mode),
-    below: (p: Pitch, turn: Turn): Pitch => neighbour(p, -1, tonic, mode, turn),
+    above: (p: Pitch, key: Key): Pitch => neighbour(p, 1, key),
+    below: (p: Pitch, key: Key, turn?: Turn): Pitch => neighbour(p, -1, key, turn),
     baroque,
   };
   const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
-    planVoices(events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
+    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
-  return { notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
+  return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

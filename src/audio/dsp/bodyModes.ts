@@ -10,6 +10,8 @@
  * MODEL_NOTES.md, "Measured body".
  */
 
+import type { InstrumentName } from "../../instrument";
+
 /** [freq Hz, Q, gain at the peak] of one resonance. */
 export type BodyMode = readonly [number, number, number];
 
@@ -79,6 +81,21 @@ export const MEASURED_BODY: BodyModel = {
   // </fit:MODES>
   ],
 };
+
+/** How much lower a cello's body resonates than this violin's: its air mode is at 104 Hz
+ * (Bynum & Rossing, holographic studies of a cello), the violin's main one at 266.8 Hz. */
+const CELLO_SCALE = 266.8 / 104;
+
+/** A cello's body: the measured violin's, with every mode lower by CELLO_SCALE. No open
+ * measurement of a cello was found to fit instead. See MODEL_NOTES.md, "Cello". */
+export const CELLO_BODY: BodyModel = {
+  dry: 0,
+  gain: 1.29, // as loud to the ear (A-weighted) as the violin, within a few dB
+  modes: MEASURED_BODY.modes.map(([freq, q, gain]) => [freq / CELLO_SCALE, q, gain] as const),
+};
+
+/** What each instrument is heard through. */
+export const BODY_OF: Record<InstrumentName, BodyModel> = { violin: MEASURED_BODY, cello: CELLO_BODY };
 
 /** The hand-picked body used before the measured one, kept as the reference
  * for scripts/body/measure.mjs and the tests. `dry` and `gain` fold in the 0.75
