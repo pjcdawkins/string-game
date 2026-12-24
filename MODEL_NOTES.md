@@ -25,7 +25,98 @@ jump as in Node). Firefox and Safari were not measured.
 - *Adding a state?* Flush it in `StringSim.flush` or `BodyOutput.process`.
   `test/denormals.test.ts` walks all state and fails on any denormal.
 
-## Torsional loss at the bow (added later than the notes below)
+## The string rolls under the bow (fix: the rasp, or bitone)
+
+Replaces the two kinds of torsional loss described in the next section, which is kept
+for what it measured. It is in `tickComplete` (`src/audio/dsp/StringSim.ts`), with
+the same per-string `torsional` amounts.
+
+**The complaint.** A raspy medium-high sound under any but the shortest strokes, on all
+strings, worst on the lowest (a cello's C, a violin's G): "a bit like a bitone, as if we
+were stopping the string where the bow is placed".
+
+**The cause is exactly that.** The bow used to be a rigid stop while the string stuck to
+it (`vJ = vBow`; the torsional loss acted only in slip). Between slips the short piece of
+string from bow to bridge rang on by itself, at f0 / beta (beta: the bow's distance from
+the bridge as a share of the sounding string): 543 Hz on a cello's open C with the bow at
+0.88, 1630 Hz on a violin's G. On a real string these ripples are damped, because the bow
+holds the string's *surface* and the string rolls under the hair.
+
+- The part of it that is in step with the note is only tone colour: harmonics near 1/beta,
+  2/beta... stand out. The part out of step is the rasp: energy *between* the harmonics,
+  14 dB above its surroundings within a few percent of k f0 / beta, on all four strings measured.
+- It is not the bow's force noise. With that at 0 the level stays the same: the motion is
+  irregular by itself.
+- Not the thermal friction, the hair, the coupling of the strings or the pitch drift
+  either: none of them, switched off, took it away. Nor the body: it is in the bridge wave.
+- A higher sample rate (96 and 192 kHz, filters matched) lowers the noise by some 5 to
+  15 dB in many strokes, but leaves it at -24 dB against the harmonics on the cello's C.
+  So the coarse timing of the slips feeds it, but is not the origin.
+- On the cello's open C a stroke at the auto-bow's default speed and pressure was not even Helmholtz motion: the
+  fundamental was 7 dB short of an ideal bowed string's, and the ripple the largest thing
+  in the wave. The tuner and the recordings' report still read the right pitch, so
+  neither can catch this.
+
+**The model.** Friction that moves the string by an excursion e also rolls it, at the speed
+`roll * (e - rollSpring)`, where `rollSpring` follows e slowly: a dashpot (the twist runs
+off along the string and is lost) beside a spring (a twist cannot grow for ever). The
+surface, not the string's centre, sticks to the bow or slides under it, in both phases, so
+there is no step in the force where they meet. The spring is what the first attempt at a
+torsion in both phases lacked (see the next section): without it the bow slips away over a
+rolling string, the threshold rises, and slow or heavy bows choke. `ROLL_RETURN`, how fast
+it takes over, is 0.3 times the open string's frequency.
+
+**Measured.** Bridge wave, at 48 kHz, keyboard, auto-bow and slow strokes, open strings and
+a fourth up; energy between the harmonics near k f0 / beta, against the whole note (these
+four rows with `ROLL_RETURN` at 1):
+
+| | before | after |
+|---|---|---|
+| cello C | -41 dB | -60 dB |
+| cello G | -45 | -60 |
+| violin G | -47 | -59 |
+| violin A | -42 | -49 |
+
+All noise between the harmonics, 1 to 8 kHz, against the harmonics there, and the strokes
+with exactly one slip per period (open, 2 and 7 semitones up; keyboard, auto-bow, slow and
+hard strokes; 3 seeds; `ROLL_RETURN` 0.3):
+
+| | noise before | after | one slip per period before | after |
+|---|---|---|---|---|
+| cello C | -23 dB | -33 dB | 47% | 58% |
+| cello G | -25 | -34 | 58% | 83% |
+| cello D | -30 | -39 | 92% | 97% |
+| violin G | -30 | -38 | 92% | 100% |
+| violin D | -30 | -36 | 97% | 100% |
+
+The level is the same within 0.3 dB, and there is 0.7 dB less of 1 to 8 kHz.
+
+Whole pieces over 20 noise seeds, before and after: still being measured.
+
+**What it does not do.** The in-step part, the stronger harmonics near 1/beta, is hardly
+changed. It comes from the drop in friction at each slip, so it grows with pressure. What
+lowers it, tried on top of the roll:
+
+- *Less thermal softening.* The contact heats enough to take the sliding friction from 0.3
+  to about 0.05. With a floor at half of 0.3 the ripple loses 1 to 2.5 dB, without softening
+  3 to 5, but fewer notes settle (cello C: 56% of strokes with one slip per period, 42%
+  with the floor, 15% without softening).
+- *Treble loss on the nut side as well* (all of it is at the bridge now): about 1 dB.
+  *A darker bridge*: 0.5 to 1 dB.
+- *A lighter cello bow* (1.0 for 1.3): 2 to 5 dB, but the open strings catch less often.
+- *Finite hair width* made it worse with the roll, and before it helped only the cello's C.
+
+**Also tried.** Rolling in the stick phase alone, with the old slip loss kept: nearly the
+same noise, one more mechanism. Both the roll and the old slip loss: more strokes on the
+cello's G and violin's G fail to settle. More roll (1.4 times): the same within the
+scatter, and worse with a fast spring. `ROLL_RETURN` 2 or more lets fewer strokes settle.
+
+**The hair's bound** now limits the surface's speed, not the string's centre (see "Finite
+bow-hair width"): the spring may push the centre past the bow's speed for a moment.
+`test/stringsim.test.ts` checks the contact's power there, sample by sample, and pins the
+rasp itself: energy between the 8th and 9th harmonics.
+
+## Torsional loss at the bow (replaced: see the section above)
 
 Implements the top item under "Why the model is more capture-prone" below: a
 simplified lossy torsional impedance at the bow junction. It lives in the
@@ -82,7 +173,7 @@ waveguide of a real string. That richer model (or the thermal-friction and
 finite-bow-width stabilisers below) is the route to a *larger* effect; this one
 is the cheap, safe first cut the note anticipated.
 
-### The torsional reduction is low-passed (fix: the metallic comb)
+### The torsional reduction is low-passed (fix: the metallic comb; replaced too)
 
 The original shunt applied its scaling *instantaneously*: the slip branch's
 excursion was `(ad − s)·torsFrac` while the stick branch was untouched, so the
