@@ -202,7 +202,7 @@ export class Listen {
         this.piece = piece;
         this.dialog.close();
         const byKey = e.detail === 0;
-        this.player.play(preparePiece(piece)).then(
+        this.player.play(preparePiece(piece), { title: piece.title, artist: piece.composer, album: piece.work }).then(
           () => byKey && this.toggle.focus(),
           () => (this.statusEl.textContent = "The sound could not be started.")
         );
