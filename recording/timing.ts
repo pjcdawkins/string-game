@@ -3,7 +3,7 @@
  * interpretation, and knows nothing of the body. `choosePace` is how fast to go, knowing
  * what the body finds hard. As in practice, a tempo is settled for a whole passage, at which its harder
  * stretches can be played fluently. What is harder or easier than that bends the tempo
- * slowly, over a second or more. No single note is ever waited for: that would put a
+ * slowly, over a second or more, and a short run has a shape of its own. No single note is ever waited for: that would put a
  * rhythm where none is written. Nothing is random, and music that asks little of the
  * body stays in strict time.
  */
@@ -20,6 +20,17 @@ const HELD_S = 0.3;
 const BEND_S = 0.9;
 const FASTEST = 0.8;
 const SLOWEST = 1.15;
+
+/** A hard run between held notes or rests is not a reason to slow everything. For as long as
+ * BURST_S the hands can go faster than they could keep up, by SPRINT; and the player starts
+ * the run broadly, hurries through the middle and settles at the end, so that the time it
+ * takes sounds meant. After one violinist's Var. 6: see README. */
+const SPRINT = 1.35;
+const BURST_S = 3;
+/** How much longer the first and last notes of a run are than those in the middle, at most. */
+const EDGES = 0.4;
+/** How much of what such runs lack the rest of the passage gives as well. */
+const SHARED = 0.25;
 
 export interface Passage {
   from: number; // tick
@@ -54,17 +65,25 @@ export function choosePace(ticks: number[], strict: (tick: number) => number, ne
     return time ? need / time : undefined;
   });
 
+  const runs = shortRuns(load, needs, (i) => (has(i) > HELD_S ? undefined : has(i)), named);
+
+  /** What suits most of these, by time. */
+  const suiting = (own: { l: number; time: number }[]): number => {
+    let left = SUITS * own.reduce((sum, o) => sum + o.time, 0);
+    return Math.max(1, own.sort((a, b) => a.l - b.l).find((o) => (left -= o.time) <= 0)?.l ?? 1);
+  };
   const slower = new Map<string, number>();
   for (const name of new Set(named)) {
-    const own = load.flatMap((l, i) => (l !== undefined && named[i] === name ? [{ l, time: has(i) }] : [])).sort((a, b) => a.l - b.l);
-    let left = SUITS * own.reduce((sum, o) => sum + o.time, 0);
-    const suits = own.find((o) => (left -= o.time) <= 0)?.l ?? 1;
-    slower.set(name, Math.max(1, suits));
+    const own = load.flatMap((l, i) => (l !== undefined && named[i] === name ? [{ l, time: has(i), i }] : []));
+    // each counts against the whole passage: a few hard notes do not set its tempo
+    const long = suiting(own.map((o) => (runs.has(o.i) ? { ...o, l: 1 } : o)));
+    const short = suiting(own.map((o) => (runs.has(o.i) ? o : { ...o, l: 1 })));
+    slower.set(name, Math.max(long, 1 + SHARED * (short - 1)));
   }
 
   // bends: what is left, blurred, so that it comes and goes like a phrase
   const base = named.map((name) => slower.get(name)!);
-  const left = load.map((l, i) => (l === undefined ? 1 : Math.min(SLOWEST, Math.max(FASTEST, l / base[i]))));
+  const left = load.map((l, i) => (l === undefined || runs.has(i) ? 1 : Math.min(SLOWEST, Math.max(FASTEST, l / base[i]))));
   const bent = left.map((_, i) => {
     let [sum, weight] = [0, 0];
     const add = (k: number): boolean => {
@@ -77,7 +96,7 @@ export function choosePace(ticks: number[], strict: (tick: number) => number, ne
     };
     for (let k = i; k >= 0 && add(k); k--);
     for (let k = i + 1; k < count && add(k); k++);
-    return Math.max(1, base[i] * (sum / weight)); // never faster than written
+    return Math.max(1, base[i] * (sum / weight), runs.get(i) ?? 0); // never faster than written
   });
   if (bent.every((b) => b === 1)) return { seconds: strict, slower };
 
@@ -95,6 +114,32 @@ export function choosePace(ticks: number[], strict: (tick: number) => number, ne
       return played[low] + (strict(tick) - at[low]) * (bent[low] ?? bent[count - 1] ?? 1);
     },
   };
+}
+
+/** The hard runs short enough to sprint, and how much slower than written each of their
+ * notes goes. `time` is undefined for a held note. */
+function shortRuns(load: (number | undefined)[], needs: number[], time: (i: number) => number | undefined, named: string[]): Map<number, number> {
+  const out = new Map<number, number>();
+  for (let i = 0; i < load.length; ) {
+    const run: number[] = [];
+    while (i < load.length && time(i) !== undefined && (!run.length || named[i] === named[run[0]])) run.push(i++);
+    if (!run.length) {
+      i++;
+      continue;
+    }
+    const written = run.reduce((sum, k) => sum + time(k)!, 0);
+    const needed = run.reduce((sum, k) => sum + Math.max(needs[k], time(k)!), 0);
+    const hard = needed / written;
+    if (hard <= 1.05 || needed > BURST_S) continue;
+    const edges = Math.min(EDGES, hard - 1);
+    let at = 0;
+    for (const k of run) {
+      const x = (2 * (at + time(k)! / 2)) / written - 1; // -1 to 1 through the run
+      at += time(k)!;
+      out.set(k, (hard / SPRINT) * (1 + edges * Math.abs(x) ** 3));
+    }
+  }
+  return out;
 }
 
 /** Where a section stops: the end of a passage, or only of a part of it. */

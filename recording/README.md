@@ -353,11 +353,15 @@ is what it was. What the body can do is kept apart from what the player makes of
   fingers and hand positions together.
 - *Pace* (`choosePace` in `timing.ts`), a skill: one tempo for each variation, at which its harder stretches are
   fluent, never faster than written. The tempo then bends slowly between hard and easy bars.
+- *Runs* (`shortRuns` there), a skill: a hard run of up to 3 s between held notes does not slow the rest. The
+  player starts it broadly, sprints through the middle, faster than the hands could keep up, and settles at the end.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
 a violinist has practised a tempo at which the passage flows. And as only shifts took time, runs of thirds and tenths
-stayed far too fast.
+stayed far too fast. Then all of Var. 6 went at 75, and the user found it too slow, suggesting that a violinist would
+rather shape the runs. So does the one below: her sixteenths there take about 225 and 220 ms at the start of a run, 155 to 175 in
+the middle, and 215 or more at the end. Here they take about 180, 140 and 180, and the held notes 1.2 times their length.
 
 The figures were set against one violinist's bar-by-bar tempo: Elizaveta Lutsenko, a
 [studio recording of 2007](https://archive.org/details/art-without-borders-2007) that its uploader marks as public
@@ -371,8 +375,8 @@ within some 6%. Quarters a minute, the median over the bars:
 | Var. 3 | 100 | 62-71 | 100 |
 | Var. 4 | 140 | 133-158 | 140 |
 | Var. 5 | 140 | 108-125 | 140 |
-| Var. 6 | 130 | 66-82 | 75 |
-| Var. 7 | 130 | 96-108 | 110 |
+| Var. 6 | 130 | 66-82 | 110, and about 73 to 108 in the runs |
+| Var. 7 | 130 | 96-108 | 124 |
 | Var. 8 | 130 | 127-135 | 122 |
 | Var. 9 | 130 | 115-130 | 130 |
 | Var. 10 | 100 | 64-67 | 100 |
@@ -384,11 +388,11 @@ and 10 are slow by choice, not because the hands need it: that would be a `tempo
 too easy. In the violinist's rubato the last beat of a first half takes 1.13 times its length, and the last four of a
 variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
 
-With both, and the repeats, the Caprice lasts 230 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
+With both, and the repeats, the Caprice lasts 222 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
 Bach pieces `ease` 1 changes fingerings and not the time.
 
-More notes go wrong, 11.9 +- 0.9 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (7.8, from 5.0), where the new
-fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25 (15 in 20 each).
+More notes go wrong, 11.4 +- 0.6 of 1605 a run and not 9.4 +- 0.6 (20 seeds): slurred ones (7.8, from 5.0), where the new
+fingering crosses strings, such as the A4 at bar 82 beat 2.75 (16 in 20) and the E5 at bar 135 beat 1.25 (17).
 The search does not know which crossings the violin finds hard.
 
 Not done: a retake still puts the bow down elsewhere on its hair in no time. How long that takes

@@ -88,6 +88,18 @@ describe("choosing a pace", () => {
     gaps.slice(1).forEach((g, i) => expect(Math.abs(g / gaps[i] - 1)).toBeLessThan(0.03));
   });
 
+  it("starts and ends a short hard run broadly, and leaves an easy one alone", () => {
+    const held = (i: number): boolean => i === 40 || i === 50;
+    const at = [0];
+    for (let i = 0; i < 100; i++) at.push(at[i] + (held(i) ? 1 : 0.1));
+    const time = (hard: number): number[] => gapsOf(choosePace(ticks, (t) => at[t], needs((i) => i > 40 && i < 50, hard), whole).seconds);
+    const run = time(0.17).slice(41, 50);
+    expect(run[0]).toBeGreaterThan(1.15 * run[4]);
+    expect(run[8]).toBeCloseTo(run[0], 6);
+    expect(run[4]).toBeLessThan(0.17); // a sprint
+    expect(time(0.09).slice(41, 50)).toEqual(Array.from({ length: 9 }, () => expect.closeTo(0.1, 6)));
+  });
+
   it("does not hurry held notes", () => {
     const slow = (t: number): number => t / 2;
     expect(choosePace(ticks, slow, needs(() => true, 0.4), whole).seconds).toBe(slow);
@@ -125,10 +137,20 @@ describe("a piece played with a body", () => {
     expect(count(played)).toBe(count(strict));
   });
 
-  it("slows the double stops of Var. 6 most, and the theme not at all", () => {
+  it("slows what is hard throughout, and the theme not at all", () => {
     expect(played.slower.get("Tema")).toBe(1);
-    expect(played.slower.get("Var. 6")).toBeGreaterThan(1.5);
-    expect(Math.max(...played.slower.values())).toBe(played.slower.get("Var. 6"));
+    expect(played.slower.get("Var. 11")).toBeGreaterThan(1.15);
+  });
+
+  it("shapes the tenths of Var. 6 as a run, rather than slowing all of it", () => {
+    expect(played.slower.get("Var. 6")).toBeLessThan(1.25);
+    const starts = [...new Set(played.notes.filter((n) => n.bar === 77 || n.bar === 78 || n.bar === 79).map((n) => n.start))];
+    const gaps = starts.slice(1).map((t, i) => t - starts[i]).slice(1, 11); // from the last two of bar 77
+    const fastest = Math.min(...gaps);
+    expect(gaps[0]).toBeGreaterThan(1.2 * fastest);
+    expect(gaps[9]).toBeGreaterThan(1.2 * fastest);
+    expect(gaps.indexOf(fastest)).toBeGreaterThan(2);
+    expect(gaps.indexOf(fastest)).toBeLessThan(7);
   });
 
   it("leaves the Sarabanda in strict time", () => {
