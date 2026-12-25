@@ -976,6 +976,27 @@ await page.goBack();
 await isShown("/violin violin violin", "back returns to the violin");
 if ((await piece()).status !== "stopped") fail("going back did not stop the piece");
 else ok("and stops the piece");
+// in the same moment as a jump in the piece, which fades out first
+await playPiece("Prélude");
+await page.evaluate(() => {
+  window.__debug.pieces.seek(20);
+  history.replaceState(null, "", "/violin");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+});
+await page.keyboard.press("g");
+res = await keyboardBowUntil(196);
+if (Math.abs(res.freq - 196) > 196 * 0.04) fail(`going back during a jump leaves the open G at ${res.freq.toFixed(1)} Hz`);
+else ok("going back during a jump gives the violin");
+await chooseInstrument("cello");
+await open("violin");
+await playPiece("Giga");
+await page.keyboard.press("Escape");
+await open("");
+await isShown("/violin violin violin", "a piece on the instrument in hand is a choice, too");
+await page.goto("about:blank");
+await open("?a=1#b");
+if (!page.url().endsWith("/violin?a=1#b")) fail(`the address lost its query or fragment: ${page.url()}`);
+else ok("/ keeps its query and fragment");
 await open("cello");
 await isShown("/cello cello cello", "/cello opens the cello");
 await page.keyboard.press("c");

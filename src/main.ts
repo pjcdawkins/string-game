@@ -45,8 +45,8 @@ function takeUp(name: InstrumentName): void {
   player.selectString(state.stringIdx); // the same place on the new one, on one string
 }
 onInstrumentVisited((name) => {
-  pieces.stop(); // it may be for the other one
-  takeUp(name);
+  takeUp(name); // first, as the end of a piece hands this one over
+  pieces.stop();
 });
 const player = new Player(state, engineViolin, {
   changed: notify,
@@ -57,10 +57,12 @@ new Keyboard(player, input);
 
 // pieces that the violin or the cello plays by itself
 const loadPieces = () => import("./pieces/catalog");
+let pieceWas: Status = "stopped";
 const pieceChanged = (status: Status): void => {
   listen.sync(status);
-  // the user has the piece's instrument from here on, also when it is over
-  if (status === "playing" && pieces.instrument !== state.instrument) choose(pieces.instrument);
+  // starting a piece, not resuming it, chooses its instrument, also for when it is over
+  if (status === "playing" && pieceWas === "stopped") choose(pieces.instrument);
+  pieceWas = status;
 };
 const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));

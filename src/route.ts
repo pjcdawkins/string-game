@@ -31,7 +31,7 @@ function lastChosen(): InstrumentName | null {
 /** The instrument to open with. Its address replaces `/`, which going back would otherwise find. */
 export function openingInstrument(): InstrumentName {
   const instrument = instrumentAt(location.pathname) ?? lastChosen() ?? "violin";
-  if (instrumentAt(location.pathname) !== instrument) history.replaceState(null, "", addressOf(instrument));
+  if (instrumentAt(location.pathname) !== instrument) history.replaceState(null, "", addressOf(instrument) + location.hash);
   return instrument;
 }
 
