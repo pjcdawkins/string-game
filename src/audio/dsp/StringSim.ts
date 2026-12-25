@@ -91,13 +91,12 @@ export interface StringSpec {
    */
   nlAmp2Ref?: number;
   /**
-   * Lossy torsional impedance at the bow point, ~0..1 (0, or omitted,
-   * disables it). The bow drives the string *surface*, which twists as well
-   * as translates; on a real string the torsional mode is heavily damped, so
-   * it acts as a resistive loss channel right at the bow that soaks up the
-   * aperiodic transient energy of an attack and widens the Guettler attack
-   * wedge. The value is the torsional admittance as a fraction of the
-   * transverse admittance (1 => equal). See StringSim.tickComplete.
+   * How freely the string rolls under the bow, ~0..1 (0, or omitted, disables
+   * it): the torsional admittance as a fraction of the transverse one. The bow
+   * drives the string *surface*, which twists as well as translates, and the
+   * twist is heavily damped. So the bow point is not a rigid stop while it sticks,
+   * and an attack's aperiodic energy has somewhere to go.
+   * See ROLL_RETURN and StringSim.tickComplete.
    */
   torsional?: number;
   /**
@@ -153,8 +152,8 @@ const MU_D = 0.3; // dynamic friction coefficient
 // falling with heat, and fed into the existing quadratic in place of the
 // constant. We modulate only muD (the slip branch), not the muS stick threshold:
 // softening the threshold destabilises working Helmholtz (a non-monotone capture
-// hole, lost ponticello brightness), so — exactly as the torsional loss is gated
-// to slip — this is too. The per-string `thermal` amount scales β (so it is a
+// hole, lost ponticello brightness), so this is
+// gated to slip. The per-string `thermal` amount scales β (so it is a
 // no-op at 0 and monotone above it). The faithful version would replace this
 // single pole with the 1-D heat-diffusion memory kernel (~1/√t half-order
 // memory) of a real contact — heavier, but a truer temperature history.
@@ -162,16 +161,17 @@ const THERMAL_TAU_S = 0.0004; // flash-contact cooling time constant (~0.4 ms)
 const THERMAL_KHEAT = 2.0; // frictional-power -> temperature gain
 const THERMAL_BETA = 1.0; // base coefficient-softening sensitivity (scaled by spec.thermal)
 
-// Torsional-reduction relaxation time (see torsRed / tickComplete): how fast
-// the twist loss at the bow builds up when a slip starts and dies away when it
-// ends. ~0.2 ms (≈10 samples at 48 kHz) is long enough to remove the
-// friction-force step at the stick/slip boundaries — the step's harmonics
-// above ~1 kHz are what rang the metallic comb — yet far shorter than a slip
-// phase (~0.6 ms on the open G bowed at 0.88), so a sustained slip still gets
-// the full shunted loss and the attack wedge keeps its measured width.
-const TORS_TAU_S = 0.0002;
+// How fast a rolled string turns back, as a multiple of the open string's
+// frequency. The bow holds the string's SURFACE, so the string can roll under the
+// hair: at once and freely (the twist runs off along the string and is lost), but
+// not for long, as the twist is a spring that takes over the force. Without the
+// spring the bow would slip away over the rolling string and never drag it far
+// enough to sound. Below this frequency the string moves with the bow; well above
+// it, where the short piece between bow and bridge rings (f0 / beta), it gives way.
+// See MODEL_NOTES "The string rolls under the bow".
+const ROLL_RETURN = 0.3;
 
-// Bow-speed gate for the attack-wedge effects (the torsional slip loss and the
+// Bow-speed gate for the attack-wedge effects (the string's roll and the
 // thermal softening). Both widen the Helmholtz CAPTURE region — that is what
 // makes an attack lock the fundamental — and both belong to a bow drawn ACROSS
 // the string. When the bow is instead dragged ALONG the string with almost no
@@ -506,22 +506,13 @@ export class StringSim {
   private nutCoeff = 0.997;
   private pol2: SecondPolarisation;
 
-  // Lossy torsional shunt at the bow (see setString / tickComplete). During a
-  // slip the bow drives the string surface, which twists as well as translates;
-  // torsTransFrac = 1/(1 + torsional) is the fraction of the slip that reaches
-  // the transverse waveguide, the rest being twist the (heavily damped)
-  // torsional mode dissipates. It is 1 when spec.torsional is 0, recovering the
-  // pure-transverse bow. The reduction is TARGETED only by the slip branch —
-  // the stick phase, and with it every sustained, slow-bow, and over-pressed
-  // regime, is left essentially as it was — but it is applied through the
-  // torsRed one-pole below, so it builds and decays over TORS_TAU_S instead of
-  // stepping at the stick/slip boundaries (see tickComplete).
-  private torsTransFrac = 1;
-  // Low-passed torsional reduction (signed velocity units) and its per-sample
-  // relaxation coefficient — the lumped "twist can't switch on in one sample"
-  // state. Exactly 0 whenever spec.torsional is 0.
-  private torsRed = 0;
-  private torsRedCoeff = 0;
+  // The string's roll under the bow (see ROLL_RETURN and tickComplete): the
+  // torsional admittance as a fraction of the transverse one, and the part of the
+  // friction force that the twist's spring carries by now, in velocity units like
+  // the excursion (it follows the force with coefficient rollReturn).
+  private roll = 0;
+  private rollSpring = 0;
+  private rollReturn = 0;
 
   // Thermal (plastic) friction (see THERMAL_* and tickComplete). `temp` is the
   // lumped contact temperature T; `thermalBeta` is the per-string softening
@@ -629,11 +620,8 @@ export class StringSim {
     this.disp1.c = c;
     this.disp2.c = c;
     this.pol2.setAmount(spec.polarisation ?? 0);
-    // torsional admittance as a fraction of the transverse admittance; the
-    // transverse share of a slip is then 1/(1 + torsional).
-    const tors = Math.max(0, spec.torsional ?? 0);
-    this.torsTransFrac = 1 / (1 + tors);
-    this.torsRedCoeff = 1 - Math.exp(-1 / (TORS_TAU_S * this.fs));
+    this.roll = Math.max(0, spec.torsional ?? 0);
+    this.rollReturn = 1 - Math.exp((-2 * Math.PI * ROLL_RETURN * spec.f0) / this.fs);
     // thermal friction: β scaled by the per-string amount (0 => θ ≡ 1, off);
     // cooling fraction from the flash-contact time constant in samples.
     this.thermalBeta = THERMAL_BETA * Math.max(0, spec.thermal ?? 0);
@@ -822,7 +810,7 @@ export class StringSim {
     this.temp = 0;
     this.fricLast = 0;
     this.slipVelLast = 0;
-    this.torsRed = 0;
+    this.rollSpring = 0;
     this.halfSm.jump(0);
     this.gripRand = 1;
     this.gripAge = 0;
@@ -852,7 +840,7 @@ export class StringSim {
     this.bowVelSm.flush();
     this.bowForceSm.flush();
     this.temp = flushed(this.temp);
-    this.torsRed = flushed(this.torsRed);
+    this.rollSpring = flushed(this.rollSpring);
     if (!this.pol2.active && this.lines.every((d) => d.isSilent())) this.clearWaves();
   }
 
@@ -1106,30 +1094,23 @@ export class StringSim {
     this.fleshDc += this.fleshDcCoeff * (toNut - this.fleshDc);
     const fngToA = toNut - flesh * (toNut - this.fleshDc);
 
-    // --- bow junction: stick-slip friction with a lossy torsional shunt and
+    // --- bow junction: stick-slip friction on a string that can roll, with
     // optional thermal (temperature-dependent) coefficients.
     // The bow rides on the string SURFACE, which twists as well as translates.
-    // Torsion matters during a SLIP: the sudden release spins the string, and
-    // that twist — heavily damped, so treated as a pure loss — carries off part
-    // of the slip instead of launching it all as a transverse wave. So a slip
-    // moves the transverse junction only torsTransFrac = 1/(1 + torsional) of the
-    // way from the incoming (free) velocity toward the solved slip velocity;
-    // the remainder is dissipated in twist — applied through the torsRed
-    // one-pole (TORS_TAU_S), so the reduction builds and decays over ~10
-    // samples instead of stepping at the stick/slip boundaries (the step rang
-    // a metallic high-harmonic comb; see the notes at torsRed and the solve).
-    // This puts a loss channel right at
-    // the bow point, where an attack's aperiodic junk lives, damping the
-    // spurious double-slip/whistle regimes and widening the Guettler attack
-    // wedge. The STICK phase is deliberately left untouched (vJ = vBow, same
-    // threshold), so sustained tone, slow bows, and over-pressure — all
-    // stick-dominated — keep their existing behaviour; and torsional = 0 makes
-    // torsTransFrac = 1, recovering the pure-transverse junction exactly.
+    // Friction that moves the string by an excursion e from its free velocity also
+    // rolls it, at roll · (e − rollSpring): freely at first, then less as the twist's
+    // spring takes over the force. A dashpot and a spring only, so the junction
+    // stays passive. The surface moves at vh + e + rolling speed, and that is what
+    // sticks to the bow or slides under it. Written out, this is the plain junction
+    // with the bow's lead raised by roll · rollSpring and with friction acting
+    // through give = 1 + roll: roll = 0 recovers the purely transverse bow.
+    //
+    // It matters most while the string STICKS. Without it the bow is then a rigid
+    // stop, and the pieces of string on its two sides ring on by themselves.
     //
     // Thermal friction (spec.thermal > 0) layers on top: the contact flash-heats
     // as it slips, softening the DYNAMIC friction coefficient muD via θ(T) below,
-    // with the heat lagging the sliding (a hysteresis loop). Like the torsional
-    // shunt it is a slip-side effect — and, mirroring that choice, it modulates
+    // with the heat lagging the sliding (a hysteresis loop). It modulates
     // only the slip branch's coefficient (muD), NOT the static stick threshold
     // muS: softening the threshold would let working Helmholtz break into slip
     // too easily (measurably: a non-monotone capture hole and lost ponticello
@@ -1144,7 +1125,7 @@ export class StringSim {
     // (vhBar) rather than the point value, spreading the moment of slip across
     // the patch (see RibbonAverager); the resulting increment is applied to the
     // TRUE point velocity vh. A half-length of 1 leaves vhBar = vh (point
-    // contact, the default), recovering the plain torsional junction exactly.
+    // contact, the default), recovering the plain junction exactly.
     // The averager is causal, so on its own it reports the string L−1 samples
     // late. The waves about to reach the bow are already in the delay lines, so
     // read them that much early: the patch then sits centred on the bow point.
@@ -1167,104 +1148,68 @@ export class StringSim {
     // curve. The STATIC coefficient muS (the stick threshold) is deliberately
     // left unmodulated — see the note in tickComplete below and MODEL_NOTES.md.
     // Wedge activation: 0 for a near-stationary transverse contact (bow dragged
-    // along the string), rising to 1 for a genuine stroke, so the torsional and
-    // thermal wedge-widening only engage when the bow is actually moving across
-    // the string (see WEDGE_V0/WEDGE_V1). At wedge = 0 both effects vanish and
-    // the friction is the plain velocity curve, so a vertical drag no longer
-    // captures the string into a sustained tone.
+    // along the string), rising to 1 for a genuine stroke (see WEDGE_V0/WEDGE_V1).
+    // At wedge = 0 the string neither rolls nor heats and the friction is the plain
+    // velocity curve, so a vertical drag does not capture it into a sustained tone.
     const av = Math.abs(vBow);
     const wedge = av <= WEDGE_V0 ? 0 : av >= WEDGE_V1 ? 1 : (av - WEDGE_V0) / (WEDGE_V1 - WEDGE_V0);
-    // torsional transverse fraction, faded toward 1 (no twist loss) as the wedge
-    // closes; = 1 exactly when spec.torsional is 0, whatever the wedge.
-    const torsFrac = 1 - wedge * (1 - this.torsTransFrac);
+    const roll = wedge * this.roll;
+    const give = 1 + roll;
     const muS = MU_S;
     let muD = MU_D;
     if (this.thermalBeta > 0) muD = MU_D / (1 + this.thermalBeta * wedge * this.temp);
     let vJ = vh;
-    let torsTarget = 0; // torsional-reduction target this sample (slip only)
     let slipping = 0;
-    let fExc = 0; // signed transverse velocity excursion vJfree − vh (½ the force)
-    let vSlip = 0; // signed bow-string sliding velocity = vBow − vJfree
+    let fExc = 0; // signed transverse velocity excursion vJ − vh (½ the force)
+    let vSlip = 0; // signed bow-string sliding velocity = vBow − surface
     if (fb > 1e-4) {
       const k = 0.5 * fb; // F/(2Z)
-      const d = vBow - vhBar;
+      const kg = k * give;
+      const d = vBow - vhBar + roll * this.rollSpring;
       const ad = Math.abs(d);
-      if (ad <= k * muS) {
-        // stick: string moves with the bow (torsion is a slip-only loss). With
-        // a finite patch this rides the averaged velocity (then bounded, see
-        // below), so vJ always equals vBow only at hair width 0 (vhBar = vh).
+      if (ad <= kg * muS) {
+        // stick: the string's surface moves with the bow. With a finite patch
+        // this rides the averaged velocity (then bounded, see below).
         // No sliding, so no heating.
-        vJ = vh + (vBow - vhBar);
-        fExc = vBow - vhBar; // held-stick force excursion (no sliding: vSlip = 0)
+        fExc = d / give; // held-stick force excursion (no sliding: vSlip = 0)
       } else {
-        // slip: solve s^2 + B s + C = 0 for slip speed s = |vBow - vJfree|
-        const B = this.vcKnee - ad + k * muD;
-        const C = this.vcKnee * (k * muS - ad); // < 0 here => one positive root
+        // slip: solve s^2 + B s + C = 0 for slip speed s = |vBow - surface|
+        const B = this.vcKnee - ad + kg * muD;
+        const C = this.vcKnee * (kg * muS - ad); // < 0 here => one positive root
         const s = 0.5 * (-B + Math.sqrt(B * B - 4 * C));
-        torsTarget = (1 - torsFrac) * Math.sign(d) * (ad - s);
-        const sgn = Math.sign(d);
-        // free transverse target is vBow - sign(d)·s, measured against the
-        // patch-averaged velocity; the torsional shunt dissipates part of that
-        // excursion as twist. The reduction it applies is NOT instantaneous:
-        // it is the torsRed one-pole state, which relaxes toward the target
-        // (1 − torsFrac)·excursion over TORS_TAU_S (see below, where it is
-        // updated and applied). Fully engaged (a sustained slip) this is the
-        // plain shunted excursion (ad − s)·torsFrac; what the lag removes is
-        // the STEP the instantaneous form put on the friction force at every
-        // slip onset and release — (1 − torsFrac)·k·muS, twice per Helmholtz
-        // period — which rang a metallic comb of high harmonics on top of a
-        // correctly locked note (bistably, ~5× the 2.5–8 kHz energy on slow,
-        // heavy strokes; see MODEL_NOTES and the bow-noise harness).
-        vJ = vh + sgn * (ad - s);
+        fExc = (Math.sign(d) * (ad - s)) / give;
+        vSlip = Math.sign(d) * s;
         slipping = 1;
         // Frictional heating (thermal only): power = friction force × sliding
         // speed, both in the patch-averaged sense the decision above used. The
-        // friction force at the contact is the FULL (pre-torsional) transverse
-        // excursion 2Z·(ad − s); the sliding speed is s. Heat lags this by the
+        // friction force at the contact is 2Z·|fExc|, with the roll already
+        // taken into account; the surface slides at s. Heat lags this by the
         // flash time constant, which is the hysteresis.
         // scale the heating by the same wedge that gates the softening, so the
         // contact temperature only banks heat while the thermal effect is
         // actually engaged — a near-stationary contact (wedge = 0) neither
         // softens nor heats, and the two stay consistent across the gate ramp.
-        if (this.thermalBeta > 0) this.temp += THERMAL_KHEAT * 2 * (ad - s) * s * wedge;
-        fExc = sgn * (ad - s);
-        vSlip = sgn * s;
+        if (this.thermalBeta > 0) this.temp += THERMAL_KHEAT * 2 * Math.abs(fExc) * s * wedge;
       }
       if (flat) {
-        // Friction opposes sliding: it can pull the string point toward the
+        // Friction opposes sliding: it can pull the string's surface toward the
         // bow's speed, never past it and never away from it. A point contact
         // obeys that by construction, but a force worked out from the average
         // vhBar and applied at vh need not — when the average also lagged vh, the
         // junction PUMPED the string (a bow at rest kept it sounding forever).
-        // So hold the excursion between 0 and vBow − vh, which makes the power
-        // the contact puts into the string relative to the bow,
-        // 2Z·(vJ − vh)·(vJ − vBow), ≤ 0 on every sample, stick and slip alike.
-        // The twist loss follows from the bounded force, and vJ is bounded once
-        // more after it (below), so its lag cannot carry vJ back outside.
-        fExc = between(fExc, vBow - vh);
-        vJ = vh + fExc;
-        if (slipping) {
-          torsTarget = (1 - torsFrac) * fExc;
-          vSlip = vBow - vJ;
-        }
+        // So hold the excursion between none and the one that would make the
+        // surface stick at the TRUE point velocity, in stick and slip alike.
+        const lead = vBow - vh + roll * this.rollSpring;
+        fExc = between(fExc, lead / give);
+        if (slipping) vSlip = lead - give * fExc;
       }
+      vJ = vh + fExc;
     }
     // Cooling every sample (thermal only): first-order relaxation of the flash
     // contact. Runs in stick and silence too, so heat bleeds off between slips —
     // that recovery is the other half of the hysteresis.
     if (this.thermalBeta > 0) this.temp -= this.temp * this.thermalCool;
-    // Torsional reduction, low-passed. The twist that soaks up part of a slip
-    // is a wave leaving the contact, not an instantaneous sink, so the shunt's
-    // reduction relaxes toward its target — (1 − torsFrac)·excursion during
-    // slip, 0 in stick/silence — over TORS_TAU_S rather than switching. In a
-    // sustained slip it converges to the plain shunted junction; at the
-    // stick/slip boundaries it ramps over ~10 samples, which removes the
-    // friction-force step (and with it the metallic high-harmonic comb) while
-    // keeping the loss that widens the attack wedge. torsional = 0 keeps
-    // torsTarget ≡ 0 and torsRed ≡ 0, leaving vJ bit-for-bit unchanged.
-    this.torsRed += this.torsRedCoeff * (torsTarget - this.torsRed);
-    vJ -= this.torsRed;
-    if (flat && fb > 1e-4) vJ = vh + between(vJ - vh, vBow - vh);
+    this.rollSpring += this.rollReturn * (fExc - this.rollSpring);
     this.fricLast = 2 * fExc; // 2Z·excursion = the transverse friction force
     this.slipVelLast = vSlip;
     const bowToC = vJ - cBow;

@@ -25,7 +25,108 @@ jump as in Node). Firefox and Safari were not measured.
 - *Adding a state?* Flush it in `StringSim.flush` or `BodyOutput.process`.
   `test/denormals.test.ts` walks all state and fails on any denormal.
 
-## Torsional loss at the bow (added later than the notes below)
+## The string rolls under the bow (fix: the rasp, or bitone)
+
+Replaces the two kinds of torsional loss described in the next section, which is kept
+for what it measured. It is in `tickComplete` (`src/audio/dsp/StringSim.ts`), with
+the same per-string `torsional` amounts.
+
+**The complaint.** A raspy medium-high sound under any but the shortest strokes, on all
+strings, worst on the lowest (a cello's C, a violin's G): "a bit like a bitone, as if we
+were stopping the string where the bow is placed".
+
+**The cause is exactly that.** The bow used to be a rigid stop while the string stuck to
+it (`vJ = vBow`; the torsional loss acted only in slip). Between slips the short piece of
+string from bow to bridge rang on by itself, at f0 / beta (beta: the bow's distance from
+the bridge as a share of the sounding string): 543 Hz on a cello's open C with the bow at
+0.88, 1630 Hz on a violin's G. On a real string these ripples are damped, because the bow
+holds the string's *surface* and the string rolls under the hair.
+
+- The part of it that is in step with the note is only tone colour: harmonics near 1/beta,
+  2/beta... stand out. The part out of step is the rasp: energy *between* the harmonics,
+  14 dB above its surroundings within a few percent of k f0 / beta, on all four strings measured.
+- It is not the bow's force noise. With that at 0 the level stays the same: the motion is
+  irregular by itself.
+- Not the thermal friction, the hair, the coupling of the strings or the pitch drift
+  either: none of them, switched off, took it away. Nor the body: it is in the bridge wave.
+- A higher sample rate (96 and 192 kHz, filters matched) lowers the noise by some 5 to
+  15 dB in many strokes, but leaves it at -24 dB against the harmonics on the cello's C.
+  So the coarse timing of the slips feeds it, but is not the origin.
+- On the cello's open C a stroke at the auto-bow's default speed and pressure was not even Helmholtz motion: the
+  fundamental was 7 dB short of an ideal bowed string's, and the ripple the largest thing
+  in the wave. The tuner and the recordings' report still read the right pitch, so
+  neither can catch this.
+
+**The model.** Friction that moves the string by an excursion e also rolls it, at the speed
+`roll * (e - rollSpring)`, where `rollSpring` follows e slowly: a dashpot (the twist runs
+off along the string and is lost) beside a spring (a twist cannot grow for ever). The
+surface, not the string's centre, sticks to the bow or slides under it, in both phases, so
+there is no step in the force where they meet. The spring is what the first attempt at a
+torsion in both phases lacked (see the next section): without it the bow slips away over a
+rolling string, the threshold rises, and slow or heavy bows choke. `ROLL_RETURN`, how fast
+it takes over, is 0.3 times the open string's frequency.
+
+**Measured.** Bridge wave, at 48 kHz, keyboard, auto-bow and slow strokes, open strings and
+a fourth up; energy between the harmonics near k f0 / beta, against the whole note (these
+four rows with `ROLL_RETURN` at 1):
+
+| | before | after |
+|---|---|---|
+| cello C | -41 dB | -60 dB |
+| cello G | -45 | -60 |
+| violin G | -47 | -59 |
+| violin A | -42 | -49 |
+
+All noise between the harmonics, 1 to 8 kHz, against the harmonics there, and the strokes
+with exactly one slip per period (open, 2 and 7 semitones up; keyboard, auto-bow, slow and
+hard strokes; 3 seeds; `ROLL_RETURN` 0.3):
+
+| | noise before | after | one slip per period before | after |
+|---|---|---|---|---|
+| cello C | -23 dB | -33 dB | 47% | 58% |
+| cello G | -25 | -34 | 58% | 83% |
+| cello D | -30 | -39 | 92% | 97% |
+| violin G | -30 | -38 | 92% | 100% |
+| violin D | -30 | -36 | 97% | 100% |
+
+The level is the same within 0.3 dB, and there is 0.7 dB less of 1 to 8 kHz.
+
+Whole pieces, 20 noise seeds (`npm run recording -- --seeds 20`; the times are from seed 1):
+
+| | failed notes per run, before | after | median time to speak, new bow, before | after |
+|---|---|---|---|---|
+| Prélude, cello (655 notes) | 2.7 ± 0.3 | 1.7 ± 0.3 | 50 ms | 40 ms |
+| Sarabande, cello (182) | 1.1 ± 0.4 | 0.8 ± 0.5 | 50 | 35 |
+| Allemanda, violin (545) | 2.4 ± 0.4 | 0.8 ± 0.2 | 30 | 25 |
+| Giga, violin (908) | 2.8 ± 0.4 | 1.9 ± 0.5 | 30 | 20 |
+
+The Giga's and the Sarabande's gains in failed notes are within the scatter. Heard by the user:
+on the cello's open C the second note is gone, or too low to notice.
+
+**What it does not do.** The in-step part, the stronger harmonics near 1/beta, is hardly
+changed. It comes from the drop in friction at each slip, so it grows with pressure. What
+lowers it, tried on top of the roll:
+
+- *Less thermal softening.* The contact heats enough to take the sliding friction from 0.3
+  to about 0.05. With a floor at half of 0.3 the ripple loses 1 to 2.5 dB, without softening
+  3 to 5, but fewer notes settle (cello C: 56% of strokes with one slip per period, 42%
+  with the floor, 15% without softening).
+- *Treble loss on the nut side as well* (all of it is at the bridge now): about 1 dB.
+  *A darker bridge*: 0.5 to 1 dB.
+- *A lighter cello bow* (1.0 for 1.3): 2 to 5 dB, but the open strings catch less often.
+- *Finite hair width* made it worse with the roll, and before it helped only the cello's C.
+
+**Also tried.** Rolling in the stick phase alone, with the old slip loss kept: nearly the
+same noise, one more mechanism. Both the roll and the old slip loss: more strokes on the
+cello's G and violin's G fail to settle. More roll (1.4 times): the same within the
+scatter, and worse with a fast spring. `ROLL_RETURN` 2 or more lets fewer strokes settle.
+
+**The hair's bound** now limits the surface's speed, not the string's centre (see "Finite
+bow-hair width"): the spring may push the centre past the bow's speed for a moment.
+`test/stringsim.test.ts` checks the contact's power there, sample by sample, and pins the
+rasp itself: energy between the 8th and 9th harmonics.
+
+## Torsional loss at the bow (replaced: see the section above)
 
 Implements the top item under "Why the model is more capture-prone" below: a
 simplified lossy torsional impedance at the bow junction. It lives in the
@@ -82,7 +183,7 @@ waveguide of a real string. That richer model (or the thermal-friction and
 finite-bow-width stabilisers below) is the route to a *larger* effect; this one
 is the cheap, safe first cut the note anticipated.
 
-### The torsional reduction is low-passed (fix: the metallic comb)
+### The torsional reduction is low-passed (fix: the metallic comb; replaced too)
 
 The original shunt applied its scaling *instantaneously*: the slip branch's
 excursion was `(ad − s)·torsFrac` while the stick branch was untouched, so the
@@ -1160,6 +1261,61 @@ the first 50 ms of the new one, at connected bow changes, seed 1.
 
 **Not tested.** 60 fps, the Allegro assai, other speeds, forces and contact points, the
 auto-bow and the attack maps. `strokeTravel` in `recording/plan.ts` must follow the ramp.
+
+**The rasp at bow changes: the bow does not slow down first.** (Measured with a string that
+rolls under the bow, which hardly helps here.) A steady stroke runs at full speed until the
+frame in which it turns, then starts the other way: the string is wrenched round. In the
+Allemanda's bars 1-8, over 3 seeds, the part of 1 to 8 kHz that does not repeat from period
+to period is at -20 dB against the settled note in the first 20 ms (-19 before the roll),
+and takes some 50 ms to fall to -35. The change of note itself is part of that. The bow
+noise, the bite (0, 0.4), a faster ramp, the bow-speed gate, more roll and the thermal
+softening all leave it within 1 to 2 dB. Slowing down before the turn does not:
+
+| bow slows to rest over | first 20 ms | level dip, median |
+|---|---|---|
+| nothing (now) | -20 dB | 10 dB |
+| the last 30 ms | -27 | 16 |
+| the last 60 ms | -30 | 19 |
+| 30 ms, then ramp 0.1 s, bite 1.4 | -27 | 14 |
+
+Less weight around the turn, at full speed, gains 1 dB. The trial above (0.035 / 2.6)
+loses 1.
+
+*An elastic wrist does both* (the user's suggestion, as a violinist). The hair swings through
+zero without stopping, and the give of the hand takes the weight off for a moment, so the
+string rings through the turn instead of being damped by a slow, pressing bow. Speed: a
+quarter sine down to 0 over the last `a`, up to full over the next `b`. Weight: 97% off at the
+turn, a squared cosine from `c` before it to `d` after. Bite as a share of the setting, over
+0.25 s. Same bars, 4 seeds; the rasp is the first 20 ms, and a wrong note is one whose period
+0.12 s after the turn is not that of today's stroke:
+
+| a / b, c / d, bite | rasp, same string | dip | wrong | rasp, crossing | dip | wrong |
+|---|---|---|---|---|---|---|
+| today | -20 dB | 13.0 dB | 2.5% | -19 dB | 6.9 dB | 2.1% |
+| 30 / 50, 30 / 15 ms, 2 | -24 | 10.3 | 2.5 | -24 | 7.8 | 2.8 |
+| 20 / 40, 20 / 15 ms, 2 | -23 | 8.8 | 0.5 | -21 | 6.7 | 6.2 |
+| 30 / 50 ms, no unweighting, 2 | -26 | 14.7 | 5.5 | -25 | 13.1 | 1.4 |
+
+- The weight must be back soon after the turn. Taken off for 30 to 60 ms more, crossings go
+  wrong up to 11% of the time: the new string has no motion of its own to ring on.
+- A hand modelled as a lag alone (two-pole smoothing, 10 or 20 ms, of a 35 or 50 ms ramp)
+  does not help: it blurs the start as much as the turn, and the rasp stays.
+
+From the user, as a violinist: the wrist stiffens for fast music (much of the Caprice and the
+Corrente), and the Allemanda is the model of legato, so how elastic it is belongs to the piece.
+Two more of their points, tried:
+
+- *More arm weight at a crossing* (half or all of the setting again, dying away over 50 or
+  80 ms), on top of the 30 / 50 ms turn, 8 seeds: no clear effect. The bars have only 3
+  crossings to the E, where it should matter most: try it on a piece with more.
+- *Waking the cello's C with the left hand first*, a soft pluck before a stroke from silence
+  (open, 2 and 5 semitones up; speeds 0.22 and 0.32; 144 strokes without, 72 of each kind
+  with). One clean slip per period within 150 ms: 4% without. A pluck of 0.25, 100 ms ahead,
+  gives 22% if it pulls the string the one way and 3% the other. Softer ones (0.03, 0.1), or
+  30 ms ahead, do nothing. It does not cure the C: only about 45% are clean by 800 ms either way.
+
+Not built: all of these reshape the recording's logged controls. The turn starts before the
+stroke ends, so the player has to know it is coming: a piece does, a key press does not.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

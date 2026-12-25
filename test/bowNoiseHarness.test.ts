@@ -41,7 +41,8 @@
  *   tightest variant at that corner (median 0.62%, IQR 0.61-0.66%), ordinary
  *   strokes are unchanged, the attack corners hold or improve, and the
  *   stopped-unison sympathy ring sits at ~4.1-4.2x its detuned control. Full
- *   write-up in MODEL_NOTES.md ("The torsional reduction is low-passed").
+ *   write-up in MODEL_NOTES.md ("The torsional reduction is low-passed"). Both have
+ *   since given way to a string that rolls under the bow (see there, "The string rolls").
  */
 import { describe, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";

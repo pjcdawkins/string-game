@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
+import type { StringSpec } from "../src/audio/dsp/StringSim";
 import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
@@ -396,19 +397,21 @@ describe("StringSim", () => {
 
   it("the finite-hair contact never adds energy relative to the bow", () => {
     // The bound that keeps the ribbon junction passive, checked on what the
-    // junction actually emits (twist loss included): each sample the string
-    // point must end up between its free velocity and the bow's speed.
+    // junction actually emits: friction may only push the string's surface, which
+    // moves at the string's own velocity plus its rolling, toward the bow's speed.
     interface Junction {
       sBBow: number;
       sCBow: number;
       bL: { read(delay: number): number };
       bowVelSm: { value: number };
+      roll: number;
+      rollSpring: number;
     }
     let worst = -Infinity;
     for (const { spec } of STRINGS)
       for (const width of [0.05, 0.08])
         for (const force of [0.15, 0.45, 1])
-          for (const speed of [0.03, 0.2, 0.4]) {
+          for (const speed of [0.03, 0.2, 0.4, -0.2]) {
             const sim = new StringSim(FS);
             sim.setString(spec);
             sim.bowHairWidth = width;
@@ -422,10 +425,14 @@ describe("StringSim", () => {
                 sim.beginBlock();
               }
               sim.tickBridgeRead();
+              const spring = j.rollSpring;
               sim.tickComplete(0);
+              const bow = j.bowVelSm.value;
+              const roll = j.roll * Math.min(1, Math.max(0, (Math.abs(bow) - 0.005) / 0.015)); // the bow-speed gate
               const free = j.sBBow + j.sCBow;
               const out = j.bL.read(1) + j.sBBow; // the wave sent back = v − incoming
-              worst = Math.max(worst, (out - free) * (out - j.bowVelSm.value));
+              const surface = out + roll * (out - free - spring);
+              worst = Math.max(worst, (out - free) * (surface - bow));
             }
           }
     expect(worst).toBeLessThan(1e-6); // zero, but for the lines' float32 rounding
@@ -506,7 +513,7 @@ describe("StringSim", () => {
     expect(rms(out, 0.1, 0.3)).toBeLessThan(1e-6);
   });
 
-  describe("lossy torsional shunt at the bow", () => {
+  describe("the string rolls under the bow", () => {
     const base = { f0: 196, darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0.35 };
 
     // A sustained bowed stroke, reaching model speed 0.3 at the given force and
@@ -566,25 +573,25 @@ describe("StringSim", () => {
       expect(maxDiff).toBe(0);
     });
 
-    it("sustains Helmholtz at f0 with the shunt engaged", () => {
+    it("sustains Helmholtz at f0 with a rolling string", () => {
       const out = bowed(0.55, 0.3, 0.5, 0.85);
       expectNoNaN(out);
       const f = estimatePitch(out, 0.8, 1.4);
       expect(f).toBeGreaterThan(196 * 0.97);
       expect(f).toBeLessThan(196 * 1.03);
-      // a slip-only loss must not choke the tone nor pump it up: the mean
-      // shunted level stays a healthy fraction of the pure-transverse one
-      const shunted = meanLevel(0.55);
+      // the loss must not choke the tone nor pump it up: the mean level
+      // stays a healthy fraction of the pure-transverse one
+      const rolling = meanLevel(0.55);
       const plain = meanLevel(0);
-      expect(shunted).toBeGreaterThan(plain * 0.6);
+      expect(rolling).toBeGreaterThan(plain * 0.6);
       // (averages of 5 strokes scatter over 1.2-1.55 now that the output stage no
       // longer squashes loud strokes together)
-      expect(shunted).toBeLessThan(plain * 1.8);
+      expect(rolling).toBeLessThan(plain * 1.8);
     });
 
     it("leaves the stick-dominated extremes intact (slow bow, over-pressure)", () => {
-      // the shunt acts only during slip, so these stick-heavy regimes must
-      // still speak with it fully engaged — not choke to silence
+      // the roll springs back, so the bow still drags the string far enough to
+      // slip: these stick-heavy regimes must speak, not choke to silence
       const slow = bowed(0.55, 0.06, 0.4, 0.85, 1.6);
       expectNoNaN(slow);
       expect(rms(slow, 0.9, 1.5)).toBeGreaterThan(0.02);
@@ -594,7 +601,29 @@ describe("StringSim", () => {
       expect(rms(heavy, 0.8, 1.4)).toBeGreaterThan(0.05);
     });
 
-    it("keeps sul ponticello brighter than sul tasto with the shunt engaged", () => {
+    it("does not sound a second note, as if stopped at the bow", () => {
+      // Regression: a bow that holds the string rigidly while it sticks lets the
+      // piece between bow and bridge ring on, at f0 / beta. Heard as a rasp, or a
+      // bitone. It is out of step with the note, so look between the harmonics
+      // there: 8.5 f0 with the bow at 0.88 (f0 / beta = 8.33 f0).
+      const between = (spec: StringSpec): number => {
+        let tone = 0;
+        let all = 0;
+        for (let i = 0; i < 6; i++) {
+          const out = bowedSpec(spec, 0.22, 0.45, 0.88, 1.4);
+          for (let h = 8.2; h < 8.8; h += 0.02) tone += goertzel(out, h * spec.f0, 0.7, 1.4) ** 2;
+          all += rms(out, 0.7, 1.4) ** 2;
+        }
+        return 10 * Math.log10(tone / all);
+      };
+      // a violin's G, and a cello's C, where it was worst
+      const low = { ...base, f0: 65.2, darkness: 0.8, loss: 1.6, torsional: 0.55, thermal: 0.4 };
+      // measured -62 and -65 dB; -40 and -51 while the bow was a rigid stop
+      expect(between(low)).toBeLessThan(-57);
+      expect(between(STRINGS[0].spec)).toBeLessThan(-57);
+    }, 30000);
+
+    it("keeps sul ponticello brighter than sul tasto with a rolling string", () => {
       const bright = (out: Float32Array): number => {
         let num = 0, den = 0;
         const a = Math.round(0.8 * FS);
