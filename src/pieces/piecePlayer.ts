@@ -3,8 +3,8 @@
  * is the audio worklet's business, so this only says when to start and stop, and
  * follows the audio clock for the picture.
  *
- * The user's own player and settings take no part: they wait as they were, and have
- * their instrument back at the end.
+ * The user's own player and settings take no part: they wait as they were, and take over
+ * the piece's instrument at the end (see main.ts).
  */
 import type { Track } from "../audio/track";
 import type { InstrumentName } from "../instrument";
@@ -146,7 +146,7 @@ export class PiecePlayer {
     this.cursor = 0;
   }
 
-  /** Give the user's instrument back. */
+  /** Give the instrument to the user. */
   stop(): void {
     if (!this.performance) return;
     this.performance = this.piece = null;

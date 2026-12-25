@@ -73,7 +73,7 @@ it("C is a playing key on the cello, and E is not", () => {
 });
 
 describe("in the worklet", () => {
-  type Sim = { strings: { getSpec(): { f0: number } }[] };
+  type Sim = { bowOn: boolean; fingerOn: boolean; stringAmplitudes(): number[]; strings: { getSpec(): { f0: number } }[] };
   type Processor = { port: { onmessage(e: unknown): void }; sim: Sim; process(i: unknown, o: Float32Array[][], p: unknown): boolean };
   const worklet = async (options?: unknown) => {
     let Made!: new (o?: unknown) => Processor;
@@ -87,6 +87,10 @@ describe("in the worklet", () => {
     const p = new Made(options);
     const live = Object.fromEntries(CONTROLS.map((c) => [c.name, Float32Array.of(c.defaultValue)]));
     return {
+      live,
+      fingerOn: (): boolean => p.sim.fingerOn,
+      bowOn: (): boolean => p.sim.bowOn,
+      levels: (): number[] => [...p.sim.stringAmplitudes()],
       send: (data: unknown): void => p.port.onmessage({ data }),
       lowest: (): number => p.sim.strings[0].getSpec().f0,
       run: (blocks: number): number[] =>
@@ -126,6 +130,116 @@ describe("in the worklet", () => {
     expect(lowest()).toBe(C);
     send({ type: "release" });
     expect(lowest()).toBe(G);
+  });
+
+  it("takes up another instrument while a piece that was stopped in a jump fades out", async () => {
+    const { send, run, lowest } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send({ type: "instrument", name: "violin" });
+    expect(lowest()).toBe(G);
+    run(20);
+    send(pluck);
+    expect(Math.max(...run(20))).toBeGreaterThan(0.05);
+  });
+
+  // the second is just over, but its strings are not at rest yet
+  it.each([
+    ["release", 4],
+    ["play", 4],
+    ["release", 8],
+    ["play", 8],
+  ])("goes on with a fade when a %s changes the instrument %i blocks into it", async (how, blocks) => {
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    const fade = async (change: boolean): Promise<number[]> => {
+      const { send, run } = await worklet({ processorOptions: { instrument: "cello" } });
+      send(pluck);
+      run(50);
+      send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: true });
+      run(blocks);
+      if (how === "release") {
+        send({ type: "release" });
+        if (change) send({ type: "instrument", name: "violin" });
+      } else {
+        send({ type: "play", id: 2, track: packTrack({ ...track, instrument: change ? "violin" : "cello" }), from: 0, jump: true });
+      }
+      return run(4);
+    };
+    const [same, changed] = [await fade(false), await fade(true)];
+    if (blocks < 8) expect(same[0]).toBeGreaterThan(0.01);
+    else expect(Math.max(...same)).toBe(0);
+    changed.forEach((level, i) => expect(level).toBeCloseTo(same[i], 3));
+  });
+
+  it("lets a pluck ring that takes over during a jump", async () => {
+    const { send, run } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send(pluck);
+    expect(Math.max(...run(40).slice(-10))).toBeGreaterThan(0.05);
+  });
+
+  it("keeps plucks on several strings that take over during a jump", async () => {
+    const played = async (duringJump: boolean): Promise<number[]> => {
+      const { send, run, levels } = await worklet({ processorOptions: { instrument: "cello" } });
+      const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+      if (duringJump) {
+        send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+        run(4);
+        send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+        run(3);
+        send({ type: "release" });
+      }
+      for (const index of [0, 3]) {
+        send({ type: "selectString", index });
+        send(pluck);
+      }
+      send({ type: "selectString", index: 1 });
+      run(duringJump ? 25 : 20); // 5 blocks of the fade are left
+      return levels();
+    };
+    const [plain, late] = [await played(false), await played(true)];
+    expect(Math.min(plain[0], plain[3])).toBeGreaterThan(3 * plain[1]);
+    late.forEach((level, i) => expect(level).toBeCloseTo(plain[i], 3));
+  });
+
+  it("bows the user's string, not the piece's, when the bow takes over during a jump", async () => {
+    const { send, run, live, bowOn, fingerOn, levels } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [{ time: 0, index: 3 }], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send({ type: "selectString", index: 0 });
+    for (const [name, value] of Object.entries({ bowOn: 1, bowVelocity: 0.22, bowForce: 0.45, fingerOn: 1 })) live[name][0] = value;
+    run(4);
+    expect([bowOn(), fingerOn()]).toEqual([false, false]);
+    run(2);
+    expect([bowOn(), fingerOn()]).toEqual([true, true]);
+    run(150);
+    expect(levels()[0]).toBeGreaterThan(3 * levels()[3]);
+  });
+
+  it("has the user's finger down at once on an instrument taken up in a fade", async () => {
+    const { send, run, live, fingerOn } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    live.fingerOn[0] = 1;
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send({ type: "instrument", name: "violin" });
+    expect(fingerOn()).toBe(true);
   });
 
   it("plays a violin piece on the violin, then gives the cello back", async () => {

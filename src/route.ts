@@ -1,12 +1,12 @@
 /**
- * Which instrument to open with. `/violin` and `/cello` name one; any other address opens the
- * one last chosen here, or the violin. Choosing one moves on to its address, and the browser's
- * back and forward buttons go through the choices.
+ * The instrument in the address. `/violin` and `/cello` name one; any other address becomes
+ * that of the one last chosen here, or the violin's. Choosing one, or a piece for it, moves on
+ * to its address, and the browser's back and forward buttons go through the choices.
  */
 import { STRINGS_OF } from "./instrument";
 import type { InstrumentName } from "./instrument";
 
-/** localStorage: the instrument last chosen in the menu. */
+/** localStorage: the instrument last chosen, in the menu or with a piece. */
 const CHOSEN_KEY = "stringGame.instrument";
 
 const isInstrument = (name: unknown): name is InstrumentName => Object.keys(STRINGS_OF).includes(name as string);
@@ -17,6 +17,8 @@ export function instrumentAt(path: string): InstrumentName | null {
   return isInstrument(name) ? name : null;
 }
 
+const addressOf = (instrument: InstrumentName): string => `/${instrument}${location.search}`;
+
 function lastChosen(): InstrumentName | null {
   try {
     const name = localStorage.getItem(CHOSEN_KEY);
@@ -26,10 +28,10 @@ function lastChosen(): InstrumentName | null {
   }
 }
 
-/** The instrument to open with, noted in the history so that going back to `/` finds it again. */
+/** The instrument to open with. Its address replaces `/`, which going back would otherwise find. */
 export function openingInstrument(): InstrumentName {
   const instrument = instrumentAt(location.pathname) ?? lastChosen() ?? "violin";
-  history.replaceState({ instrument }, "");
+  if (instrumentAt(location.pathname) !== instrument) history.replaceState(null, "", addressOf(instrument) + location.hash);
   return instrument;
 }
 
@@ -40,13 +42,10 @@ export function choseInstrument(instrument: InstrumentName): void {
   } catch {
     // storage may be blocked: it lasts until the page is reloaded
   }
-  if (instrumentAt(location.pathname) !== instrument) history.pushState({ instrument }, "", `/${instrument}${location.search}`);
+  if (instrumentAt(location.pathname) !== instrument) history.pushState(null, "", addressOf(instrument));
 }
 
 /** Call back with the instrument when the user goes back or forward. */
 export function onInstrumentVisited(visit: (instrument: InstrumentName) => void): void {
-  window.addEventListener("popstate", (e) => {
-    const noted: unknown = (e.state as { instrument?: unknown } | null)?.instrument;
-    visit(instrumentAt(location.pathname) ?? (isInstrument(noted) ? noted : "violin"));
-  });
+  window.addEventListener("popstate", () => visit(openingInstrument()));
 }

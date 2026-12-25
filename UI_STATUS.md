@@ -69,7 +69,7 @@ impossible until the bowing finger lifted.
   While one plays, a bar at the bottom has pause, stop, the time, and a slider to
   move to another place (on release, or with the arrow keys), and the
   user's own controls are hidden. A touch on the violin or a playing key stops the piece and
-  acts at once on the user's own instrument, which kept all its settings; Esc only stops.
+  acts at once on the piece's instrument, with all the user's own settings; Esc only stops.
   After a pause or a move it goes on from the start of the note there, with a
   new bow stroke even if the note was under a slur. It plays on while the tab is
   hidden, with the system's media notification and lock screen controls
@@ -122,12 +122,13 @@ impossible until the bowing finger lifted.
   press the ✕, the scrim, `Esc`, or outside it to close). *How to play…* opens
   the help overlay (also auto-opens on first visit, and `?` reopens it),
   *Instrument* is a select (Violin / Cello) setting `state.instrument`. The address
-  follows it (`/violin`, `/cello`; `src/route.ts`), so back and forward undo and redo it. `/` opens
-  the one last chosen here (`localStorage`), or the violin; opening `/cello` is not a choice. It keeps the finger, the tool and the string's place
+  follows it (`/violin`, `/cello`; `src/route.ts`), so back and forward undo and redo it. `/` becomes
+  the address of the one last chosen here (`localStorage`), or the violin's; opening `/cello` is not a choice. Changing it keeps the finger, the tool and the string's place
   (A on the violin is D on the cello), renames the string buttons and keys (C/G/D/A),
   and changes the sound and the picture. The strings are drawn to the same length and
   spacing, so both play alike under the finger. A piece is played on the instrument
-  its score is for, which is shown meanwhile,
+  its score is for, as if chosen here: the address follows, and it stays when the piece ends.
+  Going back or forward stops the piece.
   *Node markers* is a select (Off / Touch mode / Always; Touch mode is the
   default) setting `state.markers`, controlling when the harmonic-node dots
   drawn by `src/scene/scene.ts` show — never, only in Touch mode, or always —
