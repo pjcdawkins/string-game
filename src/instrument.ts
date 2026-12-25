@@ -43,10 +43,9 @@ export const PLUCK_POLARISATION = 1;
 // torsional: how freely the string rolls under the bow (see StringSim), the
 // torsional admittance as a fraction of the transverse one. The thicker, wound
 // low strings twist more freely relative to their transverse impedance, so
-// they carry more of it. Measurement (scripts noted in MODEL_NOTES) shows
-// capture at the hardest attack corners climbing steadily up to ~0.4–0.5 and
-// levelling off there, so these values sit at the top of the useful range while
-// leaving the sustained, slow-bow, over-pressure and sul-pont regimes intact.
+// they carry more of it. The amounts were chosen for an earlier torsional loss that
+// acted in slip alone. For the roll, 0.7 to 1.4 times as much makes little
+// difference (MODEL_NOTES "The string rolls under the bow"), so they were kept.
 // thermal: temperature-dependent (plastic) rosin friction, the hysteresis that
 // widens the Helmholtz wedge (see StringSim, MODEL_NOTES). Graded down like the
 // torsional amounts — the win concentrates on the low strings, where the hardest

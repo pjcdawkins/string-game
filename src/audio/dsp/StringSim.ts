@@ -1182,8 +1182,8 @@ export class StringSim {
         slipping = 1;
         // Frictional heating (thermal only): power = friction force × sliding
         // speed, both in the patch-averaged sense the decision above used. The
-        // friction force at the contact is the FULL transverse
-        // excursion 2Z·|fExc|; the sliding speed is s. Heat lags this by the
+        // friction force at the contact is 2Z·|fExc|, with the roll already
+        // taken into account; the surface slides at s. Heat lags this by the
         // flash time constant, which is the hysteresis.
         // scale the heating by the same wedge that gates the softening, so the
         // contact temperature only banks heat while the thermal effect is
