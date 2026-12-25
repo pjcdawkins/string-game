@@ -47,8 +47,9 @@ class StringProcessor extends AudioWorkletProcessor {
   private piece: TrackReader | null = null;
   private live = controlDefaults(); // the live controls as they last were, during a piece too
   private pieceMoving = false; // false while paused, and once it is over
-  /** Under way to another place in a piece, or back to the live controls (null). */
-  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean } | null = null;
+  /** Under way to another place in a piece, or back to the live controls (null), with the
+   * user's `pluck` if there was one meanwhile. */
+  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean; pluck?: Omit<Pluck, "time"> } | null = null;
 
   private pieceId = 0;
   private stalled = false; // silent, until told to play, or the piece is over
@@ -80,7 +81,7 @@ class StringProcessor extends AudioWorkletProcessor {
           // a pluck may follow before the next block, and needs the user's own finger
           this.apply(this.live);
           // a fade has to finish before the strings are heard again
-          if (this.jump) this.jump = this.jump.age < FADE ? { ...this.jump, to: null } : null;
+          if (this.jump) this.jump = this.jump.age <= FADE ? { ...this.jump, to: null } : null;
           return;
         case "instrument":
           this.instrument = m.name;
@@ -95,7 +96,8 @@ class StringProcessor extends AudioWorkletProcessor {
       switch (m.type) {
         case "pluck":
           // the bowPosition param only arrives with the next process() call
-          this.pluckNow(m);
+          if (this.jump) this.jump.pluck = m; // the strings are about to be stilled
+          else this.pluckNow(m);
           break;
         case "selectString":
           // no reset: the string just left keeps ringing sympathetically
@@ -117,8 +119,10 @@ class StringProcessor extends AudioWorkletProcessor {
     const next = this.simOf(name);
     if (next === this.sim) return false;
     if (this.leaving?.sim === next) next.reset(); // taken up again at once
-    // it may be fading out already, for a jump
-    this.leaving = { sim: this.sim, age: this.jump && this.jump.age < FADE ? this.jump.age : 0 };
+    // for a jump it may be fading out already, or have done so
+    const age = this.jump?.age ?? 0;
+    if (age >= FADE) this.sim.reset();
+    this.leaving = age < FADE ? { sim: this.sim, age } : null;
     this.sim = next;
     return true;
   }
@@ -153,13 +157,17 @@ class StringProcessor extends AudioWorkletProcessor {
   }
 
   /** One block of a jump. Returns true while the bow has to wait. */
-  private continueJump(): boolean {
+  private continueJump(live: ControlValues): boolean {
     const { jump, sim } = this;
     if (!jump) return false;
     if (jump.age === FADE) {
       sim.reset();
       if (!jump.to) {
         this.jump = null;
+        if (jump.pluck) {
+          this.apply(live);
+          this.pluckNow(jump.pluck);
+        }
         return false;
       }
       this.piece = jump.to;
@@ -228,7 +236,7 @@ class StringProcessor extends AudioWorkletProcessor {
       return true;
     }
     const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
-    const settling = this.continueJump();
+    const settling = this.continueJump(live);
     const sim = this.sim;
     if (this.piece && this.pieceMoving) {
       this.pieceMoving = this.piece.advance(this.selectString, this.pluck);

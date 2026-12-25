@@ -145,14 +145,20 @@ describe("in the worklet", () => {
     expect(Math.max(...run(20))).toBeGreaterThan(0.05);
   });
 
-  it.each(["release", "play"])("goes on with a fade under way when a %s changes the instrument", async (how) => {
+  // the second is just over, but its strings are not at rest yet
+  it.each([
+    ["release", 4],
+    ["play", 4],
+    ["release", 8],
+    ["play", 8],
+  ])("goes on with a fade when a %s changes the instrument %i blocks into it", async (how, blocks) => {
     const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
     const fade = async (change: boolean): Promise<number[]> => {
       const { send, run } = await worklet({ processorOptions: { instrument: "cello" } });
       send(pluck);
       run(50);
       send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: true });
-      run(4);
+      run(blocks);
       if (how === "release") {
         send({ type: "release" });
         if (change) send({ type: "instrument", name: "violin" });
@@ -162,8 +168,21 @@ describe("in the worklet", () => {
       return run(4);
     };
     const [same, changed] = [await fade(false), await fade(true)];
-    expect(same[0]).toBeGreaterThan(0.01);
+    if (blocks < 8) expect(same[0]).toBeGreaterThan(0.01);
+    else expect(Math.max(...same)).toBe(0);
     changed.forEach((level, i) => expect(level).toBeCloseTo(same[i], 3));
+  });
+
+  it("lets a pluck ring that takes over during a jump", async () => {
+    const { send, run } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send(pluck);
+    expect(Math.max(...run(40).slice(-10))).toBeGreaterThan(0.05);
   });
 
   it("has the user's finger down at once on an instrument taken up in a fade", async () => {
