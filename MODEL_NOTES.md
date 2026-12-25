@@ -1301,6 +1301,19 @@ turn, a squared cosine from `c` before it to `d` after. Bite as a share of the s
 - A hand modelled as a lag alone (two-pole smoothing, 10 or 20 ms, of a 35 or 50 ms ramp)
   does not help: it blurs the start as much as the turn, and the rasp stays.
 
+From the user, as a violinist: the wrist stiffens for fast music (much of the Caprice and the
+Corrente), and the Allemanda is the model of legato, so how elastic it is belongs to the piece.
+Two more of their points, tried:
+
+- *More arm weight at a crossing* (half or all of the setting again, dying away over 50 or
+  80 ms), on top of the 30 / 50 ms turn, 8 seeds: no clear effect. The bars have only 3
+  crossings to the E, where it should matter most: try it on a piece with more.
+- *Waking the cello's C with the left hand first*, a soft pluck before a stroke from silence
+  (open, 2 and 5 semitones up; speeds 0.22 and 0.32; 144 strokes without, 72 of each kind
+  with). One clean slip per period within 150 ms: 4% without. A pluck of 0.25, 100 ms ahead,
+  gives 22% if it pulls the string the one way and 3% the other. Softer ones (0.03, 0.1), or
+  30 ms ahead, do nothing. It does not cure the C: only about 45% are clean by 800 ms either way.
+
 Not built: all of these reshape the recording's logged controls. The turn starts before the
 stroke ends, so the player has to know it is coming: a piece does, a key press does not.
 
