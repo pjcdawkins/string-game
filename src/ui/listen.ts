@@ -39,7 +39,7 @@ export class Listen {
   private piece: Piece | null = null;
   private cards: HTMLDialogElement[]; // of an invitation
   private invited: Invitation | null = null; // from Play until the piece is over
-  private held = false; // the user took over by a touch or a key, and has not let go yet
+  private down = new Set<string | number>(); // the keys and pointers held down
 
   constructor(
     parent: HTMLElement,
@@ -78,6 +78,7 @@ export class Listen {
         <div class="card-body">
           <p id="inviteText"></p>
           <button class="seg accent invite-play" id="invitePlay">${PLAY}<span>Play</span></button>
+          <div id="inviteCredit"></div>
         </div>
       </div>
     </dialog>
@@ -147,9 +148,13 @@ export class Listen {
       });
     }
 
+    this.trackHeld();
+    // the list may have been open when the piece ended
+    this.dialog.addEventListener("close", () => this.explain());
+
     // Touching the violin or a playing key takes it back. This runs before the touch
     // or key is played, so it already acts on the user's own instrument.
-    window.addEventListener("pointerdown", (e) => e.target === canvas && this.takeOver(), true);
+    window.addEventListener("pointerdown", (e) => e.target === canvas && player.stop(), true);
     window.addEventListener(
       "keydown",
       (e) => {
@@ -163,7 +168,7 @@ export class Listen {
         }
         const onButton = this.bar.contains(e.target as Node) || e.target === this.button;
         const pressed = onButton && (e.key === " " || e.key === "Enter");
-        if (!pressed && !e.repeat && isPlayingKey(e)) this.takeOver();
+        if (!pressed && !e.repeat && isPlayingKey(e)) player.stop();
       },
       true
     );
@@ -179,10 +184,20 @@ export class Listen {
     return this.piece?.score.meta.season === "christmas" && (this.player.active || this.cards.some((c) => c.open));
   }
 
-  private takeOver(): void {
-    this.held = true;
-    this.player.stop();
-    this.held = false;
+  /** Know what is held down, so as not to interrupt a stroke, and explain once it is let go. */
+  private trackHeld(): void {
+    const released = (id?: string | number): void => {
+      if (id === undefined) this.down.clear();
+      else this.down.delete(id);
+      setTimeout(() => this.explain()); // after the instrument has heard of it
+    };
+    window.addEventListener("pointerdown", (e) => this.down.add(e.pointerId), true);
+    // a Mac does not report the release of a key pressed with Cmd
+    window.addEventListener("keydown", (e) => e.metaKey || this.down.add(e.code), true);
+    window.addEventListener("pointerup", (e) => released(e.pointerId), true);
+    window.addEventListener("pointercancel", (e) => released(e.pointerId), true);
+    window.addEventListener("keyup", (e) => released(e.code), true);
+    window.addEventListener("blur", () => released());
   }
 
   /** Offer to play a piece, for someone who followed a link to it: a browser makes no sound
@@ -203,6 +218,7 @@ export class Listen {
     $("#inviteTitle").textContent = found.title;
     $("#inviteBy").textContent = [found.composer, found.work !== found.title && found.work].filter(Boolean).join(" · ");
     $("#inviteText").textContent = `A ${instrument} plays this by itself, in slow motion you can see. Your device makes the sound as you listen, so it is a little different each time.`;
+    $("#inviteCredit").replaceChildren(credit(found));
     $("#yourTurnText").textContent = `That was a simulated ${instrument}, not a recording.`;
     const play = (e: MouseEvent): void => {
       this.invited = null; // for "Hear it again"; the first time it is set below
@@ -233,20 +249,15 @@ export class Listen {
     setTimeout(() => catalog.pieceLength(found), 100);
   }
 
-  /** The piece of an invitation is over: say how to play, but not in the middle of a stroke. */
+  /** If the piece of an invitation is over, say how to play: once nothing is held down, and no
+   * other card is open. */
   private explain(): void {
     const { invited } = this;
-    if (!invited) return;
+    if (!invited || this.player.active || this.down.size || document.querySelector("dialog[open]")) return;
     this.invited = null;
-    const show = (): void => {
-      for (const type of ["pointerup", "pointercancel", "keyup"]) window.removeEventListener(type, show);
-      if (this.player.active || document.querySelector("dialog[open]")) return;
-      invited.explained();
-      (document.querySelector("#yourTurn") as HTMLDialogElement).showModal();
-      (document.querySelector("#yourTurnStart") as HTMLElement).focus();
-    };
-    if (!this.held) show();
-    else for (const type of ["pointerup", "pointercancel", "keyup"]) window.addEventListener(type, show);
+    invited.explained();
+    this.cards[1].showModal();
+    (document.querySelector("#yourTurnStart") as HTMLElement).focus();
   }
 
   /** Call it from a click. */
