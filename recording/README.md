@@ -330,6 +330,17 @@ published. It has not been compared with another edition. See "La Folia" below.
 <https://musescore.com/score/1640691> as CC0 1.0 Universal. The six `scores/bwv1007-*.txt` come from it, with
 `instrument: cello`: `npm run recording -- --score bwv1007-1-prelude`. See "The Cello Suite" below.
 
+`scores/god-rest-you-merry.txt` is the voice of the carol in *Christmas Carols* (ed. L. Edna Walter, 1922), transcribed
+by Linda Cantoni for [Project Gutenberg](https://www.gutenberg.org/ebooks/72492); the `.mxl` is the file as published. It is
+played twice, as two verses. The tempo is ours. 10 seeds: no note failed in the first, and no faults.
+
+`scores/o-holy-night.txt` is written by hand from [a scan](https://archive.org/details/cantiquedenolc00adam) of Adam's
+*Cantique de Noël* (Oliver Ditson, 1900), for cello. It is the voice, which has the tune throughout, an octave down.
+Where the voice waits it borrows from the obbligato "for violin or cello" by Gustav Strube: bar 1, the start of bar 2, and
+from beat 3 of bar 6 to beat 2 of bar 7. One verse is played, and it goes from the voice's last note straight to the final two bars of the
+obbligato. Not in the source: dotted pairs of different notes are slurred, as a cellist would (18 retakes of the bow, not 21), and
+the tempo. 0.3 +- 0.2 of 119 notes a run fail (10 seeds before those slurs, and 0.3 +- 0.3 with them, 4 seeds).
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or

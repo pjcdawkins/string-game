@@ -8,6 +8,7 @@
  * To add a piece, put its .mxl beside the others and add an entry to PIECES.
  * `options` are musicxml.ts's ConvertOptions.
  * `daCapo` is how many of the first measures are played again at the end, without repeats.
+ * `inside` is the score's name in the .mxl, if not score.xml. `verses` plays it all twice, as sung.
  * `changes` are lines to play otherwise than the source has them: [as imported, as played].
  */
 import { writeFile } from "node:fs/promises";
@@ -244,14 +245,33 @@ const PIECES = [
       ["161 | p D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | p D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],
     ],
   },
+  {
+    file: "god-rest-you-merry",
+    source: "god-rest-you-merry.mxl", // the voice, then the piano, which is left out
+    inside: "godrest.musicxml",
+    from: 0,
+    count: 20,
+    meta: {
+      title: "God Rest You Merry, Gentlemen",
+      composer: "Traditional English carol",
+      source: "https://www.gutenberg.org/ebooks/72492, transcribed by Linda Cantoni",
+      licence: "Public domain",
+      key: "D minor",
+      time: "2/2",
+      tempo: "152",
+      repeats: "yes",
+    },
+    verses: true,
+  },
 ];
 
-for (const { file, source, from, count, meta, options, daCapo, changes = [] } of PIECES) {
-  const xml = execFileSync("unzip", ["-p", path.join(scores, source), "score.xml"], {
+for (const { file, source, inside = "score.xml", from, count, meta, options, daCapo, verses, changes = [] } of PIECES) {
+  const xml = execFileSync("unzip", ["-p", path.join(scores, source), inside], {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
   });
   const score = { meta, sections: convertMusicXml(xml, from, count, options) };
+  if (verses) score.sections[0].repeat = true;
   if (daCapo) {
     const bars = Math.max(...score.sections.flatMap((s) => s.bars.map((b) => b.number)));
     for (const s of convertMusicXml(xml, from, daCapo, options)) {

@@ -10,6 +10,7 @@ import type { TrackEngine } from "../src/pieces/piecePlayer";
 import { pieceLength, pieces, preparePiece, readPiece } from "../src/pieces/catalog";
 import { Player } from "../src/player/player";
 import { planPerformance } from "../recording/plan";
+import { validateScore } from "../recording/score";
 import { state } from "../src/state";
 
 vi.mock("../src/audio/engine", () => ({ engine: { ensureStarted: () => Promise.resolve() } }));
@@ -23,8 +24,17 @@ const sarabanda = pieces.find((p) => p.title === "Sarabanda")!;
 const RATE = 48000 / 128;
 
 describe("the catalog", () => {
+  it("has the Christmas tunes, playable without running out of bow", () => {
+    for (const [id, instrument] of [["god-rest-you-merry", "violin"], ["o-holy-night", "cello"]]) {
+      const piece = pieces.find((p) => p.id === id)!;
+      expect(validateScore(piece.score)).toEqual([]);
+      const { whole } = preparePiece(piece);
+      expect([whole.track.instrument ?? "violin", whole.maxDrift < 0.02, whole.outOfBow]).toEqual([instrument, true, 0]);
+    }
+  });
+
   it("lists the scores by their headers, without the test sheet", () => {
-    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "Prélude", "Allemande", "Courante", "Sarabande", "Menuets I and II", "Gigue", "La Folia", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
+    expect(pieces.map((p) => p.title)).toEqual(["Allemanda", "Corrente", "Sarabanda", "Giga", "Allegro assai", "Prélude", "Allemande", "Courante", "Sarabande", "Menuets I and II", "Gigue", "God Rest You Merry, Gentlemen", "La Folia", "O Holy Night (Cantique de Noël)", "Caprice No. 24 in A minor, Op. 1 No. 24"]);
     expect(corrente).toMatchObject({
       work: "Partita No. 2 in D minor, BWV 1004",
       composer: "J. S. Bach",

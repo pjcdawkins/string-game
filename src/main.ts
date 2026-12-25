@@ -7,7 +7,7 @@ import { Keyboard } from "./input/keyboard";
 import { engine } from "./audio/engine";
 import { engineViolin } from "./audio/engineViolin";
 import { detectPitch } from "./audio/pitch";
-import { Hud } from "./ui/hud";
+import { Hud, sawHelp } from "./ui/hud";
 import { Listen } from "./ui/listen";
 import { PiecePlayer } from "./pieces/piecePlayer";
 import type { Status } from "./pieces/piecePlayer";
@@ -17,7 +17,7 @@ import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument"
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
 import type { InstrumentName } from "./instrument";
 import { state, notify } from "./state";
-import { choseInstrument, onInstrumentVisited, openingInstrument } from "./route";
+import { choseInstrument, onInstrumentVisited, openingInstrument, pieceAt } from "./route";
 import "@fontsource/spectral/latin-500.css";
 import "@fontsource/spectral/latin-400-italic.css";
 import "@fontsource/spectral/latin-500-italic.css";
@@ -66,13 +66,23 @@ const pieceChanged = (status: Status): void => {
   listen.sync(status);
   // starting a piece, not resuming it, chooses its instrument, also for when it is over
   if (status === "playing" && pieceWas === "stopped") {
-    choseInstrument(pieces.instrument);
+    choseInstrument(pieces.instrument, listen.pieceId);
     setInstrument(pieces.instrument); // the user's strings and fingers wait as they are
   }
   pieceWas = status;
 };
 const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
+
+// a link to a piece offers to play it, and explains the app afterwards; else that comes first
+const linked = pieceAt(location.pathname);
+if (linked) {
+  void listen.invite(linked, state.instrument, {
+    declined: () => hud.welcome(),
+    explained: sawHelp,
+    help: () => hud.showHelp(),
+  });
+} else hud.welcome();
 
 // initialise the engine's string when audio first becomes available
 let stringInitialised = false;

@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { instrumentAt } from "../src/route";
+import { instrumentAt, pieceAt } from "../src/route";
 
 describe("the address", () => {
   it("names an instrument, or none", () => {
     expect(["/cello", "/violin", "/cello/", "/Cello"].map(instrumentAt)).toEqual(["cello", "violin", "cello", "cello"]);
-    expect(["/", "/viola", "/cello/x", "/constructor", "/toString"].map(instrumentAt)).toEqual([null, null, null, null, null]);
+    expect(["/", "/viola", "/cello/x/y", "/constructor", "/toString"].map(instrumentAt)).toEqual([null, null, null, null, null]);
+  });
+
+  it("names a piece after its instrument, or none", () => {
+    expect(["/cello/o-holy-night", "/violin/la-folia/"].map((p) => [instrumentAt(p), pieceAt(p)])).toEqual([["cello", "o-holy-night"], ["violin", "la-folia"]]);
+    expect(["/", "/cello", "/cello/", "/viola/x", "/cello/x/y"].map(pieceAt)).toEqual([null, null, null, null, null]);
   });
 });

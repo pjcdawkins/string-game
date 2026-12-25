@@ -2,6 +2,9 @@
  * The instrument in the address. `/violin` and `/cello` name one; any other address becomes
  * that of the one last chosen here, or the violin's. Choosing one, or a piece for it, moves on
  * to its address, and the browser's back and forward buttons go through the choices.
+ *
+ * `/cello/o-holy-night` is a link to a piece on its instrument, by the name of its score. The
+ * page offers to play it. The address stays until another piece or instrument is chosen.
  */
 import { STRINGS_OF } from "./instrument";
 import type { InstrumentName } from "./instrument";
@@ -11,10 +14,17 @@ const CHOSEN_KEY = "stringGame.instrument";
 
 const isInstrument = (name: unknown): name is InstrumentName => Object.keys(STRINGS_OF).includes(name as string);
 
+const parts = (path: string): string[] => path.replace(/^\/|\/$/g, "").toLowerCase().split("/");
+
 /** The instrument that a path names, if any. */
 export function instrumentAt(path: string): InstrumentName | null {
-  const name = path.replace(/^\/|\/$/g, "").toLowerCase();
-  return isInstrument(name) ? name : null;
+  const [name, , ...more] = parts(path);
+  return isInstrument(name) && !more.length ? name : null;
+}
+
+/** The piece that a path names, if any. It may not exist. */
+export function pieceAt(path: string): string | null {
+  return (instrumentAt(path) && parts(path)[1]) || null;
 }
 
 const addressOf = (instrument: InstrumentName): string => `/${instrument}${location.search}`;
@@ -35,14 +45,15 @@ export function openingInstrument(): InstrumentName {
   return instrument;
 }
 
-/** Remember the user's choice, and show its address. */
-export function choseInstrument(instrument: InstrumentName): void {
+/** Remember the user's choice, and show its address. The link to `piece` is left as it is. */
+export function choseInstrument(instrument: InstrumentName, piece?: string): void {
   try {
     localStorage.setItem(CHOSEN_KEY, instrument);
   } catch {
     // storage may be blocked: it lasts until the page is reloaded
   }
-  if (instrumentAt(location.pathname) !== instrument) history.pushState(null, "", addressOf(instrument));
+  const linked = pieceAt(location.pathname);
+  if (instrumentAt(location.pathname) !== instrument || (linked && linked !== piece)) history.pushState(null, "", addressOf(instrument));
 }
 
 /** Call back with the instrument when the user goes back or forward. */
