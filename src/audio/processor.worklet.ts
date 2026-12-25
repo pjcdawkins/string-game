@@ -81,10 +81,10 @@ class StringProcessor extends AudioWorkletProcessor {
             this.stalled = false;
             this.sim.reset();
           }
-          // a pluck may follow before the next block, and needs the user's own finger
-          this.apply(this.live);
           // a fade has to finish before the strings are heard again
           if (this.jump) this.jump = this.jump.age <= FADE ? { ...this.jump, to: null, waiting: [] } : null;
+          // a pluck may follow before the next block, and needs the user's own finger
+          if (!this.jump) this.apply(this.live);
           return;
         case "instrument":
           this.instrument = m.name;
@@ -248,8 +248,10 @@ class StringProcessor extends AudioWorkletProcessor {
       if (!this.pieceMoving) this.port.postMessage({ type: "ended", id: this.pieceId });
     }
     if (this.piece) for (const { name } of CONTROLS) this.live[name][0] = live[name][0];
-    this.apply(this.piece?.controls ?? live);
-    if (settling) sim.bowOn = false;
+    // the user's hands come with what is waiting, once the piece's strings have faded out
+    const handingBack = this.jump && !this.jump.to;
+    if (!handingBack) this.apply(this.piece?.controls ?? live);
+    if (settling || handingBack) sim.bowOn = false;
     sim.process(out);
     if (settling) out.fill(0);
     if (fading >= 0) {
