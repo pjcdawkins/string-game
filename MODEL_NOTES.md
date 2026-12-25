@@ -118,8 +118,9 @@ lowers it, tried on top of the roll:
 
 **Also tried.** Rolling in the stick phase alone, with the old slip loss kept: nearly the
 same noise, one more mechanism. Both the roll and the old slip loss: more strokes on the
-cello's G and violin's G fail to settle. More roll (1.4 times): the same within the
-scatter, and worse with a fast spring. `ROLL_RETURN` 2 or more lets fewer strokes settle.
+cello's G and violin's G fail to settle. More roll (1.4 times) or less (0.7): the
+same within the scatter, but 1.4 is worse with a fast spring. At 0.7 the cello's C and G have 58% and
+69% of strokes with one slip per period, and noise at -34 and -33 dB. `ROLL_RETURN` 2 or more lets fewer strokes settle.
 
 **The hair's bound** now limits the surface's speed, not the string's centre (see "Finite
 bow-hair width"): the spring may push the centre past the bow's speed for a moment.
