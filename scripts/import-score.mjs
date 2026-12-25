@@ -259,6 +259,7 @@ const PIECES = [
       key: "D minor",
       time: "2/2",
       tempo: "152",
+      season: "christmas",
       repeats: "yes",
     },
     verses: true,

@@ -83,6 +83,8 @@ impossible until the bowing finger lifted.
   when they let go. Closing the first card, or a link to no such piece, opens the app as usual.
   The address stays until another piece or instrument is chosen. The build writes a page for each
   piece with its own preview for Facebook, X and chats (`vite.config.ts`); the pictures are in `public/share`.
+- **Stars** — behind the instrument while a Christmas tune is offered or plays (`src/scene/stars.ts`), in the dark
+  colour scheme only. They twinkle, unless the system asks for reduced motion.
 - **String picker** — G / D / A / E, or C / G / D / A on the cello (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the

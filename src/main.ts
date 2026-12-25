@@ -127,6 +127,7 @@ function frame(now: number): void {
   const hands = piece ?? { state, player };
   const { state: hand, player: played } = hands;
   listen.update();
+  view.updateStars(listen.christmas, dt);
   view.setInstrument(piece ? pieces.instrument : state.instrument);
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;

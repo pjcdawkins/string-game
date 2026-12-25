@@ -37,6 +37,7 @@ export class Listen {
   private statusEl: HTMLElement;
   private shown = "";
   private piece: Piece | null = null;
+  private cards: HTMLDialogElement[]; // of an invitation
   private invited: Invitation | null = null; // from Play until the piece is over
   private held = false; // the user took over by a touch or a key, and has not let go yet
 
@@ -115,6 +116,7 @@ export class Listen {
     <div class="visually-hidden" id="pieceStatus" role="status"></div>`;
     parent.appendChild(root);
     const $ = <T extends HTMLElement>(id: string): T => root.querySelector(`#${id}`) as T;
+    this.cards = [$("invite"), $("yourTurn")];
     this.button = $("listenBtn");
     this.dialog = $("pieces");
     this.list = $("pieceList");
@@ -172,6 +174,11 @@ export class Listen {
     return this.piece?.id;
   }
 
+  /** Is a Christmas piece on offer, playing or just over? */
+  get christmas(): boolean {
+    return this.piece?.score.meta.season === "christmas" && (this.player.active || this.cards.some((c) => c.open));
+  }
+
   private takeOver(): void {
     this.held = true;
     this.player.stop();
@@ -190,7 +197,7 @@ export class Listen {
       // as if it did not exist
     }
     if (!piece) return invitation.declined();
-    const found = piece;
+    const found = (this.piece = piece);
     const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
     const dialog = $<HTMLDialogElement>("#invite");
     $("#inviteTitle").textContent = found.title;

@@ -9,6 +9,7 @@ stress: light
 articulation: held
 time: 4/4
 tempo: 66
+season: christmas
 
 section Introduction
 1  | G4/4( Eb4/4 D4/4 C4/4)

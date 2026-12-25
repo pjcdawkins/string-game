@@ -32,6 +32,7 @@ const browser = await chromium.launch({
 for (const { file, link, at, title, text, snow } of PICTURES) {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, colorScheme: "dark" });
   await page.goto(`http://localhost:5197/${link}`);
+  await page.evaluate(() => (window.__debug.view.updateStars = () => {})); // the picture has its own, all over
   await page.click("#invitePlay");
   await page.waitForFunction(() => window.__debug.pieces.status === "playing");
   await page.evaluate((t) => window.__debug.pieces.seek(t), at);
