@@ -200,6 +200,11 @@ picked these by ear:
 | Corrente | lifted | light |
 | Giga | lifted | strong |
 
+`wrist: elastic` makes bow changes legato: the bow swings through the turn and the string rings on
+(`src/player/wrist.ts`). The user asked for it in the Allemanda, "the epitome of legato 16ths", and chose
+the quicker of two versions by ear. The default is `stiff`: a player stiffens the wrist for fast music,
+such as much of the Corrente and the Caprice. `--wrist` overrides it.
+
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
 notes). A score that names neither is held, with light stress: the user wanted subtle
 accents by default.

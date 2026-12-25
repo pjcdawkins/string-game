@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import { giveAtTurns } from "../src/player/wrist";
+import type { Curve } from "../src/player/wrist";
+import { planPerformance } from "../recording/plan";
+import { parseScore } from "../recording/score";
+import { perform } from "../src/pieces/perform";
+import type { Performance } from "../src/pieces/perform";
+import type { ControlName } from "../src/audio/track";
+
+const curve = ({ track }: Performance, name: ControlName): Curve => track.controls.filter((c) => c.name === name);
+const at = (c: Curve, time: number): number => c.filter((e) => e.time <= time + 1e-9).pop()!.value;
+
+function played(bars: string, wrist: "stiff" | "elastic"): Performance {
+  const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist });
+  return perform(plan.actions, plan.duration);
+}
+
+describe("an elastic wrist", () => {
+  const line = "1 | A4/4 B4/4 A4/4 B4/4";
+  const stiff = played(line, "stiff");
+  const elastic = played(line, "elastic");
+  const turn = elastic.strokes[2];
+
+  it("swings the bow through the turn, and takes the weight off for a moment", () => {
+    const v = curve(elastic, "bowVelocity");
+    const before = at(v, turn - 0.03);
+    expect(Math.abs(at(v, turn - 0.005))).toBeLessThan(0.5 * Math.abs(before));
+    expect(at(v, turn)).toBeCloseTo(0, 6);
+    expect(at(v, turn + 0.045)).toBeCloseTo(-before, 1);
+    // no step: a stiff arm's is the whole speed of the bow
+    const jump = (c: Curve): number => Math.max(...c.filter((e) => Math.abs(e.time - turn) < 0.05).map((e, i, all) => (i ? Math.abs(e.value - all[i - 1].value) : 0)));
+    expect(jump(v)).toBeLessThan(0.25 * Math.abs(before));
+    expect(jump([{ time: turn - 0.01, value: at(curve(stiff, "bowVelocity"), turn - 0.01) }, ...curve(stiff, "bowVelocity")])).toBeGreaterThan(Math.abs(before));
+
+    const f = curve(elastic, "bowForce");
+    expect(at(f, turn)).toBeLessThan(0.1 * at(f, turn - 0.03));
+    expect(at(f, turn + 0.02)).toBeGreaterThan(2 * at(f, turn - 0.03));
+  });
+
+  it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
+    for (const time of [0, 0.1, 0.5, turn + 0.5]) {
+      for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 6);
+    }
+    const others = (p: Performance): unknown => p.track.controls.filter((c) => !["bowVelocity", "bowForce"].includes(c.name));
+    expect(others(elastic)).toEqual(others(stiff));
+    const times = elastic.track.controls.map((c) => c.time);
+    expect(times).toEqual([...times].sort((a, b) => a - b));
+  });
+
+  it("does not give where the bow leaves the string", () => {
+    const rest = "1 | A4/4 r/4 B4/4 r/4";
+    expect(played(rest, "elastic").track).toEqual(played(rest, "stiff").track);
+  });
+
+  it("copes with strokes shorter than its own movements", () => {
+    const steps = Array.from({ length: 20 }, (_, i) => ({ time: i * 0.03, value: i % 2 ? -0.2 : 0.2 }));
+    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03 }));
+    const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], turns);
+    expect(velocity.every((e) => Math.abs(e.value) <= 0.2 + 1e-9)).toBe(true);
+    expect(force.every((e) => e.value > 0 && e.value <= 0.4 * 3)).toBe(true);
+  });
+});

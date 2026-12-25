@@ -13,6 +13,8 @@ import { FINGER_RADIUS } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
+import { giveAtTurns } from "../player/wrist";
+import type { Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
 /** Silence before the first note. */
@@ -89,6 +91,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const player = new Player(state, violin, { plucked: (p, dx, stoppedAt) => plucks.push({ time: now, p, dx, stoppedAt }) });
   let maxDrift = 0;
   let outOfBow = 0;
+  const turns: Turn[] = [];
+  let sinceTurn = false; // the stroke now being drawn started with one
 
   /** The same direction again: lift for an instant, so it is a new stroke. */
   const again = (dir: Direction): void => {
@@ -113,6 +117,9 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       strokes.push(a.time);
     }
     if (a.bow !== undefined) {
+      if (sinceTurn) turns[turns.length - 1].end = a.time;
+      sinceTurn = !!a.elastic && !a.retake && a.bow !== 0 && a.bow === -player.bowDir;
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -145,7 +152,19 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
+  if (turns.length) track.controls = withGive(track.controls, turns);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
+}
+
+/** The bow's controls reshaped where the wrist gives; the rest as they were. */
+function withGive(controls: Track["controls"], turns: Turn[]): Track["controls"] {
+  const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
+  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), turns);
+  return [
+    ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
+    ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
+    ...force.map((e) => ({ ...e, name: "bowForce" as const })),
+  ].sort((a, b) => a.time - b.time);
 }
 
 /** The hands as they are now. */

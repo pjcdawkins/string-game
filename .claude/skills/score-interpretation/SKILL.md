@@ -42,6 +42,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `tempo:` (also per section) | the character. A variation that is slow by choice gets it here, not from `ease` |
 | `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
+| `wrist: elastic` | legato bow changes, for a flowing line of separate bows. Leave it `stiff` where the music is fast or the strokes are lifted |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
 | `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |

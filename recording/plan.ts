@@ -37,8 +37,8 @@ import { WHOLE, last, metre, midi } from "./score";
 import type { Item, Pitch, Score, Turn } from "./score";
 import { noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { SOFT, isArticulation, isStress, readBeats } from "./bowing";
-import type { Articulation, BeatPattern, BowStyle, Stress } from "./bowing";
+import { SOFT, isArticulation, isStress, isWrist, readBeats } from "./bowing";
+import type { Articulation, BeatPattern, BowStyle, Stress, Wrist } from "./bowing";
 import { planVoices } from "./doublestops";
 import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
@@ -53,6 +53,7 @@ export interface PlanOptions {
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
   stress?: Stress; // default from the score, or light
+  wrist?: Wrist; // default from the score, or stiff
   together?: Together; // default pure
   /** How long the hands take over everything, as a share of what body.ts reckons; 0, the default
    * unless the score has an `ease:`, for hands that are anywhere at once. */
@@ -104,6 +105,7 @@ export interface Action {
   bowX?: number; // where along the hair the stroke starts, in the app's units
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
+  elastic?: boolean; // the wrist gives, if the bow turns round into this stroke
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
 }
@@ -470,6 +472,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
+  const wrist = opts.wrist ?? score.meta.wrist ?? "stiff";
+  if (!isWrist(wrist)) throw new Error(`unknown wrist "${wrist}"`);
   const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ tick, soft }] : []));
   const soft = Number(score.meta.soft ?? SOFT);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
@@ -487,5 +491,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
+  if (wrist === "elastic") for (const a of actions) if (a.bow) a.elastic = true;
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

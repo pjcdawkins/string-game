@@ -8,6 +8,7 @@ style: baroque
 stress: light
 time: 4/4
 tempo: 60
+wrist: elastic
 
 section A repeat
 up | D4/16
