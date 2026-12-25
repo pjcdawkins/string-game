@@ -216,7 +216,7 @@ function fetchAll(root) {
   mkdirSync(path.join(root, "tinysol"), { recursive: true });
   const archive = path.join(root, "tinysol.tar.gz");
   curl(TINYSOL, "-o", archive);
-  execFileSync("tar", ["xzf", archive, "-C", path.join(root, "tinysol"), "Strings/Violin", "Strings/Violoncello"]);
+  execFileSync("tar", ["xzf", archive, "-C", path.join(root, "tinysol"), "./Strings/Violin", "./Strings/Violoncello"]);
   rmSync(archive);
 }
 
