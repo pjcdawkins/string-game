@@ -11,7 +11,7 @@
  * piece they do; a key press does not say. So this works on what the bow has been
  * planned to do, not live. Measured in MODEL_NOTES.md, "Smoother bow changes".
  */
-import { KEY_ATTACK, keyBite } from "./keyAttack";
+import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
@@ -66,12 +66,6 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
   }
   times.sort((a, b) => a - b);
 
-  // how much of the speed it aims for each stroke reaches: not all, if it is very short
-  const shares = turns.map(({ time, end }) => {
-    const aimed = reader(aim);
-    const attack = velocity.filter((e) => e.time >= time - 1e-9 && e.time < Math.min(end, time + ATTACK_S) - 1e-9);
-    return Math.max(0, ...attack.map((e) => e.value / aimed(e.time).value));
-  });
   const speedAt = reader(velocity);
   const aimAt = reader(aim);
   const forceAt = reader(force);
@@ -88,7 +82,8 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
-      if (since < ATTACK_S) v = shares[next - 1] * aimAt(time).value * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
+      // a stroke shorter than the usual attack gets no further than it would have
+      if (since < ATTACK_S) v = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
       f *= keyBite(since, { ...KEY_ATTACK, bite: BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
       f *= turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S);
     }
