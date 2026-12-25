@@ -333,7 +333,8 @@ published. It has not been compared with another edition. See "La Folia" below.
 `scores/god-rest-you-merry.txt` is the voice of the carol in *Christmas Carols* (ed. L. Edna Walter, 1922), transcribed
 by Linda Cantoni for [Project Gutenberg](https://www.gutenberg.org/ebooks/72492); the `.mxl` is the file as published. It is
 played twice, as two verses. The tempo, the lifted bow, the phrases and the rubato are ours:
-at 152, held and in strict time the user wanted it "a lick faster and more articulated", with a bit of rubato. 0.1 of 134 notes a run fail (20 seeds), and no faults.
+at 152, held and in strict time the user wanted it "a lick faster and more articulated", with a bit of rubato;
+after 168, 200. The rubato "seems a good amount". The slurs are the source's, where a syllable has two notes. 0.2 of 134 notes a run fail (20 seeds), and no faults.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 

@@ -258,7 +258,7 @@ const PIECES = [
       licence: "Public domain",
       key: "D minor",
       time: "2/2",
-      tempo: "168",
+      tempo: "200",
       articulation: "lifted",
       phrasing: "1",
       rubato: "0.5",
