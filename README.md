@@ -39,7 +39,6 @@ bow and fingers moving on screen, a little differently each time. Touch it
 or use a playing key to take over: you keep that instrument, with your settings as you left them.
 
 To share a piece, link to its instrument and the name of its score:
-[`/cello/o-holy-night`](https://string.ligetiquartet.com/cello/o-holy-night) or
 [`/violin/god-rest-you-merry`](https://string.ligetiquartet.com/violin/god-rest-you-merry).
 
 ## Run locally
@@ -117,9 +116,9 @@ The first Cello Suite was [transcribed by mooing](https://musescore.com/score/16
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) too. Five slips in it are
 [corrected](recording/README.md#scores).
 
-The Christmas tunes are in the public domain. *God Rest You Merry, Gentlemen* was
-[transcribed by Linda Cantoni](https://www.gutenberg.org/ebooks/72492) for Project Gutenberg, and
-*O Holy Night* is from [an edition of 1900](https://archive.org/details/cantiquedenolc00adam).
+*God Rest You Merry, Gentlemen* was
+[transcribed by Linda Cantoni](https://www.gutenberg.org/ebooks/72492) for Project Gutenberg, and is
+in the public domain.
 
 *La Folia* is by Arcangelo Corelli in Fritz Kreisler's arrangement of 1910, transcribed and
 adapted by David Bookstaber and [published on MuseScore](https://musescore.com/user/33798709/scores/6033109)

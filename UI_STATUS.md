@@ -77,7 +77,7 @@ impossible until the bowing finger lifted.
   from the note where it broke off; if that soon happens again, it waits in silence for the
   user to return, or pauses if they are there. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
-- **A link to a piece** — `/cello/o-holy-night`: the instrument, then the score's file name (`src/route.ts`).
+- **A link to a piece** — `/violin/god-rest-you-merry`: the instrument, then the score's file name (`src/route.ts`).
   A card offers to play it, as browsers allow no sound before a tap; the help stays away. When the
   piece ends or is stopped, a second card says how to play, once; if the user took over, only
   when they let go. Closing the first card, or a link to no such piece, opens the app as usual.

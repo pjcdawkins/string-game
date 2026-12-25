@@ -20,7 +20,8 @@
  * same bow), ">" an accent, "+" is plucked by the left hand, "^" is held longer than written,
  * and "n" and "v" ask for a down and an up bow. {A5 C6}E6/8 has two
  * grace notes, slurred to the note and played just before its beat. "rit" between notes slows
- * down from there to the last note of the section.
+ * down from there to the last note of the section. A "," between notes, as a singer's breath mark, is where a new
+ * phrase starts, in the first voice (see phrasing.ts); each section starts one too.
  *
  * Music in several voices adds a line for each further voice below its bar:
  *
@@ -63,6 +64,7 @@ export interface Item {
   fermata?: boolean;
   bow?: 1 | -1; // down or up, as marked
   rit?: boolean; // slower and slower from here to the end of the section
+  phrase?: boolean; // a phrase starts with it
 }
 /** What the note below a turn is, against the key: as the key has it (""), or altered. */
 export type Turn = "" | "#" | "b" | "=";
@@ -143,6 +145,7 @@ export function parseScore(text: string): Score {
     const items: Item[] = [];
     let dynamic: Dynamic | undefined;
     let rit = false;
+    let phrase = false;
     for (const m of bar[2].matchAll(/((?:\{[^}]*\})?(?:\[[^\]]*\]|[^\s/]+))\/(\S+)|(\S+)/g)) {
       if (m[3] === "p" || m[3] === "f") {
         dynamic = m[3];
@@ -150,6 +153,10 @@ export function parseScore(text: string): Score {
       }
       if (m[3] === "rit") {
         rit = true;
+        continue;
+      }
+      if (m[3] === ",") {
+        phrase = true;
         continue;
       }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
@@ -166,6 +173,8 @@ export function parseScore(text: string): Score {
       if (tail[8]) item.bow = tail[8] === "n" ? 1 : -1;
       if (rit) item.rit = true;
       rit = false;
+      if (phrase) item.phrase = true;
+      phrase = false;
       if (tail[2] === "tr") item.trill = true;
       else if (tail[2] === "mo") item.mordent = true;
       else if (tail[2]) item.turn = tail[2].slice(2) as Turn;
@@ -201,7 +210,7 @@ export function formatScore(score: Score): string {
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
           const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
           const graces = it.graces ? `{${it.graces.map(pitchName).join(" ")}}` : "";
-          return `${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
+          return `${it.phrase ? ", " : ""}${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
         });
         lines.push(`${label.padEnd(2)} | ${items.join(" ")}`);
       };

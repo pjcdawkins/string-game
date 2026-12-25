@@ -44,6 +44,7 @@ const { values: args } = parseArgs({
     stress: { type: "string" },
     ease: { type: "string" },
     rubato: { type: "string" },
+    phrasing: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
@@ -75,6 +76,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
                       recording/body.ts reckons (default: the score's, or 0: no time)
   --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
   --rubato 1          how much each section broadens at its end (default: the score's, or 0)
+  --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -125,6 +127,7 @@ const plan = planPerformance(score, {
   stress: args.stress,
   ease: args.ease === undefined ? undefined : Number(args.ease),
   rubato: args.rubato === undefined ? undefined : Number(args.rubato),
+  phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
 });
@@ -332,6 +335,7 @@ const name = [
   args.stress,
   args.ease && `ease${args.ease}`,
   args.rubato && `rubato${args.rubato}`,
+  args.phrasing && `phrasing${args.phrasing}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,

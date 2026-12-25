@@ -258,11 +258,21 @@ const PIECES = [
       licence: "Public domain",
       key: "D minor",
       time: "2/2",
-      tempo: "152",
+      tempo: "168",
+      articulation: "lifted",
+      phrasing: "1",
+      rubato: "0.5",
       season: "christmas",
       repeats: "yes",
     },
     verses: true,
+    changes: [
+      // where a singer breathes
+      ["4  | A4/2 r/4 D4/4", "4  | A4/2 r/4 , D4/4"],
+      ["8  | A4/2 r/4 A4/4", "8  | A4/2 r/4 , A4/4"],
+      ["12 | G4/2 F4/4( G4/4)", "12 | G4/2 , F4/4( G4/4)"],
+      ["15 | D4/4 r/4 F4/8 E4/8 D4/4", "15 | D4/4 r/4 , F4/8 E4/8 D4/4"],
+    ],
   },
 ];
 

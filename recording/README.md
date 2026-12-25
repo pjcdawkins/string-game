@@ -332,14 +332,8 @@ published. It has not been compared with another edition. See "La Folia" below.
 
 `scores/god-rest-you-merry.txt` is the voice of the carol in *Christmas Carols* (ed. L. Edna Walter, 1922), transcribed
 by Linda Cantoni for [Project Gutenberg](https://www.gutenberg.org/ebooks/72492); the `.mxl` is the file as published. It is
-played twice, as two verses. The tempo is ours. 10 seeds: no note failed in the first, and no faults.
-
-`scores/o-holy-night.txt` is written by hand from [a scan](https://archive.org/details/cantiquedenolc00adam) of Adam's
-*Cantique de Noël* (Oliver Ditson, 1900), for cello. It is the voice, which has the tune throughout, an octave down.
-Where the voice waits it borrows from the obbligato "for violin or cello" by Gustav Strube: bar 1, the start of bar 2, and
-from beat 3 of bar 6 to beat 2 of bar 7. One verse is played, and it goes from the voice's last note straight to the final two bars of the
-obbligato. Not in the source: dotted pairs of different notes are slurred, as a cellist would (18 retakes of the bow, not 21), and
-the tempo. 0.3 +- 0.2 of 119 notes a run fail (10 seeds before those slurs, and 0.3 +- 0.3 with them, 4 seeds).
+played twice, as two verses. The tempo, the lifted bow, the phrases and the rubato are ours:
+at 152, held and in strict time the user wanted it "a lick faster and more articulated", with a bit of rubato. 0.1 of 134 notes a run fail (20 seeds), and no faults.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
@@ -511,6 +505,10 @@ other pieces do without, and are planned as they were. What the body can do is k
   notes alternates instead, and a retake in it sounds like a mistake; so the Allemanda has one, between its halves, and short up bows are free
   to go further up the hair. A breath is heard in the tempo, not as a hole: the two beats before broaden little by little, by the time the arm
   needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
+- *Phrasing* (`shapePhrases` in `phrasing.ts`), interpretation: with `phrasing: 1` each phrase starts 9% slower than written, flows on
+  through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
+  score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
+  nothing of harmony or contour.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

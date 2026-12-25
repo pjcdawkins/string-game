@@ -8,7 +8,7 @@ describe("the address", () => {
   });
 
   it("names a piece after its instrument, or none", () => {
-    expect(["/cello/o-holy-night", "/violin/la-folia/"].map((p) => [instrumentAt(p), pieceAt(p)])).toEqual([["cello", "o-holy-night"], ["violin", "la-folia"]]);
+    expect(["/cello/bwv1007-1-prelude", "/violin/la-folia/"].map((p) => [instrumentAt(p), pieceAt(p)])).toEqual([["cello", "bwv1007-1-prelude"], ["violin", "la-folia"]]);
     expect(["/", "/cello", "/cello/", "/viola/x", "/cello/x/y"].map(pieceAt)).toEqual([null, null, null, null, null]);
   });
 });

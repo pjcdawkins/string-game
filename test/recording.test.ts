@@ -298,6 +298,20 @@ describe("turns, fermatas and marked bows", () => {
     expect(lengths(2)[0]).toBeGreaterThan(2.1);
   });
 
+  it("shapes each phrase, and gives back the time it takes", () => {
+    const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | A5/4 G5/4 , F5/4 E5/4\n3 | D5/4 E5/4 F5/4 E5/4\n4 | D5/1\n";
+    const score = parseScore(text);
+    expect(formatScore(score)).toContain("2  | A5/4 G5/4 , F5/4 E5/4");
+    const starts = (phrasing: number): number[] => planPerformance(score, { phrasing }).notes.map((n) => n.start);
+    const [strict, played] = [starts(0), starts(1)];
+    expect([played[0], played[6]]).toEqual([strict[0], strict[6]].map((s) => expect.closeTo(s, 9)));
+    const lasts = played.slice(1, 7).map((s, i) => s - played[i]);
+    expect(lasts[0]).toBeGreaterThan(1.03);
+    expect(Math.min(...lasts)).toBe(lasts[2]);
+    expect(lasts[5]).toBeGreaterThan(1.08);
+    expect(() => starts(-1)).toThrow(/phrasing/);
+  });
+
   it("broadens each cadence by its own beat", () => {
     const score = parseScore("time: 6/8\ntempo: 60\nsection A\ntempo: 60\n1 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\nsection B\ntime: 1/4\ntempo: 61\n3 | D5/4\n4 | D5/4\n5 | D5/4\n6 | D5/4\n7 | D5/4");
     const starts = planPerformance(score, { rubato: 1 }).notes.map((n) => n.start);

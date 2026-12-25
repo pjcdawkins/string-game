@@ -19,7 +19,7 @@ function lastUpdated(): string {
 const SITE = "https://string.ligetiquartet.com";
 
 interface Page {
-  path: string; // "cello/o-holy-night", or "" for the front page
+  path: string; // "violin/god-rest-you-merry", or "" for the front page
   title: string;
   description: string;
   image: string; // in public/share, made by e2e/share-images.mjs

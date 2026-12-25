@@ -3,7 +3,7 @@
  * that of the one last chosen here, or the violin's. Choosing one, or a piece for it, moves on
  * to its address, and the browser's back and forward buttons go through the choices.
  *
- * `/cello/o-holy-night` is a link to a piece on its instrument, by the name of its score. The
+ * `/violin/god-rest-you-merry` is a link to a piece on its instrument, by the name of its score. The
  * page offers to play it. The address stays until another piece or instrument is chosen.
  */
 import { STRINGS_OF } from "./instrument";

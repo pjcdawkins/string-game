@@ -20,7 +20,6 @@ const PICTURES = [
   { file: "violin", link: "violin/bwv1004-4-giga", at: 20, title: "String Game", text: "Play a violin or a cello in your browser" },
   { file: "cello", link: "cello/bwv1007-1-prelude", at: 20, title: "String Game", text: "Play a cello in your browser" },
   { file: "god-rest-you-merry", link: "violin/god-rest-you-merry", at: 14, title: "God Rest You Merry, Gentlemen", text: "A Christmas tune for violin", snow: true },
-  { file: "o-holy-night", link: "cello/o-holy-night", at: 62, title: "O Holy Night", text: "A Christmas tune for cello", snow: true },
 ];
 
 await mkdir(out, { recursive: true });

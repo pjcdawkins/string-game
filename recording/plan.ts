@@ -44,6 +44,7 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
+import { shapePhrases } from "./phrasing";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -63,6 +64,8 @@ export interface PlanOptions {
   /** How far the tempo broadens towards the end of each section; 0, the default unless the
    * score has a `rubato:`, for only a small slowing at the very end. 1 is as measured. */
   rubato?: number;
+  /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
+  phrasing?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -206,13 +209,14 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[] } {
+function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
   const tempos: TempoMark[] = [];
   const passages: Passage[] = [];
   const ends: End[] = [];
+  const phrases: number[] = []; // where each starts
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -274,6 +278,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
         }
         for (const item of b.items) {
           if (item.dynamic) soft = item.dynamic === "p";
+          if (item.phrase || tick === began) phrases.push(tick);
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
@@ -290,7 +295,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   }
   if (ends.length) last(ends)!.passage = true;
   if (!events.length) throw new Error("no bars in that range");
-  return { events: playGraces(events, tempos), extra, tempos, passages, ends };
+  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases };
 }
 
 /** How long a grace note lasts, and the most of the note before that they may all take. */
@@ -428,19 +433,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const strung = strungFor(score);
   const { instrument } = strung;
   const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
-  const { events, extra, tempos, passages, ends } = unfold(score, opts);
+  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts);
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, slides] = [share("ease"), share("rubato"), share("slides", 1)];
+  const [ease, rubato, phrasing, slides] = [share("ease"), share("rubato"), share("phrasing"), share("slides", 1)];
   const slowFrom =
     !rubato && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
@@ -461,7 +466,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
-  const seconds = rubato ? remembered(broadenEnds(strict, ends, beat, rubato)) : strict;
+  const phrased = phrasing ? remembered(shapePhrases(strict, [...phrases, total], phrasing)) : strict;
+  const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
 
   const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });
   /** Is the open string too far from where the tuning puts this note? */
