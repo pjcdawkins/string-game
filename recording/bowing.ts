@@ -243,8 +243,8 @@ export interface BowStroke {
   staccato: boolean; // its last note is
   /** Seconds that the shortest note under it lasts, whichever voice has it. */
   quickest?: number;
-  /** Does it come to a string that it was not on? */
-  crosses?: boolean;
+  /** What happens under it: a finger moves, or it comes to a string that it was not on. */
+  slur?: "finger" | "string";
 }
 
 /** The strokes of a line, and which way they go. */
@@ -334,8 +334,8 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
     .sort((a, b) => a.time - b.time)
     .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
   // the quickest note decides: the arm does not change its ways within a stroke
-  const { quickest = end - first.start, crosses } = stroke;
-  const bowAt = ({ loud }: typeof now): DynamicBow => bowFor(loud, quickest, crosses);
+  const { quickest = end - first.start, slur } = stroke;
+  const bowAt = ({ loud }: typeof now): DynamicBow => bowFor(loud, quickest, slur);
   const speedAt = (c: typeof now): number => c.light * c.weight * bowAt(c).speed;
   const forceAt = (c: typeof now): number => FORCE * c.light * (stress === "plain" ? 1 : weight * c.weight) * bowAt(c).pressure;
   // the bow this takes, as seconds at the opening speed

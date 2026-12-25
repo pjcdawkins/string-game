@@ -6,9 +6,10 @@
  * louder is heavier and nearer to it, and the speed changes less. The string allows it: a bow too
  * light for its speed catches the wrong note, but less easily the further it is from the bridge.
  *
- * Not in a hurry, though. A short heavy note can choke, and a light bow that crosses to a new
- * string under a slur can catch its octave. There speed and pressure go together, which always
- * speaks. The measurements are in MODEL_NOTES.md, "Dynamics".
+ * Not in a hurry, though: a short heavy note can choke. And not all of it under a slur. A light bow
+ * that crosses to a new string can catch its octave, so there speed and pressure go together, which
+ * always speaks. A loud one near the bridge is rough for long after a finger moves, so it
+ * leans in where it is. The measurements are in MODEL_NOTES.md, "Dynamics".
  */
 
 /** Shares of the usual: 1, 1 and 1 for a note as loud as usual. */
@@ -28,13 +29,13 @@ const SHORT_S = 0.15;
 const LONG_S = 0.4;
 
 /** The bow for a note as loud as `loud` times the usual speed and pressure make it, which lasts
- * `seconds`. `crosses`: the bow comes to a new string during it, without a new stroke. */
-export function bowFor(loud: number, seconds: number, crosses = false): DynamicBow {
+ * `seconds`. `slur`: a finger moves during the stroke, or the bow goes to another string. */
+export function bowFor(loud: number, seconds: number, slur?: "finger" | "string"): DynamicBow {
   const doublings = Math.log2(loud);
-  const leaning = crosses && loud < 1 ? 0 : Math.max(0, Math.min(1, (seconds - SHORT_S) / (LONG_S - SHORT_S)));
+  const leaning = slur === "string" && loud < 1 ? 0 : Math.max(0, Math.min(1, (seconds - SHORT_S) / (LONG_S - SHORT_S)));
   const full = doublings < 0 ? HALF : TWICE;
   const alike = doublings < 0 ? 0.5 : 2;
   const much = Math.abs(doublings);
   const share = (plain: number, leant: number): number => (plain * (leant / plain) ** leaning) ** much;
-  return { speed: share(alike, full.speed), pressure: share(alike, full.pressure), distance: share(1, full.distance) };
+  return { speed: share(alike, full.speed), pressure: share(alike, full.pressure), distance: slur && loud > 1 ? 1 : share(1, full.distance) };
 }

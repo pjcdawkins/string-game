@@ -18,8 +18,8 @@ import type { NoteSound } from "./measure";
 import type { Bow } from "./play";
 
 /** How the note is come to: from silence; with a new bow on another note, on this string or the next;
- * or under a slur from the next string. */
-export const WAYS = ["rest", "turn", "cross"] as const;
+ * or under a slur, from the next string or on this one. */
+export const WAYS = ["rest", "turn", "cross", "slur"] as const;
 export type Way = (typeof WAYS)[number];
 
 /** The lengths a note is judged at (seconds). */
@@ -84,11 +84,11 @@ export function playStroke({ instrument, string, semitone, way, bow, before = bo
     run(0.1);
   } else {
     const next = string === 0 ? 1 : string === strings.length - 1 ? string - 1 : string + (variant % 2 ? 1 : -1);
-    const other = way === "cross" || variant % 2 ? next : string;
+    const other = way === "cross" || (way === "turn" && variant % 2) ? next : string;
     hold(other, (semitone > 1 ? semitone - 2 : 2) + (variant % 3));
     take(before);
-    player.bowDir = way === "cross" ? dir : (-dir as 1 | -1);
-    player.bowX = way === "cross" ? -dir : 0;
+    player.bowDir = way === "turn" ? (-dir as 1 | -1) : dir;
+    player.bowX = way === "turn" ? 0 : -dir;
     run(BEFORE_S + (0.05 * (variant % 7)) / 7);
     if (way === "turn") player.bowX = -dir;
     hold(string, semitone);

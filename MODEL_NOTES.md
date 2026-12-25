@@ -1263,7 +1263,8 @@ note asked for, %, by pressure ÷ speed (as shares of the usual) and contact poi
 
 Between those, everything is a power of the loudness. A note is short up to 0.15 s and long from 0.4 s; the shortest note
 under a bow decides, in any voice, but for graces and the lower notes of a rolled chord. A soft slur that crosses
-to another string is played as if it were short. The bow moves along the string over 0.2 s: out before a
+to another string is played as if it were short. A loud slur, whatever changes under it, gets the speed and pressure of a long note
+but stays at the usual distance. The bow moves along the string over 0.2 s: out before a
 soft note, while it is still heavy, and in after a loud one has begun. High up, the limit
 on its distance from the bridge (`contactFor`) still holds.
 
@@ -1276,14 +1277,28 @@ on its distance from the bridge (`contactFor`) still holds.
 | twice, alike | 0.4 / 0.5 / 0.6 | 1.1 / 0.6 / 0.6 | 3.6 / 2.5 / 0.8 | 0.2 / 0.3 / 0.3 |
 | twice, as now | 0.2 / 0.1 / 0 | 8.9 / 0.4 / 0.3 | 0 / 0 / 0 | 0 / 0 / 0 |
 
-(The first two columns are from rest and new bows together.) So it costs nothing where it is used, and the two places where it would, soft
-violin crossings and short heavy cello notes, are the ones left alone.
+(The first two columns are from rest and new bows together.) *A loud slur near the bridge* was found last, by the attack maps (`compare --speed=0.373 --force=0.769 --pos=0.905`, an ff), after the
+player had been playing so: slurs on one string kept their pitch but reached one slip a period in 82% of cases, against 99 with speed
+and pressure alike. Open strings and low stops did worst (a tone up 50%, and 14 at contact 0.92 and 2.5 times the pressure). With the same speed and
+pressure at 0.88, 100%: it is the place, not the weight. (Six stops on every string, 40 trials each.) A soft slur on one string is 100% clean too.
+
+*Double stops* (`node scripts/double-stops.mjs moves --bow=...`), notes wrong: at ff no more than 0.8% for any change or rolled chord, where
+alike has up to 2.1. At p up to 1% for changes, as alike, but 1.7 to 3.1% for the upper notes of a chord whose lower pair has 0.12 s or more, against
+0.2 to 0.4. A rolled chord crosses strings, so a soft one is played alike.
+
+So it costs nothing where it is used, and the places where it would are left alone: soft crossings, short
+heavy notes, loud slurs near the bridge.
 
 **In the scores.** An f often only ends a p, so it stays the usual bow, and what a score does not mark is played
-exactly as before: of 14 scores only La Folia and the Caprice changed. (The Giga's p is all in short notes.) A score can
+as before: of 14 scores only La Folia and the Caprice changed. (The Giga's p is all in short notes.) A score can
 now say mp, mf and ff too (`LOUDNESS` in `recording/bowing.ts`: 0.7, 0.85 and 1.5), and La Folia has its source's marks back.
-Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.4 before, 5.9 +- 0.4 after. In the Caprice
-(1605, @@CAP@@
+Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.5 before, 6.0 +- 0.4 after. In the Caprice
+(1605, 32 seeds): 6.2 +- 0.4 and 6.6 +- 0.5.
+
+*Out of tune at first.* In the ff of La Folia (bars 169 to 212) the consonant double stops were up to 9.9 cents from pure (95%), against 3.2. The
+planner expects a string to sharpen in proportion to bow speed ("In tune", above), but it hardly sharpens beyond the
+strongest usual stroke: an open G is 9 cents sharp at 0.21 and at 0.31, not 28. With that limit (`LEVELS_OFF` in `recording/doublestops.ts`) it is
+5.6 cents. The rest is the price of an ff. It also moves three fingers in the Allemandes, by 0.4 cents at most.
 
 **Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.5 dB at 2-4 kHz (1.0 with speed and pressure alike), within
 the range of the real ones; a cello by 2.4 (0.4), half of the least of them.

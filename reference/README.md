@@ -73,8 +73,8 @@ each octave relative to 250-1000 Hz:
 It was the player, not the violin. The string model does what the physics says: twice the pressure adds 11 dB at 4-8 kHz on the
 violin, twice the speed takes 9 away at 2-4 kHz. Changed together, as the player used to for a p, they cancel; `--alike`
 still plays so. Now softer is lighter and nearer the fingerboard, louder is heavier and nearer the bridge,
-with less change of speed, as players are taught. It costs no reliability in long notes; in short ones, and soft slurs that cross
-strings, the player keeps to the old way (MODEL_NOTES "Dynamics").
+with less change of speed, as players are taught. It costs no reliability in long notes; in short ones, and under
+some slurs, the player keeps to the old way (MODEL_NOTES "Dynamics").
 
 The bow for that was chosen by which strokes speak, not fitted to these recordings. An ff at twice the usual, not 1.5
 times, would take the cello to 4.2 dB, but too far into the app's limiter. A cello at 4-8 kHz is bright enough already, so what it

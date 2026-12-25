@@ -12,7 +12,12 @@ describe("the bow for loud and soft", () => {
       const { speed, pressure, distance } = bowFor(loud, 0.1);
       expect([speed, pressure, distance].map((v) => Number(v.toFixed(9)))).toEqual([loud, loud, 1]);
     }
-    expect(bowFor(0.5, 2, true)).toEqual({ speed: 0.5, pressure: 0.5, distance: 1 });
+    expect(bowFor(0.5, 2, "string")).toEqual({ speed: 0.5, pressure: 0.5, distance: 1 });
+  });
+
+  it("leans in under a loud slur, but no nearer the bridge", () => {
+    expect(bowFor(2, 2, "finger")).toEqual({ ...bowFor(2, 2), distance: 1 });
+    expect(bowFor(0.5, 2, "finger")).toEqual(bowFor(0.5, 2));
   });
 
   it("is lighter and further out for soft, heavier and nearer for loud, without a jump", () => {
