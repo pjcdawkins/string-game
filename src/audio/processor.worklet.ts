@@ -85,7 +85,10 @@ class StringProcessor extends AudioWorkletProcessor {
         case "instrument":
           this.instrument = m.name;
           // a piece on its way keeps its own, but one that was stopped is fading out already
-          if (!this.piece && !this.jump?.to && this.take(m.name)) this.jump = null;
+          if (!this.piece && !this.jump?.to && this.take(m.name) && this.jump) {
+            this.jump = null;
+            this.apply(this.live); // as for a release
+          }
           return;
       }
       if (this.piece) return; // the instrument is in other hands
@@ -114,7 +117,8 @@ class StringProcessor extends AudioWorkletProcessor {
     const next = this.simOf(name);
     if (next === this.sim) return false;
     if (this.leaving?.sim === next) next.reset(); // taken up again at once
-    this.leaving = { sim: this.sim, age: 0 };
+    // it may be fading out already, for a jump
+    this.leaving = { sim: this.sim, age: this.jump && this.jump.age < FADE ? this.jump.age : 0 };
     this.sim = next;
     return true;
   }
