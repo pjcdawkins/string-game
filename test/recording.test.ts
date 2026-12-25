@@ -298,6 +298,14 @@ describe("turns, fermatas and marked bows", () => {
     expect(lengths(2)[0]).toBeGreaterThan(2.1);
   });
 
+  it("does not lift the bow after a tenuto note", () => {
+    const text = "time: 4/4\narticulation: lifted\nsection A\n1 | D4/4( E4/4 F4/4 G4/4-)\n2 | A4/4 D4/4 r/2\n";
+    expect(formatScore(parseScore(text))).toContain("G4/4-)");
+    const { notes } = planPerformance(parseScore(text));
+    expect(notes[4].start - notes[3].end).toBeCloseTo(0, 6);
+    expect(notes[5].start - notes[4].end).toBeGreaterThan(0.1);
+  });
+
   it("shapes each phrase, and gives back the time it takes", () => {
     const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | A5/4 G5/4 , F5/4 E5/4\n3 | D5/4 E5/4 F5/4 E5/4\n4 | D5/1\n";
     const score = parseScore(text);

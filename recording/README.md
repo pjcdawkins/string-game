@@ -334,7 +334,8 @@ published. It has not been compared with another edition. See "La Folia" below.
 by Linda Cantoni for [Project Gutenberg](https://www.gutenberg.org/ebooks/72492); the `.mxl` is the file as published. It is
 played twice, as two verses. The tempo, the lifted bow, the phrases and the rubato are ours:
 at 152, held and in strict time the user wanted it "a lick faster and more articulated", with a bit of rubato;
-after 168, 200. The rubato "seems a good amount". The slurs are the source's, where a syllable has two notes. 0.2 of 134 notes a run fail (20 seeds), and no faults.
+after 168, 200. The rubato "seems a good amount". The slurs are the user's: in the source they only
+mark syllables of two notes. The bow is not lifted after them ("-"). 0.3 of 134 notes a run fail (20 seeds), and no faults.
 
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
