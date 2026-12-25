@@ -411,7 +411,7 @@ describe("StringSim", () => {
     for (const { spec } of STRINGS)
       for (const width of [0.05, 0.08])
         for (const force of [0.15, 0.45, 1])
-          for (const speed of [0.03, 0.2, 0.4]) {
+          for (const speed of [0.03, 0.2, 0.4, -0.2]) {
             const sim = new StringSim(FS);
             sim.setString(spec);
             sim.bowHairWidth = width;
@@ -428,7 +428,7 @@ describe("StringSim", () => {
               const spring = j.rollSpring;
               sim.tickComplete(0);
               const bow = j.bowVelSm.value;
-              const roll = j.roll * Math.min(1, Math.max(0, (bow - 0.005) / 0.015)); // the bow-speed gate
+              const roll = j.roll * Math.min(1, Math.max(0, (Math.abs(bow) - 0.005) / 0.015)); // the bow-speed gate
               const free = j.sBBow + j.sCBow;
               const out = j.bL.read(1) + j.sBBow; // the wave sent back = v − incoming
               const surface = out + roll * (out - free - spring);
