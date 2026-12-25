@@ -908,14 +908,14 @@ await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { ti
 const duringPiece = await bowScale();
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-if (duringPiece !== violinBow || (await bowScale()) === violinBow) fail("a violin piece is not on the violin, or the cello did not come back");
-else ok("a violin piece is played on the violin, and then the cello is back");
-res = await keyboardBowUntil(65.2);
-if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`after a piece the cello's open C is at ${res.freq.toFixed(1)} Hz`);
-else ok("and it still sounds");
-await chooseInstrument("violin");
+if (duringPiece !== violinBow || (await bowScale()) !== violinBow) fail("a violin piece is not on the violin, or the violin did not stay");
+else ok("a violin piece is played on the violin, which stays");
 if ((await labels()) !== "G3 D4 A4 E5") fail(`violin strings are named ${await labels()}`);
-else ok("the violin is back");
+else ok("the violin's strings are named");
+await page.keyboard.press("g");
+res = await keyboardBowUntil(196);
+if (Math.abs(res.freq - 196) > 196 * 0.04) fail(`after a piece the violin's open G is at ${res.freq.toFixed(1)} Hz`);
+else ok("and it sounds");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Prélude");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 1, null, { timeout: 5000 });
@@ -923,8 +923,13 @@ const suite = { bow: await bowScale(), rms: await page.evaluate(() => window.__d
 await page.screenshot({ path: "e2e/suite.png" });
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-if (suite.bow === violinBow || !(suite.rms > 0.003) || (await bowScale()) !== violinBow) fail(`a cello piece is not on the cello, or the violin did not come back (${JSON.stringify(suite)})`);
-else ok("a cello piece is played on the cello, and then the violin is back");
+if (suite.bow === violinBow || !(suite.rms > 0.003) || (await bowScale()) !== suite.bow) fail(`a cello piece is not on the cello, or the cello did not stay (${JSON.stringify(suite)})`);
+else ok("a cello piece is played on the cello, which stays");
+await page.keyboard.press("c");
+res = await keyboardBowUntil(65.2);
+if (Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`after a piece the cello's open C is at ${res.freq.toFixed(1)} Hz`);
+else ok("and it sounds");
+await chooseInstrument("violin");
 
 // each instrument has an address, and / opens the one chosen last
 const shown = async () => `${new URL(page.url()).pathname} ${await page.evaluate(() => window.__debug.state.instrument)} ${await page.inputValue("#instrumentSel")}`;
@@ -941,19 +946,36 @@ const open = async (path) => {
 await isShown("/violin violin violin", "the address follows the menu");
 await page.evaluate(() => localStorage.removeItem("stringGame.instrument"));
 await open("");
-await isShown("/ violin violin", "/ opens the violin at first");
+await isShown("/violin violin violin", "/ opens the violin at first");
 await chooseInstrument("cello");
 await isShown("/cello cello cello", "choosing the cello shows its address");
 await page.goBack();
-await isShown("/ violin violin", "back returns to the violin");
+await isShown("/violin violin violin", "back returns to the violin");
 await page.goForward();
 await isShown("/cello cello cello", "and forward to the cello");
 await open("");
-await isShown("/ cello cello", "/ opens the instrument chosen last");
+await isShown("/cello cello cello", "/ opens the instrument chosen last");
 await open("violin");
 await isShown("/violin violin violin", "/violin opens the violin all the same");
 await open("");
-await isShown("/ cello cello", "which is not taken for a choice");
+await isShown("/cello cello cello", "which is not taken for a choice");
+// a piece moves on to the address of its instrument
+const playPiece = async (title) => {
+  await page.click("#listenBtn");
+  await page.click(`.piece >> text=${title}`);
+  await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.2, null, { timeout: 8000 });
+};
+await playPiece("Giga");
+await isShown("/violin violin violin", "a violin piece shows the violin's address");
+await playPiece("Prélude");
+await isShown("/cello cello cello", "a cello piece shows the cello's");
+await page.keyboard.press("Escape");
+await isShown("/cello cello cello", "and it stays when the piece stops");
+await playPiece("Prélude");
+await page.goBack();
+await isShown("/violin violin violin", "back returns to the violin");
+if ((await piece()).status !== "stopped") fail("going back did not stop the piece");
+else ok("and stops the piece");
 await open("cello");
 await isShown("/cello cello cello", "/cello opens the cello");
 await page.keyboard.press("c");

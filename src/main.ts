@@ -10,6 +10,7 @@ import { detectPitch } from "./audio/pitch";
 import { Hud } from "./ui/hud";
 import { Listen } from "./ui/listen";
 import { PiecePlayer } from "./pieces/piecePlayer";
+import type { Status } from "./pieces/piecePlayer";
 import { NowPlaying } from "./pieces/nowPlaying";
 import type { Hands } from "./pieces/perform";
 import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
@@ -31,18 +32,22 @@ const view = new SceneView(canvas);
 const hud = new Hud(uiRoot, {
   liftFinger: () => input.liftFinger(),
   openString: (idx, add) => input.openString(idx, add),
-  setInstrument: (name) => {
-    choseInstrument(name);
-    takeUp(name);
-  },
+  setInstrument: choose,
 });
+function choose(name: InstrumentName): void {
+  choseInstrument(name);
+  takeUp(name);
+}
 function takeUp(name: InstrumentName): void {
   if (name === state.instrument) return;
   state.instrument = name;
   engine.setInstrument(name);
   player.selectString(state.stringIdx); // the same place on the new one, on one string
 }
-onInstrumentVisited(takeUp);
+onInstrumentVisited((name) => {
+  pieces.stop(); // it may be for the other one
+  takeUp(name);
+});
 const player = new Player(state, engineViolin, {
   changed: notify,
   plucked: (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt),
@@ -52,7 +57,12 @@ new Keyboard(player, input);
 
 // pieces that the violin or the cello plays by itself
 const loadPieces = () => import("./pieces/catalog");
-const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], (status) => listen.sync(status), (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
+const pieceChanged = (status: Status): void => {
+  listen.sync(status);
+  // the user has the piece's instrument from here on, also when it is over
+  if (status === "playing" && pieces.instrument !== state.instrument) choose(pieces.instrument);
+};
+const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
 const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
 
 // initialise the engine's string when audio first becomes available

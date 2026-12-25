@@ -30,13 +30,13 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
   to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 
 - **Play the cello.** Choose **☰ → Instrument → Cello**. Its strings are C, G, D and A.
-  Or go straight to `/cello` or `/violin`; `/` opens the one you chose last.
+  Or go straight to `/cello` or `/violin`; `/` goes to the one you chose last.
 
 ## Listen
 
 Tap **Listen** and choose a piece. The violin, or the cello for a Bach suite, plays it live, with the
-bow and fingers moving on screen, a little differently each time, whichever you have yourself. Touch it
-or use a playing key to take over: your instrument is as you left it.
+bow and fingers moving on screen, a little differently each time. Touch it
+or use a playing key to take over: you keep that instrument, with your settings as you left them.
 
 ## Run locally
 
