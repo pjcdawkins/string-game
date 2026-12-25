@@ -73,7 +73,7 @@ it("C is a playing key on the cello, and E is not", () => {
 });
 
 describe("in the worklet", () => {
-  type Sim = { fingerOn: boolean; strings: { getSpec(): { f0: number } }[] };
+  type Sim = { fingerOn: boolean; stringAmplitudes(): number[]; strings: { getSpec(): { f0: number } }[] };
   type Processor = { port: { onmessage(e: unknown): void }; sim: Sim; process(i: unknown, o: Float32Array[][], p: unknown): boolean };
   const worklet = async (options?: unknown) => {
     let Made!: new (o?: unknown) => Processor;
@@ -89,6 +89,7 @@ describe("in the worklet", () => {
     return {
       live,
       fingerOn: (): boolean => p.sim.fingerOn,
+      levels: (): number[] => [...p.sim.stringAmplitudes()],
       send: (data: unknown): void => p.port.onmessage({ data }),
       lowest: (): number => p.sim.strings[0].getSpec().f0,
       run: (blocks: number): number[] =>
@@ -183,6 +184,30 @@ describe("in the worklet", () => {
     send({ type: "release" });
     send(pluck);
     expect(Math.max(...run(40).slice(-10))).toBeGreaterThan(0.05);
+  });
+
+  it("keeps plucks on several strings that take over during a jump", async () => {
+    const played = async (duringJump: boolean): Promise<number[]> => {
+      const { send, run, levels } = await worklet({ processorOptions: { instrument: "cello" } });
+      const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+      if (duringJump) {
+        send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+        run(4);
+        send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+        run(3);
+        send({ type: "release" });
+      }
+      for (const index of [0, 3]) {
+        send({ type: "selectString", index });
+        send(pluck);
+      }
+      send({ type: "selectString", index: 1 });
+      run(duringJump ? 25 : 20); // 5 blocks of the fade are left
+      return levels();
+    };
+    const [plain, late] = [await played(false), await played(true)];
+    expect(Math.min(plain[0], plain[3])).toBeGreaterThan(3 * plain[1]);
+    late.forEach((level, i) => expect(level).toBeCloseTo(plain[i], 3));
   });
 
   it("has the user's finger down at once on an instrument taken up in a fade", async () => {

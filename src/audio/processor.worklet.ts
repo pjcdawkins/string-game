@@ -30,6 +30,9 @@ const SETTLE = 16;
  * piece would race through them. */
 const STALL_S = 0.5;
 
+/** What the user does to the strings, besides the controls. */
+type LiveAction = ({ type: "pluck" } & Omit<Pluck, "time">) | { type: "selectString"; index: number; second?: number } | { type: "mute" };
+
 class StringProcessor extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return CONTROLS;
@@ -47,9 +50,9 @@ class StringProcessor extends AudioWorkletProcessor {
   private piece: TrackReader | null = null;
   private live = controlDefaults(); // the live controls as they last were, during a piece too
   private pieceMoving = false; // false while paused, and once it is over
-  /** Under way to another place in a piece, or back to the live controls (null), with the
-   * user's `pluck` if there was one meanwhile. */
-  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean; pluck?: Omit<Pluck, "time"> } | null = null;
+  /** Under way to another place in a piece, or back to the live controls (null), with what
+   * the user did meanwhile `waiting` for the strings to be at rest. */
+  private jump: { to: TrackReader | null; id: number; age: number; paused: boolean; waiting: LiveAction[] } | null = null;
 
   private pieceId = 0;
   private stalled = false; // silent, until told to play, or the piece is over
@@ -81,7 +84,7 @@ class StringProcessor extends AudioWorkletProcessor {
           // a pluck may follow before the next block, and needs the user's own finger
           this.apply(this.live);
           // a fade has to finish before the strings are heard again
-          if (this.jump) this.jump = this.jump.age <= FADE ? { ...this.jump, to: null } : null;
+          if (this.jump) this.jump = this.jump.age <= FADE ? { ...this.jump, to: null, waiting: [] } : null;
           return;
         case "instrument":
           this.instrument = m.name;
@@ -93,21 +96,25 @@ class StringProcessor extends AudioWorkletProcessor {
           return;
       }
       if (this.piece) return; // the instrument is in other hands
-      switch (m.type) {
-        case "pluck":
-          // the bowPosition param only arrives with the next process() call
-          if (this.jump) this.jump.pluck = m; // the strings are about to be stilled
-          else this.pluckNow(m);
-          break;
-        case "selectString":
-          // no reset: the string just left keeps ringing sympathetically
-          this.sim.selectString(m.index, m.second);
-          break;
-        case "mute":
-          this.sim.reset();
-          break;
-      }
+      if (this.jump) this.jump.waiting.push(m);
+      else this.act(m);
     };
+  }
+
+  private act(m: LiveAction): void {
+    switch (m.type) {
+      case "pluck":
+        // the bowPosition param only arrives with the next process() call
+        this.pluckNow(m);
+        break;
+      case "selectString":
+        // no reset: the string just left keeps ringing sympathetically
+        this.sim.selectString(m.index, m.second);
+        break;
+      case "mute":
+        this.sim.reset();
+        break;
+    }
   }
 
   private simOf(name: InstrumentName): ViolinSim {
@@ -146,7 +153,7 @@ class StringProcessor extends AudioWorkletProcessor {
       // after a stall there is nothing to fade out
       const age = this.stalled ? FADE : Math.min(this.jump?.age ?? 0, FADE);
       this.stalled = false;
-      this.jump = { to, id, age, paused: false };
+      this.jump = { to, id, age, paused: false, waiting: [] };
       return;
     }
     this.piece = to;
@@ -164,10 +171,8 @@ class StringProcessor extends AudioWorkletProcessor {
       sim.reset();
       if (!jump.to) {
         this.jump = null;
-        if (jump.pluck) {
-          this.apply(live);
-          this.pluckNow(jump.pluck);
-        }
+        this.apply(live);
+        for (const m of jump.waiting) this.act(m);
         return false;
       }
       this.piece = jump.to;
