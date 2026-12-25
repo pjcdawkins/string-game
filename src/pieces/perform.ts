@@ -61,11 +61,14 @@ const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 
 export function prepare(actions: Action[], starts: number[], end: number, instrument?: InstrumentName): PreparedPiece {
   const whole = perform(actions, end, instrument);
+  // played from a legato bow change, there is no stroke before it for the string to ring on from
+  const asPlayed = (start: number): boolean =>
+    whole.strokes.some((t) => same(t, start)) && !actions.some((a) => a.elastic && same(a.time, start));
   return {
     whole,
     starts,
     // a string will not speak cleanly from the middle of a stroke
-    startingAt: (start) => (whole.strokes.some((t) => same(t, start)) ? whole : perform(actions, end, instrument, start)),
+    startingAt: (start) => (asPlayed(start) ? whole : perform(actions, end, instrument, start)),
   };
 }
 
@@ -125,7 +128,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
-      sinceTurn = !!a.elastic && !a.retake && a.bow !== 0 && a.bow === -player.bowDir;
+      sinceTurn = !!a.elastic && !a.retake && !(newStroke !== undefined && same(a.time, newStroke)) && a.bow !== 0 && a.bow === -player.bowDir;
       if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)) });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;

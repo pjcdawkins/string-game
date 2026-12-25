@@ -62,6 +62,7 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
   for (const { time, end } of turns) {
     for (let t = time - Math.max(SLOW_S, LIGHTEN_S); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
     times.push(time);
+    if (end < Infinity) times.push(end);
   }
   times.sort((a, b) => a - b);
 

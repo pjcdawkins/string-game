@@ -3,7 +3,7 @@ import { giveAtTurns } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
-import { perform } from "../src/pieces/perform";
+import { perform, prepare } from "../src/pieces/perform";
 import type { Performance } from "../src/pieces/perform";
 import type { ControlName } from "../src/audio/track";
 
@@ -67,6 +67,25 @@ describe("an elastic wrist", () => {
     expect(under - p.strokes[1]).toBeLessThan(0.15);
     // from rest, as any stroke that no turn leads into
     expect(Math.abs(at(curve(p, "bowVelocity"), under + 0.01))).toBeLessThan(0.1);
+  });
+
+  it("starts from rest where playing starts at the turn, and gives at the next", () => {
+    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${line}`), { wrist: "elastic" });
+    const there = prepare(plan.actions, [], plan.duration).startingAt(turn);
+    const next = elastic.strokes[3];
+    for (const name of ["bowVelocity", "bowForce"] as const) {
+      for (const since of [0, 0.01, 0.05, 0.1]) expect(at(curve(there, name), turn + since)).toBeCloseTo(at(curve(stiff, name), turn + since), 6);
+      expect(at(curve(there, name), next)).toBeCloseTo(at(curve(elastic, name), next), 6);
+    }
+  });
+
+  it("gives the controls back at the end of a short stroke, though they did not change there", () => {
+    const steady: Curve = [{ time: 0, value: -0.2 }, { time: 1, value: 0.2 }];
+    const force: Curve = [{ time: 0, value: 0.4 }];
+    const bowed = giveAtTurns(steady, force, steady, [{ time: 1, end: 1.031, crossing: false }]);
+    expect(at(bowed.velocity, 1.0305)).toBeLessThan(0.195);
+    expect(at(bowed.velocity, 1.031)).toBe(0.2);
+    expect(at(bowed.force, 1.031)).toBe(0.4);
   });
 
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
