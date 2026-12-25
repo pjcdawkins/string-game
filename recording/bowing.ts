@@ -19,6 +19,14 @@ export const ARTICULATIONS = {
 export type Articulation = keyof typeof ARTICULATIONS;
 export const isArticulation = (name: string): name is Articulation => Object.prototype.hasOwnProperty.call(ARTICULATIONS, name);
 
+/** What the hand does as the bow turns round without leaving the string: see src/player/wrist.ts. */
+export const WRISTS = {
+  stiff: "the arm turns the bow, each stroke starting from rest: clear, for quick or separate notes",
+  elastic: "the wrist and fingers give, so that the bow swings round and the string rings on: legato",
+} as const;
+export type Wrist = keyof typeof WRISTS;
+export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
+
 /** The app's default bow speed and pressure settings. */
 const SPEED = PLAYER_DEFAULTS.autoBowSpeed;
 const FORCE = PLAYER_DEFAULTS.bowForce;

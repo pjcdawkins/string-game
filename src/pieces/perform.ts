@@ -11,8 +11,10 @@ import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
 import { FINGER_RADIUS } from "../instrument";
 import type { InstrumentName } from "../instrument";
-import { BOW_END, Player } from "../player/player";
+import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
+import { giveAtTurns } from "../player/wrist";
+import type { Curve, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
 /** Silence before the first note. */
@@ -59,11 +61,14 @@ const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 
 export function prepare(actions: Action[], starts: number[], end: number, instrument?: InstrumentName): PreparedPiece {
   const whole = perform(actions, end, instrument);
+  // played from a legato bow change, there is no stroke before it for the string to ring on from
+  const asPlayed = (start: number): boolean =>
+    whole.strokes.some((t) => same(t, start)) && !actions.some((a) => a.elastic && same(a.time, start));
   return {
     whole,
     starts,
     // a string will not speak cleanly from the middle of a stroke
-    startingAt: (start) => (whole.strokes.some((t) => same(t, start)) ? whole : perform(actions, end, instrument, start)),
+    startingAt: (start) => (asPlayed(start) ? whole : perform(actions, end, instrument, start)),
   };
 }
 
@@ -89,6 +94,9 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const player = new Player(state, violin, { plucked: (p, dx, stoppedAt) => plucks.push({ time: now, p, dx, stoppedAt }) });
   let maxDrift = 0;
   let outOfBow = 0;
+  const turns: Turn[] = [];
+  const aim: Curve = []; // the speed the bow is heading for
+  let sinceTurn = false; // the stroke now being drawn started with one
 
   /** The same direction again: lift for an instant, so it is a new stroke. */
   const again = (dir: Direction): void => {
@@ -97,7 +105,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     player.bowDir = dir;
   };
 
+  /** The string, or two, under the bow. */
+  const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
+
   const apply = (a: Action): void => {
+    const from = bowed();
     if (a.string !== undefined) player.selectString(a.string);
     // with a new stroke, or alone for a p or f under a slur
     if (a.speed !== undefined) state.autoBowSpeed = a.speed;
@@ -109,10 +121,15 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
     if (a.bow === undefined && newStroke !== undefined && same(a.time, newStroke) && player.bowDir !== 0) {
+      if (sinceTurn) turns[turns.length - 1].end = a.time;
+      sinceTurn = false;
       again(player.bowDir);
       strokes.push(a.time);
     }
     if (a.bow !== undefined) {
+      if (sinceTurn) turns[turns.length - 1].end = a.time;
+      sinceTurn = !!a.elastic && !a.retake && !(newStroke !== undefined && same(a.time, newStroke)) && a.bow !== 0 && a.bow === -player.bowDir;
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)) });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -124,6 +141,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
         player.landing = a.landing ?? 0;
       }
     }
+    if (player.bowDir !== 0) aim.push({ time: a.time, value: player.bowDir * steadySpeed(state.autoBowSpeed) });
     if (a.stop !== undefined) {
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
@@ -145,7 +163,19 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
+  if (turns.length) track.controls = withGive(track.controls, aim, turns);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
+}
+
+/** The bow's controls reshaped where the wrist gives; the rest as they were. */
+function withGive(controls: Track["controls"], aim: Curve, turns: Turn[]): Track["controls"] {
+  const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
+  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
+  return [
+    ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
+    ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
+    ...force.map((e) => ({ ...e, name: "bowForce" as const })),
+  ].sort((a, b) => a.time - b.time);
 }
 
 /** The hands as they are now. */

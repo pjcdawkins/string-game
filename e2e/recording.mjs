@@ -39,6 +39,7 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean" },
     tuning: { type: "string" },
     articulation: { type: "string" },
+    wrist: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
     ease: { type: "string" },
@@ -54,7 +55,7 @@ const { values: args } = parseArgs({
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
 const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
 const { planPerformance } = await load("recording/plan.ts");
-const { ARTICULATIONS, STRESSES, isArticulation, isStress } = await load("recording/bowing.ts");
+const { ARTICULATIONS, STRESSES, WRISTS, isArticulation, isStress, isWrist } = await load("recording/bowing.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
@@ -66,6 +67,8 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --wrist NAME        how the bow turns round on the string (default: the score's, or stiff):
+${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
   --ease 1            how long the hands take over everything, as a share of what
@@ -87,6 +90,7 @@ const number = (name, text) => {
   return n;
 };
 if (args.tuning && !isTuning(args.tuning)) throw new Error(`unknown tuning "${args.tuning}" (${Object.keys(TUNINGS).join(", ")})`);
+if (args.wrist && !isWrist(args.wrist)) throw new Error(`unknown wrist "${args.wrist}" (${Object.keys(WRISTS).join(", ")})`);
 if (args.articulation && !isArticulation(args.articulation)) {
   throw new Error(`unknown articulation "${args.articulation}" (${Object.keys(ARTICULATIONS).join(", ")})`);
 }
@@ -116,6 +120,7 @@ const plan = planPerformance(score, {
   repeats: args.repeats,
   tuning: args.tuning,
   articulation: args.articulation,
+  wrist: args.wrist,
   together: args.together,
   stress: args.stress,
   ease: args.ease === undefined ? undefined : Number(args.ease),
@@ -322,6 +327,7 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.articulation,
+  args.wrist,
   args.together,
   args.stress,
   args.ease && `ease${args.ease}`,

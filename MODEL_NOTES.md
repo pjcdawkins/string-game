@@ -118,8 +118,9 @@ lowers it, tried on top of the roll:
 
 **Also tried.** Rolling in the stick phase alone, with the old slip loss kept: nearly the
 same noise, one more mechanism. Both the roll and the old slip loss: more strokes on the
-cello's G and violin's G fail to settle. More roll (1.4 times): the same within the
-scatter, and worse with a fast spring. `ROLL_RETURN` 2 or more lets fewer strokes settle.
+cello's G and violin's G fail to settle. More roll (1.4 times) or less (0.7): the
+same within the scatter, but 1.4 is worse with a fast spring. At 0.7 the cello's C and G have 58% and
+69% of strokes with one slip per period, and noise at -34 and -33 dB. `ROLL_RETURN` 2 or more lets fewer strokes settle.
 
 **The hair's bound** now limits the surface's speed, not the string's centre (see "Finite
 bow-hair width"): the spring may push the centre past the bow's speed for a moment.
@@ -1305,17 +1306,36 @@ From the user, as a violinist: the wrist stiffens for fast music (much of the Ca
 Corrente), and the Allemanda is the model of legato, so how elastic it is belongs to the piece.
 Two more of their points, tried:
 
-- *More arm weight at a crossing* (half or all of the setting again, dying away over 50 or
-  80 ms), on top of the 30 / 50 ms turn, 8 seeds: no clear effect. The bars have only 3
-  crossings to the E, where it should matter most: try it on a piece with more.
+- *More arm weight at a crossing*, above all onto the E: these eight bars have only 3 of those and
+  showed nothing, but the whole piece needs it (below).
 - *Waking the cello's C with the left hand first*, a soft pluck before a stroke from silence
   (open, 2 and 5 semitones up; speeds 0.22 and 0.32; 144 strokes without, 72 of each kind
   with). One clean slip per period within 150 ms: 4% without. A pluck of 0.25, 100 ms ahead,
   gives 22% if it pulls the string the one way and 3% the other. Softer ones (0.03, 0.1), or
   30 ms ahead, do nothing. It does not cure the C: only about 45% are clean by 800 ms either way.
 
-Not built: all of these reshape the recording's logged controls. The turn starts before the
-stroke ends, so the player has to know it is coming: a piece does, a key press does not.
+The turn starts before the stroke ends, so the player has to know it is coming: a piece does, a
+key press does not.
+
+**Built** as `wrist: elastic` in a score (`src/player/wrist.ts`), for the pieces alone. The user
+preferred the quicker version (20 / 40, 20 / 15 ms) by ear. As tried, it failed 2.5 E-string notes
+in each run of the whole Allemanda, where a stiff wrist failed none: taking the weight off as the bow
+goes onto a silent string starts it an octave high. So at a crossing it stays on, with half as
+much again at first, gone after 60 ms. A string added to one that plays on counts as a crossing too:
+La Folia, full of double stops, fails 5.0 ± 1.2 notes a run with that and 6.1 ± 1.0 without (8 seeds; 4.4 ± 0.7 in a second version). Notes that do not repeat at their period in the middle, or do
+at a simple fraction of it, per run in Node (a looser test than the recordings' report):
+
+| | stiff | elastic |
+|---|---|---|
+| Allemanda, violin (545 notes, 16 seeds) | 1.1 ± 0.3 | 0.7 ± 0.2 |
+| Prélude, cello (655, 8 seeds) | 0.5 ± 0.3 | 0.9 ± 0.4 |
+| Allemande, cello (475, 8 seeds) | 0.8 ± 0.3 | 0.0 |
+
+In bars 1-8 as built: rasp -24 dB on the same string and -23 at crossings (stiff -20 and -19), dip 8.7
+and 9.7 dB (13.0 and 6.9). So crossings rasp less, but their gap is wider. Keeping the weight on without
+adding any is nearly as safe once the bow takes 50 ms to get up to speed (0.8 ± 0.2). The bow travels some
+0.03 further in each stroke than `strokeTravel` in `recording/bowing.ts` allows for: strokes
+alternate and each starts where the plan has it, so it is not made up for.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
