@@ -110,6 +110,14 @@ describe("an elastic wrist", () => {
     expect(give("16", 66, "articulation: lifted\n")).toEqual(Array(7).fill(undefined));
   });
 
+  it("can be the same at every turn, but only in a way there is", () => {
+    const quick = parseScore("time: 2/4\ntempo: 120\nsection A\n1 | A4/8 B4/8 A4/16 B4/16 A4/16 B4/16");
+    const gives = (wrist?: "stiff" | "elastic"): (number | undefined)[] => planPerformance(quick, { wrist }).actions.filter((a) => a.bow).slice(1).map((a) => a.give);
+    expect(gives("stiff")).toEqual(Array(5).fill(undefined));
+    expect(gives("elastic")).toEqual(Array(5).fill(1));
+    expect(() => gives("loose" as "elastic")).toThrow(/unknown wrist "loose"/);
+  });
+
   it("gives half as much at half the give", () => {
     const at1 = (give: number): number => {
       const bowed = giveAtTurns([{ time: 0, value: -0.2 }, { time: 1, value: 0.04 }], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.2 }], [{ time: 1, end: 2, crossing: false, give }]);

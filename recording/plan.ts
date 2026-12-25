@@ -37,7 +37,7 @@ import { WHOLE, last, metre, midi } from "./score";
 import type { Item, Pitch, Score, Turn } from "./score";
 import { noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { SOFT, isArticulation, isStress, loosenWrist, readBeats } from "./bowing";
+import { SOFT, isArticulation, isStress, isWrist, loosenWrist, readBeats } from "./bowing";
 import type { Articulation, BeatPattern, BowStyle, Stress, Wrist } from "./bowing";
 import { planVoices } from "./doublestops";
 import { strungFor } from "./strings";
@@ -472,6 +472,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isStress(stress)) throw new Error(`unknown stress "${stress}"`);
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
+  if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
   const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ tick, soft }] : []));
   const soft = Number(score.meta.soft ?? SOFT);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
