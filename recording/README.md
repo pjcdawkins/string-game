@@ -221,6 +221,9 @@ detached notes are left alone. Failed notes a run, in Node, 8 seeds (Prélude 16
 | cello Allemande | 0.8 ± 0.3 | 0.4 ± 0.2 |
 | cello Courante | 0.1 ± 0.1 | 0.1 ± 0.1 |
 | cello Menuets | 0.1 ± 0.1 | 0.5 ± 0.3 |
+| cello Sarabande (20 seeds) | 0.4 ± 0.1 | 0.1 ± 0.1 |
+
+The two gigues have no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
 
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
