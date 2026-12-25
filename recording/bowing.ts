@@ -19,13 +19,34 @@ export const ARTICULATIONS = {
 export type Articulation = keyof typeof ARTICULATIONS;
 export const isArticulation = (name: string): name is Articulation => Object.prototype.hasOwnProperty.call(ARTICULATIONS, name);
 
-/** What the hand does as the bow turns round without leaving the string: see src/player/wrist.ts. */
+/** What the hand does as the bow turns round without leaving the string: see src/player/wrist.ts.
+ * A player does not read it in the score. It follows from the music (see loosenWrist); one of these
+ * instead has it the same all through, to compare. */
 export const WRISTS = {
-  stiff: "the arm turns the bow, each stroke starting from rest: clear, for quick or separate notes",
-  elastic: "the wrist and fingers give, so that the bow swings round and the string rings on: legato",
+  stiff: "the arm turns the bow, and each stroke starts from rest",
+  elastic: "the wrist and fingers give at every turn, so that the bow swings round and the string rings on",
 } as const;
 export type Wrist = keyof typeof WRISTS;
 export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
+
+/** Strokes as short as STIFF_S (seconds) are played from the arm, with a stiff wrist. From LOOSE_S
+ * on, a line of joined strokes is legato: sixteenths in an allemande have 0.21 to 0.25. */
+const STIFF_S = 0.16;
+const LOOSE_S = 0.2;
+
+/** Marks how far the wrist gives at each turn of the bow on the string. The quicker of the two
+ * strokes decides. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
+export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void {
+  if (wrist === "stiff") return;
+  const strokes = actions.filter((a) => a.bow !== undefined);
+  strokes.forEach((a, i) => {
+    const before = strokes[i - 1];
+    if (!before || !a.bow || a.retake || a.bow !== -before.bow!) return;
+    const quicker = Math.min(a.time - before.time, (strokes[i + 1]?.time ?? end) - a.time);
+    const give = wrist ? 1 : Math.min(1, (quicker - STIFF_S) / (LOOSE_S - STIFF_S));
+    if (give > 0) a.give = give;
+  });
+}
 
 /** The app's default bow speed and pressure settings. */
 const SPEED = PLAYER_DEFAULTS.autoBowSpeed;

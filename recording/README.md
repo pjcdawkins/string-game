@@ -200,10 +200,29 @@ picked these by ear:
 | Corrente | lifted | light |
 | Giga | lifted | strong |
 
-`wrist: elastic` makes bow changes legato: the bow swings through the turn and the string rings on
-(`src/player/wrist.ts`). The user asked for it in the Allemanda, "the epitome of legato 16ths", and chose
-the quicker of two versions by ear. The default is `stiff`: a player stiffens the wrist for fast music,
-such as much of the Corrente and the Caprice. `--wrist` overrides it.
+*The wrist* is not in the score: the user asked for it to depend on speed and articulation, as a
+player's does. Where the bow turns round on the string, the wrist and fingers give (`src/player/wrist.ts`),
+so that the bow swings through the turn and the string rings on. They heard it first in the Allemanda, "the
+epitome of legato 16ths", and then on the cello. For fast music a player stiffens it. So the quicker of the
+two strokes at a turn decides (`loosenWrist` in `bowing.ts`): stiff up to 0.16 s, fully elastic from 0.2 s.
+The pieces leave a gap there: sixteenths have 0.21 to 0.25 s in the allemandes and the cello's Prélude, and
+0.17 or less in the Corrente, the Giga and the Allegro assai. Where the bow is lifted it does not turn, so
+detached notes are left alone. Failed notes a run, in Node, 8 seeds (Prélude 16):
+
+| | stiff | by itself |
+|---|---|---|
+| Allemanda | 0.8 ± 0.4 | 0.5 ± 0.3 |
+| Corrente | 1.5 ± 0.5 | 1.1 ± 0.3 |
+| Sarabanda | 0.6 ± 0.2 | 0.3 ± 0.2 |
+| Allegro assai | 3.1 ± 0.8 | 3.4 ± 1.0 |
+| Caprice | 2.1 ± 0.4 | 2.6 ± 0.4 |
+| La Folia | 4.5 ± 0.5 | 4.9 ± 1.1 |
+| cello Prélude | 0.8 ± 0.2 | 1.1 ± 0.2 |
+| cello Allemande | 0.8 ± 0.3 | 0.4 ± 0.2 |
+| cello Courante | 0.1 ± 0.1 | 0.1 ± 0.1 |
+| cello Menuets | 0.1 ± 0.1 | 0.5 ± 0.3 |
+
+`--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
 notes). A score that names neither is held, with light stress: the user wanted subtle

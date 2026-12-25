@@ -1317,7 +1317,8 @@ Two more of their points, tried:
 The turn starts before the stroke ends, so the player has to know it is coming: a piece does, a
 key press does not.
 
-**Built** as `wrist: elastic` in a score (`src/player/wrist.ts`), for the pieces alone. The user
+**Built** in `src/player/wrist.ts`, for the pieces alone. How far the wrist gives follows from the length
+of the strokes (`recording/README.md`); the numbers here are for one that gives fully. The user
 preferred the quicker version (20 / 40, 20 / 15 ms) by ear. As tried, it failed 2.5 E-string notes
 in each run of the whole Allemanda, where a stiff wrist failed none: taking the weight off as the bow
 goes onto a silent string starts it an octave high. So at a crossing it stays on, with half as

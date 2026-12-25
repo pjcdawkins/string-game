@@ -90,7 +90,7 @@ describe("the performer", () => {
       const { whole, starts, startingAt } = preparePiece(piece);
       const slurred = starts.filter((t) => !whole.strokes.includes(t));
       expect(slurred.length).toBeGreaterThan(20);
-      expect(startingAt(whole.strokes[5])).toBe(whole);
+      expect(startingAt(whole.strokes[0])).toBe(whole); // no turn of the bow leads into it
       const at = slurred[10];
       const again = startingAt(at);
       expect(again.strokes.filter((t) => !whole.strokes.includes(t))).toEqual([at]);

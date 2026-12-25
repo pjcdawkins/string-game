@@ -67,7 +67,7 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
-  --wrist NAME        how the bow turns round on the string (default: the score's, or stiff):
+  --wrist NAME        the same at every turn of the bow (default: loose in long joined strokes, stiff in quick ones):
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)

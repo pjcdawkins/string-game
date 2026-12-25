@@ -42,7 +42,6 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `tempo:` (also per section) | the character. A variation that is slow by choice gets it here, not from `ease` |
 | `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
-| `wrist: elastic` | legato bow changes, for a flowing line of separate bows. Leave it `stiff` where the music is fast or the strokes are lifted |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
 | `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |
@@ -67,6 +66,7 @@ Learned by ear, mostly by getting it wrong first.
 - Fast runs of double stops are hard on every note, not only at shifts.
 
 **Bow**
+- The wrist loosens by itself for long joined strokes and stiffens for quick ones (`loosenWrist` in `bowing.ts`). If a change of bow sounds wrong, look there, not in the score.
 - Going down on the beat sings out, going up breathes in, and a retake is a very short breath. It is heard in
   the tempo, not as a gap.
 - Retakes are rare. They belong to big chords (three notes often go down, four nearly always) and to strong beats
