@@ -134,8 +134,9 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
     for (let i = 0; i < n; i++) {
       v.process(one);
       v.strings.forEach((s, k) => {
-        sum[k] += s.bridgeForce / n;
-        sq[k] += s.bridgeForce ** 2 / n;
+        const wave = s.bridgeForce / SPECS[k].impedance!;
+        sum[k] += wave / n;
+        sq[k] += wave ** 2 / n;
         reading[k] += s.amplitude() ** 2 / n;
       });
     }

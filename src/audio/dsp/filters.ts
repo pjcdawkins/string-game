@@ -15,7 +15,11 @@ export function flushed(v: number): number {
   return Math.abs(v) < NEGLIGIBLE ? 0 : v;
 }
 
-/** Ring-buffer delay line with linear-interpolated fractional read. */
+/**
+ * Ring-buffer delay line with a fractional read. Between samples it interpolates with a cubic
+ * (Lagrange), which passes everything audible: a straight line takes up to 0.3 dB off 4 kHz at
+ * every read, and as a short string is read more often, that dulled the high strings most.
+ */
 export class DelayLine {
   private buf: Float32Array;
   private mask: number;
@@ -34,6 +38,18 @@ export class DelayLine {
     const pos = this.writeIdx - delay;
     const i0 = Math.floor(pos);
     const frac = pos - i0;
+    if (delay >= 3) {
+      const { buf, mask } = this;
+      const m1 = buf[(i0 - 1) & mask];
+      const z = buf[i0 & mask];
+      const p1 = buf[(i0 + 1) & mask];
+      const p2 = buf[(i0 + 2) & mask];
+      const c1 = p1 - m1 / 3 - z / 2 - p2 / 6;
+      const c2 = (m1 + p1) / 2 - z;
+      const c3 = (p2 - m1) / 6 + (z - p1) / 2;
+      return ((c3 * frac + c2) * frac + c1) * frac + z;
+    }
+    // too short for the cubic's newest sample to have been written
     const a = this.buf[i0 & this.mask];
     const b = this.buf[(i0 + 1) & this.mask];
     return a + frac * (b - a);
@@ -90,7 +106,7 @@ export class OnePoleLP {
   }
 }
 
-/** First-order allpass for string stiffness (dispersion). */
+/** First-order allpass: a little dispersion (see also StringMaterial). */
 export class AllpassDispersion {
   private x1 = 0;
   private y1 = 0;
@@ -111,6 +127,77 @@ export class AllpassDispersion {
   clear(): void {
     this.x1 = 0;
     this.y1 = 0;
+  }
+}
+
+/** Allpass sections of a StringMaterial. Each has only so much delay to give, and a low string needs a lot. */
+const SECTIONS = 4;
+
+/**
+ * What one trip along a real string does to a wave besides delaying it: high frequencies
+ * run faster, because the string is stiff, and fade, because bending it costs energy. Both
+ * grow with the square of the frequency and with the length travelled, and are lumped here
+ * into one place. Never amplifies.
+ *
+ * With q = p / (1 - p), an allpass of coefficient -p holds a wave of frequency w (radians a sample) for
+ * 1 + 2q - 2q (1/6 + q/2 + q^2/3) w^2 samples, and a one-pole lowpass takes a / (1 - a)^2 w^2 / 2 off it.
+ */
+export class StringMaterial {
+  /** Samples that low frequencies are held up: to be taken out of the line it sits in. */
+  delay = 0;
+  private a = 0;
+  private c = 0;
+  private stiff = false;
+  private lp = 0;
+  private x = new Float64Array(SECTIONS + 1); // x[k] is section k's last input, and k - 1's last output
+
+  /** `advance` w^2: samples by which frequency w runs ahead. `loss` w^2: the share of it that is lost. */
+  set(advance: number, loss: number): void {
+    const target = advance / (2 * SECTIONS);
+    let q = Math.min(6 * target, Math.cbrt(3 * target));
+    for (let i = 0; i < 6; i++) q -= (q * (1 / 6 + q / 2 + (q * q) / 3) - target) / (1 / 6 + q + q * q);
+    this.c = -q / (1 + q);
+    // a / (1 - a)^2 = 2 loss, solved for the root below 1
+    const k = 2 * loss;
+    this.a = k > 0 ? 1 + (1 - Math.sqrt(1 + 4 * k)) / (2 * k) : 0;
+    this.delay = (advance > 0 ? SECTIONS * (1 + 2 * q) : 0) + this.a / (1 - this.a);
+    this.stiff = advance > 0;
+  }
+
+  /** Become the same string as `other`, but keep one's own waves. */
+  follow(other: StringMaterial): void {
+    this.a = other.a;
+    this.c = other.c;
+    this.delay = other.delay;
+    this.stiff = other.stiff;
+  }
+
+  process(input: number): number {
+    let v = (this.lp += (1 - this.a) * (input - this.lp));
+    if (!this.stiff) return v;
+    const { x, c } = this;
+    for (let k = 0; k < SECTIONS; k++) {
+      const y = c * (v - x[k + 1]) + x[k];
+      x[k] = v;
+      v = y;
+    }
+    x[SECTIONS] = v;
+    return v;
+  }
+
+  /** Add `v` to a wave that has been passing through for ever. */
+  addSteady(v: number): void {
+    this.lp += v;
+    for (let k = 0; k <= SECTIONS; k++) this.x[k] += v;
+  }
+
+  isSilent(): boolean {
+    return flushed(this.lp) === 0 && this.x.every((v) => flushed(v) === 0);
+  }
+
+  clear(): void {
+    this.lp = 0;
+    this.x.fill(0);
   }
 }
 
