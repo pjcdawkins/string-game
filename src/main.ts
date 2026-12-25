@@ -38,10 +38,14 @@ function choose(name: InstrumentName): void {
   choseInstrument(name);
   takeUp(name);
 }
-function takeUp(name: InstrumentName): void {
-  if (name === state.instrument) return;
+function setInstrument(name: InstrumentName): void {
   state.instrument = name;
   engine.setInstrument(name);
+  notify();
+}
+function takeUp(name: InstrumentName): void {
+  if (name === state.instrument) return;
+  setInstrument(name);
   player.selectString(state.stringIdx); // the same place on the new one, on one string
 }
 onInstrumentVisited((name) => {
@@ -61,7 +65,10 @@ let pieceWas: Status = "stopped";
 const pieceChanged = (status: Status): void => {
   listen.sync(status);
   // starting a piece, not resuming it, chooses its instrument, also for when it is over
-  if (status === "playing" && pieceWas === "stopped") choose(pieces.instrument);
+  if (status === "playing" && pieceWas === "stopped") {
+    choseInstrument(pieces.instrument);
+    setInstrument(pieces.instrument); // the user's strings and fingers wait as they are
+  }
   pieceWas = status;
 };
 const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());

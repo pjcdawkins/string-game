@@ -84,7 +84,8 @@ class StringProcessor extends AudioWorkletProcessor {
           return;
         case "instrument":
           this.instrument = m.name;
-          if (!this.piece && !this.jump) this.take(m.name);
+          // a piece on its way keeps its own, but one that was stopped is fading out already
+          if (!this.piece && !this.jump?.to && this.take(m.name)) this.jump = null;
           return;
       }
       if (this.piece) return; // the instrument is in other hands

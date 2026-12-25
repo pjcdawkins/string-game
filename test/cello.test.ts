@@ -128,6 +128,21 @@ describe("in the worklet", () => {
     expect(lowest()).toBe(G);
   });
 
+  it("takes up another instrument while a piece that was stopped in a jump fades out", async () => {
+    const { send, run, lowest } = await worklet({ processorOptions: { instrument: "cello" } });
+    const track = { instrument: "cello" as const, controls: [], strings: [], plucks: [], end: 10 };
+    send({ type: "play", id: 1, track: packTrack(track), from: 0, jump: false });
+    run(4);
+    send({ type: "play", id: 2, track: packTrack(track), from: 5, jump: true });
+    run(3);
+    send({ type: "release" });
+    send({ type: "instrument", name: "violin" });
+    expect(lowest()).toBe(G);
+    run(20);
+    send(pluck);
+    expect(Math.max(...run(20))).toBeGreaterThan(0.05);
+  });
+
   it("plays a violin piece on the violin, then gives the cello back", async () => {
     const { send, run, lowest } = await worklet({ processorOptions: { instrument: "cello" } });
     const track = { controls: [], strings: [], plucks: [], end: 10 };

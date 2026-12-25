@@ -34,12 +34,13 @@ const check = (what, good, seen) => {
 const look = (page) =>
   page.evaluate(() => ({
     note: document.querySelector("#note").textContent,
+    strings: [...document.querySelectorAll(".str")].map((b) => b.textContent[0]).join(""),
     lit: [...document.querySelectorAll(".str.on")].map((b) => b.textContent[0]).join(""),
     levels: window.__debug.state.meter.stringLevels.map((v) => Number(v.toFixed(4))),
   }));
 async function expectPair(page, name, note, lit) {
   const seen = await look(page);
-  const sounding = [..."GDAE"].every((s, i) => !lit.includes(s) || seen.levels[i] > 0.003);
+  const sounding = [...seen.strings].every((s, i) => !lit.includes(s) || seen.levels[i] > 0.003);
   check(name, seen.note === note && seen.lit === lit && sounding, seen);
   await page.screenshot({ path: path.join(root, "e2e", `double-stop-${name}.png`) });
 }
@@ -94,6 +95,15 @@ await desktop.keyboard.down("ArrowRight"); // Space would press Listen, which ha
 await desktop.waitForTimeout(1000);
 await expectPair(desktop, "after-piece", "E4 + A4", "DA");
 await desktop.keyboard.up("ArrowRight");
+// a cello piece leaves the cello, held in the same places
+await desktop.click("#listenBtn");
+await desktop.click(".piece >> text=Prélude");
+await desktop.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 8000 });
+await desktop.click("#pieceStop");
+await desktop.keyboard.down("ArrowLeft");
+await desktop.waitForTimeout(1000);
+await expectPair(desktop, "after-cello-piece", "A2 + D3", "GD");
+await desktop.keyboard.up("ArrowLeft");
 await desktop.close();
 
 const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
