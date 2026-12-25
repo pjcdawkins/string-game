@@ -12,6 +12,8 @@ import type { PreparedPiece } from "./perform";
 export { perform };
 
 export interface Piece {
+  /** The name of its file, and in a link to it: "bwv1004-1-allemanda". */
+  id: string;
   /** "Partita No. 2 in D minor, BWV 1004"; the same as `title` if it stands alone. */
   work: string;
   title: string; // "Allemanda"
@@ -30,17 +32,17 @@ const files = import.meta.glob<string>(["../../recording/scores/*.txt", "!**/dou
 });
 
 /** Reads the header: `title: work: movement`, and `source: url, by whom`. */
-export function readPiece(text: string): Piece {
+export function readPiece(text: string, id = ""): Piece {
   const score = parseScore(text);
   const { title = "Untitled", composer, source, licence } = score.meta;
   const [, work, movement] = /^(.*): (.*)$/.exec(title) ?? [];
   const [, sourceUrl, by] = /^(https?:\/\/[^\s,]+)(?:, *(.*))?$/.exec(source ?? "") ?? [];
-  return { work: work ?? title, title: movement ?? title, composer, source: by ?? source, sourceUrl, licence, score };
+  return { id, work: work ?? title, title: movement ?? title, composer, source: by ?? source, sourceUrl, licence, score };
 }
 
 export const pieces: Piece[] = Object.keys(files)
   .sort()
-  .map((name) => readPiece(files[name]));
+  .map((name) => readPiece(files[name], /([^/]+)\.txt$/.exec(name)![1]));
 
 const plans = new Map<Piece, Plan>();
 function planOf(piece: Piece): Plan {

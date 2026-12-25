@@ -34,9 +34,12 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 
 ## Listen
 
-Tap **Listen** and choose a piece. The violin, or the cello for a Bach suite, plays it live, with the
+Tap **Listen** and choose a piece. The violin or the cello plays it live, with the
 bow and fingers moving on screen, a little differently each time. Touch it
 or use a playing key to take over: you keep that instrument, with your settings as you left them.
+
+To share a piece, link to its instrument and the name of its score:
+[`/violin/god-rest-you-merry`](https://string.ligetiquartet.com/violin/god-rest-you-merry).
 
 ## Run locally
 
@@ -56,6 +59,7 @@ Open the URL printed by Vite.
 | `npm run build` | Type-check and build the app into `dist/` |
 | `npm run e2e` | Build and run the Chromium smoke test |
 | `npm run recording` | Play a piece on the built app, to a WAV and a [report](recording/README.md) |
+| `node e2e/share-images.mjs` | After a build, make the pictures shown for links to the app |
 | `npm run performance` | Time a long piece on the built app, and check that playing it does not leak memory |
 
 For the smoke test, the recording and the performance test, run `npx playwright install chromium` first or set
@@ -111,6 +115,10 @@ MuseScore ([Bach](https://musescore.com/musemeister),
 The first Cello Suite was [transcribed by mooing](https://musescore.com/score/1640691), under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) too. Five slips in it are
 [corrected](recording/README.md#scores).
+
+*God Rest You Merry, Gentlemen* was
+[transcribed by Linda Cantoni](https://www.gutenberg.org/ebooks/72492) for Project Gutenberg, and is
+in the public domain.
 
 *La Folia* is by Arcangelo Corelli in Fritz Kreisler's arrangement of 1910, transcribed and
 adapted by David Bookstaber and [published on MuseScore](https://musescore.com/user/33798709/scores/6033109)

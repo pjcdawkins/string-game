@@ -6,6 +6,7 @@
 import type { Piece } from "../pieces/catalog";
 import type { PiecePlayer, Status } from "../pieces/piecePlayer";
 import { isPlayingKey } from "../input/keyboard";
+import type { InstrumentName } from "../instrument";
 
 const icon = (path: string): string => `<svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="${path}"/></svg>`;
 const PLAY = icon("M4 2.5v11l9-5.5z");
@@ -13,6 +14,16 @@ const PAUSE = icon("M4 2.5h3v11H4zM9 2.5h3v11H9z");
 const STOP = icon("M3.5 3.5h9v9h-9z");
 
 type Catalog = typeof import("../pieces/catalog");
+
+/** What becomes of an invitation to hear a piece. */
+export interface Invitation {
+  /** Closed without playing it, or there is no such piece. */
+  declined(): void;
+  /** It is over, and the user has been told how to play. */
+  explained(): void;
+  /** They want to know more. */
+  help(): void;
+}
 
 export class Listen {
   private button: HTMLButtonElement;
@@ -26,6 +37,9 @@ export class Listen {
   private statusEl: HTMLElement;
   private shown = "";
   private piece: Piece | null = null;
+  private cards: HTMLDialogElement[]; // of an invitation
+  private invited: Invitation | null = null; // from Play until the piece is over
+  private down = new Set<string | number>(); // the keys and pointers held down
 
   constructor(
     parent: HTMLElement,
@@ -52,6 +66,43 @@ export class Listen {
         </div>
       </div>
     </dialog>
+    <dialog class="overlay invite" id="invite" aria-labelledby="inviteTitle">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="card-brand" id="inviteTitle"></span>
+            <h2 id="inviteBy"></h2>
+          </div>
+          <button class="seg close-x" id="closeInvite" aria-label="Close">✕</button>
+        </div>
+        <div class="card-body">
+          <p id="inviteText"></p>
+          <button class="seg accent invite-play" id="invitePlay">${PLAY}<span>Play</span></button>
+          <div id="inviteCredit"></div>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="overlay invite" id="yourTurn" aria-labelledby="yourTurnTitle">
+      <div class="card">
+        <div class="card-head">
+          <div class="card-title">
+            <span class="card-brand" id="yourTurnTitle">Now you try<div class="wordmark-rule"></div></span>
+          </div>
+          <button class="seg close-x" id="closeYourTurn" aria-label="Close">✕</button>
+        </div>
+        <div class="card-body">
+          <p id="yourTurnText"></p>
+          <p><b>Bow</b> by dragging sideways below the fingerboard. Reverse at each end.</p>
+          <p><b>Change pitch.</b> Tap the fingerboard, then bow again.</p>
+          <p><b>Hear more.</b> Tap <b>Listen</b> at the top for other pieces.</p>
+        </div>
+        <div class="card-foot">
+          <button class="seg" id="yourTurnHelp">More tips</button>
+          <button class="seg" id="yourTurnAgain">Hear it again</button>
+          <button class="seg accent" id="yourTurnStart">Start playing</button>
+        </div>
+      </div>
+    </dialog>
     <div class="panel piece-bar hidden" id="pieceBar" role="group" aria-label="Piece">
       <button class="seg" id="pieceToggle"></button>
       <div class="piece-info">
@@ -66,6 +117,7 @@ export class Listen {
     <div class="visually-hidden" id="pieceStatus" role="status"></div>`;
     parent.appendChild(root);
     const $ = <T extends HTMLElement>(id: string): T => root.querySelector(`#${id}`) as T;
+    this.cards = [$("invite"), $("yourTurn")];
     this.button = $("listenBtn");
     this.dialog = $("pieces");
     this.list = $("pieceList");
@@ -89,12 +141,16 @@ export class Listen {
     this.bindSlider();
 
     // keys meant for these buttons are not for the violin
-    this.dialog.addEventListener("keydown", (e) => e.stopPropagation());
+    for (const d of root.querySelectorAll("dialog")) d.addEventListener("keydown", (e) => e.stopPropagation());
     for (const el of [this.button, this.bar]) {
       el.addEventListener("keydown", (e) => {
         if (e.key === " " || e.key === "Enter") e.stopPropagation();
       });
     }
+
+    this.trackHeld();
+    // the list may have been open when the piece ended
+    this.dialog.addEventListener("close", () => this.explain());
 
     // Touching the violin or a playing key takes it back. This runs before the touch
     // or key is played, so it already acts on the user's own instrument.
@@ -102,7 +158,7 @@ export class Listen {
     window.addEventListener(
       "keydown",
       (e) => {
-        if (!player.active || this.dialog.open || e.defaultPrevented) return;
+        if (!player.active || root.querySelector("dialog[open]") || e.defaultPrevented) return;
         if (e.key === "Escape") {
           // only stops the piece: on its own instrument Esc would also reset the tools
           e.stopImmediatePropagation();
@@ -115,6 +171,102 @@ export class Listen {
         if (!pressed && !e.repeat && isPlayingKey(e)) player.stop();
       },
       true
+    );
+  }
+
+  /** The file name of the piece last played. */
+  get pieceId(): string | undefined {
+    return this.piece?.id;
+  }
+
+  /** Is a Christmas piece on offer, playing or just over? */
+  get christmas(): boolean {
+    return this.piece?.score.meta.season === "christmas" && (this.player.active || this.cards.some((c) => c.open));
+  }
+
+  /** Know what is held down, so as not to interrupt a stroke, and explain once it is let go. */
+  private trackHeld(): void {
+    const released = (id?: string | number): void => {
+      if (id === undefined) this.down.clear();
+      else this.down.delete(id);
+      setTimeout(() => this.explain()); // after the instrument has heard of it
+    };
+    window.addEventListener("pointerdown", (e) => this.down.add(e.pointerId), true);
+    // a Mac does not report the release of a key pressed with Cmd
+    window.addEventListener("keydown", (e) => e.metaKey || this.down.add(e.code), true);
+    window.addEventListener("pointerup", (e) => released(e.pointerId), true);
+    window.addEventListener("pointercancel", (e) => released(e.pointerId), true);
+    window.addEventListener("keyup", (e) => released(e.code), true);
+    window.addEventListener("blur", () => released());
+  }
+
+  /** Offer to play a piece, for someone who followed a link to it: a browser makes no sound
+   * before a tap. When it is over, say how to play. */
+  async invite(id: string, instrument: InstrumentName, invitation: Invitation): Promise<void> {
+    let catalog: Catalog;
+    let piece: Piece | undefined;
+    try {
+      catalog = await this.load();
+      piece = catalog.pieces.find((p) => p.id === id && (p.score.meta.instrument ?? "violin") === instrument);
+    } catch {
+      // as if it did not exist
+    }
+    if (!piece) return invitation.declined();
+    const found = (this.piece = piece);
+    const $ = <T extends HTMLElement>(sel: string): T => document.querySelector(sel) as T;
+    const dialog = $<HTMLDialogElement>("#invite");
+    $("#inviteTitle").textContent = found.title;
+    $("#inviteBy").textContent = [found.composer, found.work !== found.title && found.work].filter(Boolean).join(" · ");
+    $("#inviteText").textContent = `A ${instrument} plays this by itself, in slow motion you can see. Your device makes the sound as you listen, so it is a little different each time.`;
+    $("#inviteCredit").replaceChildren(credit(found));
+    $("#yourTurnText").textContent = `That was a simulated ${instrument}, not a recording.`;
+    const play = (e: MouseEvent): void => {
+      this.invited = null; // for "Hear it again"; the first time it is set below
+      this.start(catalog, found, e.detail === 0);
+    };
+    let accepted = false;
+    $("#invitePlay").addEventListener("click", (e) => {
+      accepted = true;
+      dialog.close();
+      play(e);
+      this.invited = invitation;
+    });
+    $("#closeInvite").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => accepted || invitation.declined());
+    const after = $<HTMLDialogElement>("#yourTurn");
+    for (const sel of ["#closeYourTurn", "#yourTurnStart"]) $(sel).addEventListener("click", () => after.close());
+    $("#yourTurnHelp").addEventListener("click", () => {
+      after.close();
+      invitation.help();
+    });
+    $("#yourTurnAgain").addEventListener("click", (e) => {
+      after.close();
+      play(e);
+    });
+    dialog.showModal();
+    $("#invitePlay").focus();
+    // plan it once the card is up, so that Play answers at once
+    setTimeout(() => catalog.pieceLength(found), 100);
+  }
+
+  /** If the piece of an invitation is over, say how to play: once nothing is held down, and no
+   * other card is open. */
+  private explain(): void {
+    const { invited } = this;
+    if (!invited || this.player.active || this.down.size || document.querySelector("dialog[open]")) return;
+    this.invited = null;
+    invited.explained();
+    this.cards[1].showModal();
+    (document.querySelector("#yourTurnStart") as HTMLElement).focus();
+  }
+
+  /** Call it from a click. */
+  private start({ preparePiece }: Catalog, piece: Piece, byKey: boolean): void {
+    this.unlockAudio(); // while the tap still counts
+    this.piece = piece;
+    this.player.play(preparePiece(piece), { title: piece.title, artist: piece.composer, album: piece.work }).then(
+      () => byKey && this.toggle.focus(),
+      () => (this.statusEl.textContent = "The sound could not be started.")
     );
   }
 
@@ -175,12 +327,12 @@ export class Listen {
   }
 
   /** Returns where each piece's length is to be shown. */
-  private fill({ pieces, preparePiece }: Catalog): Map<Piece, HTMLElement> {
+  private fill(catalog: Catalog): Map<Piece, HTMLElement> {
     const lengths = new Map<Piece, HTMLElement>();
     this.list.replaceChildren();
     let work = "";
     let group!: HTMLElement;
-    for (const piece of pieces) {
+    for (const piece of catalog.pieces) {
       if (piece.work !== work) {
         work = piece.work;
         const heading = document.createElement("h3");
@@ -198,14 +350,9 @@ export class Listen {
       lengths.set(piece, length);
       button.append(title, length);
       button.addEventListener("click", (e) => {
-        this.unlockAudio(); // while the tap still counts
-        this.piece = piece;
+        this.invited = null; // they have found their way
         this.dialog.close();
-        const byKey = e.detail === 0;
-        this.player.play(preparePiece(piece), { title: piece.title, artist: piece.composer, album: piece.work }).then(
-          () => byKey && this.toggle.focus(),
-          () => (this.statusEl.textContent = "The sound could not be started.")
-        );
+        this.start(catalog, piece, e.detail === 0);
       });
       const item = document.createElement("li");
       item.append(button);
@@ -229,6 +376,7 @@ export class Listen {
     this.toggle.setAttribute("aria-label", status === "playing" ? "Pause" : "Play");
     this.statusEl.textContent = `${{ playing: "Playing", paused: "Paused", stopped: "Stopped" }[status]}: ${title}`;
     this.update();
+    if (!on) this.explain();
   }
 
   /** Call every frame. */
