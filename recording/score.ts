@@ -14,7 +14,7 @@
  * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
  * "tr" is a trill on the (top) note, "mo" a mordent, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
  * sharp, flat or natural against the key) and "~" ties it to the next one, so
- * C#5/4tr or E5/8~. A "p" or "f" between notes is soft or loud from there on.
+ * C#5/4tr or E5/8~. A mark between notes, "p", "mp", "mf", "f" or "ff", is how loud it is from there on.
  *
  * Then, in this order: "'" is staccato (under a slur, a new start for each note in the
  * same bow), ">" an accent, "+" is plucked by the left hand, "^" is held longer than written,
@@ -66,7 +66,8 @@ export interface Item {
 }
 /** What the note below a turn is, against the key: as the key has it (""), or altered. */
 export type Turn = "" | "#" | "b" | "=";
-export type Dynamic = "p" | "f";
+export const DYNAMICS = ["p", "mp", "mf", "f", "ff"] as const;
+export type Dynamic = (typeof DYNAMICS)[number];
 export interface Bar {
   number: number;
   upbeat: boolean;
@@ -144,8 +145,9 @@ export function parseScore(text: string): Score {
     let dynamic: Dynamic | undefined;
     let rit = false;
     for (const m of bar[2].matchAll(/((?:\{[^}]*\})?(?:\[[^\]]*\]|[^\s/]+))\/(\S+)|(\S+)/g)) {
-      if (m[3] === "p" || m[3] === "f") {
-        dynamic = m[3];
+      const mark = DYNAMICS.find((d) => d === m[3]);
+      if (mark) {
+        dynamic = mark;
         continue;
       }
       if (m[3] === "rit") {

@@ -44,6 +44,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
 | `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |
+| `p`, `mp`, `mf`, `f`, `ff` before a note | how loud from there on; f is the usual, as without a mark. Long notes also change colour |
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |
 | `strings: G D` (per section) | a colour the source asks for |
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |

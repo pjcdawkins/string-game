@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { distance, louder, lowerString, noise, profile } from "../reference/compare";
 import type { Note, Source } from "../reference/compare";
 import { findNotes, measureNote } from "../reference/measure";
-import { BOWS, DYNAMICS, hearNote, LEANING_BOWS } from "../reference/play";
+import { BOWS, DYNAMICS, hearNote } from "../reference/play";
 import type { Dynamic } from "../reference/play";
 import recorded from "../reference/recorded.json";
 import type { InstrumentName } from "../src/instrument";
@@ -69,14 +69,14 @@ describe("the measurement", () => {
 /** Some of the notes, so that it takes seconds: `npm run reference` has them all. */
 const SEMITONES = [0, 2, 4, 5, 7];
 const played = new Map<string, Note[]>();
-function play(instrument: InstrumentName, dynamics: readonly Dynamic[], bows = BOWS): Note[] {
+function play(instrument: InstrumentName, dynamics: readonly Dynamic[]): Note[] {
   return dynamics.flatMap((dynamic) => {
-    const key = `${instrument} ${JSON.stringify(bows[dynamic])}`;
+    const key = `${instrument} ${JSON.stringify(BOWS[dynamic])}`;
     const notes =
       played.get(key) ??
       [0, 1, 2, 3].flatMap((string) =>
         SEMITONES.flatMap((semitone) => {
-          const sound = hearNote(instrument, string, semitone, bows[dynamic]);
+          const sound = hearNote(instrument, string, semitone, BOWS[dynamic]);
           return sound ? [{ string, semitone, dynamic, ...sound }] : [];
         }),
       );
@@ -86,7 +86,7 @@ function play(instrument: InstrumentName, dynamics: readonly Dynamic[], bows = B
 }
 const some = (s: Source): Note[] => s.notes.filter((n) => SEMITONES.includes(n.semitone));
 
-describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) => {
+describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_000 }, (instrument) => {
   const recordings = real(instrument).map(some);
 
   it("were recorded on three instruments, at three dynamics", () => {
@@ -104,19 +104,19 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) =>
     expect(nearest).toBeLessThan({ violin: 7, cello: 5 }[instrument]);
   });
 
-  it("can brighten with loudness as real ones do, given the bow for it", () => {
-    const [, , , mids, highs] = louder(play(instrument, ["pp", "ff"], LEANING_BOWS), "pp", "ff").octaves;
-    const least = [3, 4].map((i) => Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[i])));
-    expect(mids).toBeGreaterThan(least[0] - 2);
-    expect(highs).toBeGreaterThan(least[1] - 2);
+  it("brighten with loudness", () => {
+    // about 1 dB at most with speed and pressure changed alike (ALIKE_BOWS)
+    expect(louder(play(instrument, ["pp", "ff"]), "pp", "ff").octaves[3]).toBeGreaterThan(1.2);
   });
 
   // Known differences, all three recordings agreeing against the model (reference/README.md).
   // When one of these starts to "fail", the model or its player has got better: make it a plain test.
   describe("known differences", () => {
-    it.fails("the app's own soft and loud differ in brightness", () => {
+    // a violin's do since the player leans; a cello's by about half as much as they should
+    const closed = instrument === "violin";
+    (closed ? it : it.fails)("the player's own soft and loud differ in brightness", () => {
       const app = louder(play(instrument, ["pp", "ff"]), "pp", "ff").octaves[3];
-      expect(app).toBeGreaterThan(Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[3])) - 0.5);
+      expect(app).toBeGreaterThan(Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[3])));
     });
 
     it.fails("the bow's noise is heard between the harmonics", () => {

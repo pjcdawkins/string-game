@@ -4,8 +4,11 @@
  * under the bow; doublestops.ts describes the melody (LineNote) and moves the hands.
  */
 import { KEY_ATTACK } from "../src/player/keyAttack";
+import { bowFor } from "../src/player/dynamics";
 import { PLAYER_DEFAULTS } from "../src/state";
+import type { DynamicBow } from "../src/player/dynamics";
 import type { Action, Event } from "./plan";
+import type { Dynamic } from "./score";
 import { retakeTime } from "./body";
 import { last } from "./score";
 
@@ -86,9 +89,10 @@ function weightAt(beat: number, beats: number, stress: Stress, pattern?: BeatPat
   return weigh[beat === 1 ? "downbeat" : beat === 1 + beats / 2 ? "halfBar" : whole ? "beat" : "off"];
 }
 
-/** Where the score says p: bow speed and pressure, as a share of the usual, unless
- * the score has a `soft:` of its own. */
-export const SOFT = 0.5;
+/** How loud each mark is, as a share of the usual, and how that is played: see
+ * src/player/dynamics.ts. A score that marks a p often marks an f only to go back to the usual, so f is that.
+ * What a p is, a score can say with a `soft:` of its own. */
+export const LOUDNESS: Record<Dynamic, number> = { p: 0.5, mp: 0.7, mf: 0.85, f: 1, ff: 1.5 };
 /** Bowing costs. An up bow costs the strength of the beat it falls on. */
 const BOWING = {
   downbeat: 1,
@@ -211,14 +215,13 @@ const STRONGEST = 1.08;
 /** What the bowing needs to know of the piece and the way it is played. */
 export interface BowStyle {
   stress: Stress;
-  soft: number; // bow speed and pressure under a p, as a share of the usual
   articulation: Articulation;
   baroque: boolean;
   /** A baroque player with a body: the strong beats are sung out on down bows, and the bow is taken back for them. */
   breathes?: boolean;
   seconds: (tick: number) => number;
-  /** Every p and f, whether or not a note starts there. */
-  dynamics: { tick: number; soft: boolean }[];
+  /** Every mark and how loud it is (see LOUDNESS), whether or not a note starts there. */
+  dynamics: { tick: number; loud: number }[];
 }
 
 /** A note of the melody: of two at once, the one that leads. */
@@ -238,6 +241,10 @@ export interface BowStroke {
   /** Is the bow lifted after it, where strokes are lifted at all? */
   apart: boolean;
   staccato: boolean; // its last note is
+  /** Seconds that the shortest note under it lasts, whichever voice has it. */
+  quickest?: number;
+  /** Does it come to a string that it was not on? */
+  crosses?: boolean;
 }
 
 /** The strokes of a line, and which way they go. */
@@ -306,8 +313,9 @@ function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress,
 interface Drawn {
   speed: number; // that it opens with, before the bow is shared out
   force: number;
+  distance: number; // from the bridge, as a share of the usual
   taken: number; // the bow it takes, as seconds at that speed
-  changes: { time: number; speed: number; force: number }[]; // on the way, speed as a share of the opening one
+  changes: { time: number; speed: number; force: number; distance: number }[]; // on the way, speed as a share of the opening one
 }
 
 function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: { time: number; light: number }[]): Drawn {
@@ -319,24 +327,27 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const weight = accent ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 
   // what changes on the way: a p or f under a slur, and weaker beats
-  const softer = style.dynamics.map(({ tick, soft }) => ({ time: style.seconds(tick), soft })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
-  let now = { soft: first.event.soft, weight: 1, light: 1 };
+  const marked = style.dynamics.map(({ tick, loud }) => ({ time: style.seconds(tick), loud })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
+  let now = { loud: first.event.loud, weight: 1, light: 1 };
   const lightened = lighter.filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
-  const changes = [...softer, ...lightened, ...easing(stroke, end, style)]
+  const changes = [...marked, ...lightened, ...easing(stroke, end, style)]
     .sort((a, b) => a.time - b.time)
     .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
-  const speedAt = (c: typeof now): number => c.light * c.weight * (c.soft ? style.soft : 1);
-  const forceAt = (c: typeof now): number => FORCE * c.light * (stress === "plain" ? 1 : weight * c.weight) * (c.soft ? style.soft : 1);
-
+  // the quickest note decides: the arm does not change its ways within a stroke
+  const { quickest = end - first.start, crosses } = stroke;
+  const bowAt = ({ loud }: typeof now): DynamicBow => bowFor(loud, quickest, crosses);
+  const speedAt = (c: typeof now): number => c.light * c.weight * bowAt(c).speed;
+  const forceAt = (c: typeof now): number => FORCE * c.light * (stress === "plain" ? 1 : weight * c.weight) * bowAt(c).pressure;
   // the bow this takes, as seconds at the opening speed
-  const opening = { soft: first.event.soft, weight: 1, light: 1 };
+  const opening = { loud: first.event.loud, weight: 1, light: 1 };
   let taken = end - first.start;
   changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? end) - c.time)));
   return {
     speed: SPEED * BASE_SPEED * STRONGEST * weight * speedAt(opening),
     force: forceAt(opening),
+    distance: bowAt(opening).distance,
     taken,
-    changes: changes.map((c) => ({ time: c.time, speed: speedAt(c) / speedAt(opening), force: forceAt(c) })),
+    changes: changes.map((c) => ({ time: c.time, speed: speedAt(c) / speedAt(opening), force: forceAt(c), distance: bowAt(c).distance })),
   };
 }
 
@@ -483,7 +494,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
  * Draws the strokes, each to its time in `ends`, and adds that to the hands' `actions`.
  * `lighter` says when the bow eases off and comes back, as a share of its speed and
  * pressure. `places` is the plan for the bow; without one it is shared out as it goes.
- * Returns the number of retakes.
+ * Returns the number of retakes, and how far from the bridge the bow is meant to be from each time on.
  */
 export function drawBow(
   actions: Action[],
@@ -492,9 +503,10 @@ export function drawBow(
   style: BowStyle,
   lighter: { time: number; light: number }[] = [],
   places?: BowPlace[]
-): number {
+): { retakes: number; distances: BowDistance[] } {
   let bowX = 0;
   let retakes = 0;
+  const distances: BowDistance[] = [];
   const move = (time: number, bow: Omit<Action, "time">): void => {
     const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
     if (there) Object.assign(there, bow);
@@ -502,7 +514,7 @@ export function drawBow(
   };
   strokes.forEach((stroke, k) => {
     const { dir, notes: [first] } = stroke;
-    const { speed: opens, force, taken, changes } = strokeShape(stroke, ends[k], style, lighter);
+    const { speed: opens, force, distance, taken, changes } = strokeShape(stroke, ends[k], style, lighter);
     const place = places?.[k];
     const speedFrom = ({ from, to }: BowPlace, landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
     const landing = place?.retake && k && speedFrom(place, 0) >= LANDING.least ? LANDING.share : 0;
@@ -512,8 +524,37 @@ export function drawBow(
     const firmer = place ? share.speed / opens : 1; // pressure follows speed
     move(first.start, { bow: dir, retake, speed: share.speed, force: force * firmer, bowX: share.from, ...(landing && { landing }) });
     for (const c of changes) move(c.time, { speed: share.speed * c.speed, force: c.force * firmer });
+    for (const r of [{ time: first.start, distance }, ...changes]) if (last(distances)?.distance !== r.distance) distances.push({ time: r.time, distance: r.distance });
     bowX = share.to;
   });
   actions.sort((a, b) => a.time - b.time);
-  return retakes;
+  return { retakes, distances };
+}
+
+/** From `time` on the bow is meant to be this far from the bridge, as a share of the usual. */
+export interface BowDistance {
+  time: number;
+  distance: number;
+}
+/** The hand takes this long (seconds) to move the bow along the string, or half the time there is. */
+const REACH_S = 0.2;
+const REACH_STEPS = 5;
+
+/**
+ * Where the bow is as it moves from one distance to the next. Away from the bridge it goes before
+ * the change, while the bow is still heavy, and towards it after, once it is heavy: a light
+ * bow near the bridge is what catches the wrong note.
+ */
+export function reachSteps(reach: BowDistance[]): BowDistance[] {
+  return reach.flatMap((to, i) => {
+    const from = reach[i - 1];
+    if (!from) return [to];
+    const away = to.distance > from.distance;
+    const room = away ? to.time - from.time : (reach[i + 1]?.time ?? Infinity) - to.time;
+    const takes = Math.min(REACH_S, room / 2);
+    return Array.from({ length: REACH_STEPS }, (_, k) => ({
+      time: to.time + takes * (k / (REACH_STEPS - 1) - (away ? 1 : 0)),
+      distance: from.distance * (to.distance / from.distance) ** ((k + 1) / REACH_STEPS),
+    }));
+  });
 }

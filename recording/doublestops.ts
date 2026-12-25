@@ -26,8 +26,8 @@ import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
-import { drawBow, liftAfter, lineStrokes, planBow, staccatoLift } from "./bowing";
-import type { BowStyle, Join, LineNote } from "./bowing";
+import { drawBow, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
+import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { agreement } from "../src/intonation";
 import { PLUCK_S, changeBow } from "./body";
@@ -534,14 +534,22 @@ export function planVoices(
     if (!leads.length && fresh[0].slurred) continue; // it enters under a held note
     const top = (leads.length ? leads : fresh).reduce((a, b) => (origin.get(b)!.midi > origin.get(a)!.midi ? b : a));
     const { midi, event } = origin.get(top)!;
-    // a lower voice is as soft as the first is then, and can start its section
+    // a lower voice is as loud as the first is then, and can start its section
     const first = [...events].reverse().find((e) => e.tick <= event.tick);
-    const lead = main.has(event) || !first ? event : { ...event, soft: first.soft, start: first.tick === event.tick ? first.start : undefined };
+    const lead = main.has(event) || !first ? event : { ...event, loud: first.loud, start: first.tick === event.tick ? first.start : undefined };
     line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
   }
   const bowStyle: BowStyle = { ...style, seconds, breathes: style.baroque && ease > 0 };
   const bow = lineStrokes(line, bowStyle);
   const bowed = planned.filter((n) => !n.plucked);
+  bow.forEach((stroke, k) => {
+    const from = stroke.notes[0].start;
+    const under = bowed.filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6);
+    // what is only touched in passing does not hurry the arm
+    const lasting = under.filter((n) => !n.rolled && !n.grace);
+    if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
+    stroke.crosses = under.some((n) => n.start > from + 1e-6 && !bowed.some((b) => b.string === n.string && b.start < n.start - 1e-6 && b.end > n.start - 1e-6));
+  });
   const finals: PlannedNote[][] = [];
   const joins: Join[] = [];
   const full = bow.map(({ apart, staccato }, k) => {
@@ -589,7 +597,6 @@ export function planVoices(
   const times = [...new Set(planned.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 1e-6);
   const at = (t: number): PlannedNote[] => planned.filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6);
   let under = new Map<number, number>(); // stops under the bow, by string
-  let before: number | undefined; // the contact point
   times.forEach((t) => {
     const now = at(t);
     if (now.length > 2) throw new Error(`three strings at once at ${t} s`);
@@ -599,8 +606,6 @@ export function planVoices(
       a.bow = 0;
       return;
     }
-    const contact = contactFor(now);
-    if (contact !== before) a.contact = before = contact;
     const same = now.length === under.size && now.every((n) => under.get(n.string) === n.stop);
     if (now.length === 2 && !same) {
       a.hold = now.map(({ string, stop }) => ({ string, stop }));
@@ -620,6 +625,27 @@ export function planVoices(
   const heard = slidesIn(planned, slides, style.baroque, on.hand);
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
-  const retakes = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+  const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+  placeContact(actions, times, reachSteps(distances), at);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
+}
+
+/** Adds the contact point to the actions, where it changes: what the notes held at a time want, and
+ * how loud they are. `times` are the notes' starts and ends, and `reach` how far out the bow is. */
+function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[]): void {
+  let before: number | undefined;
+  let next = 0;
+  let distance = 1;
+  for (const time of [...new Set([...times, ...reach.map((r) => r.time)])].sort((a, b) => a - b)) {
+    while (reach[next]?.time <= time + 1e-6) distance = reach[next++].distance;
+    const held = at(time);
+    if (!held.length) continue; // off the string
+    const contact = contactFor(held, distance);
+    if (contact === before) continue;
+    before = contact;
+    const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
+    if (there) there.contact = contact;
+    else actions.push({ time, contact });
+  }
+  actions.sort((a, b) => a.time - b.time);
 }

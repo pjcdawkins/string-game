@@ -1,0 +1,40 @@
+/**
+ * How a player plays louder or softer: speed, pressure and contact point, chosen together.
+ *
+ * Doubling speed and pressure alike makes a note louder but hardly changes its tone, as pressure
+ * brightens and speed darkens. Players do not do that. Softer is lighter and further from the bridge,
+ * louder is heavier and nearer to it, and the speed changes less. The string allows it: a bow too
+ * light for its speed catches the wrong note, but less easily the further it is from the bridge.
+ *
+ * Not in a hurry, though. A short heavy note can choke, and a light bow that crosses to a new
+ * string under a slur can catch its octave. There speed and pressure go together, which always
+ * speaks. The measurements are in MODEL_NOTES.md, "Dynamics".
+ */
+
+/** Shares of the usual: 1, 1 and 1 for a note as loud as usual. */
+export interface DynamicBow {
+  speed: number;
+  pressure: number;
+  distance: number; // from the bridge
+}
+
+/** How a long note is played at half and at twice the usual, whose loudness each of them has. */
+const HALF: DynamicBow = { speed: 0.55, pressure: 0.4, distance: 4 / 3 };
+const TWICE: DynamicBow = { speed: 1.3, pressure: 2.5, distance: 2 / 3 };
+
+/** A note this short (seconds) is played with speed and pressure alike, from the usual place... */
+const SHORT_S = 0.15;
+/** ...and one this long with all the difference. */
+const LONG_S = 0.4;
+
+/** The bow for a note as loud as `loud` times the usual speed and pressure make it, which lasts
+ * `seconds`. `crosses`: the bow comes to a new string during it, without a new stroke. */
+export function bowFor(loud: number, seconds: number, crosses = false): DynamicBow {
+  const doublings = Math.log2(loud);
+  const leaning = crosses && loud < 1 ? 0 : Math.max(0, Math.min(1, (seconds - SHORT_S) / (LONG_S - SHORT_S)));
+  const full = doublings < 0 ? HALF : TWICE;
+  const alike = doublings < 0 ? 0.5 : 2;
+  const much = Math.abs(doublings);
+  const share = (plain: number, leant: number): number => (plain * (leant / plain) ** leaning) ** much;
+  return { speed: share(alike, full.speed), pressure: share(alike, full.pressure), distance: share(1, full.distance) };
+}

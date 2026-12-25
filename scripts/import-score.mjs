@@ -206,12 +206,10 @@ const PIECES = [
       licence: "CC BY-NC-SA 4.0",
       key: "D minor",
       stress: "light",
-      soft: "0.7", // its softest mark is mp
       time: "3/4",
       tempo: "60",
     },
     options: {
-      dynamics: { mp: "p", mf: "f", ff: "f" },
       marks: true,
       topOrnaments: true,
       spread: true,
@@ -241,7 +239,7 @@ const PIECES = [
       ["31 | F5/8.( E5/16) {D5 E5 F5}E5/4..tr( D5/16)", "31 | F5/8( E5/8) {D5 E5 F5}E5/4..tr( D5/16)"],
       // the upbeat has its own bow, so that the variation can start on a down bow
       ["160 | D5/2^ r/8. A4/16(", "160 | D5/2^ r/8. A4/16"],
-      ["161 | p D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | p D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],
+      ["161 | mp D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | mp D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],
     ],
   },
 ];

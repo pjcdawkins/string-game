@@ -11,7 +11,7 @@
  * Anything else that carries sound is an error, so nothing is dropped silently. There is no DOM in Node, so tags are matched as text; that is safe
  * for the elements used here, which never nest inside themselves.
  */
-import { WHOLE, isWritable, last, midi } from "./score";
+import { DYNAMICS, WHOLE, isWritable, last, midi } from "./score";
 import type { Bar, Dynamic, Item, Pitch, Section, Turn } from "./score";
 
 const elements = (xml: string, tag: string): string[] =>
@@ -102,7 +102,7 @@ function readMeasure(xml: string, divisions: number, where: string, { dynamics =
     if (tag === "direction") {
       const written = /<dynamics[^>]*>\s*<([\w-]+)/.exec(el)?.[1];
       const mark = written && (dynamics[written] ?? written);
-      if (mark && mark !== "p" && mark !== "f") throw new Error(`${where}: <${mark}> is not supported`);
+      if (mark && !(DYNAMICS as readonly string[]).includes(mark)) throw new Error(`${where}: <${mark}> is not supported`);
       dynamic = (mark as Dynamic | undefined) ?? dynamic;
       const word = text(el, "words")?.trim() ?? "";
       below = BELOW[word] ?? below;
@@ -289,7 +289,7 @@ export interface ConvertOptions {
   legato?: [number, number][];
   /** Sections that start at these bars, where the source does not name them. */
   sections?: Record<number, { name: string; meta?: Record<string, string> }>;
-  /** What to make of dynamics other than p and f: { mp: "p" }. */
+  /** What to make of dynamics that a score cannot have, or should not: { sfz: "f" }. */
   dynamics?: Record<string, Dynamic>;
   /** Read fermatas, "rit." and up and down bows. */
   marks?: boolean;

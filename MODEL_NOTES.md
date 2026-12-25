@@ -1224,6 +1224,83 @@ for the one kept):
 **Still weak.** A light or fast bow. Bowing at 0.80, where the bow is already further
 out than the crossing asks for.
 
+## Dynamics (added later than the notes below)
+
+A p in a score halved speed and pressure together. In the string pressure brightens and speed darkens, so
+they cancelled: soft and loud differed in loudness and hardly in tone, where every
+recorded violin and cello differs in both (reference/README.md). The player now
+chooses speed, pressure and contact point together (`bowFor` in `src/player/dynamics.ts`), from how loud a
+note is and how long it lasts. The violin model is unchanged.
+
+**The clean range.** `node scripts/bow-range.mjs grid`: the app's player on every string of both instruments, open and 2, 5 and 9
+semitones up; speeds 0.35 to 2 and pressures 0.25 to 2.5 times the usual, five contact points; from rest, with a new bow
+from another note, and slurred from the next string; 2 noise seeds, 34 560 notes. Notes of 0.9 s that were mostly not the
+note asked for, %, by pressure ÷ speed (as shares of the usual) and contact point:
+
+| violin | under 0.3 | 0.3-0.5 | 0.5-0.75 | 0.75-1.1 | 1.1-1.8 | 1.8-3 | over 3 |
+|---|---|---|---|---|---|---|---|
+| 0.80 | 30 | 8 | 2 | 2 | 2 | 2 | 4 |
+| 0.84 | 34 | 16 | 2 | 0 | 0 | 0 | 0 |
+| 0.88 (default) | 41 | 31 | 9 | 2 | 0 | 0 | 0 |
+| 0.91 | 34 | 31 | 17 | 7 | 1 | 0 | 0 |
+| 0.94 | 30 | 33 | 28 | 14 | 4 | 1 | 0 |
+
+- *Too light for its speed and place* is what catches the wrong note, and less so further from the bridge: the least force of
+  "Crossings" again. The cello is the same with about half the failures. Higher strings want more: the violin's E fails
+  about twice as often as its G. (Far left, near the bridge, the figures flatter: a bow that only skates can still give the pitch.)
+- *Too heavy* matters only in a short note. At 0.15 s, over 1.8, 8% of a cello's notes have not spoken, and over 3, 25%
+  (its C string 29 and 65%); on the violin 2% at most, but for 20% at 0.80. By 0.9 s they are right.
+- So soft can be light if it is also further out, and loud can be heavy and near if it has time. Out to
+  0.84 only: at 0.80 a note stopped a sixth up is bowed at a third of its length.
+
+**The player.** For half and twice the usual loudness, in shares of the usual:
+
+| | speed | pressure | distance from the bridge |
+|---|---|---|---|
+| half, in a long note | 0.55 | 0.4 | 4/3 (contact 0.84) |
+| twice, in a long note | 1.3 | 2.5 | 2/3 (contact 0.92) |
+| either, in a short one | the same | the same | 1 |
+
+Between those, everything is a power of the loudness. A note is short up to 0.15 s and long from 0.4 s; the shortest note
+under a bow decides, in any voice, but for graces and the lower notes of a rolled chord. A soft slur that crosses
+to another string is played as if it were short. The bow moves along the string over 0.2 s: out before a
+soft note, while it is still heavy, and in after a loud one has begun. High up, the limit
+on its distance from the bridge (`contactFor`) still holds.
+
+*Tried on seeds not used to choose it* (`bow-range.mjs try`, 640 notes a cell), % wrong:
+
+| | violin 0.15 / 0.3 / 0.9 s | cello | violin, slurred crossing | cello |
+|---|---|---|---|---|
+| half, alike | 0.8 / 0.7 / 0.5 | 0.7 / 1.0 / 1.3 | 0.3 / 0.5 / 0.2 | 0.2 / 0.5 / 0.5 |
+| half, as now | 0.4 / 0.4 / 0.1 | 0.5 / 0.5 / 0.4 | 3.1 / 1.6 / 1.4 | 0.3 / 0 / 0 |
+| twice, alike | 0.4 / 0.5 / 0.6 | 1.1 / 0.6 / 0.6 | 3.6 / 2.5 / 0.8 | 0.2 / 0.3 / 0.3 |
+| twice, as now | 0.2 / 0.1 / 0 | 8.9 / 0.4 / 0.3 | 0 / 0 / 0 | 0 / 0 / 0 |
+
+(The first two columns are from rest and new bows together.) So it costs nothing where it is used, and the two places where it would, soft
+violin crossings and short heavy cello notes, are the ones left alone.
+
+**In the scores.** An f often only ends a p, so it stays the usual bow, and what a score does not mark is played
+exactly as before: of 14 scores only La Folia and the Caprice changed. (The Giga's p is all in short notes.) A score can
+now say mp, mf and ff too (`LOUDNESS` in `recording/bowing.ts`: 0.7, 0.85 and 1.5), and La Folia has its source's marks back.
+Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.4 before, 5.9 +- 0.4 after. In the Caprice
+(1605, @@CAP@@
+
+**Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.5 dB at 2-4 kHz (1.0 with speed and pressure alike), within
+the range of the real ones; a cello by 2.4 (0.4), half of the least of them.
+
+**Dead ends.**
+
+- *Speed 0.6 for soft*: 1 dB darker on the violin, but the cello then misses 3.4% of long notes from rest, not 0.5.
+- *Contact 0.82 for soft*: 5 to 14% of a violin's slurred crossings fail, and new bows more often as well.
+- *ff at twice the usual*: closer to the recordings (cello 4.2 dB), but in La Folia the level went up 6 dB, so far into the
+  limiter that little of it would be heard. (New bows also failed 4.6 times a run, against 3.8 +- 0.3 before: 16 seeds, so perhaps
+  chance.)
+- *Stress* (the weight of each beat) still changes speed and pressure alike. It moves from
+  note to note, faster than a hand moves the bow along the string, and light without
+  moving out is the one thing that fails.
+
+**Not done.** Hairpins. Dynamics in the app's own controls, where speed, pressure and contact point stay the user's.
+
 ## Smoother bow changes: a trial, not in the player
 
 Every steady stroke starts from rest over 0.15 s (`KEY_ATTACK`), so the level dips by

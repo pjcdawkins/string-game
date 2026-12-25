@@ -81,7 +81,7 @@ function spectrum(x: Float32Array, from: number, win: Float64Array, size: number
 
 /** A slower copy to look for pitch in, with at least `points` samples a period of `freq`: the
  * search takes the square of that. Two moving averages keep what is left from folding down. */
-function slower(x: Float32Array, rate: number, freq: number, points: number): { x: Float32Array; rate: number } {
+export function slower(x: Float32Array, rate: number, freq: number, points: number): { x: Float32Array; rate: number } {
   const by = Math.max(1, Math.floor(rate / (points * freq)));
   if (by === 1) return { x, rate };
   const smooth = (v: Float32Array): Float32Array => {

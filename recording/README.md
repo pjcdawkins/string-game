@@ -149,6 +149,7 @@ half and half the default Giga gives 4.1 +- 0.5.)
 - *The user chose lifted by ear* for these two dances (`articulation: lifted` in the
   score); other scores stay held. Failed notes, before the last refinements below:
   Corrente 2.9 +- 0.3, Giga 5.4 +- 0.4.
+- *Soft and loud* are played with speed, pressure and contact point together, where a note has time: MODEL_NOTES "Dynamics".
 - *Soft bars come out of the limiter less soft.* The Giga's p is 7 dB down at the
   instrument and about 2 dB down as heard.
 
@@ -397,7 +398,7 @@ no names: "Var. 1" and so on are ours. It needed these:
 
 Where it differs from the source:
 
-- mp is played as p (with `soft: 0.7`), and mf and ff as f. Hairpins and breath marks are left out.
+- Hairpins and breath marks are left out.
 - The five notes marked as natural harmonics (bars 9, 18, 86, 96 and 153) are stopped as usual.
 - Grace notes that are chords are played one by one from the lowest, before the beat. In bars 3 and 11 the
   grace note is slurred from the note before, and played as the sixteenth that bar 147 writes there.

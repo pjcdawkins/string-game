@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { planPerformance, trillNotes, turnNotes } from "../recording/plan";
-import { shareBow } from "../recording/bowing";
+import { LOUDNESS, shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
 import { OPEN_FREQ, TUNINGS } from "../src/intonation";
+import { bowFor } from "../src/player/dynamics";
 import type { Tuning } from "../src/intonation";
 import text from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import correnteText from "../recording/scores/bwv1004-2-corrente.txt?raw";
@@ -150,11 +151,11 @@ describe("MusicXML", () => {
   it("reads fermatas, bow marks and other dynamics only if asked, and sections of its own", () => {
     const xml = `<score><measure><attributes><divisions>2</divisions><time><beats>2</beats><beat-type>4</beat-type></time></attributes>
       ${note("C", 4, "<notations><technical><up-bow/></technical><fermata/></notations>")}</measure>
-      <measure><attributes><time><beats>1</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><dynamics><mp/></dynamics></direction-type></direction>${note("D", 2)}</measure></score>`;
+      <measure><attributes><time><beats>1</beats><beat-type>4</beat-type></time></attributes><direction><direction-type><dynamics><sfz/></dynamics></direction-type></direction>${note("D", 2)}</measure></score>`;
     expect(() => convertMusicXml(xml, 0, 2)).toThrow(/section of its own/);
     const sections = { 2: { name: "Var. 1", meta: { tempo: "90" } } };
-    expect(() => convertMusicXml(xml, 0, 2, { sections })).toThrow(/<mp>/);
-    const read = (marks: boolean): string => formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 2, { sections, marks, dynamics: { mp: "p" } }) }).trim();
+    expect(() => convertMusicXml(xml, 0, 2, { sections })).toThrow(/<sfz>/);
+    const read = (marks: boolean): string => formatScore({ meta: {}, sections: convertMusicXml(xml, 0, 2, { sections, marks, dynamics: { sfz: "p" } }) }).trim();
     expect(read(true)).toBe("section A\n1  | C4/2^v\n\nsection Var. 1\ntime: 1/4\ntempo: 90\n2  | p D4/4");
     expect(read(false)).toContain("1  | C4/2\n");
   });
@@ -202,7 +203,7 @@ describe("the Caprice", () => {
       const stop = Math.max(...notes.filter((n) => n.start <= a.time + 1e-6 && n.end > a.time + 1e-6).map((n) => n.stop), 0);
       expect(1 - contact).toBeLessThan(0.29 * (1 - stop));
     }
-    expect(actions[0].contact).toBe(0.88);
+    expect(Math.min(...actions.flatMap((a) => a.contact ?? []))).toBeLessThan(0.88); // a p, where there is time
   });
 
   it("does not slur from a note to the open string an octave below it", () => {
@@ -500,14 +501,35 @@ describe("planning", () => {
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
     const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`));
     const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
-    const [first, second, third] = soft.actions;
+    const [first, second, third] = soft.actions.filter((a) => a.speed);
+    const p = bowFor(0.5, 2);
     expect(second.bow).toBeUndefined();
-    expect(second.speed).toBeCloseTo(first.speed! / 2, 9);
-    expect(second.force).toBeCloseTo(first.force! / 2, 9);
+    expect(second.speed).toBeCloseTo(first.speed! * p.speed, 9);
+    expect(second.force).toBeCloseTo(first.force! * p.pressure, 9);
     expect(loud.actions[1].speed).toBeUndefined();
     // the slur travels less, so the next stroke starts further back
     expect(third.bowX! - first.bowX!).toBeLessThan(loud.actions[2].bowX! - loud.actions[0].bowX!);
     expect(third.force).toBeCloseTo(first.force!, 9);
+    // out over the last of the loud note, and back in the first of the next
+    const at = (time: number): number => soft.actions.filter((a) => a.contact && a.time <= time + 1e-6).pop()!.contact!;
+    expect([0, 1.7, 2, 4, 4.3].map((t) => Number(at(t).toFixed(9)))).toEqual([0.88, 0.88, 0.84, expect.closeTo(0.84, 1), 0.88]);
+  });
+
+  it("plays soft and loud with speed and pressure alike where there is no time, or a soft slur crosses strings", () => {
+    const bows = (music: string): number[][] => {
+      const { actions } = planPerformance(tiny(music), { stress: "plain" });
+      const [usual, marked] = [actions.find((a) => a.bow)!, actions.filter((a) => a.bow)[4]];
+      return [[marked.speed! / usual.speed!, marked.force! / usual.force!], actions.flatMap((a) => a.contact ?? [])];
+    };
+    for (const [mark, share] of [["p", LOUDNESS.p], ["ff", LOUDNESS.ff]] as const) {
+      const [[, pressed], contacts] = bows(`1 | D4/32 E4/32 F4/32 G4/32 ${mark} D4/32 E4/32 F4/32 G4/32`);
+      expect(pressed).toBeCloseTo(share, 6);
+      expect(contacts).toEqual([0.88]);
+    }
+    const slur = (to: string, mark: string): number => bows(`1 | D4/4 E4/4 F4/4 G4/4\n2 | ${mark} D4/2( ${to}/2)`)[0][1];
+    expect(slur("B4", "p")).toBeCloseTo(0.5, 6);
+    expect(slur("E4", "p")).toBeCloseTo(bowFor(0.5, 2).pressure, 6);
+    expect(slur("B4", "ff")).toBeCloseTo(bowFor(LOUDNESS.ff, 2).pressure, 6);
   });
 
   it("lifts the bow between strokes only when asked, never inside a slur", () => {

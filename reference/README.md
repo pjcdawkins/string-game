@@ -44,7 +44,7 @@ through the same code. For the model, whether the string settled on the note is 
   most in the Iowa sets, a pure tone at 65 Hz reads -61, -52 and -40 dB in the three bands. So a cello's noise above 5 kHz says
   nothing, and TinySOL's cello, with more vibrato, little above 2 kHz. A violin's is not affected.
 - The attacks are the players' choice, from 30 to 560 ms, so nothing is concluded from them.
-- The app has no dynamics. Its scores play p at half the usual speed and pressure, so pp is that here, and ff is twice both.
+- pp is a p in the app's scores here, its softest mark, mf a note with no mark, and ff an ff. In its own controls dynamics are up to the user.
 
 ## Findings (December 2026)
 
@@ -61,29 +61,24 @@ Where the violin leaves all three recordings: about 7 to 12 dB more at 200 Hz, 6
 1.6 kHz, and 6 to 10 less around 5 kHz. Some of it is on purpose: its body was made to lean
 warm, by ear, which means more below 1.1 kHz and less above (`WARMTH`, MODEL_NOTES "Measured body").
 
-**Loud and soft differ in loudness only. That is the player's doing, not the violin's.** From pp to ff, the change in
+**Loud and soft now differ in tone, a violin's as real ones do, a cello's half as much.** From pp to ff, the change in
 each octave relative to 250-1000 Hz:
 
-| dB | violin 2-4k | 4-8k | cello 2-4k | 4-8k |
-|---|---|---|---|---|
-| recordings | 2.5 to 8.8 | 5.3 to 11.3 | 4.8 to 9.6 | 3.5 to 6.5 |
-| the app | 1.5 | 2.7 | 1.1 | 4.3 |
-| `--lean` | 5.9 | 5.7 | 4.7 | 9.2 |
+| dB | level | violin 2-4k | 4-8k | level | cello 2-4k | 4-8k |
+|---|---|---|---|---|---|---|
+| recordings | 10 to 20 | 2.5 to 8.8 | 5.3 to 11.3 | 11 to 18 | 4.8 to 9.6 | 3.5 to 6.5 |
+| the app | 11.0 | 4.5 | 4.9 | 10.0 | 2.4 | 6.3 |
+| `--alike` | 9.7 | 1.0 | 1.5 | 9.0 | 0.4 | 2.7 |
 
-The string model does what the physics says: twice the pressure adds 11 dB at 4-8 kHz on the violin, twice the speed takes 9 away at
-2-4 kHz. Changed together, as a p in a score does, they cancel. `--lean` plays as players are taught to: softer is lighter and
-nearer the fingerboard, louder is heavier and nearer the bridge, with less change of speed. That
-alone brings the contrast to the real range, or to within half a decibel of it at 2-4 kHz on the cello, and past it at 4-8.
+It was the player, not the violin. The string model does what the physics says: twice the pressure adds 11 dB at 4-8 kHz on the
+violin, twice the speed takes 9 away at 2-4 kHz. Changed together, as the player used to for a p, they cancel; `--alike`
+still plays so. Now softer is lighter and nearer the fingerboard, louder is heavier and nearer the bridge,
+with less change of speed, as players are taught. It costs no reliability in long notes; in short ones, and soft slurs that cross
+strings, the player keeps to the old way (MODEL_NOTES "Dynamics").
 
-It has a price. Notes that did not settle on their pitch, of 208 each (four noise seeds):
-
-| | violin pp, mf, ff | cello pp, mf, ff |
-|---|---|---|
-| the app | 1, 0, 1 | 0, 2, 2 |
-| `--lean` | 2, 0, 5 | 2, 2, 5 |
-
-These are few, so only a hint, but they are from rest and unhurried; expect worse in a passage. A player should probably lean this way
-in long notes and less in fast ones.
+The bow for that was chosen by which strokes speak, not fitted to these recordings. An ff at twice the usual, not 1.5
+times, would take the cello to 4.2 dB, but too far into the app's limiter. A cello at 4-8 kHz is bright enough already, so what it
+lacks at 2-4 is not simply more of the same.
 
 **The strings sound too alike.** The same pitch played high on the next lower string is darker on every real violin and
 cello, by 2 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
@@ -100,7 +95,6 @@ irregular from one slip to the next.
 
 ## Next
 
-- Dynamics in the player, as above. The change with the most to gain, and it needs no new physics.
 - Bow noise: irregular slips rather than more hiss. It must not cost reliability.
 - Impedance per string.
 - Other techniques. Iowa has pizzicato at three dynamics on every string, ready to compare with the pluck. No
