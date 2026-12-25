@@ -37,6 +37,14 @@ describe("an elastic wrist", () => {
     expect(at(f, turn + 0.02)).toBeGreaterThan(2 * at(f, turn - 0.03));
   });
 
+  it("leans into a new string instead", () => {
+    const crossing = played("1 | A4/4 B4/4 D4/4 B4/4", "elastic");
+    const f = curve(crossing, "bowForce");
+    const [, , onto] = crossing.strokes;
+    expect(at(f, onto - 0.001)).toBeGreaterThan(0.9 * at(f, onto - 0.03));
+    expect(at(f, onto)).toBeGreaterThan(4 * at(f, onto - 0.03));
+  });
+
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
     for (const time of [0, 0.1, 0.5, turn + 0.5]) {
       for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 6);
@@ -54,7 +62,7 @@ describe("an elastic wrist", () => {
 
   it("copes with strokes shorter than its own movements", () => {
     const steps = Array.from({ length: 20 }, (_, i) => ({ time: i * 0.03, value: i % 2 ? -0.2 : 0.2 }));
-    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03 }));
+    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false }));
     const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], turns);
     expect(velocity.every((e) => Math.abs(e.value) <= 0.2 + 1e-9)).toBe(true);
     expect(force.every((e) => e.value > 0 && e.value <= 0.4 * 3)).toBe(true);

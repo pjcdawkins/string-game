@@ -102,6 +102,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   };
 
   const apply = (a: Action): void => {
+    const from = state.stringIdx;
     if (a.string !== undefined) player.selectString(a.string);
     // with a new stroke, or alone for a p or f under a slur
     if (a.speed !== undefined) state.autoBowSpeed = a.speed;
@@ -119,7 +120,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.elastic && !a.retake && a.bow !== 0 && a.bow === -player.bowDir;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: state.stringIdx !== from });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
