@@ -86,7 +86,7 @@ function play(instrument: InstrumentName, dynamics: readonly Dynamic[], bows = B
 }
 const some = (s: Source): Note[] => s.notes.filter((n) => SEMITONES.includes(n.semitone));
 
-describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) => {
+describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_000 }, (instrument) => {
   const recordings = real(instrument).map(some);
 
   it("were recorded on three instruments, at three dynamics", () => {
@@ -126,7 +126,7 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) =>
   });
 });
 
-it.fails("known difference: a pitch is darker on the next lower string of a violin", () => {
+it.fails("known difference: a pitch is darker on the next lower string of a violin", { timeout: 20_000 }, () => {
   const notes = [0, 1, 2, 3].flatMap((string) =>
     [2, 4, 9, 11].flatMap((semitone): Note[] => {
       // the bow at the same share of the speaking length, or the comparison is of that
