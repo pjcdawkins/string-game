@@ -39,6 +39,7 @@ import {
   OnePoleLP,
   RibbonAverager,
   Smoother,
+  StringMaterial,
   flushed,
 } from "./filters";
 import { MEASURED_BODY } from "./bodyModes";
@@ -54,7 +55,7 @@ export interface StringSpec {
   darkness: number;
   /** Round-trip loss, 0..1 (0.999 rings long). */
   loss: number;
-  /** Stiffness/dispersion amount 0..1. */
+  /** Extra dispersion, 0..1, by hand and tiny: real strings are given `inharmonicity`. */
   stiffness: number;
   /**
    * Tension-modulation coefficient (geometric nonlinearity): large-amplitude
@@ -121,7 +122,17 @@ export interface StringSpec {
    * through the shared tension and the bow damping the second direction.
    */
   polarisation?: number;
-  /** Bow force on the string per unit of `bowForce`: 1, or omitted, for a violin's bow. */
+  /** Bending stiffness, as the inharmonicity B of the open string: partial n lies at
+   * n f0 sqrt(1 + B n^2). 0, or omitted, for a perfectly flexible string. */
+  inharmonicity?: number;
+  /** Internal damping: how fast (1/s) a wave of 1 kHz fades by bending the string. It grows
+   * with the square of the frequency. 0, or omitted, for none beyond `darkness` and `loss`. */
+  bendLoss?: number;
+  /** Characteristic impedance, sqrt(tension x mass per length), relative to the average of the
+   * instrument's strings (1, or omitted). A heavy string yields less to the same bow, and the
+   * same motion of it pushes the bridge harder. */
+  impedance?: number;
+  /** Bow force per unit of `bowForce`: how the hand and the bow's weight are matched to the string. */
   bowWeight?: number;
 }
 
@@ -361,6 +372,11 @@ const FLESH_DC_HZ = 20;
 const fleshLoss = (rf: number): number =>
   (FLESH_LOSS * Math.max(0, rf - FLESH_RF_MIN)) / FLESH_RF_SPAN;
 
+// A stiff string's partials are sharp, each more than the last, and a bow makes them agree on a
+// pitch between them: some cents above the first. Players tune that out by ear. Here this partial
+// is the one in tune, about midway between what a bowed and a plucked note would need.
+const TUNED_PARTIAL = 4;
+
 // How fast the finger's damping follows its pressure (seconds). A lift must be
 // much quicker than a landing: while the damping fades, the finger is a light
 // touch, and one lingering at a simple ratio of the string plays that harmonic
@@ -504,6 +520,10 @@ export class StringSim {
   private disp1 = new AllpassDispersion();
   private disp2 = new AllpassDispersion();
   private nutCoeff = 0.997;
+  private stretch = 0; // samples a round trip is longer than the note's period (TUNED_PARTIAL)
+  private impedance = 1; // see StringSpec.impedance
+  // the string's own stiffness and damping, on the way from the finger (or the nut) to the bow
+  private material = new StringMaterial();
   private pol2: SecondPolarisation;
 
   // The string's roll under the bow (see ROLL_RETURN and tickComplete): the
@@ -634,6 +654,8 @@ export class StringSim {
     // a tighter string drifts less in pitch. tension defaults to 1 (a bare spec
     // keeps the original coefficient), clamped away from 0 to stay finite.
     this.nlCoeff = spec.nonlinearity / Math.max(0.05, spec.tension ?? 1);
+    this.impedance = spec.impedance ?? 1;
+    this.updateMaterial();
     this.updateHairWindow();
   }
 
@@ -646,6 +668,21 @@ export class StringSim {
     const base = Math.min(MAX_HAIR_SAMPLES, Math.max(1, span));
     this.hairHalf = Math.max(1, Math.round((base + 1) / 2));
     this.ribbon.setHalfLength(this.hairHalf);
+  }
+
+  /** Stiffness and damping act along the length that sounds: all of it, or finger to bridge. */
+  private updateMaterial(): void {
+    const { f0, inharmonicity = 0, bendLoss = 0 } = this.spec;
+    if (!inharmonicity && !bendLoss) return;
+    const firm = ramp(this.effectiveRf(), 4, 24);
+    const length = 1 - firm * Math.min(MAX_STOP_NODE, Math.max(0, this.fingerNode()));
+    // w below is in radians a sample. In one round trip of length / f0 seconds partial n, sharp by
+    // the factor 1 + B n^2 / 2, gets ahead by that share of it, and a wave fades by bendLoss kHz^2
+    const partial = this.fs / (2 * Math.PI * f0); // n = partial * w
+    const kHz = this.fs / (2000 * Math.PI);
+    const trip = length / f0;
+    this.stretch = (trip * this.fs * inharmonicity * (TUNED_PARTIAL / length) ** 2) / 2;
+    this.material.set((trip * this.fs * inharmonicity * partial * partial) / 2, trip * bendLoss * kHz * kHz);
   }
 
   getSpec(): StringSpec {
@@ -700,6 +737,7 @@ export class StringSim {
    */
   pluck(force: number, contactWidth = 0, angle = PLUCK_ANGLE, at?: number): void {
     this.pol2.aim(angle);
+    this.updateMaterial();
     // Settle the geometry first. The segment delays normally GLIDE toward the
     // contact point (4 ms, so moving the bow doesn't zipper), but a pluck is an
     // event at a definite place: the string is caught, bent and released right
@@ -728,7 +766,8 @@ export class StringSim {
       this.halfSm.jump(0);
       this.pressSlow.jump(this.fingerOn ? Math.min(1, this.fingerPressure) : 0);
     }
-    const nutSide = stopped ? dB : dA + dB;
+    const held = this.material.delay / 2; // the part of the string that `material` stands for
+    const nutSide = (stopped ? dB : dA + dB) + held;
     const bridgeSide = dC;
     const total = nutSide + bridgeSide;
     if (!(total > 2)) return;
@@ -745,7 +784,8 @@ export class StringSim {
     // PLUCK_TENSION_TILT notes) — the player's bend becoming a force, so it
     // sits outside the force clamp
     const tensionGain = Math.pow(Math.max(0.05, this.spec.tension ?? 1), PLUCK_TENSION_TILT);
-    const amp = PLUCK_GAIN * Math.min(1.5, Math.max(0, force)) * lfGain * tensionGain;
+    // the pull is a force, so a heavy string moves less for it, and the bridge feels the same
+    const amp = (PLUCK_GAIN * Math.min(1.5, Math.max(0, force)) * lfGain * tensionGain) / this.impedance;
 
     // Each leg's wave amplitude is the bend over that leg's length. Right at a
     // termination the string is far too stiff to pull a real corner into — the
@@ -773,7 +813,7 @@ export class StringSim {
     // Scatter the profile along the delay lines. Each line is written at one
     // end of its segment and read at the other, so the sample `tau` steps back
     // sits `tau` samples along from the writing end — which fixes where in the
-    // string each buffer slot lives. One extra sample past each segment covers
+    // string each buffer slot lives. Two extra samples past each segment cover
     // the fractional read's interpolation.
     const load = (
       line: DelayLine,
@@ -783,7 +823,7 @@ export class StringSim {
       /** +1 for a line running toward the bridge, −1 toward the nut */
       dir: 1 | -1,
     ): void => {
-      const n = Math.ceil(len) + 1;
+      const n = Math.ceil(len) + 2;
       for (let tau = 1; tau <= n; tau++) {
         const s = Math.max(-nutSide, Math.min(bridgeSide, posAt(tau)));
         line.addAt(tau, dir * this.pol2.mainShare * profile(s));
@@ -795,12 +835,13 @@ export class StringSim {
     // B: written at the bow (bL) / at the finger (bR)
     load(this.bL, dB, (tau) => -tau, -1);
     load(this.bR, dB, (tau) => -(dB - tau), 1);
+    this.material.addSteady(this.pol2.mainShare * profile(-dB - held));
     // A: nut side of the finger — only in play on an open string
     if (!stopped) {
-      load(this.aL, dA, (tau) => -(dB + tau), -1);
-      load(this.aR, dA, (tau) => -(dB + dA - tau), 1);
+      load(this.aL, dA, (tau) => -(dB + held + tau), -1);
+      load(this.aR, dA, (tau) => -(dB + held + dA - tau), 1);
     }
-    this.pol2.pluck(profile, stopped ? 0 : dA, dB, dC);
+    this.pol2.pluck(profile, stopped ? 0 : dA, dB, dC, held);
   }
 
   /** Instantly silence the string. */
@@ -824,6 +865,7 @@ export class StringSim {
     this.disp1.clear();
     this.disp2.clear();
     this.ribbon.clear();
+    this.material.clear();
     this.pol2.clear();
     this.fleshDc = 0;
     this.amp2 = 0;
@@ -847,7 +889,7 @@ export class StringSim {
   getState(): SimState {
     const total = this.dA.value + this.dB.value + this.dC.value;
     const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
-    const vibLen = this.effectiveRf() > 4 ? this.dB.value + this.dC.value : total;
+    const vibLen = (this.effectiveRf() > 4 ? this.dB.value + this.dC.value : total) + this.material.delay / 2;
     const roundTrip = 2 * vibLen + comp;
     return {
       rms: this.output.rms,
@@ -873,6 +915,11 @@ export class StringSim {
     return rf * this.nutFade();
   }
 
+  /** What a bow force amounts to on this string: how far it can move it, which is force over impedance. */
+  private felt(bowForce: number): number {
+    return (bowForce * (this.spec.bowWeight ?? 1)) / this.impedance;
+  }
+
   private nutFade(): number {
     return ramp(this.fingerNode(), NUT_OPEN, NUT_OPEN + NUT_FADE);
   }
@@ -892,7 +939,7 @@ export class StringSim {
       (1 - ramp(lag, HALF_LAG0, HALF_LAG1)) *
       this.nutFade();
     const lean = this.bowOn
-      ? Math.pow(Math.min(6, Math.max(HALF_BOW_MIN, this.bowForce / HALF_BOW_REF)), HALF_BOW_EXP)
+      ? Math.pow(Math.min(6, Math.max(HALF_BOW_MIN, this.felt(this.bowForce) / HALF_BOW_REF)), HALF_BOW_EXP)
       : 1;
     this.tgtGrip = HALF_GRIP * lean * Math.pow(10, HALF_GRIP_SLOPE * (q - 0.3));
   }
@@ -963,7 +1010,7 @@ export class StringSim {
     // the reflection filters live at the bridge, so their delay is taken
     // entirely out of segment C — tuning then stays exact for stopped notes
     let dA = pf * oneWay;
-    let dB = (pb - pf) * oneWay;
+    let dB = (pb - pf) * oneWay - (this.material.delay - this.stretch) / 2;
     let dC = (1 - pb) * oneWay - comp / 2;
     // enforce minimum segment lengths without changing the total: clamp every
     // short segment up, then recover the added delay from segments that still
@@ -1000,6 +1047,7 @@ export class StringSim {
    * tickBridgeRead()/tickComplete() pairs (process() does this itself). */
   beginBlock(): void {
     this.updateHairWindow();
+    this.updateMaterial();
     if (this.contact) {
       const beta = 1 - this.clampedPositions()[1]; // bow-bridge distance fraction
 
@@ -1023,8 +1071,8 @@ export class StringSim {
     this.rfSm.setTimeConstant(fingerTau);
     this.halfSm.setTimeConstant(fingerTau); // a half-press must not linger either
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
-    this.tgtForce = this.bowOn ? this.bowForce * (this.spec.bowWeight ?? 1) : 0;
-    this.pol2.beginBlock(this.bridgeLP, this.disp1.c);
+    this.tgtForce = this.bowOn ? this.felt(this.bowForce) : 0;
+    this.pol2.beginBlock(this.bridgeLP, this.disp1.c, this.material);
   }
 
   /** Phase 1 of one sample: advance the delay smoothers, read the travelling
@@ -1221,7 +1269,7 @@ export class StringSim {
     // --- advance delay lines
     this.aR.write(nutOut);
     this.aL.write(fngToA);
-    this.bR.write(fngToB);
+    this.bR.write(this.material.process(fngToB));
     this.bL.write(bowToB);
     this.cR.write(bowToC);
     this.cL.write(bridgeOut);
@@ -1237,13 +1285,13 @@ export class StringSim {
   }
 
   /** The raw wave that arrived at the bridge this sample, plus the second
-   * polarisation's share while one is ringing: the string's contribution to
+   * polarisation's share while one is ringing, times the impedance: the string's contribution to
    * the total bridge force. Valid after tickBridgeRead(). */
   get bridgeForce(): number {
-    return this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge;
+    return this.impedance * (this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge);
   }
 
-  /** The second polarisation's share of bridgeForce (0 while it sleeps). */
+  /** The second polarisation's share of the wave in bridgeForce (0 while it sleeps). */
   get secondForce(): number {
     return this.pol2.bridgeForce;
   }

@@ -78,9 +78,9 @@ const FINGER_RELAX_TO = 0.1;
 const BRIDGE_COUPLING = 0.0015;
 
 /**
- * String wave impedances G, D, A, E in kg/s, for `bodyCoupling`: Z = T / (2 L f0)
- * with L = 328 mm and typical synthetic-core tensions of 44, 45, 55 and 77 N.
- * Textbook-range values, not measurements of the violin the body comes from.
+ * String wave impedances G, D, A, E in kg/s, for `bodyCoupling`: a violin's, from the
+ * tensions in src/instrument.ts. Typical values, not measurements of the violin the body
+ * comes from.
  */
 const STRING_IMPEDANCE = [0.343, 0.234, 0.191, 0.178];
 
