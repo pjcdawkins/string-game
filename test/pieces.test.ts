@@ -90,7 +90,11 @@ describe("the performer", () => {
       const { whole, starts, startingAt } = preparePiece(piece);
       const slurred = starts.filter((t) => !whole.strokes.includes(t));
       expect(slurred.length).toBeGreaterThan(20);
-      expect(startingAt(whole.strokes[5])).toBe(whole);
+      // a stroke in the middle that no legato turn of the bow leads into
+      const plain = planPerformance(piece.score).actions.filter((a) => a.bow && !a.give).map((a) => a.time + LEAD_S);
+      const usual = whole.strokes.filter((t) => plain.some((p) => Math.abs(p - t) < 1e-6));
+      expect(usual.length).toBeGreaterThan(4);
+      expect(startingAt(usual[Math.floor(usual.length / 2)])).toBe(whole);
       const at = slurred[10];
       const again = startingAt(at);
       expect(again.strokes.filter((t) => !whole.strokes.includes(t))).toEqual([at]);

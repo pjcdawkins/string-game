@@ -41,10 +41,14 @@ export interface Turn {
   time: number;
   end: number; // of the stroke
   crossing: boolean; // onto another string
+  give: number; // of the wrist: 0 is stiff, 1 fully elastic
 }
 
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
 const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.min(1, share)) ** 2;
+
+/** From a stiff wrist's value to an elastic one's, as far as it gives. */
+const loosen = (stiff: number, elastic: number, { give }: Turn): number => stiff + (elastic - stiff) * give;
 
 /** Reads a curve at times that only go forward. */
 function reader(curve: Curve): (time: number) => { time: number; value: number } {
@@ -84,13 +88,17 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
       // a stroke shorter than the usual attack gets no further than it would have
-      if (since < ATTACK_S) v = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
-      f *= keyBite(since, { ...KEY_ATTACK, bite: BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f *= turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S);
+      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
+      if (since < ATTACK_S) v = loosen(v, swung, turn);
+      const bite = keyBite(since, { ...KEY_ATTACK, bite: BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
+      f = loosen(f, f * bite * (turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S)), turn);
     }
-    const left = (turns[next]?.time ?? Infinity) - time;
-    if (left < SLOW_S) v *= Math.sin(((Math.PI / 2) * left) / SLOW_S);
-    if (left < LIGHTEN_S && !turns[next].crossing) f *= 1 - LIGHTENED * passing(left / LIGHTEN_S);
+    const coming = turns[next];
+    if (coming) {
+      const left = coming.time - time;
+      if (left < SLOW_S) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / SLOW_S), coming);
+      if (left < LIGHTEN_S && !coming.crossing) f = loosen(f, f * (1 - LIGHTENED * passing(left / LIGHTEN_S)), coming);
+    }
     add(bowed.velocity, time, v);
     add(bowed.force, time, f);
   }

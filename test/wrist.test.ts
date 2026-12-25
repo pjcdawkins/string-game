@@ -55,7 +55,7 @@ describe("an elastic wrist", () => {
   it("follows a speed that changes while the bow is still gathering it", () => {
     const velocity = [0.05, 0.1, 0.15, 0.2, 0.1].map((value, i) => ({ time: 1 + i * 0.03, value }));
     const aim = [{ time: 1, value: 0.24 }, { time: 1.12, value: 0.1 }];
-    const bowed = giveAtTurns([{ time: 0, value: -0.24 }, ...velocity], [{ time: 0, value: 0.4 }], aim, [{ time: 1, end: 2, crossing: false }]);
+    const bowed = giveAtTurns([{ time: 0, value: -0.24 }, ...velocity], [{ time: 0, value: 0.4 }], aim, [{ time: 1, end: 2, crossing: false, give: 1 }]);
     expect(at(bowed.velocity, 1.1)).toBeGreaterThan(0.19);
     expect(at(bowed.velocity, 1.13)).toBeCloseTo(0.1, 6);
   });
@@ -82,7 +82,7 @@ describe("an elastic wrist", () => {
   it("gives the controls back at the end of a short stroke, though they did not change there", () => {
     const steady: Curve = [{ time: 0, value: -0.2 }, { time: 1, value: 0.2 }];
     const force: Curve = [{ time: 0, value: 0.4 }];
-    const bowed = giveAtTurns(steady, force, steady, [{ time: 1, end: 1.031, crossing: false }]);
+    const bowed = giveAtTurns(steady, force, steady, [{ time: 1, end: 1.031, crossing: false, give: 1 }]);
     expect(at(bowed.velocity, 1.0305)).toBeLessThan(0.195);
     expect(at(bowed.velocity, 1.031)).toBe(0.2);
     expect(at(bowed.force, 1.031)).toBe(0.4);
@@ -91,8 +91,39 @@ describe("an elastic wrist", () => {
   it("hands over at full speed, wherever the player's frames fall", () => {
     // the first frame is only 1 ms long, so the plain attack is not quite over after 160 ms
     const attack = Array.from({ length: 9 }, (_, i) => ({ time: 1 + i / 30, value: 0.3 * Math.min(1, (0.001 + i / 30) / 0.15) }));
-    const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false }]);
+    const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false, give: 1 }]);
     for (let since = 0.045; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
+  });
+
+  it("follows the music: loose for long joined strokes, stiff for quick or lifted ones", () => {
+    const give = (length: string, tempo: number, more = ""): (number | undefined)[] => {
+      const n = 16;
+      const bar = Array.from({ length: n }, (_, i) => `${i % 2 ? "B4" : "A4"}/${length}`).join(" ");
+      const { actions } = planPerformance(parseScore(`time: ${length === "16" ? "4/4" : "2/4"}\ntempo: ${tempo}\nstress: plain\n${more}section A\n1 | ${bar}`));
+      return actions.filter((a) => a.bow).slice(1, 8).map((a) => a.give);
+    };
+    expect(give("16", 66)).toEqual(Array(7).fill(1)); // 0.23 s each
+    expect(give("32", 60)).toEqual(Array(7).fill(undefined)); // 0.125 s
+    const between = give("16", 83)[3]!; // 0.18 s
+    expect(between).toBeGreaterThan(0.3);
+    expect(between).toBeLessThan(0.7);
+    expect(give("16", 66, "articulation: lifted\n")).toEqual(Array(7).fill(undefined));
+  });
+
+  it("can be the same at every turn, but only in a way there is", () => {
+    const quick = parseScore("time: 2/4\ntempo: 120\nsection A\n1 | A4/8 B4/8 A4/16 B4/16 A4/16 B4/16");
+    const gives = (wrist?: "stiff" | "elastic"): (number | undefined)[] => planPerformance(quick, { wrist }).actions.filter((a) => a.bow).slice(1).map((a) => a.give);
+    expect(gives("stiff")).toEqual(Array(5).fill(undefined));
+    expect(gives("elastic")).toEqual(Array(5).fill(1));
+    expect(() => gives("loose" as "elastic")).toThrow(/unknown wrist "loose"/);
+  });
+
+  it("gives half as much at half the give", () => {
+    const at1 = (give: number): number => {
+      const bowed = giveAtTurns([{ time: 0, value: -0.2 }, { time: 1, value: 0.04 }], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.2 }], [{ time: 1, end: 2, crossing: false, give }]);
+      return at(bowed.velocity, 0.99);
+    };
+    expect(at1(0.5)).toBeCloseTo((at1(1) - 0.2) / 2, 6);
   });
 
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
@@ -112,7 +143,7 @@ describe("an elastic wrist", () => {
 
   it("copes with strokes shorter than its own movements", () => {
     const steps = Array.from({ length: 20 }, (_, i) => ({ time: i * 0.03, value: i % 2 ? -0.2 : 0.2 }));
-    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false }));
+    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false, give: 1 }));
     const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], steps, turns);
     expect(velocity.every((e) => Math.abs(e.value) <= 0.2 + 1e-9)).toBe(true);
     expect(force.every((e) => e.value > 0 && e.value <= 0.4 * 3)).toBe(true);

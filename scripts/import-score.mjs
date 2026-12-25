@@ -57,7 +57,6 @@ const PIECES = [
       stress: "light",
       time: "4/4",
       tempo: "60",
-      wrist: "elastic",
     },
   },
   {
