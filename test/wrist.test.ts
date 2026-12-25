@@ -45,6 +45,30 @@ describe("an elastic wrist", () => {
     expect(at(f, onto)).toBeGreaterThan(4 * at(f, onto - 0.03));
   });
 
+  it("counts a string added to one that plays on as new", () => {
+    const pair = played("1 | A4/4 B4/4 [D4 A4]/4 B4/4", "elastic");
+    const f = curve(pair, "bowForce");
+    const onto = pair.strokes[2];
+    expect(at(f, onto - 0.001)).toBeGreaterThan(0.9 * at(f, onto - 0.03));
+  });
+
+  it("follows a speed that changes while the bow is still gathering it", () => {
+    const velocity = [0.05, 0.1, 0.15, 0.2, 0.1].map((value, i) => ({ time: 1 + i * 0.03, value }));
+    const aim = [{ time: 1, value: 0.24 }, { time: 1.12, value: 0.1 }];
+    const bowed = giveAtTurns([{ time: 0, value: -0.24 }, ...velocity], [{ time: 0, value: 0.4 }], aim, [{ time: 1, end: 2, crossing: false }]);
+    expect(at(bowed.velocity, 1.1)).toBeGreaterThan(0.19);
+    expect(at(bowed.velocity, 1.13)).toBeCloseTo(0.1, 6);
+  });
+
+  it("ends with the stroke, also where playing starts anew under a slur", () => {
+    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4 B4/32( C5/8..) A4/4 B4/4`), { wrist: "elastic" });
+    const under = plan.notes[2].start;
+    const p = perform(plan.actions, plan.duration, "violin", under);
+    expect(under - p.strokes[1]).toBeLessThan(0.15);
+    // from rest, as any stroke that no turn leads into
+    expect(Math.abs(at(curve(p, "bowVelocity"), under + 0.01))).toBeLessThan(0.1);
+  });
+
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
     for (const time of [0, 0.1, 0.5, turn + 0.5]) {
       for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 6);
@@ -63,7 +87,7 @@ describe("an elastic wrist", () => {
   it("copes with strokes shorter than its own movements", () => {
     const steps = Array.from({ length: 20 }, (_, i) => ({ time: i * 0.03, value: i % 2 ? -0.2 : 0.2 }));
     const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false }));
-    const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], turns);
+    const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], steps, turns);
     expect(velocity.every((e) => Math.abs(e.value) <= 0.2 + 1e-9)).toBe(true);
     expect(force.every((e) => e.value > 0 && e.value <= 0.4 * 3)).toBe(true);
   });

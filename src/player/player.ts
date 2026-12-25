@@ -194,6 +194,8 @@ const ACCEL_REF = 4.0; // gesture speed (world units/s) giving half the extra ga
 // app state's initial autoBowSpeed.
 const KEY_BOW_SPEED = 0.32;
 const BOW_SPEED_DEFAULT = 0.22;
+/** What a steady stroke gets up to at this bow-speed setting. */
+export const steadySpeed = (setting: number): number => KEY_BOW_SPEED * (setting / BOW_SPEED_DEFAULT);
 const KEY_BOW_XRATE = 2.1;
 const KEY_CONTACT_RATE = 0.35;
 // The attack of a steady stroke (ramp and bite) lives in ./keyAttack.ts.
@@ -915,8 +917,7 @@ export class Player {
       const ramp = keyRamp(this.strokeTime);
       // scale the tuned default speed by the shared bow-speed setting, so
       // , / . slow down / speed up the arrow-key strokes too, live
-      const speed = KEY_BOW_SPEED * (this.state.autoBowSpeed / BOW_SPEED_DEFAULT);
-      this.bowVel = this.bowDir * speed * ramp;
+      this.bowVel = this.bowDir * steadySpeed(this.state.autoBowSpeed) * ramp;
     }
     this.bowX = clamp(this.bowX + this.bowVel * KEY_BOW_XRATE * dt, -BOW_END, BOW_END);
     this.draw(force, KEY_ATTACK.bite);

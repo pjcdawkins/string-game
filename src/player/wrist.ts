@@ -54,8 +54,9 @@ function reader(curve: Curve): (time: number) => { time: number; value: number }
   };
 }
 
-/** The bow's speed and force, with an elastic wrist at each of these turns. */
-export function giveAtTurns(velocity: Curve, force: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
+/** The bow's speed and force, with an elastic wrist at each of these turns. `aim` is the
+ * speed that each stroke is heading for, which can change on the way. */
+export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
   if (!turns.length || !velocity.length || !force.length) return { velocity, force };
   const times = [...velocity, ...force].map((e) => e.time);
   for (const { time, end } of turns) {
@@ -64,11 +65,14 @@ export function giveAtTurns(velocity: Curve, force: Curve, turns: Turn[]): { vel
   }
   times.sort((a, b) => a - b);
 
-  // the speed each stroke gets up to
-  const reached = turns.map(({ time, end }) =>
-    velocity.reduce((most, e) => (e.time >= time - 1e-9 && e.time < Math.min(end, time + ATTACK_S) - 1e-9 && Math.abs(e.value) > Math.abs(most) ? e.value : most), 0)
-  );
+  // how much of the speed it aims for each stroke reaches: not all, if it is very short
+  const shares = turns.map(({ time, end }) => {
+    const aimed = reader(aim);
+    const attack = velocity.filter((e) => e.time >= time - 1e-9 && e.time < Math.min(end, time + ATTACK_S) - 1e-9);
+    return Math.max(0, ...attack.map((e) => e.value / aimed(e.time).value));
+  });
   const speedAt = reader(velocity);
+  const aimAt = reader(aim);
   const forceAt = reader(force);
   const bowed: { velocity: Curve; force: Curve } = { velocity: [], force: [] };
   const add = (curve: Curve, time: number, value: number): void => {
@@ -83,7 +87,7 @@ export function giveAtTurns(velocity: Curve, force: Curve, turns: Turn[]): { vel
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
-      if (since < ATTACK_S) v = reached[next - 1] * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
+      if (since < ATTACK_S) v = shares[next - 1] * aimAt(time).value * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
       f *= keyBite(since, { ...KEY_ATTACK, bite: BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
       f *= turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S);
     }

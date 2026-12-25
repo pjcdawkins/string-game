@@ -1321,7 +1321,8 @@ key press does not.
 preferred the quicker version (20 / 40, 20 / 15 ms) by ear. As tried, it failed 2.5 E-string notes
 in each run of the whole Allemanda, where a stiff wrist failed none: taking the weight off as the bow
 goes onto a silent string starts it an octave high. So at a crossing it stays on, with half as
-much again at first, gone after 60 ms. Notes that do not repeat at their period in the middle, or do
+much again at first, gone after 60 ms. A string added to one that plays on counts as a crossing too:
+La Folia, full of double stops, fails 4.4 ± 0.7 notes a run with that and 6.1 ± 1.0 without (8 seeds). Notes that do not repeat at their period in the middle, or do
 at a simple fraction of it, per run in Node (a looser test than the recordings' report):
 
 | | stiff | elastic |
