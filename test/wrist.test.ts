@@ -88,6 +88,13 @@ describe("an elastic wrist", () => {
     expect(at(bowed.force, 1.031)).toBe(0.4);
   });
 
+  it("hands over at full speed, wherever the player's frames fall", () => {
+    // the first frame is only 1 ms long, so the plain attack is not quite over after 160 ms
+    const attack = Array.from({ length: 9 }, (_, i) => ({ time: 1 + i / 30, value: 0.3 * Math.min(1, (0.001 + i / 30) / 0.15) }));
+    const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false }]);
+    for (let since = 0.045; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
+  });
+
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
     for (const time of [0, 0.1, 0.5, turn + 0.5]) {
       for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 6);

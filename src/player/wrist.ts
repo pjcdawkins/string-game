@@ -26,8 +26,9 @@ const CROSS_WEIGHT = 0.5;
 const CROSS_S = 0.06;
 /** Getting up to speed so soon takes more bite than the usual attack (see KEY_ATTACK). */
 const BITE = 2;
-/** The attack this replaces is over by now. */
-const ATTACK_S = KEY_ATTACK.rampS + 0.01;
+/** The attack this replaces is over by now: its ramp, and one more of the player's frames,
+ * 30 a second, as each speed holds until the next. */
+const ATTACK_S = KEY_ATTACK.rampS + 0.04;
 const BITE_S = 0.25;
 /** How finely the turn is drawn: about an audio block. */
 const STEP_S = 0.0025;
