@@ -527,7 +527,7 @@ other pieces do without, and are planned as they were. What the body can do is k
   nothing of harmony or contour.
 - *Arc* (`arcOf` there), interpretation, a trial that no score has on: with `--arc 1` the player grows to the high point of each phrase and eases off to its
   end, with speed, pressure and contact point together, over 0.3 of the step from f to p. A phrase starts a third of the way up and ends at the
-  bottom, and is as loud on average as without. It is separate from `phrasing`, and leaves the time alone but for up to 20 ms (40 at 2) around the breath in bar 7. A
+  bottom, and is as loud on average as without. It is separate from `phrasing`, and leaves the time alone but for up to 7 ms around the breaths (47 at 5). A
   `*` in the score is a high point; without one it is 0.65 of the way through. A `&` before a section's first note says that the phrase runs on into it.
 - *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, the same trial: with `--shape 1` a long bow, one note or a slur, is not even. The user, a violinist: it is "like
   a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The

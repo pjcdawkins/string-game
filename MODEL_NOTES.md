@@ -1458,27 +1458,30 @@ Sarabanda, no repeats, 299 judged notes a run:
 
 | | seeds | wrong notes a run | double stops, cents from the plan (95%) | from pure (95%) | one slip a period: new bow / slurred / 0.8 s or more |
 |---|---|---|---|---|---|
-| without | 64 | 0.66 +- 0.12 | 0.55 (4.7) | 0.60 (10.8) | 89 / 92 / 95% |
-| arc 1 | 64 | 0.67 +- 0.09 | 0.54 (2.9) | 0.71 (11.3) | 89 / 92 / 95 |
-| arc 2 | 64 | 0.39 +- 0.10 | 0.49 (2.3) | 0.73 (11.2) | 88 / 92 / 96 |
-| shape 1 | 32 | 0.41 +- 0.13 | 0.55 (4.6) | 0.63 (10.4) | 89 / 92 / 96 |
-| both 1 | 32 | 0.63 +- 0.19 | 0.58 (4.2) | 0.70 (10.8) | 88 / 92 / 96 |
-| both 2 | 32 | 0.75 +- 0.24 | 0.55 (2.4) | 0.70 (10.7) | 88 / 92 / 95 |
+| without | 32 | 0.19 +- 0.13 | 0.31 (1.4) | 0.51 (10.7) | 92 / 93 / 97% |
+| arc 1 | 32 | 0.22 +- 0.07 | 0.29 (1.4) | 0.45 (10.7) | 92 / 93 / 97 |
+| shape 1 | 32 | 0.34 +- 0.12 | 0.30 (1.5) | 0.51 (10.7) | 92 / 93 / 97 |
+| both 1 | 32 | 0.25 +- 0.11 | 0.29 (1.5) | 0.45 (10.7) | 91 / 93 / 97 |
+| arc 5 | 16 | 0.25 +- 0.17 | 0.29 (1.4) | 0.37 (10.7) | 91 / 93 / 97 |
+| shape 5 | 16 | 0.31 +- 0.20 | 0.29 (1.5) | 0.49 (10.8) | 91 / 95 / 97 |
+| both 3 | 16 | 0.38 +- 0.13 | 0.29 (1.4) | 0.39 (10.7) | 91 / 94 / 97 |
 
-(The 95% from pure is mostly two pairs that are so without it too: bar 9, where the F5 is only passing, and bar 13.)
+(The 95% from pure is mostly three pairs that are so without it too, in bars 9, 11 and 13.) Before the strings had real damping (#121) it was the same story
+with more wrong notes: 0.66 +- 0.12 without, 0.67 +- 0.09 with an arc of 1 (64 seeds). 3 and 5 are far more than is musical, to make it plain what each does.
+At 4 for both, the bow all but stops in two notes that also fade into a weak third beat (bars 4 and 8). In both 3 the G5 on the second beat of bar 13 jumps an octave in 4 of 16 runs.
 
 "One slip" is the share of the settled part of a note in which the string slips once a period, as in the attack
 maps. So neither costs anything that can be measured. Single notes do change, in both directions, as they do with any small change
-of bow: in bar 27 the Bb4 goes from 95% one slip to 66 with an arc of 1, and in bar 5 the C#4 from 39 to 71.
+of bow: with an arc of 1 the A4 on the third beat of bar 23 goes from 94% one slip to 64, and the D4 at the end of bar 4 from 27 to 53.
 
-*A step too many.* The arc at first moved the bow along the string in five small steps for each of its own, 50 to 12 ms apart. The slurred D5 in bar 23
+*A step too many* (on the strings before #121). The arc at first moved the bow along the string in five small steps for each of its own, 50 to 12 ms apart. The slurred D5 in bar 23
 then went from 99% one slip to 32, and jumped an octave in 6 of 32 runs. It was not the movement, 0.1 mm in that note:
 steps that changed nothing did it as well (90 to 51%). Every action of a plan is a frame of the
 player's, and a frame just after a finger lands changes how the finger comes down. So a bow that changes on its way now does so as
 notes start and then about every 0.1 s, and a small move along the string is one step. (Then 90%, as without.) The pitch checks
 saw this one, but the slips showed it sooner. Whatever else adds actions to a plan should keep away from the landings too.
 
-*Steady in each stroke* (an arc of 2, but only from one stroke to the next): 0.6 +- 0.2 wrong notes, no better than following the phrase
+*Steady in each stroke* (those strings too; an arc of 2, but only from one stroke to the next): 0.6 +- 0.2 wrong notes, no better than following the phrase
 through long strokes.
 
 ## Smoother bow changes: a trial, not in the player
