@@ -81,6 +81,12 @@ describe("evening out", () => {
     expect(shares[2].share).toBeCloseTo(0.5, 6);
   });
 
+  it("does not fade below half the bow over a row of whole bars", () => {
+    const row = speeds(planned([1, 2, 3, 4, 5, 6].map((bar) => `${bar} | A4/2.`).join("\n"), "stress: strong\nbeats: strong strong weak\n"));
+    const plain = speeds(planned("1 | A4/2.", "stress: strong\nbeats: strong strong weak\n"));
+    for (const down of [2, 4]) expect(row[down]).toBeGreaterThanOrEqual(0.5 * plain[0] - 1e-9);
+  });
+
   it("does so in the Sarabanda, where the G string takes over at the end of bar 5", () => {
     const plan = planPerformance(parseScore(sarabanda));
     const all = speeds(plan);

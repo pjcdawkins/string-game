@@ -371,7 +371,7 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
       const stressed = db(weight / before.weight);
       const [first] = under[k];
       const own = first?.level !== undefined && before.level !== undefined ? first.level - before.level : 0;
-      open = 10 ** (Math.max(-stressed * MOST_GIVEN_UP, Math.min(0, ACCENT_DB - stressed - own)) / 20);
+      open = Math.max(LEAST_SHARE, 10 ** (Math.max(-stressed * MOST_GIVEN_UP, Math.min(0, ACCENT_DB - stressed - own)) / 20));
     }
     let share = 1;
     let string: number | undefined;
