@@ -68,7 +68,7 @@ interface BowFlex {
 /**
  * A bow, lying along x with the hair ribbon through the group origin
  * (y = 0 is the contact line on the string). Frog to the right (+x), tip to
- * the left. Drawn slim, at the proportions of a real bow, and — like the frog
+ * the left; the scene mirrors a cello's (see DOWN_BOW). Drawn slim, at the proportions of a real bow, and — like the frog
  * — in profile (side view): a fine tapered stick with a gentle camber that
  * brings it closest to the hair mid-bow, a Tourte swan head whose forward-
  * leaning face drops to an ivory-plated beak at the hair line, a compact

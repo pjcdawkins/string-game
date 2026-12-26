@@ -902,6 +902,44 @@ else ok(`cello's open C at ${res.freq.toFixed(1)} Hz`);
 const bowScale = () => page.evaluate(() => window.__debug.view.bowMeshScale);
 if ((await bowScale()) > violinBow / 1.8) fail("the cello's bow is not drawn to its scale");
 await page.screenshot({ path: "e2e/cello.png" });
+// its heel is on the left, so a down bow goes left, and the bow still goes the way it is moved
+const bowAt = () => page.evaluate(() => {
+  const { view, player } = window.__debug;
+  return { x: view.tools.bow.position.x, travel: player.bowX, facing: Math.sign(view.tools.bow.scale.x) };
+});
+const goesLeft = (from, to) => to.facing === -1 && to.x < from.x - 0.1 && to.travel > from.travel + 0.1;
+await page.keyboard.down("ArrowRight"); // up bow first, for travel
+await page.waitForTimeout(700);
+await page.keyboard.up("ArrowRight");
+const beforeKey = await bowAt();
+await page.keyboard.down("ArrowLeft");
+await page.waitForTimeout(700);
+await page.keyboard.up("ArrowLeft");
+const afterKey = await bowAt();
+if (!goesLeft(beforeKey, afterKey)) fail(`the left arrow is not a down bow on the cello (${JSON.stringify([beforeKey, afterKey])})`);
+else ok("the left arrow is a down bow on the cello");
+const dragEnds = await page.evaluate(() => [0.4, -0.4].map((x) => window.__debug.view.stringToScreen(0.88, x)));
+await page.mouse.move(dragEnds[0].clientX, dragEnds[0].clientY);
+await page.mouse.down();
+await page.waitForTimeout(100);
+const beforeDrag = await bowAt();
+await page.mouse.move(dragEnds[1].clientX, dragEnds[1].clientY, { steps: 20 });
+await page.waitForTimeout(200);
+const afterDrag = await bowAt();
+await page.mouse.up();
+if (!goesLeft(beforeDrag, afterDrag)) fail(`a drag to the left is not a down bow on the cello (${JSON.stringify([beforeDrag, afterDrag])})`);
+else ok("and so is a drag to the left");
+// an arrow held while the instrument changes still points the same way
+const bowDir = () => page.evaluate(() => window.__debug.player.bowDir);
+await page.keyboard.down("ArrowRight");
+const heldDirs = [await bowDir()];
+for (const name of ["violin", "cello"]) {
+  await chooseInstrument(name);
+  heldDirs.push(await bowDir());
+}
+await page.keyboard.up("ArrowRight");
+if (heldDirs.join() !== "-1,1,-1") fail(`a held right arrow does not follow the instrument (${heldDirs})`);
+else ok("a held arrow keeps its way when the instrument changes");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Giga");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });

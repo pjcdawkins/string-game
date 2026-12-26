@@ -37,7 +37,7 @@ import { SceneView, STRING_LEN } from "../scene/scene";
 import { BOW_HAIR_SPAN } from "../scene/tools";
 import { laneX, N_LANES } from "../scene/lanes";
 import { engine } from "../audio/engine";
-import { FINGERBOARD_END } from "../instrument";
+import { DOWN_BOW, FINGERBOARD_END } from "../instrument";
 import { BOW_END } from "../player/player";
 import type { Player } from "../player/player";
 import { state } from "../state";
@@ -281,7 +281,7 @@ export class Interactions {
     this.player.penPressure = penPressure(e);
     if (state.tool === "bow") {
       this.pointerRawX = c.x;
-      this.player.startStroke(c.s, c.x);
+      this.player.startStroke(c.s, c.x * DOWN_BOW[state.instrument]);
     } else {
       // Grab the active string wherever the touch lands and bend it toward the
       // finger (displacement measured from the string's own lane — the selected
@@ -363,7 +363,7 @@ export class Interactions {
     if (e.pointerId === this.rightPointer) {
       this.player.penPressure = penPressure(e);
       if (this.player.bowEngaged) {
-        this.player.moveStroke(c.s, c.x - this.pointerRawX, this.bowWorldGain());
+        this.player.moveStroke(c.s, (c.x - this.pointerRawX) * DOWN_BOW[state.instrument], this.bowWorldGain());
         this.pointerRawX = c.x;
       } else if (this.player.grabbed) {
         this.pullTo(c);

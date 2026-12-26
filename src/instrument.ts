@@ -17,6 +17,11 @@ export interface InstrumentString {
 /** The instruments the app has. A score says which it is for (recording/). */
 export type InstrumentName = "violin" | "cello";
 
+/** Which way a down bow (heel to tip) goes on screen: 1 is right, with the heel on the right,
+ * and -1 is left. A cello faces the viewer, so its player's right hand is on the left. The
+ * player's own bow directions and travel are always positive for a down bow. */
+export const DOWN_BOW: Record<InstrumentName, 1 | -1> = { violin: 1, cello: -1 };
+
 /** Relative string tension for the whole set (see StringSpec.tension). 1 is the
  * model's original reference; above 1 the strings are tighter and more pitch-
  * STABLE, since the tension-modulation drift scales as 1/tension. Set to 2 so
