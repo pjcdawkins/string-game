@@ -66,7 +66,8 @@ straight line, which takes some treble off at every read, and a short string is 
 
 - G. Percival, *Physical modelling meets machine learning* (PhD thesis, Glasgow 2013), tables 3.3 and 3.5: decay and inharmonicity
   of five violins and three cellos, measured on the instrument, partials up to about the tenth. The violin's `bendLoss` is the
-  median of his B2 over f0^2.
+  median of his B2 over f0^2. The first table is his whole fit, B1 + B2 (n - 1)^2. B1, the same at every frequency, is what `loss` and the nut
+  already do, and most of what an E loses.
 - H. Mansour, J. Woodhouse, G. Scavone, "Enhanced wave-based modelling of musical strings", parts 1 and 2 (Acta Acustica
   102, 2016), table I: tension, impedance, stiffness and damping of D'Addario Kaplan Solutions cello strings, on a granite
   base. The cello's `bendLoss` is fitted by eye to their formula at 2-4 kHz. Percival's cellos have 1.4 to 3 times as much.
