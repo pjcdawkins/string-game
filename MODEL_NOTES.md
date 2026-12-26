@@ -1446,7 +1446,40 @@ the range of the real ones; a cello by 4.6, as the least of them.
   note to note, faster than a hand moves the bow along the string, and light without
   moving out is the one thing that fails.
 
-**Not done.** Hairpins. Dynamics in the app's own controls, where speed, pressure and contact point stay the user's.
+**Not done.** Hairpins in a score. Dynamics in the app's own controls, where speed, pressure and contact point stay the user's.
+
+### Within phrases and long bows: a trial, off in every score
+
+`bowFor` takes any loudness, so a phrase can have an arc of it (`--arc 1`, `arcOf` in `recording/phrasing.ts`) and a
+long bow a shape of its own (`--shape 1`, `shapeAt` in `recording/bowing.ts`). What they mean in the music is in
+recording/README.md. Both are small: at 1 a phrase spans 0.3 of the step from f to p, 1.8 dB, and a bow at most 0.25, 1.5 dB.
+
+Sarabanda, no repeats, 299 judged notes a run:
+
+| | seeds | wrong notes a run | double stops, cents from the plan (95%) | from pure (95%) | one slip a period: new bow / slurred / 0.8 s or more |
+|---|---|---|---|---|---|
+| without | 64 | 0.66 +- 0.12 | 0.55 (4.7) | 0.60 (10.8) | 89 / 92 / 95% |
+| arc 1 | 64 | 0.67 +- 0.09 | 0.54 (2.9) | 0.71 (11.3) | 89 / 92 / 95 |
+| arc 2 | 64 | 0.39 +- 0.10 | 0.49 (2.3) | 0.73 (11.2) | 88 / 92 / 96 |
+| shape 1 | 32 | 0.41 +- 0.13 | 0.55 (4.6) | 0.63 (10.4) | 89 / 92 / 96 |
+| both 1 | 32 | 0.63 +- 0.19 | 0.58 (4.2) | 0.70 (10.8) | 88 / 92 / 96 |
+| both 2 | 32 | 0.75 +- 0.24 | 0.55 (2.4) | 0.70 (10.7) | 88 / 92 / 95 |
+
+(The 95% from pure is mostly two pairs that are so without it too: bar 9, where the F5 is only passing, and bar 13.)
+
+"One slip" is the share of the settled part of a note in which the string slips once a period, as in the attack
+maps. So neither costs anything that can be measured. Single notes do change, in both directions, as they do with any small change
+of bow: in bar 27 the Bb4 goes from 95% one slip to 66 with an arc of 1, and in bar 5 the C#4 from 39 to 71.
+
+*A step too many.* The arc at first moved the bow along the string in five small steps for each of its own, 50 to 12 ms apart. The slurred D5 in bar 23
+then went from 99% one slip to 32, and jumped an octave in 6 of 32 runs. It was not the movement, 0.1 mm in that note:
+steps that changed nothing did it as well (90 to 51%). Every action of a plan is a frame of the
+player's, and a frame just after a finger lands changes how the finger comes down. So a bow that changes on its way now does so as
+notes start and then about every 0.1 s, and a small move along the string is one step. (Then 90%, as without.) The pitch checks
+saw this one, but the slips showed it sooner. Whatever else adds actions to a plan should keep away from the landings too.
+
+*Steady in each stroke* (an arc of 2, but only from one stroke to the next): 0.6 +- 0.2 wrong notes, no better than following the phrase
+through long strokes.
 
 ## Smoother bow changes: a trial, not in the player
 

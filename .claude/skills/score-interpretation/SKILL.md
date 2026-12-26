@@ -50,6 +50,8 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
 | `rubato: 1` | each section broadens at its end |
 | `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time |
+| `arc: 1`, with the same commas, `*` at a high point and `&` where a phrase runs on into a section | each phrase grows and eases off with the bow. A trial: no score has it on |
+| `shape: 1` | long bows open out like sung notes, by length and by where the line goes; down bows fade, up bows grow. The same trial |
 
 `ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
 only write them into a score when the user asks, as that changes what the app plays.
@@ -122,11 +124,11 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
 - Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
   note where it is.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0` every plan has to stay
+Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0 --arc 0 --shape 0` every plan has to stay
 exactly as it was, unless changing it is the point.
 
 ## Not done yet
 
-*Phrasing* by harmony and contour. `phrasing.ts` gives every phrase the same shape, wherever its high point is, and only
-the Christmas carol uses it. The Allemanda needs phrasing most and is metronomic without it. It comes from reading
+*Phrasing* by harmony and contour. In time, `phrasing.ts` gives every phrase the same shape, wherever its high point is, and only
+the Christmas carol uses it; with the bow (`arc`), high points are marked by hand. The Allemanda needs phrasing most and is metronomic without it. It comes from reading
 the music, not from the body, so it is not part of `ease`.

@@ -45,6 +45,8 @@ const { values: args } = parseArgs({
     ease: { type: "string" },
     rubato: { type: "string" },
     phrasing: { type: "string" },
+    arc: { type: "string" },
+    shape: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
@@ -77,6 +79,8 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
   --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
+  --arc 1             how far each phrase grows and eases off with the bow (default: the score's, or 0)
+  --shape 1           how much each long bow opens out, fades going down and grows going up (likewise)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -128,6 +132,8 @@ const plan = planPerformance(score, {
   ease: args.ease === undefined ? undefined : Number(args.ease),
   rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
+  arc: args.arc === undefined ? undefined : Number(args.arc),
+  shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
 });
@@ -336,6 +342,8 @@ const name = [
   args.ease && `ease${args.ease}`,
   args.rubato && `rubato${args.rubato}`,
   args.phrasing && `phrasing${args.phrasing}`,
+  args.arc && `arc${args.arc}`,
+  args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
