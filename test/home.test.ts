@@ -11,14 +11,13 @@ const modern = (text: string): Score => parseScore(text.replace("style: baroque\
 const away = (p: Plan): number => p.notes.filter((n) => n.stop && n.hand! > 2).length;
 
 describe("the hand in a baroque score", () => {
-  it("is mostly in first position, and lets more open strings sound", () => {
-    for (const text of [allegroText, gigaText]) {
-      const [home, not] = [parseScore(text), modern(text)].map((score) => planPerformance(score, { ease: 1 }));
-      expect(away(home)).toBeLessThan(0.08 * home.notes.length);
-      expect(away(home)).toBeLessThan(away(not) / 4);
-      const open = (p: Plan): number => p.notes.filter((n) => !n.stop).length;
-      expect(open(home)).toBeGreaterThan(open(not));
-    }
+  // a test each, as planning a whole piece twice takes seconds
+  it.each([["Allegro assai", allegroText], ["Giga", gigaText]])("is mostly in first position, and lets more open strings sound: %s", (_, text) => {
+    const [home, not] = [parseScore(text), modern(text)].map((score) => planPerformance(score, { ease: 1 }));
+    expect(away(home)).toBeLessThan(0.08 * home.notes.length);
+    expect(away(home)).toBeLessThan(away(not) / 4);
+    const open = (p: Plan): number => p.notes.filter((n) => !n.stop).length;
+    expect(open(home)).toBeGreaterThan(open(not));
   });
 
   it("still goes up for what is out of reach, and comes home", () => {

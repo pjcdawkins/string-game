@@ -113,12 +113,41 @@ Double stops, chords, slurs and crossings are as good or better, but for double 
 0.8%). A note on a new bow takes some 10 ms longer to speak in the slowest tenth of cases. CPU: about 2.8% of real time
 instead of 2.5.
 
-**The clean ranges have moved.** The map in "Dynamics" and the bow chosen from it are from before this: the G takes 1.47 times the force
-per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else. One
-thing it already cost: from p to ff a violin now brightens by 2.1 dB at 2-4 kHz, not 4.8 (real ones 3.5 to 9). Alike, it would be 0.6. Next, choose that bow again with `scripts/bow-range.mjs`.
+**The clean ranges have moved.** Any map of pressure against contact point made before this is out of date: the G takes 1.47 times the force
+per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else.
 
 **Judge by "in Helmholtz motion", not by pitch.** `settles()` accepts a note at pitch that slips twice a period. A cello's C did that
 half the time while hardly ever counted as failed.
+
+### The player on these strings
+
+**Where a new bow starts an octave high.** The rise in wrong notes above was in new bows on the A and E: G5, C5 and C#6. Bowed at a simple fraction of the string
+left to sound, a new stroke can settle on the octave. E string, a sixth up, 80 new bows and slurred crossings a cell, wrong at 0.3 s:
+
+| 1 / share | 4.4 | 4.6 | 4.8 | 5.0 | 5.2 | 5.4 to 7.4 |
+|---|---|---|---|---|---|---|
+| wrong | 0 | 0 | 10 | 13 | 3 | 0 |
+
+The A does it less (4 at most). From 0.7 to 1.8 times the pressure it stays. G5 on the E and C5 on the A had the bow at a seventh.
+Whether the old strings hid this was not tested.
+
+**So the bow follows the finger** (`contactFor` in `recording/plan.ts`), as a player's does: no further from the bridge than 0.135 of
+the string left to sound. Under two notes that is of the longer string, and no more than 0.18 of the shorter: following the higher finger, the
+lower notes of the Caprice's octaves failed (36 a run). Failed notes a run, 8 to 16 seeds:
+
+| | bow at 0.12 (at most 0.285) | at most 0.18 | 0.135 | 0.12, but off a 5th, 6th and 7th | 0.135 and 0.18, as now |
+|---|---|---|---|---|---|
+| Allemanda | 2.7 +- 0.4 | 2.5 +- 0.3 | 0.4 +- 0.1 | 0.8 +- 0.2 | 0.1 +- 0.1 |
+| Giga | 2.5 +- 0.5 | 2.5 +- 0.5 | 0.4 +- 0.2 | 1.6 +- 0.4 | |
+| La Folia | 9.8 +- 1.0 | 5.4 +- 0.6 | 5.3 +- 1.0 | 4.9 +- 0.8 | 4.6 +- 1.0 |
+| Caprice | 5.4 +- 0.8 | 4.1 +- 0.5 | 36.1 +- 3.8 | 4.5 +- 0.6 | 3.9 +- 0.9 |
+| cello Prelude | | | 1.0 +- 0.3 | 1.8 +- 0.3 | |
+
+With the dynamics below as well: Allemanda 0.2, Corrente 0, Sarabanda 0, Giga 0.4, Allegro assai 1.8, La Folia 4.0 +- 0.7, Caprice 1.8 +- 0.5; cello
+Prelude 1.0, Menuets 0.2, Gigue 0. One note fails every time: the C5 that ends bar 76 of La Folia.
+
+It also does much of what was left to do for the difference between strings: a pitch on the violin's next lower string is now 3.4 dB darker at 4-8 kHz, and 1.1 at 2-4.
+This is for scores. In the app the bow is where the user puts it, and a C#6 there can still jump.
 
 ### Dead ends
 
@@ -1198,28 +1227,11 @@ But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp 
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
 double stops it would be heard as beating.
 
-*By ear.* Even at the slower speed below, the octave that ends the Allemanda was 7 cents narrow, and
-the user heard it: the open D 4.4 sharp, the D5 on the A string 3 flat. Alone on a string, held for
-half a second with the player's stroke, cents from nominal:
-
-| speed | G open / +5 / +12 semitones | D | A | E |
-|---|---|---|---|---|
-| 0.21 | 5.3 / 2.0 / -3.8 | 6.0 / -1.9 / -3.8 | 2.2 / -2.5 / -4.0 | -0.3 / -2.8 / -3.4 |
-| 0.17 | 5.1 / -1.1 / -3.8 | 0.7 / -2.4 / -3.8 | -0.9 / -3.0 / -4.0 | -1.8 / -2.9 / -3.3 |
-| 0.13 | -1.2 / -0.9 / -2.8 | -1.3 / -1.9 / -3.4 | -1.4 / -2.1 / -4.0 | -1.4 / -2.1 / -2.5 |
-
-(Speeds are the app's setting, where 0.22 is 0.32 in the model.) Pressure hardly matters. So the
-planner places a finger that lands beside another note where the two sound right
-(`placeByEar` in `recording/doublestops.ts`). Error of the interval, all pairs, seed 1:
-
-| | before, typical / 95% | after |
-|---|---|---|
-| Allemanda (4 pairs) | 5.9 / 7.2 | 1.2 / 1.4 |
-| Sarabanda (50) | 0.8 / 5.4 | 0.4 / 1.7 |
-| the test sheet (37) | 4.5 / 11.0 | 0.7 / 3.0 |
-
-What is left on the test sheet is two open strings together, which no finger can help. Wrong notes
-are as before: Sarabanda 0.7 +- 0.3 (20 seeds), Allemanda 2.6 +- 0.5 (12).
+*By ear.* The planner puts a finger beside another note where the two sound right under the bow (`placeByEar` in
+`recording/doublestops.ts`). With the old strings, up to 10 cents sharp when bowed hard, that mattered: the user heard the octave
+that ends the Allemanda 7 cents narrow. The new ones ("What makes one string unlike another") are sharp only when open or low
+under a loud bow, and the string's own formula says by how much. With and without it, 95% of consonant double stops are within: the Caprice 4.1
+and 5.5 cents, La Folia 4.5 and 4.6. The Allemanda, Sarabanda and cello Menuets are the same.
 
 **What the recording uses** for held music is speed 0.28 at the default contact point. The whole
 Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
@@ -1375,8 +1387,8 @@ note asked for, %, by pressure ÷ speed (as shares of the usual) and contact poi
 
 | | speed | pressure | distance from the bridge |
 |---|---|---|---|
-| half, in a long note | 0.55 | 0.4 | 4/3 (contact 0.84) |
-| twice, in a long note | 1.3 | 2.5 | 2/3 (contact 0.92) |
+| half, in a long note | 0.6 | 0.38 | 4/3 (contact 0.84 on an open string) |
+| twice, in a long note | 1.25 | 3.2 | 2/3 (contact 0.92) |
 | either, in a short one | the same | the same | 1 |
 
 Between those, everything is a power of the loudness. A note is short up to 0.15 s and long from 0.4 s; the shortest note
@@ -1385,6 +1397,10 @@ to another string is played as if it were short. A loud slur, whatever changes u
 but stays at the usual distance. The bow moves along the string over 0.2 s: out before a
 soft note, while it is still heavy, and in after a loud one has begun. High up, the limit
 on its distance from the bridge (`contactFor`) still holds.
+
+*Chosen again for the new strings.* It was 0.55 and 0.4, and 1.3 and 2.5, and all the measurements below are of that, on the old strings. On the new ones, with the bow
+following the finger, a violin then brightened by only 2.5 dB from p to ff at 2-4 kHz. Pitch is about as safe: of strokes of 0.2 to 0.5 s, 1 wrong of 768 at p with the old bow and 1 with the new, and of 768 at ff none and 1. A violin's ff reaches one slip a period sooner. The price is a cello's p from rest or on a new bow: after 0.9 s 23
+of 160 were still not in one slip a period, against 12, though at pitch. A p at 0.6 and 0.35 would brighten by 1 dB more, but 4 of the 768 went wrong.
 
 *Tried on seeds not used to choose it* (`bow-range.mjs try`, 640 notes a cell), % wrong:
 
@@ -1413,22 +1429,15 @@ now say mp, mf and ff too (`LOUDNESS` in `recording/bowing.ts`: 0.7, 0.85 and 1.
 Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.5 before, 6.0 +- 0.4 after. In the Caprice
 (1605, 32 seeds): 6.2 +- 0.4 and 6.6 +- 0.5.
 
-*Out of tune at first.* In the ff of La Folia (bars 169 to 212) the consonant double stops were up to 9.9 cents from pure (95%), against 3.2. The
-planner expects a string to sharpen in proportion to bow speed ("In tune", above), but it hardly sharpens beyond the
-strongest usual stroke: an open G is 9 cents sharp at 0.21 and at 0.31, not 28. With that limit (`LEVELS_OFF` in `recording/doublestops.ts`) it is
-5.6 cents. A stopped string levels off with speed too, further down. Capping the speed and not the cents predicts single notes on a violin at ff to
-1.3 cents rms, not 5.6 (on a cello it makes no clear difference), and the double stops are within 5.2. The rest is the price of an ff. Of what has no
-ff it moves a finger or two in a few pieces, by 0.8 cents at most.
-
 *Staccato.* How long a note is goes by its sound, not its writing: a loud eighth at 120 with a dot sounds for 0.125 s, which is short. With that and
-the tuning, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
+a limit on the tuning correction of the time, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
 
-**Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.8 dB at 2-4 kHz (1.1 with speed and pressure alike), within
-the range of the real ones; a cello by 2.4 (0.4), half of the least of them.
+**Against the recordings**: reference/README.md. From p to ff a violin now brightens by 4.3 dB at 2-4 kHz, within
+the range of the real ones; a cello by 4.6, as the least of them.
 
 **Dead ends.**
 
-- *Speed 0.6 for soft*: 1 dB darker on the violin, but the cello then misses 3.4% of long notes from rest, not 0.5.
+- *Speed 0.6 for soft, with 0.4* (old strings): 1 dB darker on the violin, but the cello then misses 3.4% of long notes from rest, not 0.5.
 - *Contact 0.82 for soft*: 5 to 14% of a violin's slurred crossings fail, and new bows more often as well.
 - *ff at twice the usual*: closer to the recordings (cello 4.2 dB), but in La Folia the level went up 6 dB, so far into the
   limiter that little of it would be heard. (New bows also failed 4.6 times a run, against 3.8 +- 0.3 before: 16 seeds, so perhaps

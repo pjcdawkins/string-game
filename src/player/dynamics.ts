@@ -20,8 +20,8 @@ export interface DynamicBow {
 }
 
 /** How a long note is played at half and at twice the usual, whose loudness each of them has. */
-const HALF: DynamicBow = { speed: 0.55, pressure: 0.4, distance: 4 / 3 };
-const TWICE: DynamicBow = { speed: 1.3, pressure: 2.5, distance: 2 / 3 };
+const HALF: DynamicBow = { speed: 0.6, pressure: 0.38, distance: 4 / 3 };
+const TWICE: DynamicBow = { speed: 1.25, pressure: 3.2, distance: 2 / 3 };
 
 /** A note this short (seconds) is played with speed and pressure alike, from the usual place... */
 const SHORT_S = 0.15;
