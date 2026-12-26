@@ -15,9 +15,9 @@
  * - Lengths: every note is held until the next, unless the score or an option
  *   names an articulation that lifts the bow between strokes. A rest lifts it.
  * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
- * - Contact: the bow stays at the app's default contact point.
+ * - Contact: the bow stays at the app's default contact point, but for loud and soft.
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
- *   of a difference, and lighter up bows, see STRESSES), a slower and lighter one where the score says p, and a small slowing over the last
+ *   of a difference, and lighter up bows, see STRESSES), a softer or louder one where the score says so (see src/player/dynamics.ts), and a small slowing over the last
  *   bar of the piece. The score can also ask to hold a note (FERMATA) or slow down (RIT).
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note, quickening, and
@@ -34,10 +34,10 @@
  *   which chooses the strings and moves the hands. What concerns the bow is in bowing.ts.
  */
 import { WHOLE, last, metre, midi } from "./score";
-import type { Item, Pitch, Score, Turn } from "./score";
+import type { Dynamic, Item, Pitch, Score, Turn } from "./score";
 import { noteFrequency } from "../src/intonation";
 import type { Tuning } from "../src/intonation";
-import { SOFT, isArticulation, isStress, isWrist, loosenWrist, readBeats } from "./bowing";
+import { LOUDNESS, isArticulation, isStress, isWrist, loosenWrist, readBeats } from "./bowing";
 import type { Articulation, BeatPattern, BowStyle, Stress, Wrist } from "./bowing";
 import { planVoices } from "./doublestops";
 import { strungFor } from "./strings";
@@ -134,8 +134,8 @@ export const CONTACT = 0.88;
 /** The bow is never further from the bridge than this share of the string left to sound:
  * high up, it moves nearer the bridge. */
 const BRIDGE_SHARE = 0.285;
-export const contactFor = (held: { stop: number }[]): number =>
-  Math.max(CONTACT, 1 - BRIDGE_SHARE * (1 - Math.max(...held.map((n) => n.stop))));
+export const contactFor = (held: { stop: number }[], reach = 1): number =>
+  Math.max(1 - reach * (1 - CONTACT), 1 - BRIDGE_SHARE * (1 - Math.max(...held.map((n) => n.stop))));
 /** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
  * starts there, for a share of its time; the beats begin slower than they end; and it
  * stops on the written note for the last share. */
@@ -193,7 +193,7 @@ export interface Event {
   tick: number; // position in the whole performance
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
-  soft: boolean; // under a p
+  loud: number; // under the last mark, as a share of the usual: see LOUDNESS
   before?: number; // the top note before it in its voice (midi)
   strings?: number[]; // the only ones allowed
   key: Key;
@@ -209,7 +209,7 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
+function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
@@ -221,7 +221,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
   let tick = 0;
-  let soft = false;
+  let loud = 1;
   // the last note of the first voice, across rests, and in bars left out
   let before: number | undefined;
   const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
@@ -259,7 +259,7 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
         if (n < from || n > to) {
           for (const item of b.items) {
             passed(item);
-            if (item.dynamic) soft = item.dynamic === "p";
+            if (item.dynamic) loud = loudness[item.dynamic];
             before = topOf(item) ?? before;
           }
           continue;
@@ -271,17 +271,17 @@ function unfold(score: Score, opts: PlanOptions): { events: Event[]; extra: Even
           let into = 0;
           let last: number | undefined; // these voices come and go with the bar
           for (const item of voice) {
-            if (item.pitches.length) extra.push({ ...inBar, bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, soft, before: last, strings });
+            if (item.pitches.length) extra.push({ ...inBar, bar: b.number, beat: 1 + (at + into) / beat, tick: tick + into, item, loud, before: last, strings });
             last = topOf(item) ?? last;
             into += item.length;
           }
         }
         for (const item of b.items) {
-          if (item.dynamic) soft = item.dynamic === "p";
+          if (item.dynamic) loud = loudness[item.dynamic];
           if (item.phrase || tick === began) phrases.push(tick);
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
-          events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, soft, before, strings });
+          events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
           first = false;
           before = topOf(item) ?? before;
           at += item.length;
@@ -433,7 +433,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const strung = strungFor(score);
   const { instrument } = strung;
   const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
-  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts);
+  const soft = Number(score.meta.soft ?? LOUDNESS.p);
+  if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual loudness, not "${score.meta.soft}"`);
+  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts, { ...LOUDNESS, p: soft });
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
@@ -479,10 +481,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
-  const dynamics = events.flatMap(({ item, soft, tick }) => (item.dynamic ? [{ tick, soft }] : []));
-  const soft = Number(score.meta.soft ?? SOFT);
-  if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual bow, not "${score.meta.soft}"`);
-  const style: BowStyle = { stress, soft, articulation, baroque, seconds, dynamics };
+  const dynamics = events.flatMap(({ item, loud, tick }) => (item.dynamic ? [{ tick, loud }] : []));
+  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {

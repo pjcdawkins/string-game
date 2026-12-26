@@ -1,8 +1,11 @@
 /** Plays one long note as the app does: the app's own player, on the app's own instrument. */
+import { LOUDNESS } from "../recording/bowing";
+import { CONTACT } from "../recording/plan";
 import { BODY_OF } from "../src/audio/dsp/bodyModes";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, STRINGS_OF } from "../src/instrument";
 import type { InstrumentName } from "../src/instrument";
+import { bowFor } from "../src/player/dynamics";
 import { Player } from "../src/player/player";
 import { PLAYER_DEFAULTS } from "../src/state";
 import { simViolin } from "../test/simViolin";
@@ -24,21 +27,22 @@ export interface Bow {
   contact?: number;
 }
 
-/** The app has no dynamics of its own, only speed and pressure. Its scores play p at half of both
- * (SOFT in recording/bowing.ts), and f as usual; twice both is near the most the sliders allow. */
+/** A long note as the app's player plays it in a score: its softest mark, p, for pp, no mark for mf, and ff. */
+const inScore = (loud: number): Bow => {
+  const { speed, pressure, distance } = bowFor(loud, Infinity);
+  return { speed, pressure, contact: 1 - distance * (1 - CONTACT) };
+};
 export const BOWS: Record<Dynamic, Bow> = {
-  pp: { speed: 0.5, pressure: 0.5 },
-  mf: { speed: 1, pressure: 1 },
-  ff: { speed: 2, pressure: 2 },
+  pp: inScore(LOUDNESS.p),
+  mf: inScore(1),
+  ff: inScore(LOUDNESS.ff),
 };
 
-/** Dynamics as string players are taught them: softer is mostly lighter and nearer the fingerboard,
- * louder mostly heavier and nearer the bridge, and speed changes less. Not used by the app. Picked by
- * hand as plausible, not fitted to the recordings, and tried on sustained notes only. */
-export const LEANING_BOWS: Record<Dynamic, Bow> = {
-  pp: { speed: 0.6, pressure: 0.4, contact: 0.82 },
+/** Speed and pressure changed alike, as the player did before, and still does in a hurry. */
+export const ALIKE_BOWS: Record<Dynamic, Bow> = {
+  pp: { speed: LOUDNESS.p, pressure: LOUDNESS.p },
   mf: { speed: 1, pressure: 1 },
-  ff: { speed: 1.5, pressure: 2.5, contact: 0.93 },
+  ff: { speed: LOUDNESS.ff, pressure: LOUDNESS.ff },
 };
 
 /** One down bow from rest, `semitone` above open string `string` (0 the lowest). */

@@ -3,7 +3,7 @@
  *
  *   npm run reference                 # both instruments, from reference/recorded.json
  *   npm run reference -- cello        # one of them
- *   npm run reference -- --lean       # with dynamics as string players make them (LEANING_BOWS)
+ *   npm run reference -- --alike      # with speed and pressure changed alike (ALIKE_BOWS)
  *
  * The first takes a few seconds an instrument. To rebuild recorded.json (needs curl and tar):
  *
@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { load, seededRandom } from "../e2e/recording-replay.mjs";
 
 const { NOISE_BANDS, findNotes, measureNote } = await load("reference/measure.ts");
-const { BOWS, DYNAMICS, LEANING_BOWS, hearNote } = await load("reference/play.ts");
+const { BOWS, DYNAMICS, ALIKE_BOWS, hearNote } = await load("reference/play.ts");
 const compare = await load("reference/compare.ts");
 
 const TOP_SEMITONE = 12;
@@ -221,9 +221,13 @@ function fetchAll(root) {
 }
 
 const args = process.argv.slice(2);
-const lean = args.includes("--lean");
-const [command, root] = args.filter((a) => a !== "--lean");
+const alike = args.includes("--alike");
+const [command, root] = args.filter((a) => a !== "--alike");
+const usage = (command === "fetch" || command === "measure") ? !root : command && !NAMES[command];
 if (!isMainThread) parentPort.postMessage(workerData.id ? measureSource(workerData) : playString(workerData));
-else if (command === "fetch") fetchAll(root);
+else if (usage) {
+  console.error("npm run reference -- [violin|cello] [--alike]\nnode scripts/reference.mjs fetch DIR\nnode scripts/reference.mjs measure DIR");
+  process.exitCode = 1;
+} else if (command === "fetch") fetchAll(root);
 else if (command === "measure") await measure(root);
-else for (const instrument of command ? [command] : ["violin", "cello"]) await report(instrument, lean ? LEANING_BOWS : BOWS);
+else for (const instrument of command ? [command] : ["violin", "cello"]) await report(instrument, alike ? ALIKE_BOWS : BOWS);

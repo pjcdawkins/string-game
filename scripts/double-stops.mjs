@@ -8,7 +8,8 @@
  *   node scripts/double-stops.mjs speed    # bow speed against pressure
  *   node scripts/double-stops.mjs level    # how loud each string is
  *   node scripts/double-stops.mjs moves    # changes under the bow, and rolled chords,
- *                                          # played by the real player
+ *                                          # played by the real player; --bow=1.3,2.5,0.92 for another
+ *                                          # speed and pressure (shares of the usual) and contact point
  *
  * Findings are in MODEL_NOTES.md ("Double stops"). Each takes under a minute.
  */
@@ -106,11 +107,16 @@ async function moves(jobs) {
   const specs = STRINGS.map((s) => s.spec);
   const freq = (s, semis) => specs[s].f0 * 2 ** (semis / 12);
   const hold = (s, semis) => ({ string: s, position: semis ? 1 - 2 ** (-semis / 12) - FINGER_RADIUS : null });
-  return jobs.map(({ steps, seed }) => {
+  return jobs.map(({ steps, seed, bow }) => {
     Math.random = seededRandom(seed);
     Object.assign(state, initial);
     const sim = new ViolinSim(FS, specs, 2);
     const player = new Player(state, simViolin(sim));
+    if (bow) {
+      state.autoBowSpeed *= bow[0];
+      state.bowForce *= bow[1];
+      player.bowPos = bow[2];
+    }
     const total = steps.reduce((sum, st) => sum + st.seconds, 0);
     const n = Math.ceil((total * FS) / BLOCK) * BLOCK;
     const taps = specs.map(() => new Float32Array(n));
@@ -309,7 +315,8 @@ if (!isMainThread && workerData?.doubleStops) {
         }
       }
     }
-    const results = await run(jobs);
+    const bow = process.argv.find((a) => a.startsWith("--bow="))?.slice(6).split(",").map(Number);
+    const results = await run(jobs.map((job) => ({ ...job, bow })));
     for (const label of new Set(jobs.map((j) => j.label))) {
       const mine = results.filter((r) => r.job.label === label).map((r) => r.strings);
       const notes = mine.flatMap(([, end]) => end);

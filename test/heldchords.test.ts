@@ -4,6 +4,7 @@ import { planPerformance } from "../recording/plan";
 import type { Plan } from "../recording/plan";
 import { STRESSES } from "../recording/bowing";
 import { formatScore, parseScore, validateScore } from "../recording/score";
+import { bowFor } from "../src/player/dynamics";
 import { OPEN_FREQ, agreement } from "../src/intonation";
 import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import plainText from "../recording/scores/double-stops.txt?raw";
@@ -223,15 +224,18 @@ describe("the bow on two strings", () => {
     expect(strokes(two)).toEqual(strokes(one));
   });
 
+  /** The pressure of a p, for the notes of half a second here. */
+  const softly = bowFor(0.5, 0.5).pressure;
+
   it("plays p and f, also under a slur", () => {
     const { actions } = play("stress: plain\n", "1 | [D4 A4]/4( p [E4 A4]/4) F4/4 f [G4 D5]/4");
-    expect(actions.flatMap((a) => (a.force ? [a.force / actions[0].force!] : []))).toEqual([1, 0.5, 0.5, 1]);
+    expect(actions.flatMap((a) => (a.force ? [a.force / actions[0].force!] : []))).toEqual([1, softly, softly, 1]);
   });
 
   it("softens a held note where the first voice rests", () => {
     const { actions } = play("stress: plain\n", "1 | D5/4 p r/4 C5/2\n+ | F4/2 r/2");
     const forces = actions.flatMap((a) => (a.force ? [[a.time, a.force / actions[0].force!]] : []));
-    expect(forces).toEqual([[0, 1], [0.5, 0.5], [1, 0.5]]);
+    expect(forces).toEqual([[0, 1], [0.5, softly], [1, softly]]);
   });
 
   it("starts an upbeat up, whichever voice has its first note", () => {
