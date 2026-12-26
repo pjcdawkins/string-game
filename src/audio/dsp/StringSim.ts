@@ -443,6 +443,13 @@ function ramp(x: number, lo: number, hi: number): number {
   return Math.min(1, Math.max(0, (x - lo) / (hi - lo)));
 }
 
+/** What the tension-modulation coefficient acts on (see NL_AMP2_*), at amplitude^2 `amp2`. */
+const stretch = (amp2: number, ref: number): number => NL_AMP2_GAIN * Math.max(0, Math.min(ref + NL_AMP2_SPAN, amp2) - ref);
+
+/** How sharp a string sounds, in cents, when it vibrates with `amp2` (StringSim.amplitude() squared). */
+export const sharpness = ({ nonlinearity, tension = 1, nlAmp2Ref = NL_AMP2_REF_DEFAULT }: StringSpec, amp2: number): number =>
+  1200 * Math.log2(1 + (nonlinearity / tension) * stretch(amp2, nlAmp2Ref));
+
 export class StringSim {
   readonly fs: number;
 
@@ -989,8 +996,7 @@ export class StringSim {
     // reference carry no detune; the excess above it is windowed (NL_AMP2_SPAN)
     // and scaled (NL_AMP2_GAIN) to hold the loud-stroke ceiling.
     const ref = this.nlAmp2Ref;
-    const excess = NL_AMP2_GAIN * Math.max(0, Math.min(ref + NL_AMP2_SPAN, this.amp2) - ref);
-    const detune = 1 + this.nlCoeff * excess;
+    const detune = 1 + this.nlCoeff * stretch(this.amp2, ref);
     const oneWay = this.fs / (2 * this.spec.f0 * detune);
     const [pf, pb] = this.clampedPositions();
     // the reflection filters live at the bridge, so their delay is taken

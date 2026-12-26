@@ -40,6 +40,8 @@ describe("keyboard attacks reach Helmholtz motion", () => {
 
   it("the open E takes the shipped ramp, though it is 100 of its periods", () => {
     const openE: Setup = { string: 3, semis: 0, scenario: "cold" };
+    // the measurement can tell: a light bow at full speed in a few periods does not catch it
+    expect(measure(openE, keyDrive({ rampS: 5 / 660, bite: 0 }, 0.32, 0.12), TRIALS).rate).toBeLessThan(0.3);
     expect(shipped(openE).rate).toBeGreaterThanOrEqual(0.85);
   }, 30000);
 });

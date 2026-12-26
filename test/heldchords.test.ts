@@ -322,12 +322,26 @@ describe("tuning two notes together", () => {
     expect(agreement(300, 420)).toBeNull(); // a tritone
   });
 
-  it("stops both strings where they are in tune, as the bow hardly sharpens them", () => {
-    const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 D5]/2 [D4 D5]/4 D5/4");
-    const upper = (together?: "fixed"): number[] =>
-      planPerformance(score, { together }).notes.filter((n) => n.name === "D5").map((n) => 1200 * Math.log2(OPEN_FREQ[2] / (1 - n.stop) / n.freq));
-    expect(upper()).toHaveLength(3);
-    for (const cents of [...upper(), ...upper("fixed")]) expect(cents).toBeCloseTo(0, 9);
+  it("stops a string where the two sound in tune, not where they would be at rest", () => {
+    const upper = (together?: "fixed", mark = "ff"): number[] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | ${mark} [D4 D5]/2 [D4 D5]/4 D5/4`), { together })
+        .notes.filter((n) => n.name === "D5")
+        .map((n) => 1200 * Math.log2(OPEN_FREQ[2] / (1 - n.stop) / n.freq));
+    const [first, again, alone] = upper();
+    // a hard bow takes the open D up, and leaves the fingered one
+    expect(first).toBeGreaterThan(1.5);
+    expect(first).toBeLessThan(9);
+    expect(again).toBeCloseTo(first, 9); // the finger stays down
+    expect(alone).toBeCloseTo(0, 9);
+    for (const cents of upper("fixed")) expect(cents).toBeCloseTo(0, 9);
+    // an ordinary one leaves both
+    for (const cents of upper(undefined, "")) expect(cents).toBeCloseTo(0, 9);
+  });
+
+  it("allows for where the bow is, which a loud mark brings nearer the bridge", () => {
+    // the nearer it is the harder it drives the open D: at the usual place an ff takes it up by about 2 cents
+    const [first] = planPerformance(parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | ff [D4 D5]/2 D4/2")).notes.filter((n) => n.name === "D5");
+    expect(1200 * Math.log2(OPEN_FREQ[2] / (1 - first.stop) / first.freq)).toBeGreaterThan(4);
   });
 
   it("moves only the note that joins another, and never an open string", () => {

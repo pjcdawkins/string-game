@@ -16,7 +16,8 @@
  *   until it moves. fingering.ts weighs that, and timing.ts chooses a tempo to suit.
  * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
  *   not change the bow, and one held through a change of bow keeps it on the string.
- * - Tuning: two notes held together are pure with each other (tuneTogether).
+ * - Tuning: two notes held together are pure with each other (tuneTogether),
+ *   as they sound under the bow (placeByEar).
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
  *   written note is tuned as if it were held, and so is the note above where the trill
  *   leans on it. Elsewhere the note above keeps its own place.
@@ -28,7 +29,10 @@ import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillT
 import { drawBow, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
+import { sharpness } from "../src/audio/dsp/StringSim";
+import { STRINGS_OF, helmholtzAmp2 } from "../src/instrument";
 import { agreement } from "../src/intonation";
+import { steadySpeed } from "../src/player/player";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { awayFromHome, costOfChange, waysToHold, waysToRoll } from "./fingering";
@@ -180,6 +184,36 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
     if (!other) continue;
     n.freq = pureWith(n.freq, other.freq);
     n.stop = 1 - on.freq[n.string] / n.freq;
+  }
+}
+
+/** How much of the ideal motion's strength (helmholtzAmp2) a string reaches. */
+const REACHED = 0.9;
+/** How far a string sounds above where it is stopped, in cents: it stretches when driven harder than an ordinary bow does
+ * (src/instrument.ts), so hardly but when open or low, and under a loud bow. `speed` is the app's setting. */
+function drift(on: Strung, string: number, stop: number, speed: number, contact: number): number {
+  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
+}
+
+/**
+ * Playing by ear: a finger that lands beside another note goes where the two sound the
+ * interval planned (`freq`), though the bow pulls each string its own way. As in
+ * tuneTogether, what sounds already stays, and so do open strings and, of two that start
+ * together, the lower. A note played again keeps its finger where it was.
+ */
+function placeByEar(on: Strung, notes: PlannedNote[], bowAt: (time: number) => { speed: number; distance: number }): void {
+  const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
+  for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
+    const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+    const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
+    let cents = 0;
+    if (n.stop > 0 && other) {
+      const { speed, distance } = bowAt(n.start);
+      const contact = contactFor([n, other], distance);
+      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed, contact) - drift(on, n.string, n.stop, speed, contact);
+      n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
+    }
+    off.set(n, cents);
   }
 }
 
@@ -561,6 +595,15 @@ export function planVoices(
   const breaths = bow.flatMap(({ dir, notes: [{ event }] }, k) =>
     k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
   );
+
+  if (together === "pure") {
+    const strokes: Action[] = [];
+    const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+    placeByEar(on, planned, (time) => ({
+      speed: strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0),
+      distance: distances.reduce((distance, d) => (d.time <= time + 1e-6 ? d.distance : distance), 1),
+    }));
+  }
 
   // --- hands: at every start and end, what is held
   const actions: Action[] = [];

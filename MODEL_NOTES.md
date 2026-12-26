@@ -57,13 +57,17 @@ straight line, which takes some treble off at every read, and a short string is 
   E, by impedance. On the G the player leans in by the same rule turned round, x1.47, for a damped string needs more
   force to hold a note (Mansour et al. found that too). The cello's `CELLO_BOW_WEIGHT` went from 1.3 to 2.
 - One derived number, `ORDINARY_AMP2` = (v / beta)^2 / 12, replaces the eight hand-measured `nlAmp2Ref`. Those were
-  taken at the auto-bow's 0.22, so the keyboard's stroke, at 0.32, was up to 10 cents sharp. Long notes are now within 3 cents.
+  taken at the auto-bow's 0.22, so the keyboard's stroke, at 0.32, was up to 10 cents
+  sharp. Long notes are now within 3 cents.
+  Only an open or low-stopped string still goes sharp, up to 8 cents, under a bow faster than that. The planner works that out
+  from the same formula (`drift` in `recording/doublestops.ts`), where it had eight fitted rows and a limit.
 
 **Sources.** Numbers only; all of these works are under copyright.
 
 - G. Percival, *Physical modelling meets machine learning* (PhD thesis, Glasgow 2013), tables 3.3 and 3.5: decay and inharmonicity
   of five violins and three cellos, measured on the instrument, partials up to about the tenth. The violin's `bendLoss` is the
-  median of his B2 over f0^2.
+  median of his B2 over f0^2. The first table is his whole fit, B1 + B2 (n - 1)^2. B1, the same at every frequency, is what `loss` and the nut
+  already do, and most of what an E loses.
 - H. Mansour, J. Woodhouse, G. Scavone, "Enhanced wave-based modelling of musical strings", parts 1 and 2 (Acta Acustica
   102, 2016), table I: tension, impedance, stiffness and damping of D'Addario Kaplan Solutions cello strings, on a granite
   base. The cello's `bendLoss` is fitted by eye to their formula at 2-4 kHz. Percival's cellos have 1.4 to 3 times as much.
@@ -93,12 +97,17 @@ near it. The violin's average spectrum is 5.4, 4.9 and 5.7 dB from the three rec
 |---|---|---|
 | attack maps, clean, all cells (16 trials) | 68% | 79% |
 | cello C, G in Helmholtz motion at mf | 50, 69% | 78, 97% |
-| Paganini 24, wrong notes a run (1711 notes, 8 seeds) | 5.0 +- 0.7 | 3.6 +- 0.6 |
-| Giga (908) | 2.0 +- 0.7 | 2.5 +- 0.5 |
-| Allemanda (545) | 0.8 +- 0.3 | 2.1 +- 0.4 |
-| La Folia (2787) | 5.8 +- 1.1 | 10.4 +- 1.3 |
-| cello Prelude | 1.9 +- 0.7 | 1.4 +- 0.3 |
-| cello Gigue | 0.3 +- 0.3 | 0.0 |
+
+Wrong notes a run in the scores, with the player's dynamics in both (12 seeds):
+
+| | notes | before | after |
+|---|---|---|---|
+| Allemanda | 545 | 0.5 +- 0.2 | 2.7 +- 0.4 |
+| Giga | 908 | 1.9 +- 0.6 | 2.5 +- 0.4 |
+| La Folia | 2696 | 7.4 +- 0.7 | 8.8 +- 1.1 |
+| Paganini 24 | 1605 | 4.6 +- 0.6 | 5.5 +- 0.6 |
+| cello Prelude | 655 | 1.8 +- 0.5 | 1.5 +- 0.3 |
+| cello Gigue | 218 | 0.2 +- 0.2 | 0.0 |
 
 Double stops, chords, slurs and crossings are as good or better, but for double stops at 1.6 times the weight (1.6% fail, was
 0.8%). A note on a new bow takes some 10 ms longer to speak in the slowest tenth of cases. CPU: about 2.8% of real time
@@ -1210,15 +1219,19 @@ default speed and contact point, and 0.09 to 0.16 s on the lower pair, 0.2 to 0.
 
 Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes never speak.
 
+*(This and "By ear" are from before the strings were tuned to the keyboard's stroke: "What makes one string unlike another".)*
+
 **In tune.** A string in a double stop has the pitch it has alone, within 0.1 cents once settled.
 But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp on the G string,
 6 on the D, 2 on the A and -1 on the E. The amplitude at which a string is in tune
 (`nlAmp2Ref`) was measured with the auto-bow, at 0.22. In short notes it hardly shows; in
 double stops it would be heard as beating.
 
-*By ear: not needed now.* The planner used to move a finger beside another note to where the two sounded right under the bow, as the
-old strings were up to 10 cents sharp when bowed hard. The new ones ("What makes one string unlike another") stay within about 2.5
-cents on the violin at any speed tried, and mostly 2 on the cello, so it did more harm than good and is gone.
+*By ear.* The planner puts a finger beside another note where the two sound right under the bow (`placeByEar` in
+`recording/doublestops.ts`). With the old strings, up to 10 cents sharp when bowed hard, that mattered: the user heard the octave
+that ends the Allemanda 7 cents narrow. The new ones ("What makes one string unlike another") are sharp only when open or low
+under a loud bow, and the string's own formula says by how much. With and without it, 95% of consonant double stops are within: the Caprice 4.1
+and 5.5 cents, La Folia 4.5 and 4.6. The Allemanda, Sarabanda and cello Menuets are the same.
 
 **What the recording uses** for held music is speed 0.28 at the default contact point. The whole
 Sarabanda, 265 judged notes, seeds 1 to 20, wrong notes a run and (seed 1) interval error.
@@ -1417,7 +1430,7 @@ Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.5 before, 6.0 +- 0.4 a
 (1605, 32 seeds): 6.2 +- 0.4 and 6.6 +- 0.5.
 
 *Staccato.* How long a note is goes by its sound, not its writing: a loud eighth at 120 with a dot sounds for 0.125 s, which is short. With that and
-a correction to the tuning since dropped, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
+a limit on the tuning correction of the time, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
 
 **Against the recordings**: reference/README.md. From p to ff a violin now brightens by 4.3 dB at 2-4 kHz, within
 the range of the real ones; a cello by 4.6, as the least of them.
