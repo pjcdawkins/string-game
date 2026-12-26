@@ -362,10 +362,9 @@ where the Bach pieces stop at D6. It asked for things the scores could not say b
   thrown bow: nothing here bounces.
 - *A tempo for each part*, the source's. `--tempo` moves them all alike.
 - *Strings*: Var. 3 is `strings: G D`, for the source's "sempre sul G e D".
-- *High positions*: from about a tenth above the open string the bow moves nearer the bridge,
-  to stay within 0.285 of the sounding length. In Var. 6, 6 seeds, failed notes went from 1.2 a run
-  to none at 0.24, but to 4.3 at 0.16. At 0.285, the least that leaves the Bach pieces as they
-  were, it is 1.0 of 111 notes (8 seeds, all tenths held).
+- *High positions*: the bow moves nearer the bridge as the finger goes up, in every piece
+  (MODEL_NOTES "The player on these strings"). Under two notes it goes by the lower finger, within 0.18 of
+  what the higher leaves to sound.
 - *Tenths* (Var. 6) are held where the fingers are no more than 0.34 of the string apart.
 
 Choices that are not in the source are in the import script. Var. 8 strikes all three notes of every
