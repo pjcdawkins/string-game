@@ -45,8 +45,22 @@ describe("the measurement", () => {
     const harmonics = 0.005 * n.harmonics.reduce((s, _, i) => s + 1 / (i + 1) ** 2, 0);
     [1800, 3000, 5000].forEach((width, i) => {
       const expected = 10 * Math.log10((0.003 ** 2 * width) / (RATE / 2) / harmonics);
-      expect(Math.abs(n.noise[i] - expected)).toBeLessThan(1.5);
+      expect(Math.abs(n.noise[i]! - expected)).toBeLessThan(1.5);
     });
+  });
+
+  it("leaves out a band that lies below the first gap between harmonics", () => {
+    const high = { string: 3, semitone: 12, dynamic: "mf" as const, ...measureNote(tone(1400, 2, 0, 0.003), RATE, 1400, steady)! };
+    const low = { string: 0, semitone: 0, dynamic: "mf" as const, ...measureNote(tone(196, 2, 0, 0.003), RATE, 196, steady)! };
+    expect(high.noise[0]).toBeNull();
+    expect(noise([high, low])[0]).toBe(low.noise[0]);
+  });
+
+  it("sets each pair of notes against its own low octaves", () => {
+    // louder by the same amount at every frequency, but not the same for both: no change of tone
+    const pair = (semitone: number, f0: number, by: number): Note[] =>
+      (["pp", "ff"] as const).map((dynamic, i) => ({ string: 0, semitone, dynamic, f0, level: 0, wobble: 0, onset: 0, noise: [], harmonics: Array.from({ length: Math.floor(8000 / f0) }, () => i * by) }));
+    louder([...pair(0, 260, 10), ...pair(12, 520, -10)], "pp", "ff").octaves.forEach((v) => expect(v).toBeCloseTo(0, 9));
   });
 
   it("does not take another note, or an overtone, for the one asked for", () => {
@@ -86,7 +100,7 @@ function play(instrument: InstrumentName, dynamics: readonly Dynamic[], bows = B
 }
 const some = (s: Source): Note[] => s.notes.filter((n) => SEMITONES.includes(n.semitone));
 
-describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) => {
+describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_000 }, (instrument) => {
   const recordings = real(instrument).map(some);
 
   it("were recorded on three instruments, at three dynamics", () => {
@@ -109,7 +123,7 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) =>
     const least = [3, 4].map((i) => Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[i])));
     expect(mids).toBeGreaterThan(least[0] - 2);
     expect(highs).toBeGreaterThan(least[1] - 2);
-  }, 20000);
+  });
 
   // Known differences, all three recordings agreeing against the model (reference/README.md).
   // When one of these starts to "fail", the model or its player has got better: make it a plain test.
@@ -126,7 +140,7 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) =>
   });
 });
 
-it.fails("known difference: a pitch is darker on the next lower string of a violin", () => {
+it.fails("known difference: a pitch is darker on the next lower string of a violin", { timeout: 20_000 }, () => {
   const notes = [0, 1, 2, 3].flatMap((string) =>
     [2, 4, 9, 11].flatMap((semitone): Note[] => {
       // the bow at the same share of the speaking length, or the comparison is of that

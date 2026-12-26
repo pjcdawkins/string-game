@@ -120,7 +120,7 @@ function measureSource({ root, id }) {
     level: round(n.level),
     wobble: round(n.wobble),
     onset: round(n.onset, 0.001),
-    noise: n.noise.map((v) => round(v)),
+    noise: n.noise.map((v) => (v === null ? null : round(v))),
     harmonics: n.harmonics.map((v) => round(v)),
   }));
 }

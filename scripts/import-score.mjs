@@ -8,6 +8,7 @@
  * To add a piece, put its .mxl beside the others and add an entry to PIECES.
  * `options` are musicxml.ts's ConvertOptions.
  * `daCapo` is how many of the first measures are played again at the end, without repeats.
+ * `inside` is the score's name in the .mxl, if not score.xml. `verses` plays it all twice, as sung.
  * `changes` are lines to play otherwise than the source has them: [as imported, as played].
  */
 import { writeFile } from "node:fs/promises";
@@ -244,14 +245,57 @@ const PIECES = [
       ["161 | p D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | p D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],
     ],
   },
+  {
+    file: "god-rest-you-merry",
+    source: "god-rest-you-merry.mxl", // the voice, then the piano, which is left out
+    inside: "godrest.musicxml",
+    from: 0,
+    count: 20,
+    meta: {
+      title: "God Rest You Merry, Gentlemen",
+      composer: "Traditional English carol",
+      source: "https://www.gutenberg.org/ebooks/72492, transcribed by Linda Cantoni",
+      licence: "Public domain",
+      key: "D minor",
+      time: "2/2",
+      tempo: "200",
+      articulation: "lifted",
+      phrasing: "1.1",
+      rubato: "0.55",
+      season: "christmas",
+      repeats: "yes",
+    },
+    verses: true,
+    changes: [
+      // where a singer breathes
+      ["4  | A4/2 r/4 D4/4", "4  | A4/2 r/4 , D4/4"],
+      ["8  | A4/2 r/4 A4/4", "8  | A4/2 r/4 , A4/4"],
+      ["12 | G4/2 F4/4( G4/4)", "12 | G4/2 , F4/4 G4/4"],
+      ["15 | D4/4 r/4 F4/8 E4/8 D4/4", "15 | D4/4 r/4 , F4/8( E4/8-) D4/4"],
+      // the user's slurs, joined to what follows; the source has only those of the words
+      ["2  | F4/4 E4/4 D4/4 C4/4", "2  | F4/4( E4/4 D4/4 C4/4-)"],
+      ["3  | D4/4 E4/4 F4/4 G4/4", "3  | D4/4( E4/4 F4/4 G4/4-)"],
+      ["6  | F4/4( E4/4) D4/4 C4/4", "6  | F4/4( E4/4 D4/4 C4/4-)"],
+      ["7  | D4/4 E4/4 F4/4 G4/4", "7  | D4/4( E4/4 F4/4 G4/4-)"],
+      ["9  | Bb4/4 G4/4 A4/4 Bb4/4", "9  | Bb4/4( G4/4 A4/4 Bb4/4-)"],
+      ["10 | C5/4 D5/4 A4/4 G4/4", "10 | C5/4( D5/4 A4/4 G4/4-)"],
+      ["11 | F4/4 D4/4 E4/4 F4/4", "11 | F4/4( D4/4 E4/4 F4/4-)"],
+      ["13 | A4/2 Bb4/4 A4/4", "13 | A4/2( Bb4/4-) A4/4"],
+      ["14 | A4/4( G4/4) F4/4 E4/4", "14 | A4/4( G4/4 F4/4-) E4/4"],
+      ["16 | G4/4 r/4 F4/4( G4/4)", "16 | G4/4 r/4 F4/4 G4/4"],
+      ["17 | A4/4( Bb4/4) C5/4 D5/4", "17 | A4/4( Bb4/4 C5/4 D5/4-)"],
+      ["18 | A4/4( G4/4) F4/4 E4/4", "18 | A4/4( G4/4 F4/4 E4/4-)"],
+    ],
+  },
 ];
 
-for (const { file, source, from, count, meta, options, daCapo, changes = [] } of PIECES) {
-  const xml = execFileSync("unzip", ["-p", path.join(scores, source), "score.xml"], {
+for (const { file, source, inside = "score.xml", from, count, meta, options, daCapo, verses, changes = [] } of PIECES) {
+  const xml = execFileSync("unzip", ["-p", path.join(scores, source), inside], {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
   });
   const score = { meta, sections: convertMusicXml(xml, from, count, options) };
+  if (verses) score.sections[0].repeat = true;
   if (daCapo) {
     const bars = Math.max(...score.sections.flatMap((s) => s.bars.map((b) => b.number)));
     for (const s of convertMusicXml(xml, from, daCapo, options)) {

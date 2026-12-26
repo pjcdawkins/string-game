@@ -25,6 +25,23 @@ export interface HudActions {
   setInstrument(name: InstrumentName): void;
 }
 
+function helpSeen(): boolean {
+  try {
+    return localStorage.getItem(HELP_SEEN_KEY) === "1";
+  } catch {
+    return false; // storage unavailable: treat as a first visit
+  }
+}
+
+/** The basics have been explained: the help no longer opens by itself. */
+export function sawHelp(): void {
+  try {
+    localStorage.setItem(HELP_SEEN_KEY, "1");
+  } catch {
+    /* storage unavailable (private mode etc.) — just don't persist */
+  }
+}
+
 /** One finger, or none, on a string. */
 interface Held {
   string: number;
@@ -255,12 +272,7 @@ export class Hud {
     const help = $("#help");
     const closeHelp = () => {
       help.classList.add("hidden");
-      // any dismissal counts as having seen the intro
-      try {
-        localStorage.setItem(HELP_SEEN_KEY, "1");
-      } catch {
-        /* storage unavailable (private mode etc.) — just don't persist */
-      }
+      sawHelp(); // any dismissal counts
     };
     // ☰ menu: meta controls (help, display toggles) live behind one button so
     // they never compete with the play controls for corner space
@@ -381,14 +393,15 @@ export class Hud {
     window.addEventListener("keydown", (e) => {
       if (e.key === "?" && !helpOpen() && !aboutOpen()) help.classList.remove("hidden");
     });
-    // auto-open help on the first visit only; the ☰ menu reopens it
-    let seen = false;
-    try {
-      seen = localStorage.getItem(HELP_SEEN_KEY) === "1";
-    } catch {
-      /* storage unavailable — treat as first visit */
-    }
-    if (!seen) help.classList.remove("hidden");
+  }
+
+  showHelp(): void {
+    this.root.querySelector("#help")!.classList.remove("hidden");
+  }
+
+  /** Open the help on the first visit only; the ☰ menu reopens it. */
+  welcome(): void {
+    if (!helpSeen()) this.showHelp();
   }
 
   /** Position (0..1 from the nut) the cursor is hovering over, or null, and

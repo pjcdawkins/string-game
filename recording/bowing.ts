@@ -261,8 +261,8 @@ export function lineStrokes(line: LineNote[], { baroque, breathes }: BowStyle): 
     const next = first[k + 1] ?? line.length;
     // written alone under its bow (a chord, of one voice or two, or a trill is one note), and in a line
     const alone = line[i].event.tick === line[next - 1].event.tick;
-    const staccato = !!line[next - 1].event.item.staccato;
-    return { notes: line.slice(i, next), dir: dirs[k], staccato, apart: staccato || (next < line.length && !(baroque && alone && runsOn(timed, next - 1))) };
+    const { staccato = false, tenuto = false } = line[next - 1].event.item;
+    return { notes: line.slice(i, next), dir: dirs[k], staccato, apart: staccato || (!tenuto && next < line.length && !(baroque && alone && runsOn(timed, next - 1))) };
   });
 }
 
