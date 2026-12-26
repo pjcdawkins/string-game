@@ -532,6 +532,16 @@ describe("planning", () => {
     expect(slur("B4", "ff")).toBeCloseTo(bowFor(LOUDNESS.ff, 2).pressure, 6);
   });
 
+  it("goes by how long a staccato note sounds, not how long it is written", () => {
+    for (const dot of ["", "'"]) {
+      const { actions, notes } = planPerformance(tiny(`1 | D4/4 E4/4 F4/4 G4/4\n2 | ff D4/8${dot} E4/8${dot} F4/4 G4/2\n3 | A4/1`), { stress: "plain", tempo: 120 });
+      const bows = actions.filter((a) => a.bow);
+      const sounds = notes[4].end - notes[4].start;
+      expect(sounds).toBeCloseTo(dot ? 0.125 : 0.25, 6);
+      expect(bows[4].force! / bows[0].force!).toBeCloseTo(bowFor(LOUDNESS.ff, sounds).pressure, 6);
+    }
+  });
+
   it("lifts the bow between strokes only when asked, never inside a slur", () => {
     const score = tiny("1 | E4/4 B4/4( C5/4) F5/16 D5/16 r/8");
     const gaps = (articulation: "held" | "light" | "lifted"): number[] => {

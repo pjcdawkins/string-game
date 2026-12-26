@@ -191,8 +191,7 @@ const LEVELS_OFF = 0.208;
 function drift(on: Strung, string: number, stop: number, speed: number): number {
   const semitones = -12 * Math.log2(1 - stop);
   const { at, perSpeed, perSemitone } = on.sharpening[string];
-  const most = at + perSpeed * (LEVELS_OFF - 0.2);
-  return Math.min(most, Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (speed - 0.2) - perSemitone * semitones));
+  return Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (Math.min(speed, LEVELS_OFF) - 0.2) - perSemitone * semitones);
 }
 
 /**
@@ -546,12 +545,10 @@ export function planVoices(
   const bowStyle: BowStyle = { ...style, seconds, breathes: style.baroque && ease > 0 };
   const bow = lineStrokes(line, bowStyle);
   const bowed = planned.filter((n) => !n.plucked);
+  const unders = bow.map(({ notes: [{ start: from }] }, k) => bowed.filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6));
   bow.forEach((stroke, k) => {
     const from = stroke.notes[0].start;
-    const under = bowed.filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6);
-    // what is only touched in passing does not hurry the arm
-    const lasting = under.filter((n) => !n.rolled && !n.grace);
-    if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
+    const under = unders[k];
     const crosses = under.some((n) => n.start > from + 1e-6 && !bowed.some((b) => b.string === n.string && b.start < n.start - 1e-6 && b.end > n.start - 1e-6));
     if (crosses) stroke.slur = "string";
     else if (under.some((n) => n.start > from + 1e-6)) stroke.slur = "finger";
@@ -580,6 +577,11 @@ export function planVoices(
     for (const n of final) n.end = lifted;
     joins.push({ gap: next - lifted, last: lifted - since, tied: false });
     return lifted;
+  });
+  bow.forEach((stroke, k) => {
+    // as they sound, with the lifts; what is only touched in passing does not hurry the arm
+    const lasting = unders[k].filter((n) => !n.rolled && !n.grace);
+    if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
   });
   // with a body, the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = ease ? planBow(bow, full, joins, bowStyle, ease) : { places: undefined, ends: full };
