@@ -1562,6 +1562,27 @@ adding any is nearly as safe once the bow takes 50 ms to get up to speed (0.8 ±
 0.03 further in each stroke than `strokeTravel` in `recording/bowing.ts` allows for: strokes
 alternate and each starts where the plan has it, so it is not made up for.
 
+**A cello needs longer.** The user heard many sixteenths of the cello's Allemande as noisy and not fully speaking. They were:
+with a new bow on the same string, only a third of the time went in one slip a period, most of the rest in two or more
+(violin Allemanda: three quarters). The pitch was right, so no failed note showed it. The turn was timed for a violin, whose
+periods are a third as long. On a cello the weight now takes 30 ms to come back, not 15, with a bite of 1.5, not 2 (`SAME_STRING`
+in `wrist.ts`). Sixteenths with a new bow on the same string, 2 seeds not used to choose it:
+
+| | one slip a period, % of the time | more | not repeating, first 60 ms |
+|---|---|---|---|
+| Allemande, before | 31 | 63 | -7.3 dB |
+| Allemande, after | 59 | 38 | -8.6 |
+| Prélude, before | 29 | 64 | -6.4 |
+| Prélude, after | 50 | 47 | -7.4 |
+
+- The dip at the turn is no deeper (6.3 dB, was 6.9). 25 to 35 ms and a bite of 1.2 to 1.8 do about as well; at 60 ms it is worse again.
+- Failed notes a run in the Allemande: 0.6 +- 0.3 before, 0.9 +- 0.6 after (8 seeds).
+- *It is not the new strings*: the version before them did the same (35% for all new bows, against 37).
+- *A stiff wrist* is no better (31%). *Weight* up to twice, *speed* and *contact point* alone did little; 2.7 times the weight gave 49%
+  of all new bows, but 4 dB louder.
+- *Crossings* are as they were, at 48%, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+- On the violin 30 ms alone also gave a little more (81% for 75, one seed). Left alone: the user chose that turn by ear.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

@@ -11,21 +11,27 @@
  * piece they do; a key press does not say. So this works on what the bow has been
  * planned to do, not live. Measured in MODEL_NOTES.md, "Smoother bow changes".
  */
+import type { InstrumentName } from "../instrument";
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
 const SLOW_S = 0.02;
 const SPEED_UP_S = 0.04;
-/** On the same string the weight comes off and is back in these times. */
+/** On the same string the weight comes off in this time. */
 const LIGHTEN_S = 0.02;
-const LEAN_S = 0.015;
 const LIGHTENED = 0.97; // of the weight
 /** On a new string it stays on, with this share more at first, gone after CROSS_S. */
 const CROSS_WEIGHT = 0.5;
 const CROSS_S = 0.06;
 /** Getting up to speed so soon takes more bite than the usual attack (see KEY_ATTACK). */
 const BITE = 2;
+/** On the same string the weight is back after `leanS`, with this `bite`. A cello's string, whose periods
+ * are longer, takes longer to turn round: with a violin's lean most of its sixteenths slip twice a period. */
+const SAME_STRING: Record<InstrumentName, { leanS: number; bite: number }> = {
+  violin: { leanS: 0.015, bite: BITE },
+  cello: { leanS: 0.03, bite: 1.5 },
+};
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;
@@ -61,8 +67,9 @@ function reader(curve: Curve): (time: number) => { time: number; value: number }
 
 /** The bow's speed and force, with an elastic wrist at each of these turns. `aim` is the
  * speed that each stroke is heading for, which can change on the way. */
-export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
+export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[], instrument: InstrumentName = "violin"): { velocity: Curve; force: Curve } {
   if (!turns.length || !velocity.length || !force.length) return { velocity, force };
+  const { leanS, bite: sameBite } = SAME_STRING[instrument];
   const times = [...velocity, ...force].map((e) => e.time);
   for (const { time, end } of turns) {
     for (let t = time - Math.max(SLOW_S, LIGHTEN_S); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
@@ -90,8 +97,8 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
       // a stroke shorter than the usual attack gets no further than it would have
       const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
       if (since < ATTACK_S) v = loosen(v, swung, turn);
-      const bite = keyBite(since, { ...KEY_ATTACK, bite: BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S)), turn);
+      const bite = keyBite(since, { ...KEY_ATTACK, bite: turn.crossing ? BITE : sameBite }) / keyBite(Math.max(0, pressed.time - turn.time));
+      f = loosen(f, f * bite * (turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / leanS)), turn);
     }
     const coming = turns[next];
     if (coming) {

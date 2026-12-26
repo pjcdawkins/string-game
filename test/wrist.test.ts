@@ -37,6 +37,17 @@ describe("an elastic wrist", () => {
     expect(at(f, turn + 0.02)).toBeGreaterThan(2 * at(f, turn - 0.03));
   });
 
+  it("gives a cello's string longer to turn round, but not a new one", () => {
+    const steady: Curve = [{ time: 0, value: 0.4 }];
+    const speed = [{ time: 0, value: -0.3 }, { time: 1, value: 0.3 }];
+    const force = (instrument: "violin" | "cello", crossing: boolean): Curve =>
+      giveAtTurns(speed, steady, speed, [{ time: 1, end: 2, crossing, give: 1 }], instrument).force;
+    expect(at(force("violin", false), 1.016)).toBeGreaterThan(0.6);
+    expect(at(force("cello", false), 1.016)).toBeLessThan(0.4);
+    expect(at(force("cello", false), 1.031)).toBeGreaterThan(0.5);
+    expect(force("cello", true)).toEqual(force("violin", true));
+  });
+
   it("leans into a new string instead", () => {
     const crossing = played("1 | A4/4 B4/4 D4/4 B4/4", "elastic");
     const f = curve(crossing, "bowForce");

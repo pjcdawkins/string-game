@@ -163,14 +163,14 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
-  if (turns.length) track.controls = withGive(track.controls, aim, turns);
+  if (turns.length) track.controls = withGive(track.controls, aim, turns, instrument);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow's controls reshaped where the wrist gives; the rest as they were. */
-function withGive(controls: Track["controls"], aim: Curve, turns: Turn[]): Track["controls"] {
+function withGive(controls: Track["controls"], aim: Curve, turns: Turn[], instrument: InstrumentName): Track["controls"] {
   const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
-  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
+  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns, instrument);
   return [
     ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
