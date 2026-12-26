@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { distance, louder, lowerString, noise, profile } from "../reference/compare";
 import type { Note, Source } from "../reference/compare";
 import { findNotes, measureNote } from "../reference/measure";
@@ -140,15 +140,24 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_0
   });
 });
 
-it.fails("known difference: a pitch is darker on the next lower string of a violin", { timeout: 20_000 }, () => {
-  const notes = [0, 1, 2, 3].flatMap((string) =>
-    [2, 4, 9, 11].flatMap((semitone): Note[] => {
-      // the bow at the same share of the speaking length, or the comparison is of that
-      const contact = 1 - 0.14 * 2 ** (-semitone / 12);
-      const sound = hearNote("violin", string, semitone, { ...BOWS.mf, contact });
-      return sound ? [{ string, semitone, dynamic: "mf", ...sound }] : [];
-    }),
-  );
-  const most = Math.max(...real("violin").map((r) => lowerString(r.notes, "mf").octaves[3]));
-  expect(lowerString(notes, "mf").octaves[3]).toBeLessThan(most + 0.5);
+describe("a violin's strings", { timeout: 20_000 }, () => {
+  let notes: Note[];
+  beforeAll(() => {
+    notes = [0, 1, 2, 3].flatMap((string) =>
+      [2, 4, 9, 11].flatMap((semitone): Note[] => {
+        // the bow at the same share of the speaking length, or the comparison is of that
+        const contact = 1 - 0.14 * 2 ** (-semitone / 12);
+        const sound = hearNote("violin", string, semitone, { ...BOWS.mf, contact });
+        return sound ? [{ string, semitone, dynamic: "mf", ...sound }] : [];
+      }),
+    );
+  }, 20_000);
+
+  // or the next test would fail, as it is meant to, for want of notes
+  it("sound at pitch there", () => expect(notes.length).toBeGreaterThanOrEqual(15));
+
+  it.fails("known difference: a pitch is darker on the next lower string", () => {
+    const most = Math.max(...real("violin").map((r) => lowerString(r.notes, "mf").octaves[3]));
+    expect(lowerString(notes, "mf").octaves[3]).toBeLessThan(most + 0.5);
+  });
 });

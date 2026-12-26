@@ -8,7 +8,7 @@
  * one pitch on two strings (`lowerString`). What is left is the bow's and the string's.
  */
 import type { NoteSound } from "./measure";
-import { db, undb } from "./measure";
+import { db } from "./measure";
 import type { Dynamic } from "./play";
 
 export interface Note extends NoteSound {
@@ -110,9 +110,3 @@ export function lowerString(notes: Note[], dynamic: Dynamic): Change {
 
 /** Noise between the harmonics, averaged in dB over the notes that have a gap between harmonics in the band. */
 export const noise = (notes: Note[]): number[] => notes[0].noise.map((_, i) => mean(notes.flatMap((n) => n.noise[i] ?? [])));
-
-/** The power-weighted mean frequency, a single number for brightness; mostly the body's. */
-export function centroid(n: NoteSound): number {
-  const p = n.harmonics.map(undb);
-  return p.reduce((s, v, i) => s + v * (i + 1) * n.f0, 0) / p.reduce((a, b) => a + b, 0);
-}

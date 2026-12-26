@@ -223,7 +223,11 @@ function fetchAll(root) {
 const args = process.argv.slice(2);
 const alike = args.includes("--alike");
 const [command, root] = args.filter((a) => a !== "--alike");
+const usage = (command === "fetch" || command === "measure") ? !root : command && !NAMES[command];
 if (!isMainThread) parentPort.postMessage(workerData.id ? measureSource(workerData) : playString(workerData));
-else if (command === "fetch") fetchAll(root);
+else if (usage) {
+  console.error("npm run reference -- [violin|cello] [--alike]\nnode scripts/reference.mjs fetch DIR\nnode scripts/reference.mjs measure DIR");
+  process.exitCode = 1;
+} else if (command === "fetch") fetchAll(root);
 else if (command === "measure") await measure(root);
 else for (const instrument of command ? [command] : ["violin", "cello"]) await report(instrument, alike ? ALIKE_BOWS : BOWS);
