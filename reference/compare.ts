@@ -72,11 +72,16 @@ function change(from: Note, to: Note): Change {
     }),
   };
 }
-/** The average of many changes, with each octave relative to 250-1000 Hz. */
+const known = (v: number[]): number[] => v.filter((x) => !Number.isNaN(x));
+/** The average of many changes, with each octave relative to 250-1000 Hz. That is taken off each pair
+ * of notes before they are averaged: high notes have nothing in the lowest octave, and would
+ * otherwise be set against the low notes' there. */
 function average(changes: Change[]): Change {
-  const octaves = OCTAVES.slice(0, -1).map((_, i) => mean(changes.map((c) => c.octaves[i]).filter((v) => !Number.isNaN(v))));
-  const base = Number.isNaN(octaves[0]) ? octaves[1] : (octaves[0] + octaves[1]) / 2;
-  return { level: mean(changes.map((c) => c.level)), octaves: octaves.map((v) => v - base) };
+  const relative = changes.map(({ octaves }) => {
+    const base = mean(known(octaves.slice(0, 2))); // NaN, and so left out, for a note above both
+    return octaves.map((v) => v - base);
+  });
+  return { level: mean(changes.map((c) => c.level)), octaves: OCTAVES.slice(0, -1).map((_, i) => mean(known(relative.map((o) => o[i])))) };
 }
 
 const byKey = (notes: Note[]): Map<string, Note> => new Map(notes.map((n) => [keyOf(n), n]));
@@ -103,8 +108,8 @@ export function lowerString(notes: Note[], dynamic: Dynamic): Change {
   );
 }
 
-/** Noise between the harmonics, averaged in dB over the notes. */
-export const noise = (notes: Note[]): number[] => notes[0].noise.map((_, i) => mean(notes.map((n) => n.noise[i])));
+/** Noise between the harmonics, averaged in dB over the notes that have a gap between harmonics in the band. */
+export const noise = (notes: Note[]): number[] => notes[0].noise.map((_, i) => mean(notes.flatMap((n) => n.noise[i] ?? [])));
 
 /** The power-weighted mean frequency, a single number for brightness; mostly the body's. */
 export function centroid(n: NoteSound): number {

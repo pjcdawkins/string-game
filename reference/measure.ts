@@ -18,7 +18,7 @@ export interface NoteSound {
   level: number; // dB re full scale, RMS of the steady part. Only comparable within one source
   wobble: number; // cents, spread (sd) of the pitch over the steady part: vibrato, mostly
   onset: number; // seconds from 20 dB below the steady level to 3 dB below it
-  noise: number[]; // dB re all harmonics together, in each of NOISE_BANDS
+  noise: (number | null)[]; // dB re all harmonics together, in each of NOISE_BANDS; null if no two harmonics are around any of it
   harmonics: number[]; // dB re all harmonics together, from the fundamental up to TOP_HZ
 }
 
@@ -172,7 +172,7 @@ export function measureNote(x: Float32Array, rate: number, expected: number, whe
     level: db(steady ** 2),
     wobble: spread,
     onset: Math.max(0, loud - quiet) / rate,
-    noise: between.map((p) => db(p / all)),
+    noise: between.map((p) => (p > 0 ? db(p / all) : null)),
     harmonics: Array.from(harmonics, (p) => db(p / all)),
   };
 }

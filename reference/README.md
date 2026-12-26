@@ -66,11 +66,11 @@ each octave relative to 250-1000 Hz:
 
 | dB | violin 2-4k | 4-8k | cello 2-4k | 4-8k |
 |---|---|---|---|---|
-| recordings | 2.5 to 8.8 | 5.3 to 11.3 | 4.8 to 9.6 | 3.5 to 6.5 |
-| the app | 1.5 | 2.7 | 1.1 | 4.3 |
-| `--lean` | 5.9 | 5.7 | 4.7 | 9.2 |
+| recordings | 3.3 to 9.3 | 5.4 to 11.5 | 4.8 to 9.6 | 3.5 to 6.5 |
+| the app | 1.7 | 2.6 | 1.1 | 4.3 |
+| `--lean` | 5.8 | 5.6 | 4.7 | 9.2 |
 
-The string model does what the physics says: twice the pressure adds 11 dB at 4-8 kHz on the violin, twice the speed takes 9 away at
+The string model does what the physics says: twice the pressure adds 8 dB at 4-8 kHz on the violin, twice the speed takes 6 away at
 2-4 kHz. Changed together, as a p in a score does, they cancel. `--lean` plays as players are taught to: softer is lighter and
 nearer the fingerboard, louder is heavier and nearer the bridge, with less change of speed. That
 alone brings the contrast to the real range, or to within half a decibel of it at 2-4 kHz on the cello, and past it at 4-8.
@@ -86,8 +86,8 @@ These are few, so only a hint, but they are from rest and unhurried; expect wors
 in long notes and less in fast ones.
 
 **The strings sound too alike.** The same pitch played high on the next lower string is darker on every real violin and
-cello, by 2 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
-With the bow at the same share of the speaking length the violin's strings are within half a decibel of each other,
+cello, by 1 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
+With the bow at the same share of the speaking length the violin's strings are within about a decibel of each other,
 which is still not dark enough. The amounts of torsion, thermal friction and stiffness hardly matter (one
 experiment each), and neither does `darkness`: 0.3 more on the G takes off less than 1 dB. One candidate: every string has the same impedance here, so one
 pressure is the same to all, where a heavier string needs more. Dividing the pressure by the impedance moved the G and D the right way (4-8 kHz from
