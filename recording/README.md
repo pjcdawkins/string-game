@@ -331,6 +331,13 @@ published. It has not been compared with another edition. See "La Folia" below.
 <https://musescore.com/score/1640691> as CC0 1.0 Universal. The six `scores/bwv1007-*.txt` come from it, with
 `instrument: cello`: `npm run recording -- --score bwv1007-1-prelude`. See "The Cello Suite" below.
 
+`scores/god-rest-you-merry.txt` is the voice of the carol in *Christmas Carols* (ed. L. Edna Walter, 1922), transcribed
+by Linda Cantoni for [Project Gutenberg](https://www.gutenberg.org/ebooks/72492); the `.mxl` is the file as published. It is
+played twice, as two verses. The tempo, the lifted bow, the phrases and the rubato are ours:
+at 152, held and in strict time the user wanted it "a lick faster and more articulated", with a bit of rubato;
+after 168, 200. The rubato was "a good amount", then 10% more. The slurs are the user's: in the source they only
+mark syllables of two notes. The bow is not lifted after them ("-"). 0.3 of 134 notes a run fail (20 seeds).
+
 `scores/double-stops.txt` is not a piece, only plain intervals and chords to listen to.
 
 To add a piece, add its file to `scores/` and an entry to the import script, or
@@ -501,6 +508,10 @@ other pieces do without, and are planned as they were. What the body can do is k
   notes alternates instead, and a retake in it sounds like a mistake; so the Allemanda has one, between its halves, and short up bows are free
   to go further up the hair. A breath is heard in the tempo, not as a hole: the two beats before broaden little by little, by the time the arm
   needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
+- *Phrasing* (`shapePhrases` in `phrasing.ts`), interpretation: with `phrasing: 1` each phrase starts 9% slower than written, flows on
+  through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
+  score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
+  nothing of harmony or contour.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

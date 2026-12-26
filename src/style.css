@@ -850,6 +850,35 @@ dialog.overlay::backdrop {
   color: inherit;
 }
 
+/* a link to a piece: the offer to play it, and what to do afterwards */
+.invite .card {
+  max-width: 440px;
+}
+
+.invite .card-head {
+  padding-top: 20px;
+}
+
+.invite .card-body {
+  padding-bottom: 14px;
+}
+
+.seg.invite-play {
+  width: 100%;
+  min-height: 52px;
+  margin: 6px 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 17px;
+}
+
+.invite .card-foot {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .panel.piece-bar {
   bottom: 14px;
   left: 50%;

@@ -1006,6 +1006,55 @@ if ((await labels()) !== "C2 G2 D3 A3" || Math.abs(res.freq - 65.2) > 65.2 * 0.0
 else ok("and it sounds like one from the start");
 await chooseInstrument("violin");
 
+// a link to a piece: it waits for a tap, without the help, and says how to play afterwards
+await page.evaluate(() => localStorage.removeItem("stringGame.helpSeen"));
+await open("cello/bwv1007-1-prelude");
+await page.waitForSelector("#invite[open]");
+if ((await page.isVisible("#help")) || (await piece()).status !== "stopped") fail("a link to a piece shows the help, or plays by itself");
+else ok("a link to a piece offers to play it");
+await page.click("#invitePlay");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 1, null, { timeout: 8000 });
+await isShown("/cello/bwv1007-1-prelude cello cello", "it plays on the cello, and the address stays");
+await page.evaluate(() => window.__debug.pieces.seek(1000));
+await page.waitForSelector("#yourTurn[open]", { timeout: 15000 }).then(() => ok("at the end it says how to play"), () => fail("nothing is said at the end"));
+await page.click("#yourTurnStart");
+await playPiece("Allemande");
+await isShown("/cello cello cello", "another piece leaves the link");
+await page.keyboard.press("Escape");
+if (await page.isVisible("#yourTurn")) fail("the instructions came twice");
+// taking over: not until everything is let go
+const card = () => page.isVisible("#yourTurn");
+await open("violin/la-folia");
+await page.waitForSelector("#invite[open]");
+if (!(await page.isVisible('#invite a[href*="by-nc-sa"]'))) fail("a link to La Folia does not show its licence");
+else ok("a link shows whose score it is, and the licence");
+await page.click("#invitePlay");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 8000 });
+await page.keyboard.down("ArrowRight");
+await page.keyboard.press("4");
+await page.waitForTimeout(100);
+const early = await card();
+await page.keyboard.up("ArrowRight");
+await page.waitForTimeout(100);
+if (early || !(await card())) fail(`the instructions came ${early ? "during a stroke" : "not at all"}`);
+else ok("after taking over, the instructions wait for the end of the stroke");
+// the piece ends behind the list
+await open("violin/god-rest-you-merry");
+if ((await page.title()) !== "God Rest You Merry, Gentlemen · String Game" || !(await page.getAttribute('meta[property="og:image"]', "content")).endsWith("/share/god-rest-you-merry.jpg")) fail("the link has no preview of its own");
+else ok("a link has a preview of its own");
+await page.click("#invitePlay");
+await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 8000 });
+await page.click("#listenBtn");
+await page.evaluate(() => window.__debug.pieces.stop());
+const behind = await card();
+await page.click("#closePieces");
+await page.waitForTimeout(100);
+if (behind || !(await card())) fail("the instructions did not wait for the list to close");
+else ok("and for the list to close");
+await page.evaluate(() => localStorage.removeItem("stringGame.helpSeen"));
+await open("violin/no-such-piece");
+await page.waitForSelector("#help:not(.hidden)", { timeout: 5000 }).then(() => ok("a link to no piece opens as usual"), () => fail("a link to no piece shows no help"));
+
 if (errors.length) {
   fail("page errors:\n" + errors.join("\n"));
 } else {

@@ -17,10 +17,11 @@
  * C#5/4tr or E5/8~. A mark between notes, "p", "mp", "mf", "f" or "ff", is how loud it is from there on.
  *
  * Then, in this order: "'" is staccato (under a slur, a new start for each note in the
- * same bow), ">" an accent, "+" is plucked by the left hand, "^" is held longer than written,
+ * same bow), "-" is tenuto (held until the next, where strokes are lifted), ">" an accent, "+" is plucked by the left hand, "^" is held longer than written,
  * and "n" and "v" ask for a down and an up bow. {A5 C6}E6/8 has two
  * grace notes, slurred to the note and played just before its beat. "rit" between notes slows
- * down from there to the last note of the section.
+ * down from there to the last note of the section. A "," between notes, as a singer's breath mark, is where a new
+ * phrase starts, in the first voice (see phrasing.ts); each section starts one too.
  *
  * Music in several voices adds a line for each further voice below its bar:
  *
@@ -32,7 +33,7 @@
  *
  * A section's name can be several words. Lines such as `tempo: 100` right after it are
  * for that section only: `tempo`, `time`, `key`, `beats` (see bowing.ts), and `strings: G D` for the
- * only strings to play it on. `instrument: cello` at the top is for a cello, not a violin.
+ * only strings to play it on. `season: christmas` at the top puts stars behind the instrument in the app. `instrument: cello` at the top is for a cello, not a violin.
  */
 
 import { midi } from "../src/intonation";
@@ -57,12 +58,14 @@ export interface Item {
   mordent?: boolean; // likewise
   dynamic?: Dynamic; // from this item on
   staccato?: boolean;
+  tenuto?: boolean; // the bow is not lifted after it
   accent?: boolean;
   pizz?: boolean; // left-hand pizzicato
   graces?: Pitch[]; // played before it
   fermata?: boolean;
   bow?: 1 | -1; // down or up, as marked
   rit?: boolean; // slower and slower from here to the end of the section
+  phrase?: boolean; // a phrase starts with it
 }
 /** What the note below a turn is, against the key: as the key has it (""), or altered. */
 export type Turn = "" | "#" | "b" | "=";
@@ -144,6 +147,7 @@ export function parseScore(text: string): Score {
     const items: Item[] = [];
     let dynamic: Dynamic | undefined;
     let rit = false;
+    let phrase = false;
     for (const m of bar[2].matchAll(/((?:\{[^}]*\})?(?:\[[^\]]*\]|[^\s/]+))\/(\S+)|(\S+)/g)) {
       const mark = DYNAMICS.find((d) => d === m[3]);
       if (mark) {
@@ -154,20 +158,27 @@ export function parseScore(text: string): Score {
         rit = true;
         continue;
       }
+      if (m[3] === ",") {
+        phrase = true;
+        continue;
+      }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
-      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr|mo|tu[#b=]?)?(~)?(')?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
+      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr|mo|tu[#b=]?)?(~)?(')?(-)?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
       const length = LENGTHS.get(tail[1]) ?? fail(`bad length "${tail[1]}"`);
       const [, graces, head] = /^(?:\{(.*)\})?(.*)$/.exec(m[1])!;
       const names = head === "r" ? [] : head.replace(/[[\]]/g, "").trim().split(/\s+/);
-      const item: Item = { pitches: names.map(parsePitch), length, slurStart: !!tail[9], slurEnd: !!tail[10] };
+      const item: Item = { pitches: names.map(parsePitch), length, slurStart: !!tail[10], slurEnd: !!tail[11] };
       if (graces) item.graces = graces.trim().split(/\s+/).map(parsePitch);
       if (tail[4]) item.staccato = true;
-      if (tail[5]) item.accent = true;
-      if (tail[6]) item.pizz = true;
-      if (tail[7]) item.fermata = true;
-      if (tail[8]) item.bow = tail[8] === "n" ? 1 : -1;
+      if (tail[5]) item.tenuto = true;
+      if (tail[6]) item.accent = true;
+      if (tail[7]) item.pizz = true;
+      if (tail[8]) item.fermata = true;
+      if (tail[9]) item.bow = tail[9] === "n" ? 1 : -1;
       if (rit) item.rit = true;
       rit = false;
+      if (phrase) item.phrase = true;
+      phrase = false;
       if (tail[2] === "tr") item.trill = true;
       else if (tail[2] === "mo") item.mordent = true;
       else if (tail[2]) item.turn = tail[2].slice(2) as Turn;
@@ -201,9 +212,9 @@ export function formatScore(score: Score): string {
         const items = voice.map((it) => {
           const names = it.pitches.map(pitchName);
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-          const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
+          const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.tenuto && "-", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
           const graces = it.graces ? `{${it.graces.map(pitchName).join(" ")}}` : "";
-          return `${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
+          return `${it.phrase ? ", " : ""}${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
         });
         lines.push(`${label.padEnd(2)} | ${items.join(" ")}`);
       };

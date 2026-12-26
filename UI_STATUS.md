@@ -77,6 +77,14 @@ impossible until the bowing finger lifted.
   from the note where it broke off; if that soon happens again, it waits in silence for the
   user to return, or pauses if they are there. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
+- **A link to a piece** — `/violin/god-rest-you-merry`: the instrument, then the score's file name (`src/route.ts`).
+  A card offers to play it, as browsers allow no sound before a tap; the help stays away. When the
+  piece ends or is stopped, a second card says how to play, once; if the user took over, only
+  when they let go. Closing the first card, or a link to no such piece, opens the app as usual.
+  The address stays until another piece or instrument is chosen. The build writes a page for each
+  piece with its own preview for Facebook, X and chats (`vite.config.ts`); the pictures are in `public/share`.
+- **Stars** — behind the instrument while a Christmas tune is offered or plays (`src/scene/stars.ts`), in the dark
+  colour scheme only. They twinkle, unless the system asks for reduced motion.
 - **String picker** — G / D / A / E, or C / G / D / A on the cello (top-left, with the left-hand controls);
   switches to the *open* string, lifting any latched finger (moving the
   finger between strings with the stop kept is the left-hand touch on the

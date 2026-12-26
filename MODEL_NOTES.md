@@ -1298,7 +1298,12 @@ Failed notes a run in La Folia (2696, 32 seeds): 6.5 +- 0.5 before, 6.0 +- 0.4 a
 *Out of tune at first.* In the ff of La Folia (bars 169 to 212) the consonant double stops were up to 9.9 cents from pure (95%), against 3.2. The
 planner expects a string to sharpen in proportion to bow speed ("In tune", above), but it hardly sharpens beyond the
 strongest usual stroke: an open G is 9 cents sharp at 0.21 and at 0.31, not 28. With that limit (`LEVELS_OFF` in `recording/doublestops.ts`) it is
-5.6 cents. The rest is the price of an ff. It also moves three fingers in the Allemandes, by 0.4 cents at most.
+5.6 cents. A stopped string levels off with speed too, further down. Capping the speed and not the cents predicts single notes on a violin at ff to
+1.3 cents rms, not 5.6 (on a cello it makes no clear difference), and the double stops are within 5.2. The rest is the price of an ff. Of what has no
+ff it moves a finger or two in a few pieces, by 0.8 cents at most.
+
+*Staccato.* How long a note is goes by its sound, not its writing: a loud eighth at 120 with a dot sounds for 0.125 s, which is short. With that and
+the tuning, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
 
 **Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.8 dB at 2-4 kHz (1.1 with speed and pressure alike), within
 the range of the real ones; a cello by 2.4 (0.4), half of the least of them.

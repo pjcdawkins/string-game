@@ -31,6 +31,7 @@ import { guidePositions } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
 import { laneX, N_LANES, LANE_LINEWIDTH, CELLO_LINEWIDTH } from "./lanes";
 import { currentTheme, onThemeChange, SceneTheme } from "./theme";
+import { Stars } from "./stars";
 import { FHOLE_OUTLINE } from "./fholeOutline";
 
 export const STRING_TOP = 2.1;
@@ -216,6 +217,7 @@ export class SceneView {
   // smoothed sympathetic shimmer per lane (0 = idle gray, 1 = full bloom)
   private sympMix = [0, 0, 0, 0];
   private theme: SceneTheme = currentTheme();
+  readonly stars: Stars;
   private idleColor = new THREE.Color();
   private resonantColor = new THREE.Color();
   private afterLength!: Line2; // the selected string below the bridge
@@ -240,6 +242,8 @@ export class SceneView {
     // straight-on and symmetric, like a luthier's portrait photograph; the
     // raked perspective is baked into the artwork (see BODY_SQUASH above)
     this.scene.add(this.instrument);
+    this.stars = new Stars(this.renderer.getPixelRatio());
+    this.scene.add(this.stars.points);
 
     this.buildFurniture();
     this.visual = new VisualString(STRING_TOP, STRING_BOT);
@@ -288,6 +292,11 @@ export class SceneView {
     const fc = this.fingerContact.material as THREE.MeshBasicMaterial;
     fc.blending = THREE.AdditiveBlending;
     fc.needsUpdate = true;
+  }
+
+  /** Call every frame: stars behind the instrument, if it is dark. */
+  updateStars(shown: boolean, dt: number): void {
+    this.stars.update(shown && !this.theme.light, dt);
   }
 
   /** Draw this instrument. */
