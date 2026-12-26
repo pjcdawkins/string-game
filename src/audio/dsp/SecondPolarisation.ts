@@ -21,7 +21,7 @@
  * the line is passive, and it sleeps, costing nothing, until a pluck starts it. See MODEL_NOTES.md.
  */
 
-import { AllpassDispersion, DelayLine, OnePoleLP, StringMaterial } from "./filters";
+import { AllpassDispersion, DelayLine, OnePoleLP, Tap } from "./filters";
 
 /** Share of the main direction's broadband bridge loss that this one suffers. */
 const BRIDGE_LOSS_SHARE = 0.1;
@@ -59,10 +59,11 @@ export class SecondPolarisation {
   private aL: DelayLine;
   private dR: DelayLine;
   private dL: DelayLine;
+  private tap = new Tap();
   private lp = new OnePoleLP();
   private disp1 = new AllpassDispersion();
   private disp2 = new AllpassDispersion();
-  private material = new StringMaterial();
+  private material = new OnePoleLP(); // the string's own damping (StringSim)
   private trimD = 0;
   private level2 = 0;
   private levelCoeff: number;
@@ -89,13 +90,13 @@ export class SecondPolarisation {
 
   /** Per-block: follow the main direction's bridge filter, then sleep if the
    * motion has died away. */
-  beginBlock(lp: OnePoleLP, dispersion: number, material: StringMaterial): void {
+  beginBlock(lp: OnePoleLP, dispersion: number, material: OnePoleLP): void {
     if (!this.active) return;
     this.lp.a = BRIDGE_DARKNESS_SHARE * lp.a;
     this.trimD = 0.5 * (lp.phaseDelay() - this.lp.phaseDelay());
     this.lp.gain = 1 - BRIDGE_LOSS_SHARE * (1 - lp.gain);
     this.disp1.c = this.disp2.c = dispersion;
-    this.material.follow(material);
+    this.material.a = material.a;
     if (this.level2 < SLEEP_LEVEL2) this.clear();
   }
 
@@ -124,10 +125,12 @@ export class SecondPolarisation {
   /** One sample, with the main direction's current geometry and contacts
    * (`rf`, `flesh`: the finger's damping and its extra loss on the nut side). */
   tick(dA: number, dD: number, nut: number, rf: number, flesh: number, bowForce: number): void {
-    const atNut = this.aL.read(dA);
-    const aFng = this.aR.read(dA);
-    const dFng = this.dL.read(dD + this.trimD);
-    const atBridge = this.dR.read(dD + this.trimD);
+    const tap = this.tap.set(dA);
+    const atNut = this.aL.readAt(tap);
+    const aFng = this.aR.readAt(tap);
+    tap.set(dD + this.trimD);
+    const dFng = this.dL.readAt(tap);
+    const atBridge = this.dR.readAt(tap);
 
     const filtered = this.lp.process(atBridge);
     let out = -this.disp2.process(this.disp1.process(filtered));
