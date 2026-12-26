@@ -155,8 +155,10 @@ describe("a violin's strings", { timeout: 20_000 }, () => {
   it("sound at pitch there", () => expect(notes.length).toBeGreaterThanOrEqual(15));
 
   it("are darker, the lower of two for one pitch, with the bow where the player puts it", () => {
+    const heard = hear();
+    expect(heard.length).toBeGreaterThanOrEqual(15); // those that miss their pitch are left out
     // 4 to 8 dB in the recordings
-    expect(lowerString(hear(), "mf").octaves[4]).toBeLessThan(-1.5);
+    expect(lowerString(heard, "mf").octaves[4]).toBeLessThan(-1.5);
   });
 
   it.fails("known difference: a pitch is darker on the next lower string", () => {
