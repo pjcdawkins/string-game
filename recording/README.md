@@ -529,6 +529,8 @@ other pieces do without, and are planned as they were. What the body can do is k
   end, with speed, pressure and contact point together, over 0.3 of the step from f to p. A phrase starts a third of the way up and ends at the
   bottom, and is as loud on average as without. It is separate from `phrasing`, and leaves the time alone but for up to 7 ms around the breaths (47 at 5). A
   `*` in the score is a high point; without one it is 0.65 of the way through. A `&` before a section's first note says that the phrase runs on into it.
+  On a phone's speaker the user could not hear it, nor the shape below, even at 3 for both: the beats, above all the lightened third, and the jumps in level
+  from chord to chord are larger. To hear what they do, turn the beats down and these far up (`--stress plain --arc 10`).
 - *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, the same trial: with `--shape 1` a long bow, one note or a slur, is not even. The user, a violinist: it is "like
   a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The
   first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
