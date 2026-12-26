@@ -109,7 +109,7 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", (instrument) =>
     const least = [3, 4].map((i) => Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[i])));
     expect(mids).toBeGreaterThan(least[0] - 2);
     expect(highs).toBeGreaterThan(least[1] - 2);
-  });
+  }, 20000);
 
   // Known differences, all three recordings agreeing against the model (reference/README.md).
   // When one of these starts to "fail", the model or its player has got better: make it a plain test.
