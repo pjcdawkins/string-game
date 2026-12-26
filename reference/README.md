@@ -66,12 +66,12 @@ each octave relative to 250-1000 Hz:
 
 | dB | level | violin 2-4k | 4-8k | level | cello 2-4k | 4-8k |
 |---|---|---|---|---|---|---|
-| recordings | 10 to 20 | 2.5 to 8.8 | 5.3 to 11.3 | 11 to 18 | 4.8 to 9.6 | 3.5 to 6.5 |
-| the app | 11.0 | 4.5 | 4.9 | 10.0 | 2.4 | 6.3 |
-| `--alike` | 9.7 | 1.0 | 1.5 | 9.0 | 0.4 | 2.7 |
+| recordings | 10 to 20 | 3.5 to 9.1 | 5.3 to 11.5 | 11 to 18 | 4.6 to 9.8 | 3.8 to 6.7 |
+| the app | 11.0 | 4.8 | 5.2 | 10.0 | 2.4 | 6.3 |
+| `--alike` | 9.7 | 1.1 | 1.4 | 9.0 | 0.4 | 2.7 |
 
-It was the player, not the violin. The string model does what the physics says: twice the pressure adds 11 dB at 4-8 kHz on the
-violin, twice the speed takes 9 away at 2-4 kHz. Changed together, as the player used to for a p, they cancel; `--alike`
+It was the player, not the violin. The string model does what the physics says: twice the pressure adds 8 dB at 4-8 kHz on the
+violin, twice the speed takes 6 away at 2-4 kHz. Changed together, as the player used to for a p, they cancel; `--alike`
 still plays so. Now softer is lighter and nearer the fingerboard, louder is heavier and nearer the bridge,
 with less change of speed, as players are taught. It costs no reliability in long notes; in short ones, and under
 some slurs, the player keeps to the old way (MODEL_NOTES "Dynamics").
@@ -81,8 +81,8 @@ times, would take the cello to 4.2 dB, but too far into the app's limiter. A cel
 lacks at 2-4 is not simply more of the same.
 
 **The strings sound too alike.** The same pitch played high on the next lower string is darker on every real violin and
-cello, by 2 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
-With the bow at the same share of the speaking length the violin's strings are within half a decibel of each other,
+cello, by 1 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
+With the bow at the same share of the speaking length the violin's strings are within about a decibel of each other,
 which is still not dark enough. The amounts of torsion, thermal friction and stiffness hardly matter (one
 experiment each), and neither does `darkness`: 0.3 more on the G takes off less than 1 dB. One candidate: every string has the same impedance here, so one
 pressure is the same to all, where a heavier string needs more. Dividing the pressure by the impedance moved the G and D the right way (4-8 kHz from

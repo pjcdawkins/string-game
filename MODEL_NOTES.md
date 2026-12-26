@@ -1300,7 +1300,7 @@ planner expects a string to sharpen in proportion to bow speed ("In tune", above
 strongest usual stroke: an open G is 9 cents sharp at 0.21 and at 0.31, not 28. With that limit (`LEVELS_OFF` in `recording/doublestops.ts`) it is
 5.6 cents. The rest is the price of an ff. It also moves three fingers in the Allemandes, by 0.4 cents at most.
 
-**Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.5 dB at 2-4 kHz (1.0 with speed and pressure alike), within
+**Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.8 dB at 2-4 kHz (1.1 with speed and pressure alike), within
 the range of the real ones; a cello by 2.4 (0.4), half of the least of them.
 
 **Dead ends.**
