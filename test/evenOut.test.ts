@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { evenOut } from "../recording/bowing";
+import type { BowStroke, BowStyle } from "../recording/bowing";
 import { noteLevel } from "../recording/loudness";
 import { contactFor, planPerformance } from "../recording/plan";
-import type { Plan } from "../recording/plan";
+import type { Event, Plan } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { STRINGS_OF } from "../src/instrument";
 import sarabanda from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
@@ -55,6 +57,28 @@ describe("evening out", () => {
     const duller = step("1 | A4/4 A4/4 A4/4\n2 | Bb4/4 A4/4 A4/4");
     expect(louder).toBeLessThan(0.85 * duller);
     expect(louder).toBeGreaterThan(1.1);
+  });
+
+  it("leaves an accent in the score alone, also after a grace note", () => {
+    const beats = "stress: light\nbeats: strong strong weak\n";
+    const heaviest = (note: string): number => {
+      const { notes, actions } = planned(`1 | Bb4/4 Bb4/4 Bb4/4\n2 | ${note} Bb4/4 Bb4/4`, beats);
+      const from = notes.find((n) => n.bar === 2)!.start;
+      return actions.find((a) => a.bow && Math.abs(a.time - from) < 1e-6)!.force!;
+    };
+    expect(heaviest("A4/4>")).toBeGreaterThan(1.2 * heaviest("A4/4"));
+    expect(heaviest("{G4}A4/4>")).toBeCloseTo(heaviest("{G4}Bb4/4>"), 1);
+    expect(heaviest("{Bb4}A4/4>")).toBeGreaterThan(1.2 * heaviest("{Bb4}A4/4"));
+  });
+
+  it("never takes more than half the bow, though the beat gives some up as well", () => {
+    const level = (string: number, db: number, time: number): { time: number; seconds: number; string: number; level: number } => ({ time, seconds: 1, string, level: db });
+    const event = (beat: number): Event => ({ beat, beats: 3, pattern: ["strong", "strong", "weak"], beatTicks: 1, tick: beat, item: {} }) as unknown as Event;
+    const stroke = (beat: number, start: number, dir: 1 | -1): BowStroke => ({ notes: [{ start, end: start + 1, event: event(beat) }], dir }) as unknown as BowStroke;
+    const style = { stress: "light", seconds: (tick: number) => tick } as unknown as BowStyle;
+    const shares = evenOut([stroke(3, 0, -1), stroke(1, 1, 1)], [1, 3], [[level(1, 0, 0)], [level(1, 10, 1), level(2, 30, 2)]], [false, true], style);
+    expect(shares[1].share).toBeLessThan(0.8);
+    expect(shares[2].share).toBeCloseTo(0.5, 6);
   });
 
   it("does so in the Sarabanda, where the G string takes over at the end of bar 5", () => {

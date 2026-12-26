@@ -87,6 +87,12 @@ describe("an elastic wrist", () => {
       expect(same.actions.every((a) => a.bow !== undefined || a.give === undefined)).toBe(true);
     });
 
+    it("makes way for a new stroke on the same note, where playing starts soon after", () => {
+      const hold = [{ time: 0, string: 1, stop: 0, bow: 1 as const, speed: 0.2, force: 0.4, bowX: -1 }, { time: 1, string: 2, give: 1 }, { time: 1.1 }];
+      const force = (give: number): Curve => curve(perform(hold.map((a) => (a.give ? { ...a, give } : a)), 2, "violin", 1.1), "bowForce");
+      for (const since of [0, 0.02, 0.05]) expect(at(force(1), 1.1 + since)).toBeCloseTo(at(force(0), 1.1 + since), 6);
+    });
+
     it("starts from rest where playing starts there", () => {
       const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${slur}`), { wrist: "elastic" });
       const there = perform(plan.actions, plan.duration, "violin", time);

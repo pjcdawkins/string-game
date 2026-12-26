@@ -124,9 +124,9 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
-    const rolling = rolls[rolls.length - 1];
-    if (rolling?.end === Infinity && handsMove(a)) rolling.end = a.time;
     const starts = newStroke !== undefined && same(a.time, newStroke);
+    const rolling = rolls[rolls.length - 1];
+    if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
     if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, give: a.give });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;

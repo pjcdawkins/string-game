@@ -330,12 +330,14 @@ function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress,
   return eased;
 }
 
+/** Is it accented in the score, if only after its grace notes? */
+const isAccented = ({ notes }: BowStroke): boolean => notes.some((n) => n.event.item.accent && n.event.beat === notes[0].event.beat);
+
 /** The weight of the beat a stroke starts on, as a share of a downbeat's, less for a slow up bow. */
-function strokeWeight({ notes, dir }: BowStroke, stress: Stress): number {
-  const [first] = notes;
+function strokeWeight(stroke: BowStroke, stress: Stress): number {
+  const { notes: [first], dir } = stroke;
   const slow = first.end - first.start > QUICK_S;
-  const accent = notes.some((n) => n.event.item.accent && n.event.beat === first.event.beat); // also after its grace notes
-  return accent ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+  return isAccented(stroke) ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
 }
 
 /** A note on a new string under a slur may come out this much louder (dB) than the one before... */
@@ -348,7 +350,7 @@ const MOST_GIVEN_UP = 0.5;
 const WEIGHED_S = 0.12;
 /** Up to this long they have not the time to come out in full, so less is made up for. */
 const BLOOMS_S = 0.3;
-/** The least of its bow that a note gets: with less it might not speak. */
+/** The least of its bow that a note gets, with both of these: with less it might not speak. */
 const LEAST_SHARE = 0.5;
 
 /**
@@ -364,9 +366,8 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
   let before: { string: number; level?: number; weight: number } | undefined; // as heard, and of its stroke
   strokes.forEach((stroke, k) => {
     const weight = strokeWeight(stroke, style.stress);
-    const accented = stroke.notes[0].event.item.accent;
     let open = 1;
-    if (before && joined[k] && !accented && weight > before.weight) {
+    if (before && joined[k] && !isAccented(stroke) && weight > before.weight) {
       const stressed = db(weight / before.weight);
       const [first] = under[k];
       const own = first?.level !== undefined && before.level !== undefined ? first.level - before.level : 0;
@@ -378,7 +379,7 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
     under[k].forEach((n, i) => {
       if (i && n.seconds >= WEIGHED_S && (share < 1 || n.string !== string)) {
         const louder = n.level !== undefined && heard !== undefined ? n.level - heard : 0;
-        share = Math.max(LEAST_SHARE, 10 ** ((Math.min(1, n.seconds / BLOOMS_S) * Math.min(0, STICKS_OUT_DB - louder)) / 20));
+        share = Math.max(LEAST_SHARE / open, 10 ** ((Math.min(1, n.seconds / BLOOMS_S) * Math.min(0, STICKS_OUT_DB - louder)) / 20));
       }
       string = n.string;
       heard = n.level === undefined ? undefined : n.level + db(share);
