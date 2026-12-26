@@ -241,6 +241,8 @@ export interface BowStyle {
   seconds: (tick: number) => number;
   /** Every mark and how loud it is (see LOUDNESS), whether or not a note starts there. */
   dynamics: { tick: number; loud: number }[];
+  /** How much of its bow each note gets from each time on, so that none sticks out: see evenOut. */
+  shares?: { time: number; share: number }[];
 }
 
 /** A note of the melody: of two at once, the one that leads. */
@@ -328,6 +330,66 @@ function easing({ notes: [{ start, event }] }: BowStroke, end: number, { stress,
   return eased;
 }
 
+/** The weight of the beat a stroke starts on, as a share of a downbeat's, less for a slow up bow. */
+function strokeWeight({ notes, dir }: BowStroke, stress: Stress): number {
+  const [first] = notes;
+  const slow = first.end - first.start > QUICK_S;
+  const accent = notes.some((n) => n.event.item.accent && n.event.beat === first.event.beat); // also after its grace notes
+  return accent ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+}
+
+/** A note on a new string under a slur may come out this much louder (dB) than the one before... */
+const STICKS_OUT_DB = 1.5;
+/** ...and a new bow this much, where its beat is a stronger one. The bow change is an accent in itself. */
+const ACCENT_DB = 4;
+/** ...but it keeps at least this much of its stress. */
+const MOST_GIVEN_UP = 0.5;
+/** Notes shorter than this (seconds), as in a trill, go by too fast to be weighed one by one. */
+const WEIGHED_S = 0.12;
+/** Up to this long they have not the time to come out in full, so less is made up for. */
+const BLOOMS_S = 0.3;
+/** The least of its bow that a note gets: with less it might not speak. */
+const LEAST_SHARE = 0.5;
+
+/**
+ * A violinist hears a note bloom, and gives it less bow. `level` is how loud each note under a stroke
+ * would come out with the same bow (dB), and undefined for two at once.
+ * - Where a slur goes over to another string, the new note does not stick out, and nor do those that follow on it.
+ * - Accents do not add up: a stronger beat has less stress if the bow turns there (`joined`)
+ *   and the note is a louder one anyway.
+ */
+export function evenOut(strokes: BowStroke[], ends: number[], under: { time: number; seconds: number; string: number; level?: number }[][], joined: boolean[], style: BowStyle): { time: number; share: number }[] {
+  const shares: { time: number; share: number }[] = [];
+  const db = (ratio: number): number => 20 * Math.log10(ratio);
+  let before: { string: number; level?: number; weight: number } | undefined; // as heard, and of its stroke
+  strokes.forEach((stroke, k) => {
+    const weight = strokeWeight(stroke, style.stress);
+    const accented = stroke.notes[0].event.item.accent;
+    let open = 1;
+    if (before && joined[k] && !accented && weight > before.weight) {
+      const stressed = db(weight / before.weight);
+      const [first] = under[k];
+      const own = first?.level !== undefined && before.level !== undefined ? first.level - before.level : 0;
+      open = 10 ** (Math.max(-stressed * MOST_GIVEN_UP, Math.min(0, ACCENT_DB - stressed - own)) / 20);
+    }
+    let share = 1;
+    let string: number | undefined;
+    let heard: number | undefined;
+    under[k].forEach((n, i) => {
+      if (i && n.seconds >= WEIGHED_S && (share < 1 || n.string !== string)) {
+        const louder = n.level !== undefined && heard !== undefined ? n.level - heard : 0;
+        share = Math.max(LEAST_SHARE, 10 ** ((Math.min(1, n.seconds / BLOOMS_S) * Math.min(0, STICKS_OUT_DB - louder)) / 20));
+      }
+      string = n.string;
+      heard = n.level === undefined ? undefined : n.level + db(share);
+      shares.push({ time: n.time, share: open * share });
+    });
+    const eased = last(easing(stroke, ends[k], style))?.weight ?? 1;
+    before = { string: string ?? -1, level: heard, weight: weight * open * eased };
+  });
+  return shares;
+}
+
 /** One stroke as the bow plays it, wherever on its hair. */
 interface Drawn {
   speed: number; // that it opens with, before the bow is shared out
@@ -339,26 +401,26 @@ interface Drawn {
 
 function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: { time: number; light: number }[]): Drawn {
   const { stress } = style;
-  const { notes, dir } = stroke;
-  const [first] = notes;
-  const slow = first.end - first.start > QUICK_S;
-  const accent = notes.some((n) => n.event.item.accent && n.event.beat === first.event.beat); // also after its grace notes
-  const weight = accent ? 1 : (weightAt(first.event.beat, first.event.beats, stress, first.event.pattern) / STRESSES[stress].downbeat) * (dir === -1 && slow ? STRESSES[stress].up : 1);
+  const [first] = stroke.notes;
+  const shares = style.shares?.filter(({ time }) => time > first.start - 1e-6 && time < end - 1e-6) ?? [];
+  const opens = shares[0]?.share ?? 1;
+  const weight = strokeWeight(stroke, stress) * opens;
 
   // what changes on the way: a p or f under a slur, and weaker beats
   const marked = style.dynamics.map(({ tick, loud }) => ({ time: style.seconds(tick), loud })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
-  let now = { loud: first.event.loud, weight: 1, light: 1 };
+  let now = { loud: first.event.loud, weight: 1, light: 1, share: 1 };
   const lightened = lighter.filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
-  const changes = [...marked, ...lightened, ...easing(stroke, end, style)]
+  const evened = shares.slice(1).map(({ time, share }) => ({ time, share: share / opens })).filter(({ share }, i, all) => share !== (all[i - 1]?.share ?? 1));
+  const changes = [...marked, ...lightened, ...evened, ...easing(stroke, end, style)]
     .sort((a, b) => a.time - b.time)
     .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
   // the quickest note decides: the arm does not change its ways within a stroke
   const { quickest = end - first.start, slur } = stroke;
   const bowAt = ({ loud }: typeof now): DynamicBow => bowFor(loud, quickest, slur);
-  const speedAt = (c: typeof now): number => c.light * c.weight * bowAt(c).speed;
-  const forceAt = (c: typeof now): number => FORCE * c.light * (stress === "plain" ? 1 : weight * c.weight) * bowAt(c).pressure;
+  const speedAt = (c: typeof now): number => c.light * c.share * c.weight * bowAt(c).speed;
+  const forceAt = (c: typeof now): number => FORCE * c.light * c.share * (stress === "plain" ? opens : weight * c.weight) * bowAt(c).pressure;
   // the bow this takes, as seconds at the opening speed
-  const opening = { loud: first.event.loud, weight: 1, light: 1 };
+  const opening = { loud: first.event.loud, weight: 1, light: 1, share: 1 };
   let taken = end - first.start;
   changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? end) - c.time)));
   return {

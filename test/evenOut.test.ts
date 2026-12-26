@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { noteLevel } from "../recording/loudness";
+import { contactFor, planPerformance } from "../recording/plan";
+import type { Plan } from "../recording/plan";
+import { parseScore } from "../recording/score";
+import { STRINGS_OF } from "../src/instrument";
+import sarabanda from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
+
+const planned = (bars: string, more = "stress: plain\n", tempo = 46): Plan => planPerformance(parseScore(`time: 3/4\ntempo: ${tempo}\n${more}section A\n${bars}`));
+/** The bow's speed as each note starts. */
+const speeds = ({ notes, actions }: Plan): number[] =>
+  notes.map((n) => actions.filter((a) => a.speed !== undefined && a.time <= n.start + 1e-6).pop()!.speed!);
+
+describe("how loud a note comes out", () => {
+  const level = (string: number, semitone: number): number => {
+    const stop = 1 - 2 ** (-semitone / 12);
+    return noteLevel("violin", string, STRINGS_OF.violin[string].spec.f0 / (1 - stop), contactFor([{ stop }]));
+  };
+
+  it("knows the notes that bloom: C#4 on the G string, and the open A", () => {
+    expect(level(0, 6) - level(1, 0)).toBeGreaterThan(4);
+    expect(level(2, 0) - level(2, 1)).toBeGreaterThan(4);
+  });
+
+  it("goes with the weight of the string, and the nearness of the bow to the bridge", () => {
+    expect(noteLevel("violin", 1, 293, 0.94) - noteLevel("violin", 1, 293, 0.88)).toBeCloseTo(6.02, 1);
+  });
+});
+
+describe("evening out", () => {
+  it("gives a note less bow where a slur would make it stick out on a new string", () => {
+    const [, d, cSharp] = speeds(planned("1 | E4/4( D4/4 C#4/4)"));
+    expect(cSharp).toBeLessThan(0.75 * d);
+    expect(cSharp).toBeGreaterThanOrEqual(0.5 * d - 1e-9);
+  });
+
+  it("leaves a duller note, one string and a trill's quick notes alone", () => {
+    const steady = (bars: string, tempo?: number): void => {
+      const all = speeds(planned(bars, undefined, tempo));
+      for (const s of all) expect(s).toBeCloseTo(all[0], 6);
+    };
+    steady("1 | C#4/4( D4/4 E4/4)");
+    steady("1 | A3/4( Bb3/4 A3/4)");
+    steady("1 | E4/32( D4/32 C#4/32 D4/32)", 80);
+  });
+
+  it("does not add the stress of a beat to a note that is louder anyway, but keeps half of it", () => {
+    const beats = "stress: light\nbeats: strong strong weak\n";
+    const step = (bars: string): number => {
+      const { notes, actions } = planned(bars, beats);
+      const at = (bar: number): number => actions.filter((a) => a.speed !== undefined && a.time <= notes.filter((n) => n.bar === bar)[bar === 1 ? 2 : 0].start + 1e-6).pop()!.force!;
+      return at(2) / at(1);
+    };
+    const louder = step("1 | Bb4/4 Bb4/4 Bb4/4\n2 | A4/4 Bb4/4 Bb4/4");
+    const duller = step("1 | A4/4 A4/4 A4/4\n2 | Bb4/4 A4/4 A4/4");
+    expect(louder).toBeLessThan(0.85 * duller);
+    expect(louder).toBeGreaterThan(1.1);
+  });
+
+  it("does so in the Sarabanda, where the G string takes over at the end of bar 5", () => {
+    const plan = planPerformance(parseScore(sarabanda));
+    const all = speeds(plan);
+    const at = (bar: number, beat: number): number => all[plan.notes.findIndex((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)];
+    expect(at(5, 3.5)).toBeLessThan(0.75 * at(5, 3.25));
+    expect(at(6, 1)).toBeLessThan(1.7 * at(5, 3.25));
+  });
+});

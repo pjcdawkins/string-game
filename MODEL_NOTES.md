@@ -1589,6 +1589,17 @@ Wrong notes a run, before and after (8 seeds, Prélude 30): Allemanda 0.6 +- 0.4
   but it would change the Allemanda's turns, which the user has approved.
 - *Slowing to 0.3 or 0.4 under a slur*: as safe, but the level dips 5 to 8 dB.
 
+**Which notes bloom.** What was left of the accent on that C#4 was not the string change, nor the G string: with the bow in one place, D4 is as loud
+on the G as on the D. It is the body, whose air resonance is at 263 to 278 Hz (some 4 dB), and the bow, which is nearer the bridge for a stopped note
+(1.5 to 2 dB). `noteLevel` in `recording/loudness.ts` works that out: a sawtooth at the bridge, through the body's modes and the
+ear's A-weighting. Against the steps between neighbouring notes in the pieces it has r = 0.93 to 0.96 on the violin (rms error 1.5 to 1.9 dB), but 0.35 to 0.7 on the
+cello, where the steps are small and its slow strings matter more; on long notes it is right there too. Rolling off the treble, alike or by the string's damping, was no better.
+
+Peak of a note that a slur brings in on a new string, against the end of the one before: over 3 dB in 4 of 31 in the Allemanda (now 2), 10 of 36 in the Corrente (7), 7 of 21 in the
+Sarabanda (1), 6 of 10 in God rest you merry (0). Correcting short notes in full made holes of 3 to 5 dB.
+Wrong notes a run, before all this and after: cello Allemande 1.1 +- 0.3 and 0.8 +- 0.2 (24 seeds), La Folia 3.6 and 4.5 (18 seeds, some 0.6 either way: perhaps a little worse), Sarabanda
+0.1 and 0, Allemanda 0.6 and 0.8, Corrente 0.3 and 0.5, Caprice 2.5 and 1.9 (8 seeds, 0.3 to 0.7 either way).
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
