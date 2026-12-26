@@ -133,7 +133,7 @@ export interface Plan {
 export const CONTACT = 0.88;
 /** The bow is never further from the bridge than this share of the string left to sound:
  * high up, it moves nearer the bridge. */
-const BRIDGE_SHARE = 0.18;
+const BRIDGE_SHARE = 0.135;
 export const contactFor = (held: { stop: number }[], reach = 1): number =>
   Math.max(1 - reach * (1 - CONTACT), 1 - BRIDGE_SHARE * (1 - Math.max(...held.map((n) => n.stop))));
 /** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
