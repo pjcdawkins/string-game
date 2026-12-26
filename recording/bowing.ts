@@ -359,6 +359,7 @@ const LEAST_SHARE = 0.5;
  * - Where a slur goes over to another string, the new note does not stick out, and nor do those that follow on it.
  * - Accents do not add up: a stronger beat has less stress if the bow turns there (`joined`)
  *   and the note is a louder one anyway.
+ * An accent in the score is meant, and stays.
  */
 export function evenOut(strokes: BowStroke[], ends: number[], under: { time: number; seconds: number; string: number; level?: number }[][], joined: boolean[], style: BowStyle): { time: number; share: number }[] {
   const shares: { time: number; share: number }[] = [];
@@ -378,7 +379,8 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
     let heard: number | undefined;
     under[k].forEach((n, i) => {
       if (i && n.seconds >= WEIGHED_S && (share < 1 || n.string !== string)) {
-        const louder = n.level !== undefined && heard !== undefined ? n.level - heard : 0;
+        const meant = stroke.notes.some((m) => m.event.item.accent && Math.abs(m.start - n.time) < 1e-6);
+        const louder = !meant && n.level !== undefined && heard !== undefined ? n.level - heard : 0;
         share = Math.max(LEAST_SHARE / open, 10 ** ((Math.min(1, n.seconds / BLOOMS_S) * Math.min(0, STICKS_OUT_DB - louder)) / 20));
       }
       string = n.string;

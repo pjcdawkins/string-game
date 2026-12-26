@@ -71,6 +71,15 @@ describe("evening out", () => {
     expect(heaviest("{Bb4}A4/4>")).toBeGreaterThan(1.2 * heaviest("{Bb4}A4/4"));
   });
 
+  it("leaves the accent on the note itself, where its grace note was on another string", () => {
+    for (const note of ["{E4}C#4/4>", "{F5}A4/4>"]) {
+      const [grace, main] = speeds(planned(`1 | ${note} E4/4 E4/4`));
+      expect(main).toBeCloseTo(grace, 6);
+    }
+    const [grace, main] = speeds(planned("1 | {F5}A4/4 E4/4 E4/4"));
+    expect(main).toBeLessThan(0.9 * grace);
+  });
+
   it("never takes more than half the bow, though the beat gives some up as well", () => {
     const level = (string: number, db: number, time: number): { time: number; seconds: number; string: number; level: number } => ({ time, seconds: 1, string, level: db });
     const event = (beat: number): Event => ({ beat, beats: 3, pattern: ["strong", "strong", "weak"], beatTicks: 1, tick: beat, item: {} }) as unknown as Event;
