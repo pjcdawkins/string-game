@@ -32,6 +32,35 @@ export const STRING_TENSION = 2.0;
  * from the gesture (player/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
 export const PLUCK_POLARISATION = 1;
 
+/** How strongly any string vibrates under an ordinary bow, as the mean square of its wave at the
+ * bridge. In Helmholtz motion that is (v / beta)^2 / 12 for bow speed v at a share beta of the length:
+ * here the keyboard stroke's 0.32, at 0.12. A violinist tunes while bowing, so this is where a string
+ * sounds its written pitch (StringSpec.nlAmp2Ref), and only stronger playing pushes it sharp. */
+const ORDINARY_AMP2 = (0.32 / 0.12) ** 2 / 12;
+
+/** A string as a maker would describe it. */
+interface RealString {
+  f0: number;
+  tension: number; // N
+  bendLoss: number; // 1/s at 1 kHz: see StringSpec
+}
+
+/** What follows from that for an instrument's strings, lowest first. Impedance is T / (2 L f0), and as
+ * all are of one length L, that drops out relative to their (geometric) mean. Strings of equal tension,
+ * as in many gut sets, would differ more in weight than these: Z goes as 1 / f0 then. */
+function physical(strings: RealString[]): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
+  const z = strings.map(({ tension, f0 }) => tension / f0);
+  const mean = Math.exp(z.reduce((sum, v) => sum + Math.log(v), 0) / z.length);
+  return strings.map(({ f0, bendLoss }, i) => ({
+    f0,
+    bendLoss,
+    impedance: z[i] / mean,
+    nlAmp2Ref: ORDINARY_AMP2,
+    darkness: 0, // stood in for the damping, by hand; what the bridge still takes is in StringSim
+    stiffness: 0, // real strings are stiff, but it did not prove itself: see MODEL_NOTES
+  }));
+}
+
 /** The set of strings, indexed left to right as seen on the instrument
  * (lowest first) — the same order as the visual lanes in scene/lanes.ts.
  * Tuned in exact 3:2 fifths from A440, as a violinist tunes by ear — not in
@@ -53,38 +82,46 @@ export const PLUCK_POLARISATION = 1;
 // flautando corner climbs from 0% to 100% and holds across ~0.2–0.5, so these
 // sit mid-plateau. The high strings, already reliable on ordinary attacks, carry
 // a smaller amount that preserves their tone (ponticello unchanged, measured).
-// nlAmp2Ref: the tension-modulation reference amplitude (bridge-wave amp²) at
-// which each string sounds EXACTLY f0 — its ordinario level, because a
-// violinist tunes the open string while bowing it ordinario, so f0 is the
-// ordinary-bow pitch, not the never-heard zero-amplitude rest pitch (see
-// StringSim.delayTargets / StringSpec.nlAmp2Ref). Set to each string's measured
-// ordinario amp² under the app's default bow (autoBowSpeed 0.22, bowForce 0.45,
-// pos 0.88): ~0.21 (G), 0.25 (D), 0.23 (A), 0.23 (E). Without it the historical
-// knee (0.1) sat below every string's ordinario level, so an ordinary bow read
-// a few to ~+9 cents sharp — an open A tuned to 440 sounded ~441. Referencing
-// each string to its own ordinario keeps ordinary bowing in tune while a
-// louder-than-ordinario stroke (higher amp²) still pushes sharp, as it should.
+// What tells one string from another, beyond pitch: how heavy it is, and how well damped.
+// Damping measured by Percival, typical modern tensions; sources and doubts are in MODEL_NOTES
+// "What makes one string unlike another".
+const VIOLIN = physical([
+  { f0: 440 * (2 / 3) ** 2, tension: 44, bendLoss: 5.86 },
+  { f0: 440 * (2 / 3), tension: 45, bendLoss: 3.48 },
+  { f0: 440, tension: 55, bendLoss: 1.67 },
+  { f0: 440 * (3 / 2), tension: 77, bendLoss: 0.12 },
+]);
+/** Bow force per unit of Pressure, 1 on the D. The bow is the same on every string, and a lighter one
+ * gives way to it more: that is the A and the E. On the G, the heaviest, a player leans in instead. */
+const [G_WEIGHT, D_WEIGHT, A_WEIGHT, E_WEIGHT] = VIOLIN.map(({ impedance }, i) => (i ? VIOLIN[1].impedance / impedance : impedance / VIOLIN[1].impedance));
 export const STRINGS: InstrumentString[] = [
-  { name: "G3", numeral: "IV", spec: { f0: 440 * (2 / 3) * (2 / 3), darkness: 0.45, loss: 0.35, stiffness: 0.25, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION } },
-  { name: "D4", numeral: "III", spec: { f0: 440 * (2 / 3), darkness: 0.35, loss: 0.3, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.25, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION } },
-  { name: "A4", numeral: "II", spec: { f0: 440.0, darkness: 0.28, loss: 0.3, stiffness: 0.15, nonlinearity: 0.15, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.45, thermal: 0.3, polarisation: PLUCK_POLARISATION } },
-  { name: "E5", numeral: "I", spec: { f0: 440 * (3 / 2), darkness: 0.15, loss: 0.25, stiffness: 0.1, nonlinearity: 0.06, nlAmp2Ref: 0.23, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25, polarisation: PLUCK_POLARISATION } },
+  { name: "G3", numeral: "IV", spec: { ...VIOLIN[0], loss: 0.35, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: G_WEIGHT } },
+  { name: "D4", numeral: "III", spec: { ...VIOLIN[1], loss: 0.3, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: D_WEIGHT } },
+  { name: "A4", numeral: "II", spec: { ...VIOLIN[2], loss: 0.3, nonlinearity: 0.15, tension: STRING_TENSION, torsional: 0.45, thermal: 0.3, polarisation: PLUCK_POLARISATION, bowWeight: A_WEIGHT } },
+  { name: "E5", numeral: "I", spec: { ...VIOLIN[3], loss: 0.25, nonlinearity: 0.06, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25, polarisation: PLUCK_POLARISATION, bowWeight: E_WEIGHT } },
 ];
 
+// D'Addario Kaplan Solutions, as measured by Mansour, Woodhouse and Scavone (MODEL_NOTES)
+const CELLO = physical([
+  { f0: 220 * (2 / 3) ** 3, tension: 131.5, bendLoss: 10 },
+  { f0: 220 * (2 / 3) ** 2, tension: 135.5, bendLoss: 4.8 },
+  { f0: 220 * (2 / 3), tension: 135.9, bendLoss: 2.9 },
+  { f0: 220, tension: 171, bendLoss: 1.3 },
+]);
+
 /** A cello bow is heavier, and its player leans on it more: the same Pressure is this
- * much more force. With the violin's, the open C would often start on an overtone. */
-const CELLO_BOW_WEIGHT = 1.3;
+ * much more force. With less, the C often double-slips, or starts on an overtone. */
+const CELLO_BOW_WEIGHT = 2;
 
 /** A cello's strings: C2 to A3, in pure fifths from the A an octave below the violin's.
- * The model's `darkness` and `loss` act once per period, and a cello's periods are three
- * times as long, so with the violin's values its strings would ring for three times as long,
- * and too brightly. `loss` may well be above 1 for that reason. The rest follows
- * the violin's grading. See MODEL_NOTES.md, "Cello". */
+ * The model's `loss` acts once per period, and a cello's periods are three times as long, so
+ * with the violin's values its strings would ring for three times as long. It may well be
+ * above 1 for that reason. The rest follows the violin's grading. See MODEL_NOTES.md, "Cello". */
 export const CELLO_STRINGS: InstrumentString[] = [
-  { name: "C2", numeral: "IV", spec: { f0: 220 * (2 / 3) ** 3, darkness: 0.8, loss: 1.6, stiffness: 0.3, nonlinearity: 0.35, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "G2", numeral: "III", spec: { f0: 220 * (2 / 3) ** 2, darkness: 0.7, loss: 1.4, stiffness: 0.25, nonlinearity: 0.3, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "D3", numeral: "II", spec: { f0: 220 * (2 / 3), darkness: 0.6, loss: 1.2, stiffness: 0.2, nonlinearity: 0.25, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "A3", numeral: "I", spec: { f0: 220, darkness: 0.5, loss: 1, stiffness: 0.15, nonlinearity: 0.2, nlAmp2Ref: 0.21, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "C2", numeral: "IV", spec: { ...CELLO[0], loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "G2", numeral: "III", spec: { ...CELLO[1], loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "D3", numeral: "II", spec: { ...CELLO[2], loss: 1.2, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "A3", numeral: "I", spec: { ...CELLO[3], loss: 1, nonlinearity: 0.2, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
 ];
 
 /** Each instrument's strings, all in the same order: lowest first. */

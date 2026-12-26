@@ -23,7 +23,113 @@ jump as in Node). Firefox and Safari were not measured.
   string is never touched. 32 s of mixed bowing, stopping, plucking and
   ringing on came out bit-identical to the old code, with the hair at 0 and 0.05.
 - *Adding a state?* Flush it in `StringSim.flush` or `BodyOutput.process`.
-  `test/denormals.test.ts` walks all state and fails on any denormal.
+  `test/denormals.test.ts` walks all state and fails on any denormal, bar a few stray samples
+  in a delay line.
+
+## What makes one string unlike another (added later than the notes below)
+
+**The complaint.** The strings of one instrument sound too much alike. The same pitch played high on the next lower string
+is darker on all three recorded violins and cellos (`reference/README.md`). In the model it was
+brighter at 4-8 kHz.
+
+**What was missing is the string's own damping.** `darkness` and `loss` act once per bounce at the bridge, by amounts
+chosen by hand. A real string loses its treble inside itself, all along its length, and a thick
+wound one far more than a steel E. How fast a partial at 4 kHz fades on an open violin string, 1/s:
+
+| | G | D | A | E |
+|---|---|---|---|---|
+| real, extrapolated from Percival's fits | 86 | 51 | 24 | 8 |
+| the model before | 37 | 52 | 76 | 106 |
+
+It had the order upside down, and much of that was arithmetic. The delay lines interpolated with a
+straight line, which takes some treble off at every read, and a short string is read more often. That alone cost the E about
+90 of its 106.
+
+**What was done**
+
+- `bendLoss`: damping that grows with the square of the frequency and with the length that sounds. One one-pole
+  filter a string, between finger and bow, tuned out like the others. `darkness` is now 0 on every
+  string; a little loss at the bridge is left in `beginBlock`. The second polarisation has the same damping.
+- The delay lines read with a cubic (`Tap` in `filters.ts`).
+- `impedance`: a heavier string pushes the bridge harder. From the tension: Z = T / (2 L f0). A pluck is a pull of a given
+  force, so its loudness stays as it was.
+- The bow. Pressure means the same force on the violin's D, A and E, and the lighter ones feel it more: x1.23 on the A, x1.31 on the
+  E, by impedance. On the G the player leans in by the same rule turned round, x1.47, for a damped string needs more
+  force to hold a note (Mansour et al. found that too). The cello's `CELLO_BOW_WEIGHT` went from 1.3 to 2.
+- One derived number, `ORDINARY_AMP2` = (v / beta)^2 / 12, replaces the eight hand-measured `nlAmp2Ref`. Those were
+  taken at the auto-bow's 0.22, so the keyboard's stroke, at 0.32, was up to 10 cents sharp. Long notes are now within 3 cents.
+
+**Sources.** Numbers only; all of these works are under copyright.
+
+- G. Percival, *Physical modelling meets machine learning* (PhD thesis, Glasgow 2013), tables 3.3 and 3.5: decay and inharmonicity
+  of five violins and three cellos, measured on the instrument, partials up to about the tenth. The violin's `bendLoss` is the
+  median of his B2 over f0^2.
+- H. Mansour, J. Woodhouse, G. Scavone, "Enhanced wave-based modelling of musical strings", parts 1 and 2 (Acta Acustica
+  102, 2016), table I: tension, impedance, stiffness and damping of D'Addario Kaplan Solutions cello strings, on a granite
+  base. The cello's `bendLoss` is fitted by eye to their formula at 2-4 kHz. Percival's cellos have 1.4 to 3 times as much.
+- "Typical string properties", knutsacoustics.com: ranges of tension and impedance, which the violin's typical 44, 45, 55 and 77 N lie in.
+- C. Desvages (PhD thesis, Edinburgh 2018): Pickering's constants for violin strings.
+
+Not used for fitting: the lower partials of Percival's plucks. The open G's 1st, 2nd, 3rd, 5th and 10th now fade at 1.5, 2.2, 3.6, 6.9 and
+22 per second; his medians are 0.6, 2.0, 2.0, 5.4 and 20.
+
+**What it did.** Same pitch, next lower string, mf, dB relative to 250-1000 Hz:
+
+| | violin 2-4k | 4-8k | cello 2-4k | 4-8k |
+|---|---|---|---|---|
+| recordings | -1.5 to -4.6 | -4.6 to -7.8 | -3.4 to -5.2 | -4.3 to -5.1 |
+| before, bow at its fixed place | 0.9 | 5.5 | -1.3 | 2.2 |
+| after | 0.5 | 1.8 | -2.8 | -2.1 |
+| before, bow at the same share of the string | -0.6 | -1.1 | -0.1 | 0.0 |
+| after | -1.1 | -3.5 | -2.1 | -2.2 |
+
+(Four noise seeds; the cello varies by up to 1 dB either way between them, the violin by half that.) So the string's part of the difference is mostly there. What is left on the violin is largely the bow, which stays put as the string gets
+shorter. The levels came right too: the lower string was 2 to 3 dB too quiet and is within the recordings' spread, or
+near it. The violin's average spectrum is 5.4, 4.9 and 5.7 dB from the three recordings (was 6.0, 5.3, 6.8).
+
+**What it did to reliability**
+
+| | before | after |
+|---|---|---|
+| attack maps, clean, all cells (16 trials) | 68% | 79% |
+| cello C, G in Helmholtz motion at mf | 50, 69% | 78, 97% |
+| Paganini 24, wrong notes a run (1711 notes, 8 seeds) | 5.0 +- 0.7 | 3.6 +- 0.6 |
+| Giga (908) | 2.0 +- 0.7 | 2.5 +- 0.5 |
+| Allemanda (545) | 0.8 +- 0.3 | 2.1 +- 0.4 |
+| La Folia (2787) | 5.8 +- 1.1 | 10.4 +- 1.3 |
+| cello Prelude | 1.9 +- 0.7 | 1.4 +- 0.3 |
+| cello Gigue | 0.3 +- 0.3 | 0.0 |
+
+Double stops, chords, slurs and crossings are as good or better, but for double stops at 1.6 times the weight (1.6% fail, was
+0.8%). A note on a new bow takes some 10 ms longer to speak in the slowest tenth of cases. CPU: about 2.8% of real time
+instead of 2.5.
+
+**The clean ranges have moved.** Any map of pressure against contact point made before this is out of date: the G takes 1.47 times the force
+per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else.
+
+**Judge by "in Helmholtz motion", not by pitch.** `settles()` accepts a note at pitch that slips twice a period. A cello's C did that
+half the time while hardly ever counted as failed.
+
+### Dead ends
+
+- **Bending stiffness.** Real strings are far stiffer than `stiffness` ever made these (now 0): partial 20 of an open G is some
+  20 to 90 cents sharp. Four allpasses a string did it properly, and it helped the contrast (cello -4 dB
+  at 1-2 kHz). But it moved the violin's spectrum away from all three recordings, made bowed notes 1 to 7 cents
+  sharp, and fast notes jump the octave: 7.1 wrong notes against 2.8 in the Giga, 3.8 against 1.0 in the Allemanda. The two
+  sources also differ by 4 to 8 times on the wound cello strings. Worth another try with better data, or
+  with a player that can cope.
+- **More force on every string.** x1.25 mended the Allemanda and spoiled the Giga.
+- **Full impedance at the bow** (E at 1.9 times the force): the E goes wrong in the Giga, on Bb5.
+- **The straight-line interpolation kept.** Its loss had been holding the E steady under slurs into high positions. With it
+  the violin's contrast is gone again (4-8 kHz about +4.6 and 0.0).
+- **Loss at the finger** instead (`loss` x2, x3): hardly helps the E and harms the G. A real finger's is some 15 times too small to do that job.
+
+### Next
+
+- **Gut strings.** In a set of equal tension, traditional on baroque violins, the gauge goes as 1 / pitch. Then Z goes as 1 / f0: a G has 3.4 times an
+  E's impedance, not the 1.9 here. `physical()` takes it as four tensions, but the damping of gut has to be found.
+- `torsional` and `thermal` are still by hand. Only the cello's D has a published torsional impedance here (1.8 kg/s to 0.55).
+- The strings still ring in sympathy as if all had the same impedance (`BRIDGE_COUPLING`).
 
 ## The string rolls under the bow (fix: the rasp, or bitone)
 
@@ -1829,7 +1935,7 @@ and 12 semitones up.
 - *Loss and darkness act once per period.* A cello's periods are three times as long, so the
   violin's values would ring three times as long and too brightly. With 1–1.6 for `loss`,
   open plucks fall 40 dB in 3.4 (A) to 7.9 s (C), the violin's in 1.0 to 3.4 s.
-- *A heavier bow* (`bowWeight` 1.3). With the violin's, the open C had a bad patch exactly at
+- *A heavier bow* (`bowWeight` 1.3; now 2, see "What makes one string unlike another"). With the violin's, the open C had a bad patch exactly at
   the default pressure: over 12 noise seeds it caught the fundamental 3 times at 0.45, but
   12 times at 0.35 and at 0.55. More darkness, loss, torsion or thermal softening
   helped only partly. At 1.3 it is 12 of 12, and all strings and stops lock at the
@@ -1933,6 +2039,12 @@ The HUD still sets the shared `state` directly, and its string buttons call the
 engine themselves.
 
 ### To do: what a player cannot ask of the violin yet
+
+**Heel and point are the same.** How far along the bow the string is only moves the drawn bow (`bowX`); only the score
+planner prefers the heel, for chords. In reality the hand holds the bow at the heel, so its weight falls off toward the point: a
+bite is easy in the lower half, and down bows fall on strong beats. A baroque player lets an up bow be
+lighter: faster, a little further from the bridge, with less hair. With the modern bow players aim for equality, and so do most fiddlers,
+but by compensating. So the bow should be unequal, and evening it out a choice of the player's.
 
 The violin model has no modes: Press, Half and Touch are only finger pressures (1, 0.45
 and 0.13), and each bowed string has its own finger position and pressure. A player with no

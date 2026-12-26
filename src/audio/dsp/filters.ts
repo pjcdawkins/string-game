@@ -15,11 +15,49 @@ export function flushed(v: number): number {
   return Math.abs(v) < NEGLIGIBLE ? 0 : v;
 }
 
-/** Ring-buffer delay line with linear-interpolated fractional read. */
+/**
+ * A place `delay` samples back, between samples, for reading any number of delay lines there.
+ * It interpolates with a cubic (Lagrange), which passes everything audible: a straight line takes up
+ * to 0.3 dB off 4 kHz at every read, and as a short string is read more often, that dulled the
+ * high strings most.
+ */
+export class Tap {
+  whole = 1; // the nearest sample at least as far back
+  // weights of that sample's neighbour before, itself, and the two after
+  before = 0;
+  at = 1;
+  next = 0;
+  after = 0;
+
+  /** `delay` >= 1, fractional ok. */
+  set(delay: number): this {
+    const whole = Math.ceil(delay);
+    const t = whole - delay;
+    this.whole = whole;
+    if (whole < 3) {
+      // too short for the cubic: its newest sample is not written yet
+      this.before = this.after = 0;
+      this.at = 1 - t;
+      this.next = t;
+      return this;
+    }
+    const a = t + 1;
+    const b = t - 1;
+    const c = t - 2;
+    this.before = (-t * b * c) / 6;
+    this.at = (a * b * c) / 2;
+    this.next = (-a * t * c) / 2;
+    this.after = (a * t * b) / 6;
+    return this;
+  }
+}
+
+/** Ring-buffer delay line with a fractional read (Tap). */
 export class DelayLine {
   private buf: Float32Array;
   private mask: number;
   private writeIdx = 0;
+  private tap = new Tap();
 
   constructor(maxDelay: number) {
     // power-of-two size for cheap wrapping
@@ -31,12 +69,14 @@ export class DelayLine {
 
   /** Read the sample written `delay` steps ago (delay >= 1, fractional ok). */
   read(delay: number): number {
-    const pos = this.writeIdx - delay;
-    const i0 = Math.floor(pos);
-    const frac = pos - i0;
-    const a = this.buf[i0 & this.mask];
-    const b = this.buf[(i0 + 1) & this.mask];
-    return a + frac * (b - a);
+    return this.readAt(this.tap.set(delay));
+  }
+
+  /** The same at a tap already set, to share it between lines. */
+  readAt(tap: Tap): number {
+    const { buf, mask } = this;
+    const i = this.writeIdx - tap.whole;
+    return tap.before * buf[(i - 1) & mask] + tap.at * buf[i & mask] + tap.next * buf[(i + 1) & mask] + tap.after * buf[(i + 2) & mask];
   }
 
   write(x: number): void {
@@ -69,11 +109,11 @@ export class DelayLine {
   }
 }
 
-/** One-pole lowpass used as the lossy bridge reflection filter. */
+/** One-pole lowpass used as the lossy bridge reflection filter, and for a string's own damping. */
 export class OnePoleLP {
   private y1 = 0;
   a = 0.3; // 0 = no filtering, ->1 = darker
-  gain = 0.997;
+  gain = 1;
 
   process(x: number): number {
     this.y1 = (1 - this.a) * x + this.a * this.y1;
@@ -83,6 +123,18 @@ export class OnePoleLP {
   /** Approximate phase delay in samples at low frequencies. */
   phaseDelay(): number {
     return this.a / (1 - this.a);
+  }
+
+  /** Lose the share `loss` w^2 of a wave of frequency w (radians a sample), for small w. */
+  setLoss(loss: number): void {
+    // what it takes is a / (1 - a)^2 w^2 / 2; this is the root below 1
+    const k = 2 * loss;
+    this.a = k > 0 ? 1 + (1 - Math.sqrt(1 + 4 * k)) / (2 * k) : 0;
+  }
+
+  /** Add `v` to a wave that has been passing through for ever. */
+  addSteady(v: number): void {
+    this.y1 += v;
   }
 
   clear(): void {

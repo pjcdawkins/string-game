@@ -53,12 +53,12 @@ from 200 Hz to 8 kHz, at mf:
 
 | | model to each recording | recordings to each other |
 |---|---|---|
-| violin | 5.5 to 7.0 | 3.3 to 3.7 |
-| cello | 3.3 to 5.2 | 3.8 to 5.0 |
+| violin | 4.9 to 5.6 | 3.3 to 3.7 |
+| cello | 2.9 to 4.5 | 3.8 to 5.0 |
 
 The cello's body is only the violin's moved down (MODEL_NOTES "Cello"), so that is better than could be hoped.
-Where the violin leaves all three recordings: about 7 to 12 dB more at 200 Hz, 6 to 10 more at 1 kHz, 6 to 9 less at
-1.6 kHz, and 6 to 10 less around 5 kHz. Some of it is on purpose: its body was made to lean
+Where the violin leaves all three recordings: about 5 to 11 dB more at 200 Hz, 4 to 9 more at 1 kHz, 6 to 9 less at
+1.6 kHz, and 3 to 7 less around 5 kHz. Some of it is on purpose: its body was made to lean
 warm, by ear, which means more below 1.1 kHz and less above (`WARMTH`, MODEL_NOTES "Measured body").
 
 **Loud and soft now differ in tone, a violin's as real ones do, a cello's half as much.** From pp to ff, the change in
@@ -80,13 +80,12 @@ The bow for that was chosen by which strokes speak, not fitted to these recordin
 times, would take the cello to 4.2 dB, but too far into the app's limiter. A cello at 4-8 kHz is bright enough already, so what it
 lacks at 2-4 is not simply more of the same.
 
-**The strings sound too alike.** The same pitch played high on the next lower string is darker on every real violin and
-cello, by 1 to 5 dB at 2-4 kHz (mf). In the model it is *brighter* at 4-8 kHz (violin +5, cello +2), because the bow stays put while the string gets shorter.
-With the bow at the same share of the speaking length the violin's strings are within about a decibel of each other,
-which is still not dark enough. The amounts of torsion, thermal friction and stiffness hardly matter (one
-experiment each), and neither does `darkness`: 0.3 more on the G takes off less than 1 dB. One candidate: every string has the same impedance here, so one
-pressure is the same to all, where a heavier string needs more. Dividing the pressure by the impedance moved the G and D the right way (4-8 kHz from
-+5.6 to -1.0 dB) with the bow in its usual place, but not together with the shifted bow, so it is not the whole answer.
+**The strings sounded too alike. Mostly mended.** The same pitch played high on the next lower string is darker on every real violin and
+cello, by 1 to 5 dB at 2-4 kHz and 4 to 8 at 4-8 kHz (mf). In the model it was *brighter* at 4-8 kHz (violin +5.5, cello +2.2). The strings had
+no damping of their own, and what there was took most from the highest. With damping as measured on real strings, and their
+relative weight, it is +1.8 and -2.1. The rest, on the violin, is largely the bow, which stays put while the string gets
+shorter: at the same share of the speaking length it is -3.5. How, with the sources and what did not work: MODEL_NOTES
+"What makes one string unlike another".
 
 **The bow is too clean.** Between the harmonics the recordings have noise at -25 to -44 dB re the note (200 Hz to 5 kHz), the
 model -52 to -61. In the 2012 violin it stays 36 dB down at 2-5 kHz from pp to ff, so it is not the room's or the microphone's.
@@ -96,7 +95,7 @@ irregular from one slip to the next.
 ## Next
 
 - Bow noise: irregular slips rather than more hiss. It must not cost reliability.
-- Impedance per string.
+- A contact point that follows the finger, for what is left of the difference between strings.
 - Other techniques. Iowa has pizzicato at three dynamics on every string, ready to compare with the pluck. No
   free set with harmonics or sul ponticello was found that could be fetched: OrchideaSOL has them, but needs an Ircam
   Forum account and is under its licence, and the Philharmonia's download was refused (HTTP 403).
