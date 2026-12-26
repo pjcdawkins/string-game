@@ -32,21 +32,29 @@ export const WRISTS = {
 export type Wrist = keyof typeof WRISTS;
 export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
 
-/** Strokes as short as STIFF_S (seconds) are played from the arm, with a stiff wrist. From LOOSE_S
- * on, a line of joined strokes is legato: sixteenths in an allemande have 0.21 to 0.25. */
-const STIFF_S = 0.16;
-const LOOSE_S = 0.2;
+/** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
+ * on it gives fully. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
+ * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
+const GIVES = { same: { stiff: 0.1, loose: 0.12 }, crossing: { stiff: 0.16, loose: 0.2 } };
 
 /** Marks how far the wrist gives at each turn of the bow on the string. The quicker of the two
  * strokes decides. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
 export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void {
   if (wrist === "stiff") return;
   const strokes = actions.filter((a) => a.bow !== undefined);
+  const crossings = new Set<Action>();
+  let under: number[] = []; // the strings under the bow
+  for (const a of actions) {
+    const now: number[] = a.hold?.map((h) => h.string) ?? (a.string === undefined ? under : [a.string]);
+    if (now.some((s) => !under.includes(s))) crossings.add(a);
+    under = now;
+  }
   strokes.forEach((a, i) => {
     const before = strokes[i - 1];
     if (!before || !a.bow || a.retake || a.bow !== -before.bow!) return;
     const quicker = Math.min(a.time - before.time, (strokes[i + 1]?.time ?? end) - a.time);
-    const give = wrist ? 1 : Math.min(1, (quicker - STIFF_S) / (LOOSE_S - STIFF_S));
+    const { stiff, loose } = crossings.has(a) ? GIVES.crossing : GIVES.same;
+    const give = wrist ? 1 : Math.min(1, (quicker - stiff) / (loose - stiff));
     if (give > 0) a.give = give;
   });
 }

@@ -204,12 +204,12 @@ picked these by ear:
 *The wrist* is not in the score: the user asked for it to depend on speed and articulation, as a
 player's does. Where the bow turns round on the string, the wrist and fingers give (`src/player/wrist.ts`),
 so that the bow swings through the turn and the string rings on. They heard it first in the Allemanda, "the
-epitome of legato 16ths", and then on the cello. For fast music a player stiffens it. So the quicker of the
-two strokes at a turn decides (`loosenWrist` in `bowing.ts`): stiff up to 0.16 s, fully elastic from 0.2 s.
-The pieces leave a gap there: sixteenths have 0.21 to 0.25 s in the allemandes and the cello's Prélude, and
-0.17 or less in the Corrente, the Giga and the Allegro assai. Where the bow is lifted it does not turn, so
-detached notes are left alone. The lower the note, the longer the weight takes to come
-back (MODEL_NOTES "A lower note needs longer"); the table is from before that. Failed notes a run, in Node, 8 seeds (Prélude 16):
+epitome of legato 16ths", and then on the cello. For very fast music a player stiffens it. So the quicker of the
+two strokes at a turn decides (`loosenWrist` in `bowing.ts`): on one string stiff up to 0.1 s, fully elastic from 0.12 s, and onto
+another string stiff up to 0.16 s, fully elastic from 0.2 s, as quick crossings on the violin speak better so.
+It was the second pair for both, until the user preferred the 0.125 s sixteenths of the Corrente and the cello's Courante elastic (heard with
+the crossings loose too). Where the bow is lifted it does not turn, so detached notes are left alone. The lower the note, the
+longer the weight takes to come back (MODEL_NOTES "A lower note needs longer"). The table is from before both of these. Failed notes a run, in Node, 8 seeds (Prélude 16):
 
 | | stiff | by itself |
 |---|---|---|
@@ -225,7 +225,20 @@ back (MODEL_NOTES "A lower note needs longer"); the table is from before that. F
 | cello Menuets | 0.1 ± 0.1 | 0.5 ± 0.3 |
 | cello Sarabande (20 seeds) | 0.4 ± 0.1 | 0.1 ± 0.1 |
 
-The two gigues have no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
+The two gigues then had no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
+
+With 0.1 s for the limit on one string, not 0.16 (6 seeds, La Folia 18):
+
+| | 0.16 s | 0.1 s |
+|---|---|---|
+| Corrente | 0.5 ± 0.5 | 0 |
+| Giga | 0.2 ± 0.2 | 0.5 ± 0.3 |
+| Allegro assai | 2.0 ± 0.7 | 1.7 ± 0.4 |
+| Caprice | 2.0 ± 0.6 | 1.7 ± 0.7 |
+| La Folia | 3.4 ± 0.4 | 5.0 ± 0.6 |
+| cello Courante, Gigue | 0 | 0 |
+
+La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most are not at a turn that this loosened.
 
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 

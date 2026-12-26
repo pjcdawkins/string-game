@@ -1605,8 +1605,9 @@ again later, and with seed 2 and the same controls they agree to 1e-7: probably 
 | cello, crossing | 15, 13 | 19, 21 | 24, 24 | 37, 29 | 31, 36 | 36, 44 | 45, 58 |
 
 In units of the time for the weight to come back, the cello gains clearly from 3 up and little at 2; the violin gains at every length tried.
-So the string does not ask for a stiff wrist in fast notes on one string. That fast strokes are stiff (`STIFF_S` in
-`recording/bowing.ts`) is a choice about how players play. At crossings on the violin a stiff one is as good or better up to 0.23 s.
+So the string does not ask for a stiff wrist in fast notes on one string, and there it is now stiff only up to 0.1 s (`GIVES` in
+`recording/bowing.ts`), a choice about how players play. At crossings on the violin a stiff one is as good or better up to 0.23 s, so those
+kept their limit.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

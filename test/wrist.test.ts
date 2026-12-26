@@ -119,18 +119,23 @@ describe("an elastic wrist", () => {
     for (let since = 0.045; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
   });
 
-  it("follows the music: loose for long joined strokes, stiff for quick or lifted ones", () => {
-    const give = (length: string, tempo: number, more = ""): (number | undefined)[] => {
+  it("follows the music: loose for long joined strokes, stiff for very quick or lifted ones", () => {
+    const give = (length: string, tempo: number, more = "", other = "B4"): (number | undefined)[] => {
       const n = 16;
-      const bar = Array.from({ length: n }, (_, i) => `${i % 2 ? "B4" : "A4"}/${length}`).join(" ");
+      const bar = Array.from({ length: n }, (_, i) => `${i % 2 ? other : "A4"}/${length}`).join(" ");
       const { actions } = planPerformance(parseScore(`time: ${length === "16" ? "4/4" : "2/4"}\ntempo: ${tempo}\nstress: plain\n${more}section A\n1 | ${bar}`));
       return actions.filter((a) => a.bow).slice(1, 8).map((a) => a.give);
     };
     expect(give("16", 66)).toEqual(Array(7).fill(1)); // 0.23 s each
-    expect(give("32", 60)).toEqual(Array(7).fill(undefined)); // 0.125 s
-    const between = give("16", 83)[3]!; // 0.18 s
-    expect(between).toBeGreaterThan(0.3);
-    expect(between).toBeLessThan(0.7);
+    expect(give("32", 60)).toEqual(Array(7).fill(1)); // 0.125 s, as in a corrente
+    expect(give("32", 80)).toEqual(Array(7).fill(undefined)); // under 0.1 s
+    // sooner stiff onto another string
+    expect(give("32", 60, "", "B3")).toEqual(Array(7).fill(undefined));
+    expect(give("16", 66, "", "B3")).toEqual(Array(7).fill(1));
+    for (const between of [give("32", 68)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.11 and 0.18 s
+      expect(between).toBeGreaterThan(0.3);
+      expect(between).toBeLessThan(0.7);
+    }
     expect(give("16", 66, "articulation: lifted\n")).toEqual(Array(7).fill(undefined));
   });
 
