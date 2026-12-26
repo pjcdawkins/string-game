@@ -46,7 +46,10 @@ zooms in on the playable string — the nut-to-bridge stretch fills the height,
 cropping the body flanks and the belly below the bridge (`applyZoom` in
 `src/scene/scene.ts`); the screen↔string mapping follows the camera as it
 resizes. A 740 mm bow and 328 mm speaking string share one scale (on the cello, 716 and
-690 mm, so its bow looks half the size). The bow
+690 mm, so its bow looks half the size). The violin's bow has its heel on the right, so a
+down bow goes right. The cello faces the viewer, so its heel is on the left and a down bow
+goes left (`DOWN_BOW` in `src/instrument.ts`); a drag or an arrow key still moves either bow
+the way it points. The controls and strings do not change sides. The bow
 can run past either screen edge, especially in portrait. Pointer travel is
 scaled separately so a phone swipe can still cover the playing hair.
 
@@ -176,7 +179,7 @@ impossible until the bowing finger lifted.
   (65°). Steeper pulls start softer and linger longer. Keyboard plucks use a
   fixed angle per tool.
 - **Keyboard shortcuts** (`src/input/keyboard.ts`) — arrows bow (`→` down
-  bow, `←` up bow, `↑`/`↓` contact point), `Space` (held) auto-bows,
+  bow and `←` up bow on the violin, the reverse on the cello, `↑`/`↓` contact point), `Space` (held) auto-bows,
   `[`/`]` (held) ramp the bow pressure, digits (held) add their semitones
   above the open string, `Shift` makes pitch changes glide (portamento),
   `0` open string, `Esc` lifts the finger. All combine mid-stroke.

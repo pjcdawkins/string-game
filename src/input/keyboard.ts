@@ -6,8 +6,8 @@
  * semitones are quick to build. Chords peel as fingers lift, but the finger
  * latches: releasing every digit leaves it stopped at the last position (0 or
  * Esc lift it), and a chord released all at once latches at the full chord. Holding Shift makes pitch changes portamento — the finger
- * glides instead of jumping. The right hand lives on the arrows: → is a down
- * bow, ← an up bow, ↑/↓ slide the contact point toward the nut/bridge, and
+ * glides instead of jumping. The right hand lives on the arrows: → and ← move
+ * the bow that way (→ is a down bow on the violin, ← on the cello), ↑/↓ slide the contact point toward the nut/bridge, and
  * holding [ / ] eases off / leans into the string (bow pressure), and ; / '
  * tilt the bow hair onto its edge / flat (bow-hair width). Holding
  * Space sustains an automatic détaché instead (release to stop); the arrows
@@ -24,7 +24,7 @@
  * Esc lifts the left hand and returns the right to an ordinary arco.
  */
 import { engine } from "../audio/engine";
-import { STRINGS_OF, FINGER_RADIUS } from "../instrument";
+import { DOWN_BOW, STRINGS_OF, FINGER_RADIUS } from "../instrument";
 import { LEFT_PRESSURE } from "../player/player";
 import type { Player } from "../player/player";
 import { state, notify } from "../state";
@@ -348,7 +348,7 @@ export class Keyboard {
   private syncArrows(): void {
     const a = this.heldArrows;
     this.player.bowDir = sign(
-      (a.has("ArrowRight") ? 1 : 0) - (a.has("ArrowLeft") ? 1 : 0)
+      ((a.has("ArrowRight") ? 1 : 0) - (a.has("ArrowLeft") ? 1 : 0)) * DOWN_BOW[state.instrument]
     );
     this.player.contactDir = sign(
       (a.has("ArrowDown") ? 1 : 0) - (a.has("ArrowUp") ? 1 : 0)

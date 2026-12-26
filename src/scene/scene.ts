@@ -24,7 +24,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
 import { makeBow, makeTools, ToolSet, BOW_LENGTH } from "./tools";
-import { BOW_MAX, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
+import { BOW_MAX, DOWN_BOW, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { GuideMode, state } from "../state";
 import { guidePositions } from "../guides";
@@ -315,7 +315,7 @@ export class SceneView {
     this.tools.bow.visible = false;
     if (!this.bows[name]) this.instrument.add((this.bows[name] = makeBow(name)));
     this.tools.bow = this.bows[name];
-    this.tools.bow.scale.set(this.bowMeshScale, this.bowMeshScale, 1);
+    this.tools.bow.scale.set(this.bowMeshScale * DOWN_BOW[name], this.bowMeshScale, 1);
     this.lineWidths = look.lineWidths;
     this.idleStringMats.forEach((m, i) => (m.linewidth = look.lineWidths[i]));
     this.activeString = -1; // re-seat the live strings, for their thickness

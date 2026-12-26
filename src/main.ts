@@ -13,7 +13,7 @@ import { PiecePlayer } from "./pieces/piecePlayer";
 import type { Status } from "./pieces/piecePlayer";
 import { NowPlaying } from "./pieces/nowPlaying";
 import type { Hands } from "./pieces/perform";
-import { BOW_MAX, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
+import { BOW_MAX, DOWN_BOW, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
 import type { InstrumentName } from "./instrument";
 import { state, notify } from "./state";
@@ -128,7 +128,8 @@ function frame(now: number): void {
   const { state: hand, player: played } = hands;
   listen.update();
   view.updateStars(listen.christmas, dt);
-  view.setInstrument(piece ? pieces.instrument : state.instrument);
+  const instrument = piece ? pieces.instrument : state.instrument;
+  view.setInstrument(instrument);
   view.setActiveString(hand.stringIdx);
   state.meter = engine.meter;
   if (engine.analyser) {
@@ -149,7 +150,7 @@ function frame(now: number): void {
     fingerPressure: played.fingerPressure,
     bowing: state.meter.bowing,
     bowEngaged: played.bowing,
-    bowVelSign: played.bowVel >= 0 ? 1 : -1,
+    bowVelSign: played.bowVel * DOWN_BOW[instrument] >= 0 ? 1 : -1, // on screen
     rms: state.meter.rms * share(hand.stringIdx),
     slipRatio: state.meter.slipRatio,
     slowMoHz: state.slowMo,
@@ -171,7 +172,7 @@ function frame(now: number): void {
   // and the ring-down of a string the player just left)
   view.updateStringLevels(state.meter.stringLevels, dt);
 
-  updateTools(dt, hands);
+  updateTools(dt, hands, DOWN_BOW[instrument]);
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
   // otherwise. Guides depend on the string too (black-note lines are lighter).
@@ -206,18 +207,19 @@ function frame(now: number): void {
 // bow, the new string simply meets the hair a few millimetres further along.
 // Only at the extreme stroke ends does the anchor give, just enough to keep
 // the outermost lanes on hair rather than stick.
-function bowGroupX(view: SceneView, bowX: number, s: number): number {
+// `downBow` is the way the bow faces (see DOWN_BOW).
+function bowGroupX(view: SceneView, bowX: number, s: number, downBow: 1 | -1): number {
   const t = (bowX + BOW_END) / (2 * BOW_END); // 0 at the frog, 1 at the tip
   const contact = BOW_HAIR_FROG + t * (BOW_HAIR_TIP - BOW_HAIR_FROG);
-  const lane = view.activeLaneX(s);
+  const lane = view.activeLaneX(s) * downBow; // as if the heel were on the right
   const x = -contact * view.bowMeshScale;
-  return Math.min(
+  return downBow * Math.min(
     Math.max(x, lane - BOW_HAIR_FROG * view.bowMeshScale),
     lane - BOW_HAIR_TIP * view.bowMeshScale
   );
 }
 
-function updateTools(dt: number, { state, player: played }: Hands): void {
+function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | -1): void {
   const t = view.tools;
   t.bow.visible = false;
   t.pick.visible = false;
@@ -247,8 +249,8 @@ function updateTools(dt: number, { state, player: played }: Hands): void {
     const engaged = played.bowing;
     const atHover = !engaged && played.contactDir === 0 && hoverRight;
     const s = atHover ? Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s)) : played.bowPos;
-    const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x)) : played.bowX;
-    const gx = bowGroupX(view, bx, s);
+    const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x * downBow)) : played.bowX;
+    const gx = bowGroupX(view, bx, s, downBow);
     // Keep the hair on the same projected contact line when pressing.
     t.bow.position.set(gx, view.sToY(s), 0.01);
     setToolOpacity(t.bow, engaged ? 1 : 0.78);
@@ -256,7 +258,7 @@ function updateTools(dt: number, { state, player: played }: Hands): void {
     // weight — deepest under the contact, most when the contact is mid-hair.
     // The contact in the bow's own coordinates is where the active lane
     // crosses the hair (backing the group-anchor clamp out of the world x).
-    const contactLocal = (view.activeLaneX(s) - gx) / view.bowMeshScale;
+    const contactLocal = ((view.activeLaneX(s) - gx) * downBow) / view.bowMeshScale;
     setBowFlex(t.bow, engaged ? played.bowPressure01 : 0, contactLocal, dt);
   } else {
     const mesh = state.tool === "pick" ? t.pick : t.rightFinger;
