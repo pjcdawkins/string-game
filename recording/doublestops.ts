@@ -597,7 +597,7 @@ export function planVoices(
   if (together === "pure") {
     const strokes: Action[] = [];
     drawBow(strokes, bow, ends, bowStyle, [], places);
-    placeByEar(on, planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
+    void placeByEar;
   }
 
   // --- hands: at every start and end, what is held
