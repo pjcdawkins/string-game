@@ -551,6 +551,7 @@ export function planVoices(
   bow.forEach((stroke, k) => {
     const from = stroke.notes[0].start;
     const under = unders[k];
+    stroke.starts = under.map((n) => n.start);
     const crosses = under.some((n) => n.start > from + 1e-6 && !bowed.some((b) => b.string === n.string && b.start < n.start - 1e-6 && b.end > n.start - 1e-6));
     if (crosses) stroke.slur = "string";
     else if (under.some((n) => n.start > from + 1e-6)) stroke.slur = "finger";
@@ -639,7 +640,7 @@ export function planVoices(
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
-  placeContact(actions, times, reachSteps(distances), at);
+  placeContact(actions, times, reachSteps(distances, !!(style.phrases ?? style.shape)), at);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 

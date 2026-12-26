@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
-import { LOUDNESS, shareBow } from "../recording/bowing";
+import { LOUDNESS, shapeAt, shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
@@ -320,6 +320,59 @@ describe("turns, fermatas and marked bows", () => {
     expect(Math.min(...lasts)).toBe(lasts[2]);
     expect(lasts[5]).toBeGreaterThan(1.08);
     expect(() => starts(-1)).toThrow(/phrasing/);
+  });
+
+  it("shapes each phrase with the bow, up to its high point and down to its end, and leaves the time alone", () => {
+    const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | A5/4 * G5/4 F5/4 E5/4\nsection B\n3 | & D5/4 , E5/4 F5/4 E5/4\n4 | D5/2 D5/2\n";
+    const score = parseScore(text);
+    expect(validateScore(score)).toEqual([]);
+    expect(formatScore(score)).toContain("2  | A5/4 * G5/4 F5/4 E5/4");
+    expect(formatScore(score)).toContain("3  | & D5/4 , E5/4 F5/4 E5/4");
+    expect(validateScore(parseScore(text.replace("F5/4 G5/4", "& F5/4 G5/4")))[0]).toMatch(/&/);
+    const played = (arc: number): { starts: number[]; forces: number[] } => {
+      const { notes, actions } = planPerformance(score, { arc, stress: "plain" });
+      return { starts: notes.map((n) => n.start), forces: actions.filter((a) => a.bow).map((a) => a.force!) };
+    };
+    const [without, arched] = [played(0), played(1)];
+    expect(arched.starts).toEqual(without.starts);
+    const shares = arched.forces.map((f, i) => f / without.forces[i]);
+    expect(shares.indexOf(Math.max(...shares))).toBe(5);
+    for (let i = 1; i < 9; i++) expect(Math.sign(shares[i] - shares[i - 1])).toBe(i <= 5 ? 1 : -1); // on into section B
+    expect(shares[9]).toBeGreaterThan(shares[8]);
+    expect(() => played(-1)).toThrow(/arc/);
+  });
+
+  it("follows the phrase through a long stroke in small steps", () => {
+    const { actions } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/4 E4/4 F4/2\n2 | G4/1\n"), { arc: 1, stress: "plain" });
+    const last = actions.filter((a) => a.bow).pop()!.time;
+    const speeds = actions.filter((a) => a.speed && a.time >= last).map((a) => a.speed!);
+    expect(speeds.length).toBeGreaterThan(20);
+    for (let i = 1; i < speeds.length; i++) expect(speeds[i] / speeds[i - 1]).toBeCloseTo(1, 1);
+    expect(speeds[speeds.length - 1]).toBeLessThan(speeds[0]);
+  });
+
+  it("opens a long bow out, fades it going down and grows it going up, and leaves short ones even", () => {
+    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain" });
+    const under = (from: number, to: number): number[] => actions.filter((a) => a.force && a.time > from - 1e-6 && a.time < to - 1e-6).map((a) => a.force!);
+    const [down, up] = [under(0, 2), under(2, 4)];
+    for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));
+    expect(down[down.length - 1]).toBeLessThan(down[0]);
+    expect(up[up.length - 1]).toBeGreaterThan(up[0]);
+    expect(under(4, 6)).toHaveLength(4);
+    // no step just after a finger lands
+    expect(actions.filter((a) => notes.some((n) => a.time > n.start + 1e-6 && a.time < n.start + 0.04))).toEqual([]);
+  });
+
+  it("shapes no two long bows alike: by their length, and where the line goes", () => {
+    const levels = (seconds: number, leads?: number, notes = 1): number[] => Array.from({ length: 101 }, (_, i) => shapeAt(i / 100, { dir: 1, leads, notes: Array(notes).fill(0) }, seconds, 1));
+    const fullest = (l: number[]): number => l.indexOf(Math.max(...l));
+    const depth = (l: number[]): number => Math.max(...l) / l[0];
+    expect(depth(levels(2, 0))).toBeGreaterThan(depth(levels(1.2, 0)));
+    expect(depth(levels(2, 0))).toBeGreaterThan(depth(levels(2, 0, 5)));
+    expect(fullest(levels(2, 5))).toBeGreaterThan(fullest(levels(2, 1)));
+    expect(fullest(levels(2, -5))).toBeLessThan(fullest(levels(2, -1)));
+    expect(fullest(levels(2))).toBeLessThanOrEqual(fullest(levels(2, -5)));
+    expect(new Set(levels(0.5, 0))).toEqual(new Set([1]));
   });
 
   it("broadens each cadence by its own beat", () => {

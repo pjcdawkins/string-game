@@ -263,7 +263,7 @@ How to choose all this for a piece, and to work on it with the user, is in `.cla
 Left for later:
 
 - *Phrasing*: shaping a line over several beats or bars, which the Allemanda above all
-  needs. Nothing here looks further than the notes next door.
+  needs. The carol has it in time, and the Sarabanda as a trial with the bow (`--arc 1`), from marks made by hand.
 - *Interpretation on import*: these choices depend on the piece, so importing scores
   automatically would need something that reads the music and decides them, perhaps a
   language model. The lines above are what it would write.
@@ -302,6 +302,20 @@ Corrente's dotted notes are played as written, not softened to match the triplet
 `scores/bwv1005.mxl` is the whole Sonata No. 3 in C major, by the same transcriber
 under the same licence, published at <https://musescore.com/musemeister/bach_1005>. `scores/bwv1005-4-allegro-assai.txt` comes from it: `npm run recording --
 --score bwv1005-4-allegro-assai`. It has not been compared with another edition.
+
+The phrases in the Sarabanda are ours, for `--arc` and `--phrasing`: four bars each, as the harmony goes.
+
+| phrase | why there | high point |
+|---|---|---|
+| 1 to 4 | the run at the end of bar 4 leads on | the diminished chord on 2 |
+| end of 4 to 8 | the half close on A | the A5 on the second beat of 6 |
+| 9 to 12 | runs on over the section's start at 10, to C major | the chord on 11 |
+| 12, second beat, to 16 | the long Bb5 turns to G minor, which closes on 16 | the Bb5 in 15 |
+| end of 16 to 20 | the bass climbs by semitones from F to A | 20, where it arrives |
+| 21 to 24 | the big chords, then the close in D minor on 24 | the Bb5 in 22 |
+| 24, second note, to 28 | the last line starts as the one before closes | the F5 in 26 |
+
+In the repeat, bar 25a starts the third phrase as bar 9 does. `phrasing:` is off: the piece already has rubato and breaths, and both of them slow the ends.
 
 `scores/bwv1004-3-sarabanda.txt` is the Sarabanda from the same Partita file, with its
 independent voices, ties and first ending. It has not been compared with another
@@ -511,6 +525,14 @@ other pieces do without, and are planned as they were. What the body can do is k
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
   score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
   nothing of harmony or contour.
+- *Arc* (`arcOf` there), interpretation, a trial that no score has on: with `--arc 1` the player grows to the high point of each phrase and eases off to its
+  end, with speed, pressure and contact point together, over 0.3 of the step from f to p. A phrase starts a third of the way up and ends at the
+  bottom, and is as loud on average as without. It is separate from `phrasing`, and leaves the time alone but for up to 20 ms (40 at 2) around the breath in bar 7. A
+  `*` in the score is a high point; without one it is 0.65 of the way through. A `&` before a section's first note says that the phrase runs on into it.
+- *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, the same trial: with `--shape 1` a long bow, one note or a slur, is not even. The user, a violinist: it is "like
+  a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The
+  first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
+  the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

@@ -19,6 +19,7 @@
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a softer or louder one where the score says so (see src/player/dynamics.ts), and a small slowing over the last
  *   bar of the piece. The score can also ask to hold a note (FERMATA) or slow down (RIT).
+ * - Phrases and long bows can be shaped with the bow too: see `arc` and `shape`.
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note, quickening, and
  *   stopping on it (see TRILL). Turns are played on the note, before what follows (see TURN).
@@ -44,7 +45,7 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
-import { shapePhrases } from "./phrasing";
+import { HIGH, shapePhrases } from "./phrasing";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -66,6 +67,10 @@ export interface PlanOptions {
   rubato?: number;
   /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
+  /** How far each phrase grows to its high point and eases off, with the bow; 0, the default unless the score has an `arc:`, for not at all. */
+  arc?: number;
+  /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up; 0, the default unless the score has a `shape:`, for even. */
+  shape?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -215,14 +220,15 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
+function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[]; highs: number[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
   const tempos: TempoMark[] = [];
   const passages: Passage[] = [];
   const ends: End[] = [];
-  const phrases: number[] = []; // where each starts
+  const phrases: number[] = []; // where each starts...
+  const highs: number[] = []; // ...and is at its highest, if the score says so
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -284,7 +290,8 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
         for (const item of b.items) {
           if (item.dynamic) loud = loudness[item.dynamic];
-          if (item.phrase || tick === began) phrases.push(tick);
+          if (item.phrase || !tick || (tick === began && !item.runsOn)) phrases.push(tick);
+          if (item.high) highs.push(tick);
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
@@ -301,7 +308,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   }
   if (ends.length) last(ends)!.passage = true;
   if (!events.length) throw new Error("no bars in that range");
-  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases };
+  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases, highs };
 }
 
 /** How long a grace note lasts, and the most of the note before that they may all take. */
@@ -441,19 +448,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
   const soft = Number(score.meta.soft ?? LOUDNESS.p);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual loudness, not "${score.meta.soft}"`);
-  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts, { ...LOUDNESS, p: soft });
+  const { events, extra, tempos, passages, ends, phrases, highs } = unfold(score, opts, { ...LOUDNESS, p: soft });
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "arc" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, slides] = [share("ease"), share("rubato"), share("phrasing"), share("slides", 1)];
+  const [ease, rubato, phrasing, arc, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("arc"), share("shape"), share("slides", 1)];
   const slowFrom =
     !rubato && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
@@ -488,7 +495,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
   const dynamics = events.flatMap(({ item, loud, tick }) => (item.dynamic ? [{ tick, loud }] : []));
-  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics };
+  const arcs = phrases.map((from, i) => {
+    const to = phrases[i + 1] ?? total;
+    return { from, high: highs.find((h) => h >= from && h < to) ?? from + HIGH * (to - from), to };
+  });
+  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(arc && { phrases: { arc, arcs } }), ...(shape && { shape }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
