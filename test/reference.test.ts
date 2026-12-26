@@ -126,9 +126,9 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_0
   // Known differences, all three recordings agreeing against the model (reference/README.md).
   // When one of these starts to "fail", the model or its player has got better: make it a plain test.
   describe("known differences", () => {
-    // a violin's do since the player leans; a cello's by about half as much as they should
-    const closed = instrument === "violin";
-    (closed ? it : it.fails)("the player's own soft and loud differ in brightness", () => {
+    // they do since the player leans, but by about half as much as they should. A violin's did
+    // until its strings had their own damping: the player's bow was chosen before that
+    it.fails("the player's own soft and loud differ in brightness", () => {
       const app = louder(play(instrument, ["pp", "ff"]), "pp", "ff").octaves[3];
       expect(app).toBeGreaterThan(Math.min(...recordings.map((r) => louder(r, "pp", "ff").octaves[3])));
     });

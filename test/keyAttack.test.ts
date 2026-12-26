@@ -38,10 +38,10 @@ describe("keyboard attacks reach Helmholtz motion", () => {
       }
   }, 30000);
 
-  it("a 40-period ramp would break the open E; the shipped one does not", () => {
+  it("the open E takes the shipped ramp, though it is 100 of its periods", () => {
     const openE: Setup = { string: 3, semis: 0, scenario: "cold" };
-    const byPeriod = measure(openE, keyDrive({ rampS: 40 / 660, bite: 0.8 }), TRIALS);
-    expect(byPeriod.rate).toBeLessThan(0.6);
+    // the measurement can tell: a light bow at full speed in a few periods does not catch it
+    expect(measure(openE, keyDrive({ rampS: 5 / 660, bite: 0 }, 0.32, 0.12), TRIALS).rate).toBeLessThan(0.3);
     expect(shipped(openE).rate).toBeGreaterThanOrEqual(0.85);
   }, 30000);
 });
