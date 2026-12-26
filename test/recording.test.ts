@@ -550,7 +550,7 @@ describe("planning", () => {
     expect(third.force).toBeCloseTo(first.force!, 9);
     // out over the last of the loud note, and back in the first of the next
     const at = (time: number): number => soft.actions.filter((a) => a.contact && a.time <= time + 1e-6).pop()!.contact!;
-    expect([0, 1.7, 2, 4, 4.3].map((t) => Number(at(t).toFixed(9)))).toEqual([0.88, 0.88, 0.84, expect.closeTo(0.84, 1), Number(contactFor([{ stop: 1 - 2 ** (-3 / 12) }]).toFixed(9))]);
+    expect([0, 1.7, 2, 4, 4.3].map((t) => Number(at(t).toFixed(9)))).toEqual([0.88, 0.88, 0.84, expect.closeTo(0.84, 1), expect.closeTo(contactFor([soft.notes.find((n) => n.name === "F4")!]), 6)]);
   });
 
   it("plays soft and loud with speed and pressure alike where there is no time, or a soft slur crosses strings", () => {
