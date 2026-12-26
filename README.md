@@ -94,6 +94,8 @@ rhythm does not depend on how fast the page draws, and the picture follows the s
 The pieces are the [scores](recording/scores) that `npm run recording` also uses. To add
 one, add its file there.
 
+`npm run reference` compares its long notes with [recordings of real instruments](reference/README.md).
+
 See the [model notes](MODEL_NOTES.md) for details on bow friction and
 the [UI guide](UI_STATUS.md) for controls and limitations.
 
@@ -105,6 +107,11 @@ Ballesteros (2026), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
 was fitted to one of its bridge admittances, with output gains derived from its
 recordings. The cello's body is that model at lower frequencies.
+
+The measurements of real notes in [`reference/recorded.json`](reference/README.md) were made from the
+[University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) and from
+[TinySOL](https://doi.org/10.5281/zenodo.3685367) by Cella, Ghisi, Lostanlen, Lévy, Fineberg and Maresz, licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The app contains no samples of either.
 
 The Bach and Paganini scores were transcribed by Quasi Cantando and published on
 MuseScore ([Bach](https://musescore.com/musemeister),
