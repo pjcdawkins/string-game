@@ -19,9 +19,9 @@ export interface DynamicBow {
   distance: number; // from the bridge
 }
 
-/** How a long note is played at half and at twice the usual, whose loudness each of them has. */
-const HALF: DynamicBow = { speed: 0.55, pressure: 0.4, distance: 4 / 3 };
-const TWICE: DynamicBow = { speed: 1.3, pressure: 2.5, distance: 2 / 3 };
+/** How a long note is played at half the usual loudness, and at an ff's (LOUDNESS in recording/bowing.ts). */
+const SOFT = { loud: 0.5, bow: { speed: 0.65, pressure: 0.35, distance: 4 / 3 } };
+const STRONG = { loud: 1.5, bow: { speed: 1.1, pressure: 2.3, distance: 0.79 } };
 
 /** A note this short (seconds) is played with speed and pressure alike, from the usual place... */
 const SHORT_S = 0.15;
@@ -31,11 +31,9 @@ const LONG_S = 0.4;
 /** The bow for a note as loud as `loud` times the usual speed and pressure make it, which lasts
  * `seconds`. `slur`: a finger moves during the stroke, or the bow goes to another string. */
 export function bowFor(loud: number, seconds: number, slur?: "finger" | "string"): DynamicBow {
-  const doublings = Math.log2(loud);
   const leaning = slur === "string" && loud < 1 ? 0 : Math.max(0, Math.min(1, (seconds - SHORT_S) / (LONG_S - SHORT_S)));
-  const full = doublings < 0 ? HALF : TWICE;
-  const alike = doublings < 0 ? 0.5 : 2;
-  const much = Math.abs(doublings);
-  const share = (plain: number, leant: number): number => (plain * (leant / plain) ** leaning) ** much;
-  return { speed: share(alike, full.speed), pressure: share(alike, full.pressure), distance: slur && loud > 1 ? 1 : share(1, full.distance) };
+  const { loud: at, bow } = loud < 1 ? SOFT : STRONG;
+  /** A power of the loudness: `plain` without leaning, and through `leant` with all of it. */
+  const share = (plain: number, leant: number): number => loud ** (plain + leaning * (Math.log(leant) / Math.log(at) - plain));
+  return { speed: share(1, bow.speed), pressure: share(1, bow.pressure), distance: slur && loud > 1 ? 1 : share(0, bow.distance) };
 }

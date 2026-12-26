@@ -114,8 +114,8 @@ Double stops, chords, slurs and crossings are as good or better, but for double 
 instead of 2.5.
 
 **The clean ranges have moved.** The map in "Dynamics" and the bow chosen from it are from before this: the G takes 1.47 times the force
-per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else. One
-thing it already cost: from p to ff a violin now brightens by 2.1 dB at 2-4 kHz, not 4.8 (real ones 3.5 to 9). Alike, it would be 0.6. Next, choose that bow again with `scripts/bow-range.mjs`.
+per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else. The bow for
+soft and loud has been chosen again since ("Dynamics").
 
 **Judge by "in Helmholtz motion", not by pitch.** `settles()` accepts a note at pitch that slips twice a period. A cello's C did that
 half the time while hardly ever counted as failed.
@@ -1371,12 +1371,12 @@ note asked for, %, by pressure ÷ speed (as shares of the usual) and contact poi
 - So soft can be light if it is also further out, and loud can be heavy and near if it has time. Out to
   0.84 only: at 0.80 a note stopped a sixth up is bowed at a third of its length.
 
-**The player.** For half and twice the usual loudness, in shares of the usual:
+**The player.** For half the usual loudness and for an ff, in shares of the usual (chosen again, see "For the damped strings"):
 
 | | speed | pressure | distance from the bridge |
 |---|---|---|---|
-| half, in a long note | 0.55 | 0.4 | 4/3 (contact 0.84) |
-| twice, in a long note | 1.3 | 2.5 | 2/3 (contact 0.92) |
+| half (p), in a long note | 0.65 | 0.35 | 4/3 (contact 0.84) |
+| 1.5 times (ff), in a long note | 1.1 | 2.3 | 0.79 (contact 0.905) |
 | either, in a short one | the same | the same | 1 |
 
 Between those, everything is a power of the loudness. A note is short up to 0.15 s and long from 0.4 s; the shortest note
@@ -1423,8 +1423,25 @@ ff it moves a finger or two in a few pieces, by 0.8 cents at most.
 *Staccato.* How long a note is goes by its sound, not its writing: a loud eighth at 120 with a dot sounds for 0.125 s, which is short. With that and
 the tuning, failed notes a run (12 seeds, before and after): La Folia 6.7 +- 0.6 and 7.4 +- 0.7, the Caprice 5.6 +- 0.6 and 4.6 +- 0.6.
 
-**Against the recordings**: reference/README.md. From p to ff a violin brightens by 4.8 dB at 2-4 kHz (1.1 with speed and pressure alike), within
-the range of the real ones; a cello by 2.4 (0.4), half of the least of them.
+*For the damped strings.* All of the above was measured before each string had its own damping ("What makes one string unlike
+another"). With that, the bow chosen then (half: 0.55, 0.4, 0.84; ff: 1.17, 1.71, 0.905) gave a violin only 2.1 dB more at 2-4 kHz from p to ff. The
+new strings care more for pressure against speed: soft wants to be lighter but less slow, and loud heavier but less fast. `bow-range.mjs try`, 192 notes a
+cell, new seeds, % wrong at 0.3 / 0.9 s, and 2-4 kHz against the usual stroke:
+
+| speed, pressure, contact | violin, rest | cross | slur | cello, rest | cross | slur | violin, cello 2-4k |
+|---|---|---|---|---|---|---|---|
+| 0.55, 0.4, 0.84 (before) | 0.5 / 0 | 0.5 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | -1.1, -4.0 |
+| 0.65, 0.35, 0.84 (now) | 0.5 / 1.0 | 2.1 / 0.5 | 0 / 0 | 0 / 0 | 1.6 / 1.0 | 0.5 / 0 | -2.9, -4.3 |
+| 0.7, 0.3, 0.84 | 1.0 / 1.0 | 7.3 / 10.9 | 1.6 / 1.0 | 7.8 / 7.3 | 0 / 0 | 5.2 / 2.6 | -4.0, -4.5 |
+| 1.17, 1.71, 0.905 (before) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 1.2, 0.5 |
+| 1.1, 2.3, 0.905 (now) | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 2.3, 1.5 |
+
+Failed notes a run (16 seeds, before and after): the Caprice 5.4 +- 0.5 and 4.2 +- 0.5, La Folia 8.8 +- 0.8 and 8.8 +- 0.6. Its ff is as well in tune (95% of
+consonant double stops within 4.8 cents). A loud slur on one string is 100% clean at the usual contact point. Double stops at ff: at most 0.4% wrong.
+The soft bow still fails where the player does not use it: 2.5% of slurred crossings, up to 9% in slow rolled chords.
+
+**Against the recordings**: reference/README.md. From p to ff a violin brightens by 5.2 dB at 2-4 kHz (0.6 with speed and pressure alike), and a
+cello by 5.0 (1.1): both within the range of the real ones, if only just.
 
 **Dead ends.**
 

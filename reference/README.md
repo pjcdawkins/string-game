@@ -61,13 +61,13 @@ Where the violin leaves all three recordings: about 5 to 11 dB more at 200 Hz, 4
 1.6 kHz, and 3 to 7 less around 5 kHz. Some of it is on purpose: its body was made to lean
 warm, by ear, which means more below 1.1 kHz and less above (`WARMTH`, MODEL_NOTES "Measured body").
 
-**Loud and soft now differ in tone, by about half as much as real ones do.** From pp to ff, the change in
+**Loud and soft now differ in tone about as real ones do, though less in loudness.** From pp to ff, the change in
 each octave relative to 250-1000 Hz:
 
 | dB | level | violin 2-4k | 4-8k | level | cello 2-4k | 4-8k |
 |---|---|---|---|---|---|---|
 | recordings | 10 to 20 | 3.5 to 9.1 | 5.3 to 11.5 | 11 to 18 | 4.6 to 9.8 | 3.8 to 6.7 |
-| the app | 10.6 | 2.1 | 3.5 | 9.7 | 2.8 | 5.3 |
+| the app | 9.2 | 5.2 | 9.2 | 8.9 | 5.0 | 9.2 |
 | `--alike` | 9.3 | 0.6 | 1.7 | 9.0 | 1.1 | 2.3 |
 
 It was the player, not the violin. The string model does what the physics says: twice the pressure adds 8 dB at 4-8 kHz on the
@@ -76,10 +76,8 @@ still plays so. Now softer is lighter and nearer the fingerboard, louder is heav
 with less change of speed, as players are taught. It costs no reliability in long notes; in short ones, and under
 some slurs, the player keeps to the old way (MODEL_NOTES "Dynamics").
 
-The bow for that was chosen by which strokes speak, not fitted to these recordings, and before the strings had their own
-damping. A violin's 2-4 kHz then changed by 4.8 dB, within the real range; now a harder bow brightens it less. An ff at twice the usual, not 1.5
-times, would take the cello to 4.2 dB, but too far into the app's limiter. A cello at 4-8 kHz is bright enough already, so what it
-lacks at 2-4 is not simply more of the same.
+The bow for that was chosen by which strokes speak, not fitted to these recordings. At 2-4 kHz both are at the low end of the real range,
+and a cello at 4-8 kHz is past it. An ff any stronger would go too far into the app's limiter.
 
 **The strings sounded too alike. Mostly mended.** The same pitch played high on the next lower string is darker on every real violin and
 cello, by 1 to 5 dB at 2-4 kHz and 4 to 8 at 4-8 kHz (mf). In the model it was *brighter* at 4-8 kHz (violin +5.5, cello +2.2). The strings had
@@ -96,7 +94,6 @@ irregular from one slip to the next.
 ## Next
 
 - Bow noise: irregular slips rather than more hiss. It must not cost reliability.
-- The bow for soft and loud, chosen again for the strings as they now are.
 - A contact point that follows the finger, for what is left of the difference between strings.
 - Other techniques. Iowa has pizzicato at three dynamics on every string, ready to compare with the pluck. No
   free set with harmonics or sul ponticello was found that could be fetched: OrchideaSOL has them, but needs an Ircam
