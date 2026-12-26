@@ -929,6 +929,17 @@ const afterDrag = await bowAt();
 await page.mouse.up();
 if (!goesLeft(beforeDrag, afterDrag)) fail(`a drag to the left is not a down bow on the cello (${JSON.stringify([beforeDrag, afterDrag])})`);
 else ok("and so is a drag to the left");
+// an arrow held while the instrument changes still points the same way
+const bowDir = () => page.evaluate(() => window.__debug.player.bowDir);
+await page.keyboard.down("ArrowRight");
+const heldDirs = [await bowDir()];
+for (const name of ["violin", "cello"]) {
+  await chooseInstrument(name);
+  heldDirs.push(await bowDir());
+}
+await page.keyboard.up("ArrowRight");
+if (heldDirs.join() !== "-1,1,-1") fail(`a held right arrow does not follow the instrument (${heldDirs})`);
+else ok("a held arrow keeps its way when the instrument changes");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Giga");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });

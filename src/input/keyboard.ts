@@ -27,7 +27,7 @@ import { engine } from "../audio/engine";
 import { DOWN_BOW, STRINGS_OF, FINGER_RADIUS } from "../instrument";
 import { LEFT_PRESSURE } from "../player/player";
 import type { Player } from "../player/player";
-import { state, notify } from "../state";
+import { state, notify, subscribe } from "../state";
 import type { Interactions } from "./interactions";
 import { N_LANES } from "../scene/lanes";
 import { snapFinger } from "./snap";
@@ -105,6 +105,13 @@ export class Keyboard {
     window.addEventListener("keyup", (e) => this.onKeyUp(e));
     // key releases can't be observed while the window is unfocused
     window.addEventListener("blur", () => this.releaseAll());
+    // a held arrow goes on pointing the same way on another instrument
+    let instrument = state.instrument;
+    subscribe(() => {
+      if (state.instrument === instrument) return;
+      instrument = state.instrument;
+      if (this.heldArrows.size) this.syncArrows();
+    });
   }
 
   private onKeyDown(e: KeyboardEvent): void {
