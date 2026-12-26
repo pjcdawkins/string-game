@@ -37,15 +37,28 @@ describe("an elastic wrist", () => {
     expect(at(f, turn + 0.02)).toBeGreaterThan(2 * at(f, turn - 0.03));
   });
 
-  it("gives a cello's string longer to turn round, but not a new one", () => {
+  it("gives a lower note longer to turn round, but not on a new string", () => {
     const steady: Curve = [{ time: 0, value: 0.4 }];
     const speed = [{ time: 0, value: -0.3 }, { time: 1, value: 0.3 }];
-    const force = (instrument: "violin" | "cello", crossing: boolean): Curve =>
-      giveAtTurns(speed, steady, speed, [{ time: 1, end: 2, crossing, give: 1 }], instrument).force;
-    expect(at(force("violin", false), 1.016)).toBeGreaterThan(0.6);
-    expect(at(force("cello", false), 1.016)).toBeLessThan(0.4);
-    expect(at(force("cello", false), 1.031)).toBeGreaterThan(0.5);
-    expect(force("cello", true)).toEqual(force("violin", true));
+    const force = (hz: number, crossing: boolean): Curve => giveAtTurns(speed, steady, speed, [{ time: 1, end: 2, crossing, period: 1 / hz, give: 1 }]).force;
+    expect(at(force(660, false), 1.022)).toBeGreaterThan(0.5);
+    expect(at(force(98, false), 1.022)).toBeLessThan(0.3);
+    expect(at(force(98, false), 1.057)).toBeGreaterThan(0.45);
+    expect(force(98, true)).toEqual(force(660, true));
+  });
+
+  it("goes by the note that is stopped, on either instrument", () => {
+    // how long after the turn the weight is back to what it was
+    const back = (instrument: "violin" | "cello", bars: string): number => {
+      const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic" });
+      const played = perform(plan.actions, plan.duration, instrument);
+      const [, , turn] = played.strokes;
+      const f = curve(played, "bowForce");
+      return f.find((e) => e.time > turn && e.value > at(f, turn - 0.03))!.time - turn;
+    };
+    const open = back("cello", "1 | B3/4 B3/4 A3/4 B3/4");
+    expect(back("cello", "1 | A3/4 A3/4 D4/4 A3/4")).toBeLessThan(open);
+    expect(back("violin", "1 | E5/4 E5/4 F#5/4 E5/4")).toBeLessThan(open);
   });
 
   it("leans into a new string instead", () => {
@@ -66,7 +79,7 @@ describe("an elastic wrist", () => {
   it("follows a speed that changes while the bow is still gathering it", () => {
     const velocity = [0.05, 0.1, 0.15, 0.2, 0.1].map((value, i) => ({ time: 1 + i * 0.03, value }));
     const aim = [{ time: 1, value: 0.24 }, { time: 1.12, value: 0.1 }];
-    const bowed = giveAtTurns([{ time: 0, value: -0.24 }, ...velocity], [{ time: 0, value: 0.4 }], aim, [{ time: 1, end: 2, crossing: false, give: 1 }]);
+    const bowed = giveAtTurns([{ time: 0, value: -0.24 }, ...velocity], [{ time: 0, value: 0.4 }], aim, [{ time: 1, end: 2, crossing: false, period: 1 / 440, give: 1 }]);
     expect(at(bowed.velocity, 1.1)).toBeGreaterThan(0.19);
     expect(at(bowed.velocity, 1.13)).toBeCloseTo(0.1, 6);
   });
@@ -93,7 +106,7 @@ describe("an elastic wrist", () => {
   it("gives the controls back at the end of a short stroke, though they did not change there", () => {
     const steady: Curve = [{ time: 0, value: -0.2 }, { time: 1, value: 0.2 }];
     const force: Curve = [{ time: 0, value: 0.4 }];
-    const bowed = giveAtTurns(steady, force, steady, [{ time: 1, end: 1.031, crossing: false, give: 1 }]);
+    const bowed = giveAtTurns(steady, force, steady, [{ time: 1, end: 1.031, crossing: false, period: 1 / 440, give: 1 }]);
     expect(at(bowed.velocity, 1.0305)).toBeLessThan(0.195);
     expect(at(bowed.velocity, 1.031)).toBe(0.2);
     expect(at(bowed.force, 1.031)).toBe(0.4);
@@ -102,7 +115,7 @@ describe("an elastic wrist", () => {
   it("hands over at full speed, wherever the player's frames fall", () => {
     // the first frame is only 1 ms long, so the plain attack is not quite over after 160 ms
     const attack = Array.from({ length: 9 }, (_, i) => ({ time: 1 + i / 30, value: 0.3 * Math.min(1, (0.001 + i / 30) / 0.15) }));
-    const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false, give: 1 }]);
+    const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false, period: 1 / 440, give: 1 }]);
     for (let since = 0.045; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
   });
 
@@ -131,7 +144,7 @@ describe("an elastic wrist", () => {
 
   it("gives half as much at half the give", () => {
     const at1 = (give: number): number => {
-      const bowed = giveAtTurns([{ time: 0, value: -0.2 }, { time: 1, value: 0.04 }], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.2 }], [{ time: 1, end: 2, crossing: false, give }]);
+      const bowed = giveAtTurns([{ time: 0, value: -0.2 }, { time: 1, value: 0.04 }], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.2 }], [{ time: 1, end: 2, crossing: false, period: 1 / 440, give }]);
       return at(bowed.velocity, 0.99);
     };
     expect(at1(0.5)).toBeCloseTo((at1(1) - 0.2) / 2, 6);
@@ -154,7 +167,7 @@ describe("an elastic wrist", () => {
 
   it("copes with strokes shorter than its own movements", () => {
     const steps = Array.from({ length: 20 }, (_, i) => ({ time: i * 0.03, value: i % 2 ? -0.2 : 0.2 }));
-    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false, give: 1 }));
+    const turns = steps.slice(1).map(({ time }) => ({ time, end: time + 0.03, crossing: false, period: 1 / 440, give: 1 }));
     const { velocity, force } = giveAtTurns(steps, [{ time: 0, value: 0.4 }], steps, turns);
     expect(velocity.every((e) => Math.abs(e.value) <= 0.2 + 1e-9)).toBe(true);
     expect(force.every((e) => e.value > 0 && e.value <= 0.4 * 3)).toBe(true);

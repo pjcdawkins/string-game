@@ -9,7 +9,7 @@
 import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
-import { FINGER_RADIUS } from "../instrument";
+import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
@@ -108,6 +108,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   /** The string, or two, under the bow. */
   const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
 
+  /** Of the lowest note under the bow (seconds). */
+  const period = (): number => {
+    const { secondString: second } = player;
+    const held = [{ string: state.stringIdx, ...state }, ...(second ? [second] : [])];
+    return Math.max(...held.map(({ string, fingerOn, fingerPos }) => (fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1) / STRINGS_OF[instrument][string].spec.f0));
+  };
+
   const apply = (a: Action): void => {
     const from = bowed();
     if (a.string !== undefined) player.selectString(a.string);
@@ -129,7 +136,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !(newStroke !== undefined && same(a.time, newStroke));
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), give: a.give! });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give! });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -146,6 +153,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
+    if (a.bow && sinceTurn) turns[turns.length - 1].period = period(); // with the finger in its new place
     if (a.contact !== undefined) player.bowPos = a.contact;
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
@@ -163,14 +171,14 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
-  if (turns.length) track.controls = withGive(track.controls, aim, turns, instrument);
+  if (turns.length) track.controls = withGive(track.controls, aim, turns);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow's controls reshaped where the wrist gives; the rest as they were. */
-function withGive(controls: Track["controls"], aim: Curve, turns: Turn[], instrument: InstrumentName): Track["controls"] {
+function withGive(controls: Track["controls"], aim: Curve, turns: Turn[]): Track["controls"] {
   const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
-  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns, instrument);
+  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
   return [
     ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),

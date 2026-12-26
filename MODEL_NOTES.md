@@ -1562,26 +1562,51 @@ adding any is nearly as safe once the bow takes 50 ms to get up to speed (0.8 ±
 0.03 further in each stroke than `strokeTravel` in `recording/bowing.ts` allows for: strokes
 alternate and each starts where the plan has it, so it is not made up for.
 
-**A cello needs longer.** The user heard many sixteenths of the cello's Allemande as noisy and not fully speaking. They were:
+**A lower note needs longer.** The user heard many sixteenths of the cello's Allemande as noisy and not fully speaking. They were:
 with a new bow on the same string, only a third of the time went in one slip a period, most of the rest in two or more
-(violin Allemanda: three quarters). The pitch was right, so no failed note showed it. The turn was timed for a violin, whose
-periods are a third as long. On a cello the weight now takes 30 ms to come back, not 15, with a bite of 1.5, not 2 (`SAME_STRING`
-in `wrist.ts`). Sixteenths with a new bow on the same string, 2 seeds not used to choose it:
+(violin Allemanda: three quarters). The pitch was right, so no failed note showed it. The weight came back 15 ms after
+every turn, which is too soon for a long period. Best of 8, 15, 22, 30, 42 and 60 ms, new bows on the same string, bite 1.5, by the
+time in one slip a period (Allemandes and cello Prélude, 2 seeds):
 
-| | one slip a period, % of the time | more | not repeating, first 60 ms |
-|---|---|---|---|
-| Allemande, before | 31 | 63 | -7.3 dB |
-| Allemande, after | 59 | 38 | -8.6 |
-| Prélude, before | 29 | 64 | -6.4 |
-| Prélude, after | 50 | 47 | -7.4 |
+| | mean period | best | there | at 15 ms |
+|---|---|---|---|---|
+| violin E | 1.3 ms | 22 ms | 89% | 81% |
+| A | 1.9 | 22 (30: 85) | 87 | 82 |
+| D | 2.9 | 22 (30: 67) | 69 | 63 |
+| G (18 notes) | 4.2 | 22 | 83 | 69 |
+| cello A | 3.9 | 30 | 62 | 30 |
+| D | 5.8 | 42 | 54 | 35 |
+| G | 8.8 | 42 | 41 | 30 |
 
-- The dip at the turn is no deeper (6.3 dB, was 6.9). 25 to 35 ms and a bite of 1.2 to 1.8 do about as well; at 60 ms it is worse again.
-- Failed notes a run in the Allemande: 0.6 +- 0.3 before, 0.9 +- 0.6 after (8 seeds).
-- *It is not the new strings*: the version before them did the same (35% for all new bows, against 37).
-- *A stiff wrist* is no better (31%). *Weight* up to twice, *speed* and *contact point* alone did little; 2.7 times the weight gave 49%
-  of all new bows, but 4 dB louder.
-- *Crossings* are as they were, at 48%, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
-- On the violin 30 ms alone also gave a little more (81% for 75, one seed). Left alone: the user chose that turn by ear.
+At one pitch (300 Hz) the violin's D and the cello's A want about the same. So it goes by the period of the note, not by instrument (the user's
+suggestion: by the string, which with the finger sets that period): 15 ms and four periods (`LEAN_S`, `LEAN_PERIODS`), and a bite of 1.5, not 2.
+That is a fit. The best time grows more slowly than the period, and why is not known.
+
+Against 15 ms and a bite of 2 for the violin, and a fixed 30 ms and 1.5 for the cello, which was tried first, % of the time in one slip a period (new
+bows on the same string): violin Allemanda 77 to 83, Corrente 71 to 75 (1 seed); the cello's Allemande 58 and 56 (3 seeds), its Courante 30 and 30. So on
+the cello the rule replaces a number of its own and is no better than it. Failed notes a run (5 seeds): Allemanda 0 and 0, Corrente 0 and
+0.6 +- 0.6 (all in one seed), Allemande 1.4 +- 0.9 and 1.6 +- 0.8, Courante 0 and 0.
+
+`npm run recording` of the Corrente with seed 1 says that the browser and Node renders differ. They part within a few ms at 26.0 s and agree
+again later, and with seed 2 and the same controls they agree to 1e-7: probably a slip on the edge, tipped by rounding, not the timing of the controls.
+
+- *It is not the new strings*: the version before them did the same.
+- *A stiff wrist* is no better on the cello (31%). *Weight* up to twice, *speed* and *contact point* alone did little.
+- *Crossings* are as they were, about 48% on the cello, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+
+**How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
+(2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
+
+| | 80 ms | 100 | 120 | 140 | 160 | 200 | 300 |
+|---|---|---|---|---|---|---|---|
+| violin, same string | 40, 54 | 48, 61 | 50, 63 | 51, 70 | 58, 71 | 65, 76 | 75, 84 |
+| violin, crossing | 44, 32 | 51, 44 | 53, 46 | 56, 54 | 64, 54 | 67, 55 | 74, 74 |
+| cello, same string | 15, 21 | 18, 19 | 20, 29 | 23, 38 | 23, 45 | 23, 49 | 37, 66 |
+| cello, crossing | 15, 13 | 19, 21 | 24, 24 | 37, 29 | 31, 36 | 36, 44 | 45, 58 |
+
+In units of the time for the weight to come back, the cello gains clearly from 3 up and little at 2; the violin gains at every length tried.
+So the string does not ask for a stiff wrist in fast notes on one string. That fast strokes are stiff (`STIFF_S` in
+`recording/bowing.ts`) is a choice about how players play. At crossings on the violin a stiff one is as good or better up to 0.23 s.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

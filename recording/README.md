@@ -208,8 +208,8 @@ epitome of legato 16ths", and then on the cello. For fast music a player stiffen
 two strokes at a turn decides (`loosenWrist` in `bowing.ts`): stiff up to 0.16 s, fully elastic from 0.2 s.
 The pieces leave a gap there: sixteenths have 0.21 to 0.25 s in the allemandes and the cello's Prélude, and
 0.17 or less in the Corrente, the Giga and the Allegro assai. Where the bow is lifted it does not turn, so
-detached notes are left alone. On a cello the weight takes longer to come back
-(MODEL_NOTES "A cello needs longer"); the table is from before that. Failed notes a run, in Node, 8 seeds (Prélude 16):
+detached notes are left alone. The lower the note, the longer the weight takes to come
+back (MODEL_NOTES "A lower note needs longer"); the table is from before that. Failed notes a run, in Node, 8 seeds (Prélude 16):
 
 | | stiff | by itself |
 |---|---|---|
