@@ -37,17 +37,36 @@ export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnP
 const STIFF_S = 0.16;
 const LOOSE_S = 0.2;
 
-/** Marks how far the wrist gives at each turn of the bow on the string. The quicker of the two
- * strokes decides. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
+/** Does this start a stroke, end one or change what is held? */
+export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
+  bow !== undefined || string !== undefined || stop !== undefined || hold !== undefined;
+
+/** Marks how far the wrist gives at each turn of the bow on the string, and where the bow rolls over
+ * from one string to another under a slur. At a turn the quicker of the two strokes decides, and
+ * under a slur the length of the new note. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
 export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void {
   if (wrist === "stiff") return;
+  const giveFor = (seconds: number): number => (wrist ? 1 : Math.min(1, (seconds - STIFF_S) / (LOOSE_S - STIFF_S)));
   const strokes = actions.filter((a) => a.bow !== undefined);
   strokes.forEach((a, i) => {
     const before = strokes[i - 1];
     if (!before || !a.bow || a.retake || a.bow !== -before.bow!) return;
     const quicker = Math.min(a.time - before.time, (strokes[i + 1]?.time ?? end) - a.time);
-    const give = wrist ? 1 : Math.min(1, (quicker - STIFF_S) / (LOOSE_S - STIFF_S));
+    const give = giveFor(quicker);
     if (give > 0) a.give = give;
+  });
+  let under: number | undefined; // the string, if only one is under the bow
+  let bowing = false;
+  const moves = actions.filter(handsMove);
+  moves.forEach((a, i) => {
+    const from = under;
+    if (a.hold) under = undefined;
+    else if (a.string !== undefined) under = a.string;
+    if (a.bow !== undefined) bowing = a.bow !== 0;
+    else if (bowing && from !== undefined && under !== undefined && from !== under) {
+      const give = giveFor((moves[i + 1]?.time ?? end) - a.time);
+      if (give > 0) a.give = give;
+    }
   });
 }
 

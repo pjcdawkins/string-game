@@ -226,6 +226,10 @@ detached notes are left alone. Failed notes a run, in Node, 8 seeds (Prélude 16
 
 The two gigues have no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
 
+The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
+there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
+changes of string in the Sarabanda as accents (MODEL_NOTES "Drawing a note out").
+
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"

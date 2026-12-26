@@ -1562,6 +1562,33 @@ adding any is nearly as safe once the bow takes 50 ms to get up to speed (0.8 ±
 0.03 further in each stroke than `strokeTravel` in `recording/bowing.ts` allows for: strokes
 alternate and each starts where the plan has it, so it is not made up for.
 
+**Drawing a note out instead of accenting it** (the user's suggestion). On the new strings the accents
+where the bow comes to a string stood out in the Sarabanda, above all onto the G: the C#4 at the end of bar 5, crossed to
+under a slur, and the G3 after it, a bow change on the same string. The G is some 4 dB louder than it was. A string caught at full
+speed needs up to three times the weight, and a quick turn nearly that. If the bow starts slower it needs far less:
+
+- *Under a slur* (`giveAtRolls`): the bow slows to half its speed as it rolls over and is back after 0.1 s, with only the bite of any
+  new note. As before, not for notes under 0.16 s, nor to or from two strings at once. The app's keys and mouse still catch the string.
+- *At a turn* into a stroke of 0.5 s or more, 80 ms to get up to speed instead of 40, bite 1.2 instead of 2, and half the
+  extra weight on a new string. Up to 0.3 s nothing changes.
+
+The most above 2 kHz in the first 125 ms, against the end of the note (up to 0.32 s in), median, Sarabanda:
+
+| | before | after |
+|---|---|---|
+| bow change, same string | 4.5 dB | 3.6 |
+| bow change, new string | 5.4 | 4.0 |
+| slur, new string | 6.4 | 4.1 |
+| slur, same string, for comparison | 2.3 | 2.3 |
+
+Wrong notes a run, before and after (8 seeds, Prélude 30): Allemanda 0.6 +- 0.4 and 0.6 +- 0.3, Sarabanda 0.1 +- 0.1 and 0, La Folia
+4.3 +- 0.6 and 3.8 +- 0.4, Caprice 2.5 +- 0.7 and 2.0 +- 0.3, cello Prélude 0.8 +- 0.2 and 1.1 +- 0.2, cello Sarabande 0.4 +- 0.2 and 0.6 +- 0.3.
+
+- *Less weight without the slower start* (0.8 under a slur; at turns 100 ms and 0.4): 22 wrong notes a run in the Allemanda, mostly at turns.
+- *The slower turn onto a new string in quick strokes too*: no clear gain or harm (cello Prélude 1.6 +- 0.3 wrong notes a run, 8 seeds),
+  but it would change the Allemanda's turns, which the user has approved.
+- *Slowing to 0.3 or 0.4 under a slur*: as safe, but the level dips 5 to 8 dB.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
