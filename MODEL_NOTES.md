@@ -77,13 +77,13 @@ Not used for fitting: the lower partials of Percival's plucks. The open G's 1st,
 
 | | violin 2-4k | 4-8k | cello 2-4k | 4-8k |
 |---|---|---|---|---|
-| recordings | -2.3 to -4.0 | -3.9 to -8.5 | -3.7 to -5.2 | -4.2 to -5.5 |
-| before, bow at its fixed place | 1.0 | 5.6 | -1.2 | 2.4 |
-| after | 0.5 | 1.8 | -2.1 to -3.2 | -1.4 to -2.4 |
-| before, bow at the same share of the string | -0.8 | -1.5 | -0.1 | -0.1 |
-| after | -1.4 | -3.7 | -2.0 | -2.3 |
+| recordings | -1.5 to -4.6 | -4.6 to -7.8 | -3.4 to -5.2 | -4.3 to -5.1 |
+| before, bow at its fixed place | 0.9 | 5.5 | -1.3 | 2.2 |
+| after | 0.5 | 1.8 | -2.8 | -2.1 |
+| before, bow at the same share of the string | -0.6 | -1.1 | -0.1 | 0.0 |
+| after | -1.1 | -3.5 | -2.1 | -2.2 |
 
-(The cello's ranges are from two sets of noise seeds.) So the string's part of the difference is mostly there. What is left on the violin is largely the bow, which stays put as the string gets
+(Four noise seeds; the cello varies by up to 1 dB either way between them, the violin by half that.) So the string's part of the difference is mostly there. What is left on the violin is largely the bow, which stays put as the string gets
 shorter. The levels came right too: the lower string was 2 to 3 dB too quiet and is within the recordings' spread, or
 near it. The violin's average spectrum is 5.4, 4.9 and 5.7 dB from the three recordings (was 6.0, 5.3, 6.8).
 
@@ -121,7 +121,7 @@ half the time while hardly ever counted as failed.
 - **More force on every string.** x1.25 mended the Allemanda and spoiled the Giga.
 - **Full impedance at the bow** (E at 1.9 times the force): the E goes wrong in the Giga, on Bb5.
 - **The straight-line interpolation kept.** Its loss had been holding the E steady under slurs into high positions. With it
-  the violin's contrast is gone again (4-8 kHz +4.6 and 0.0).
+  the violin's contrast is gone again (4-8 kHz about +4.6 and 0.0).
 - **Loss at the finger** instead (`loss` x2, x3): hardly helps the E and harms the G. A real finger's is some 15 times too small to do that job.
 
 ### Next
