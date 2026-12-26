@@ -1,6 +1,6 @@
 /** Plays one long note as the app does: the app's own player, on the app's own instrument. */
 import { LOUDNESS } from "../recording/bowing";
-import { CONTACT } from "../recording/plan";
+import { contactFor } from "../recording/plan";
 import { BODY_OF } from "../src/audio/dsp/bodyModes";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { FINGER_RADIUS, STRINGS_OF } from "../src/instrument";
@@ -20,17 +20,18 @@ export const DYNAMICS = ["pp", "mf", "ff"] as const;
 export type Dynamic = (typeof DYNAMICS)[number];
 
 /** How a stroke is played: shares of the app's default bow speed and pressure, and the contact
- * point (0 nut, 1 bridge; the app's default if not given). */
+ * point (0 nut, 1 bridge), or how far from the bridge it is as a share of where a score's player would have it. */
 export interface Bow {
   speed: number;
   pressure: number;
   contact?: number;
+  reach?: number; // 1 if neither is given
 }
 
 /** A long note as the app's player plays it in a score: its softest mark, p, for pp, no mark for mf, and ff. */
 const inScore = (loud: number): Bow => {
   const { speed, pressure, distance } = bowFor(loud, Infinity);
-  return { speed, pressure, contact: 1 - distance * (1 - CONTACT) };
+  return { speed, pressure, reach: distance };
 };
 export const BOWS: Record<Dynamic, Bow> = {
   pp: inScore(LOUDNESS.p),
@@ -58,7 +59,7 @@ export function playNote(instrument: InstrumentName, string: number, semitone: n
   };
   const player = new Player(state, simViolin(sim));
   if (semitone > 0) player.stopFinger(1 - 2 ** (-semitone / 12) - FINGER_RADIUS);
-  if (bow.contact !== undefined) player.bowPos = bow.contact;
+  player.bowPos = bow.contact ?? contactFor([{ stop: 1 - 2 ** (-semitone / 12) }], bow.reach);
   player.bowX = -0.9;
   const seconds = SILENCE_S + strokeSeconds(bow);
   const out = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK);

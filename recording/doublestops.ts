@@ -16,8 +16,7 @@
  *   until it moves. fingering.ts weighs that, and timing.ts chooses a tempo to suit.
  * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
  *   not change the bow, and one held through a change of bow keeps it on the string.
- * - Tuning: two notes held together are pure with each other (tuneTogether),
- *   as they sound under the bow (placeByEar).
+ * - Tuning: two notes held together are pure with each other (tuneTogether).
  * - Trills are plan.ts's, on one string, over whatever is held on the other. The
  *   written note is tuned as if it were held, and so is the note above where the trill
  *   leans on it. Elsewhere the note above keeps its own place.
@@ -181,37 +180,6 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
     if (!other) continue;
     n.freq = pureWith(n.freq, other.freq);
     n.stop = 1 - on.freq[n.string] / n.freq;
-  }
-}
-
-/** The bow speed (in the app's units) from which a string gets no sharper: the usual one for the strongest
- * beats. An ff is faster. */
-const LEVELS_OFF = 0.208;
-/** How far a string sounds from where it is stopped, in cents (see `sharpening` in strings.ts). */
-function drift(on: Strung, string: number, stop: number, speed: number): number {
-  const semitones = -12 * Math.log2(1 - stop);
-  const { at, perSpeed, perSemitone } = on.sharpening[string];
-  return Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (Math.min(speed, LEVELS_OFF) - 0.2) - perSemitone * semitones);
-}
-
-/**
- * Playing by ear: a finger that lands beside another note goes where the two sound the
- * interval planned (`freq`), though the bow pulls each string its own way. As in
- * tuneTogether, what sounds already stays, and so do open strings and, of two that start
- * together, the lower. A note played again keeps its finger where it was.
- */
-function placeByEar(on: Strung, notes: PlannedNote[], speedAt: (time: number) => number): void {
-  const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
-  for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
-    const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
-    const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
-    let cents = 0;
-    if (n.stop > 0 && other) {
-      const speed = speedAt(n.start);
-      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed) - drift(on, n.string, n.stop, speed);
-      n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
-    }
-    off.set(n, cents);
   }
 }
 
@@ -593,12 +561,6 @@ export function planVoices(
   const breaths = bow.flatMap(({ dir, notes: [{ event }] }, k) =>
     k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
   );
-
-  if (together === "pure") {
-    const strokes: Action[] = [];
-    drawBow(strokes, bow, ends, bowStyle, [], places);
-    void placeByEar;
-  }
 
   // --- hands: at every start and end, what is held
   const actions: Action[] = [];

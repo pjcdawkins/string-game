@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { planPerformance, trillNotes, turnNotes } from "../recording/plan";
+import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
 import { LOUDNESS, shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
@@ -197,11 +197,12 @@ describe("the Caprice", () => {
   });
 
   it("keeps the bow near enough the bridge, high up", () => {
+    expect(actions[0].contact).toBe(contactFor(notes.filter((n) => n.start < 1e-6)));
     let contact = 0;
     for (const a of actions) {
       contact = a.contact ?? contact;
       const stop = Math.max(...notes.filter((n) => n.start <= a.time + 1e-6 && n.end > a.time + 1e-6).map((n) => n.stop), 0);
-      expect(1 - contact).toBeLessThan(0.29 * (1 - stop));
+      expect(1 - contact).toBeLessThan(0.181 * (1 - stop));
     }
     expect(Math.min(...actions.flatMap((a) => a.contact ?? []))).toBeLessThan(0.88); // a p, where there is time
   });
@@ -520,6 +521,21 @@ describe("planning", () => {
     expect(planPerformance(respelt).notes.map((n) => [n.name, n.end])).toEqual([["C#5", 4], ["D5", expect.any(Number)]]);
   });
 
+  it("follows the finger with the bow, off the places where a new bow starts an octave high", () => {
+    const stop = (semitones: number): number => 1 - 2 ** (-semitones / 12);
+    const share = (semitones: number): number => (1 - contactFor([{ stop: stop(semitones) }])) / (1 - stop(semitones));
+    expect(contactFor([{ stop: 0 }])).toBe(0.88);
+    // G5 on the E, at a seventh with the bow in its usual place, and C#6, at a fifth
+    for (const semitones of [3, 9]) for (const n of [5, 6, 7]) expect(Math.abs(share(semitones) * n - 1)).toBeGreaterThan(0.05);
+    // under an octave, near enough the bridge for the upper note, but not too near for the lower
+    const octave = [{ stop: stop(5) }, { stop: stop(10) }];
+    expect(contactFor(octave)).toBeLessThan(contactFor([octave[1]]));
+    expect(contactFor(octave)).toBeGreaterThan(contactFor([octave[0]]) - 1e-9);
+    // softer is further out, but never too far for the finger
+    expect(contactFor([{ stop: 0 }], 4 / 3)).toBeCloseTo(0.84, 9);
+    expect(1 - contactFor([{ stop: 0.5 }], 2)).toBeCloseTo(0.09, 9);
+  });
+
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
     const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`));
     const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
@@ -534,7 +550,7 @@ describe("planning", () => {
     expect(third.force).toBeCloseTo(first.force!, 9);
     // out over the last of the loud note, and back in the first of the next
     const at = (time: number): number => soft.actions.filter((a) => a.contact && a.time <= time + 1e-6).pop()!.contact!;
-    expect([0, 1.7, 2, 4, 4.3].map((t) => Number(at(t).toFixed(9)))).toEqual([0.88, 0.88, 0.84, expect.closeTo(0.84, 1), 0.88]);
+    expect([0, 1.7, 2, 4, 4.3].map((t) => Number(at(t).toFixed(9)))).toEqual([0.88, 0.88, 0.84, expect.closeTo(0.84, 1), Number(contactFor([{ stop: 1 - 2 ** (-3 / 12) }]).toFixed(9))]);
   });
 
   it("plays soft and loud with speed and pressure alike where there is no time, or a soft slur crosses strings", () => {
@@ -546,7 +562,7 @@ describe("planning", () => {
     for (const [mark, share] of [["p", LOUDNESS.p], ["ff", LOUDNESS.ff]] as const) {
       const [[, pressed], contacts] = bows(`1 | D4/32 E4/32 F4/32 G4/32 ${mark} D4/32 E4/32 F4/32 G4/32`);
       expect(pressed).toBeCloseTo(share, 6);
-      expect(contacts).toEqual([0.88]);
+      expect(contacts).toEqual(bows("1 | D4/32 E4/32 F4/32 G4/32 D4/32 E4/32 F4/32 G4/32")[1]);
     }
     const slur = (to: string, mark: string): number => bows(`1 | D4/4 E4/4 F4/4 G4/4\n2 | ${mark} D4/2( ${to}/2)`)[0][1];
     expect(slur("B4", "p")).toBeCloseTo(0.5, 6);

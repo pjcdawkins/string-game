@@ -370,8 +370,8 @@ where the Bach pieces stop at D6. It asked for things the scores could not say b
 
 Choices that are not in the source are in the import script. Var. 8 strikes all three notes of every
 chord, where the source holds the top one: the bow cannot hold it while the lower two move. The "sempre
-legato" bars of Var. 10 get one slur each. The last chord has its own bow, after the trill. `soft: 0.7`
-makes a p less soft than in Bach, because the highest notes are weak already: those of Var. 10 are some
+legato" bars of Var. 10 get one slur each. The last chord has its own bow, after the trill. A p
+is not very soft (`LOUDNESS` in `recording/bowing.ts` has it), because the highest notes are weak already: those of Var. 10 are some
 15 dB below the loud variations at the instrument with the usual 0.5, and 0.65 gains 2 dB.
 
 4 seeds, with the repeats: 9.0 +- 1.6 of 1597 judged notes a run fail. The most frequent are the C#6

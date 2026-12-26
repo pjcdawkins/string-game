@@ -156,6 +156,11 @@ describe("a violin's strings", { timeout: 20_000 }, () => {
   // or the next test would fail, as it is meant to, for want of notes
   it("sound at pitch there", () => expect(notes.length).toBeGreaterThanOrEqual(15));
 
+  it("are darker, the lower of two for one pitch, with the bow where the player puts it", () => {
+    // 4 to 8 dB in the recordings
+    expect(lowerString(play("violin", ["mf"]), "mf").octaves[4]).toBeLessThan(-1.5);
+  });
+
   it.fails("known difference: a pitch is darker on the next lower string", () => {
     const most = Math.max(...real("violin").map((r) => lowerString(r.notes, "mf").octaves[3]));
     expect(lowerString(notes, "mf").octaves[3]).toBeLessThan(most + 0.5);
