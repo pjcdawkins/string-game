@@ -24,10 +24,6 @@ export interface Strung {
    * they are no further apart than `widest`, as a share of the string. */
   span: number;
   widest: number;
-  /** How far each string sounds from where it is stopped, in cents, by bow speed (the app's
-   * setting): sharp when driven hard, most of all if open and low, and otherwise a little
-   * flat. `at` is for the open string at 0.2. */
-  sharpening: { at: number; perSpeed: number; perSemitone: number }[];
 }
 
 const strung = (instrument: InstrumentName, rest: Omit<Strung, "instrument" | "names" | "freq" | "midi" | "hand">): Strung => {
@@ -48,13 +44,6 @@ export const STRUNG: Record<InstrumentName, Strung> = {
     home: 7, // the fourth finger, a fifth up
     span: 6,
     widest: 0.34, // some 11 cm, for a tenth in first position (A3 C5)
-    // fitted, to about a cent, to MODEL_NOTES "Double stops", "By ear"
-    sharpening: [
-      { at: 10, perSpeed: 180, perSemitone: 1.7 },
-      { at: 4.7, perSpeed: 133, perSemitone: 1.25 },
-      { at: 1.8, perSpeed: 70, perSemitone: 0.9 },
-      { at: -0.6, perSpeed: 33, perSemitone: 0.45 },
-    ],
   }),
   // a string twice as long: first to fourth finger is a minor third, or a major one extended
   cello: strung("cello", {
@@ -62,14 +51,6 @@ export const STRUNG: Record<InstrumentName, Strung> = {
     home: 6, // the fourth finger, extended
     span: 4,
     widest: 0.2, // some 14 cm: a major third from the lowest place on the neck
-    // averages, from the Suite's double stops: with the bow's noise the same note can go sharp
-    // by 5 cents or not at all, so no finger can be placed better than to some 3
-    sharpening: [
-      { at: 2, perSpeed: 60, perSemitone: 0.4 },
-      { at: 4.5, perSpeed: 60, perSemitone: 0.8 },
-      { at: 5, perSpeed: 60, perSemitone: 0.9 },
-      { at: 4.2, perSpeed: 60, perSemitone: 1 },
-    ],
   }),
 };
 

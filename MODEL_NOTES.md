@@ -57,7 +57,10 @@ straight line, which takes some treble off at every read, and a short string is 
   E, by impedance. On the G the player leans in by the same rule turned round, x1.47, for a damped string needs more
   force to hold a note (Mansour et al. found that too). The cello's `CELLO_BOW_WEIGHT` went from 1.3 to 2.
 - One derived number, `ORDINARY_AMP2` = (v / beta)^2 / 12, replaces the eight hand-measured `nlAmp2Ref`. Those were
-  taken at the auto-bow's 0.22, so the keyboard's stroke, at 0.32, was up to 10 cents sharp. Long notes are now within 3 cents.
+  taken at the auto-bow's 0.22, so the keyboard's stroke, at 0.32, was up to 10 cents
+  sharp. Long notes are now within 3 cents.
+  Only an open or low-stopped string still goes sharp, up to 8 cents, under a bow faster than that. The planner works that out
+  from the same formula (`drift` in `recording/doublestops.ts`), where it had eight fitted rows and a limit.
 
 **Sources.** Numbers only; all of these works are under copyright.
 
@@ -77,13 +80,13 @@ Not used for fitting: the lower partials of Percival's plucks. The open G's 1st,
 
 | | violin 2-4k | 4-8k | cello 2-4k | 4-8k |
 |---|---|---|---|---|
-| recordings | -2.3 to -4.0 | -3.9 to -8.5 | -3.7 to -5.2 | -4.2 to -5.5 |
-| before, bow at its fixed place | 1.0 | 5.6 | -1.2 | 2.4 |
-| after | 0.5 | 1.8 | -2.1 to -3.2 | -1.4 to -2.4 |
-| before, bow at the same share of the string | -0.8 | -1.5 | -0.1 | -0.1 |
-| after | -1.4 | -3.7 | -2.0 | -2.3 |
+| recordings | -1.5 to -4.6 | -4.6 to -7.8 | -3.4 to -5.2 | -4.3 to -5.1 |
+| before, bow at its fixed place | 0.9 | 5.5 | -1.3 | 2.2 |
+| after | 0.5 | 1.8 | -2.8 | -2.1 |
+| before, bow at the same share of the string | -0.6 | -1.1 | -0.1 | 0.0 |
+| after | -1.1 | -3.5 | -2.1 | -2.2 |
 
-(The cello's ranges are from two sets of noise seeds.) So the string's part of the difference is mostly there. What is left on the violin is largely the bow, which stays put as the string gets
+(Four noise seeds; the cello varies by up to 1 dB either way between them, the violin by half that.) So the string's part of the difference is mostly there. What is left on the violin is largely the bow, which stays put as the string gets
 shorter. The levels came right too: the lower string was 2 to 3 dB too quiet and is within the recordings' spread, or
 near it. The violin's average spectrum is 5.4, 4.9 and 5.7 dB from the three recordings (was 6.0, 5.3, 6.8).
 
@@ -93,19 +96,25 @@ near it. The violin's average spectrum is 5.4, 4.9 and 5.7 dB from the three rec
 |---|---|---|
 | attack maps, clean, all cells (16 trials) | 68% | 79% |
 | cello C, G in Helmholtz motion at mf | 50, 69% | 78, 97% |
-| Paganini 24, wrong notes a run (1711 notes, 8 seeds) | 5.0 +- 0.7 | 3.6 +- 0.6 |
-| Giga (908) | 2.0 +- 0.7 | 2.5 +- 0.5 |
-| Allemanda (545) | 0.8 +- 0.3 | 2.1 +- 0.4 |
-| La Folia (2787) | 5.8 +- 1.1 | 10.4 +- 1.3 |
-| cello Prelude | 1.9 +- 0.7 | 1.4 +- 0.3 |
-| cello Gigue | 0.3 +- 0.3 | 0.0 |
+
+Wrong notes a run in the scores, with the player's dynamics in both (12 seeds):
+
+| | notes | before | after |
+|---|---|---|---|
+| Allemanda | 545 | 0.5 +- 0.2 | 2.7 +- 0.4 |
+| Giga | 908 | 1.9 +- 0.6 | 2.5 +- 0.4 |
+| La Folia | 2696 | 7.4 +- 0.7 | 8.8 +- 1.1 |
+| Paganini 24 | 1605 | 4.6 +- 0.6 | 5.5 +- 0.6 |
+| cello Prelude | 655 | 1.8 +- 0.5 | 1.5 +- 0.3 |
+| cello Gigue | 218 | 0.2 +- 0.2 | 0.0 |
 
 Double stops, chords, slurs and crossings are as good or better, but for double stops at 1.6 times the weight (1.6% fail, was
 0.8%). A note on a new bow takes some 10 ms longer to speak in the slowest tenth of cases. CPU: about 2.8% of real time
 instead of 2.5.
 
-**The clean ranges have moved.** Any map of pressure against contact point made before this is out of date: the G takes 1.47 times the force
-per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else.
+**The clean ranges have moved.** The map in "Dynamics" and the bow chosen from it are from before this: the G takes 1.47 times the force
+per unit of Pressure, the A 1.23, the E 1.31, the D 1, all cello strings 1.54. And the strings themselves want something else. One
+thing it already cost: from p to ff a violin now brightens by 2.1 dB at 2-4 kHz, not 4.8 (real ones 3.5 to 9). Alike, it would be 0.6. Next, choose that bow again with `scripts/bow-range.mjs`.
 
 **Judge by "in Helmholtz motion", not by pitch.** `settles()` accepts a note at pitch that slips twice a period. A cello's C did that
 half the time while hardly ever counted as failed.
@@ -121,7 +130,7 @@ half the time while hardly ever counted as failed.
 - **More force on every string.** x1.25 mended the Allemanda and spoiled the Giga.
 - **Full impedance at the bow** (E at 1.9 times the force): the E goes wrong in the Giga, on Bb5.
 - **The straight-line interpolation kept.** Its loss had been holding the E steady under slurs into high positions. With it
-  the violin's contrast is gone again (4-8 kHz +4.6 and 0.0).
+  the violin's contrast is gone again (4-8 kHz about +4.6 and 0.0).
 - **Loss at the finger** instead (`loss` x2, x3): hardly helps the E and harms the G. A real finger's is some 15 times too small to do that job.
 
 ### Next
@@ -1179,6 +1188,8 @@ That table is from before crossings met the string further from the bridge. With
 default speed and contact point, and 0.09 to 0.16 s on the lower pair, 0.2 to 0.8% are wrong.
 
 Less than 0.09 s on the lower pair is too short: 7 to 13% of the lower notes never speak.
+
+*(This and "By ear" are from before the strings were tuned to the keyboard's stroke: "What makes one string unlike another".)*
 
 **In tune.** A string in a double stop has the pitch it has alone, within 0.1 cents once settled.
 But alone, at the default arrow-key stroke (0.32), a long note is 9 cents sharp on the G string,

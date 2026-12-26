@@ -323,16 +323,19 @@ describe("tuning two notes together", () => {
   });
 
   it("stops a string where the two sound in tune, not where they would be at rest", () => {
-    const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 D5]/2 [D4 D5]/4 D5/4");
-    const upper = (together?: "fixed"): number[] =>
-      planPerformance(score, { together }).notes.filter((n) => n.name === "D5").map((n) => 1200 * Math.log2(OPEN_FREQ[2] / (1 - n.stop) / n.freq));
+    const upper = (together?: "fixed", mark = "ff"): number[] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | ${mark} [D4 D5]/2 [D4 D5]/4 D5/4`), { together })
+        .notes.filter((n) => n.name === "D5")
+        .map((n) => 1200 * Math.log2(OPEN_FREQ[2] / (1 - n.stop) / n.freq));
     const [first, again, alone] = upper();
-    // hard bowing takes the open D up, and the fingered one down
-    expect(first).toBeGreaterThan(5);
-    expect(first).toBeLessThan(11);
+    // a hard bow takes the open D up, and leaves the fingered one
+    expect(first).toBeGreaterThan(1.5);
+    expect(first).toBeLessThan(9);
     expect(again).toBeCloseTo(first, 9); // the finger stays down
     expect(alone).toBeCloseTo(0, 9);
     for (const cents of upper("fixed")) expect(cents).toBeCloseTo(0, 9);
+    // an ordinary one leaves both
+    for (const cents of upper(undefined, "")) expect(cents).toBeCloseTo(0, 9);
   });
 
   it("moves only the note that joins another, and never an open string", () => {

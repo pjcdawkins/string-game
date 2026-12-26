@@ -25,11 +25,14 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
-import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import { CONTACT, COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { drawBow, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
+import { sharpness } from "../src/audio/dsp/StringSim";
+import { STRINGS_OF, helmholtzAmp2 } from "../src/instrument";
 import { agreement } from "../src/intonation";
+import { steadySpeed } from "../src/player/player";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { awayFromHome, costOfChange, waysToHold, waysToRoll } from "./fingering";
@@ -184,14 +187,12 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
   }
 }
 
-/** The bow speed (in the app's units) from which a string gets no sharper: the usual one for the strongest
- * beats. An ff is faster. */
-const LEVELS_OFF = 0.208;
-/** How far a string sounds from where it is stopped, in cents (see `sharpening` in strings.ts). */
+/** How much of the ideal motion's strength (helmholtzAmp2) a string reaches. */
+const REACHED = 0.9;
+/** How far a string sounds above where it is stopped, in cents: it stretches when driven harder than an ordinary bow does
+ * (src/instrument.ts), so hardly but when open or low, and at a loud bow's speed (the app's setting). */
 function drift(on: Strung, string: number, stop: number, speed: number): number {
-  const semitones = -12 * Math.log2(1 - stop);
-  const { at, perSpeed, perSemitone } = on.sharpening[string];
-  return Math.max(-1.1 - 0.2 * semitones, at + perSpeed * (Math.min(speed, LEVELS_OFF) - 0.2) - perSemitone * semitones);
+  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * helmholtzAmp2(steadySpeed(speed), (1 - CONTACT) / (1 - stop)));
 }
 
 /**

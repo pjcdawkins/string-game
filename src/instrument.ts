@@ -32,11 +32,14 @@ export const STRING_TENSION = 2.0;
  * from the gesture (player/pluck.ts). 0 turns it off and restores the single-direction string exactly. */
 export const PLUCK_POLARISATION = 1;
 
-/** How strongly any string vibrates under an ordinary bow, as the mean square of its wave at the
- * bridge. In Helmholtz motion that is (v / beta)^2 / 12 for bow speed v at a share beta of the length:
- * here the keyboard stroke's 0.32, at 0.12. A violinist tunes while bowing, so this is where a string
- * sounds its written pitch (StringSpec.nlAmp2Ref), and only stronger playing pushes it sharp. */
-const ORDINARY_AMP2 = (0.32 / 0.12) ** 2 / 12;
+/** How strongly any string vibrates in Helmholtz motion, as the mean square of its wave at the
+ * bridge, under a bow of this speed at a share `beta` of the sounding length. */
+export const helmholtzAmp2 = (speed: number, beta: number): number => (speed / beta) ** 2 / 12;
+
+/** The same under an ordinary bow: the keyboard's stroke, at the usual place. A violinist tunes while
+ * bowing, so this is where a string sounds its written pitch (StringSpec.nlAmp2Ref), and only
+ * stronger playing pushes it sharp. */
+const ORDINARY_AMP2 = helmholtzAmp2(0.32, 0.12);
 
 /** A string as a maker would describe it. */
 interface RealString {
