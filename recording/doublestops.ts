@@ -25,7 +25,7 @@
 import { WHOLE, midi, pitchName } from "./score";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
-import { CONTACT, COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { drawBow, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
@@ -190,9 +190,9 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
 /** How much of the ideal motion's strength (helmholtzAmp2) a string reaches. */
 const REACHED = 0.9;
 /** How far a string sounds above where it is stopped, in cents: it stretches when driven harder than an ordinary bow does
- * (src/instrument.ts), so hardly but when open or low, and at a loud bow's speed (the app's setting). */
-function drift(on: Strung, string: number, stop: number, speed: number): number {
-  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * helmholtzAmp2(steadySpeed(speed), (1 - CONTACT) / (1 - stop)));
+ * (src/instrument.ts), so hardly but when open or low, and under a loud bow. `speed` is the app's setting. */
+function drift(on: Strung, string: number, stop: number, speed: number, contact: number): number {
+  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
 }
 
 /**
@@ -201,15 +201,16 @@ function drift(on: Strung, string: number, stop: number, speed: number): number 
  * tuneTogether, what sounds already stays, and so do open strings and, of two that start
  * together, the lower. A note played again keeps its finger where it was.
  */
-function placeByEar(on: Strung, notes: PlannedNote[], speedAt: (time: number) => number): void {
+function placeByEar(on: Strung, notes: PlannedNote[], bowAt: (time: number) => { speed: number; distance: number }): void {
   const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
   for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
     const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
     const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
     let cents = 0;
     if (n.stop > 0 && other) {
-      const speed = speedAt(n.start);
-      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed) - drift(on, n.string, n.stop, speed);
+      const { speed, distance } = bowAt(n.start);
+      const contact = contactFor([n, other], distance);
+      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed, contact) - drift(on, n.string, n.stop, speed, contact);
       n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
     }
     off.set(n, cents);
@@ -597,8 +598,11 @@ export function planVoices(
 
   if (together === "pure") {
     const strokes: Action[] = [];
-    drawBow(strokes, bow, ends, bowStyle, [], places);
-    placeByEar(on, planned, (time) => strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0));
+    const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+    placeByEar(on, planned, (time) => ({
+      speed: strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0),
+      distance: distances.reduce((distance, d) => (d.time <= time + 1e-6 ? d.distance : distance), 1),
+    }));
   }
 
   // --- hands: at every start and end, what is held

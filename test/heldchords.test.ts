@@ -338,6 +338,12 @@ describe("tuning two notes together", () => {
     for (const cents of upper(undefined, "")) expect(cents).toBeCloseTo(0, 9);
   });
 
+  it("allows for where the bow is, which a loud mark brings nearer the bridge", () => {
+    // the nearer it is the harder it drives the open D: at the usual place an ff takes it up by about 2 cents
+    const [first] = planPerformance(parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | ff [D4 D5]/2 D4/2")).notes.filter((n) => n.name === "D5");
+    expect(1200 * Math.log2(OPEN_FREQ[2] / (1 - first.stop) / first.freq)).toBeGreaterThan(4);
+  });
+
   it("moves only the note that joins another, and never an open string", () => {
     const score = parseScore("time: 4/4\ntempo: 60\nkey: D minor\nsection A\n1 | [D4 F4]/2 F4/2");
     const plan = (together?: "fixed" | "pure"): number[] => planPerformance(score, { together }).notes.map((n) => n.freq);
