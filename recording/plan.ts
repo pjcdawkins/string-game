@@ -108,7 +108,7 @@ export interface Action {
   bowX?: number; // where along the hair the stroke starts, in the app's units
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
-  give?: number; // of the wrist, as the bow turns round into this stroke: 0 to 1, fully elastic
+  give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
 }

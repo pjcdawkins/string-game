@@ -26,7 +26,8 @@ describe("an elastic wrist", () => {
     const before = at(v, turn - 0.03);
     expect(Math.abs(at(v, turn - 0.005))).toBeLessThan(0.5 * Math.abs(before));
     expect(at(v, turn)).toBeCloseTo(0, 6);
-    expect(at(v, turn + 0.045)).toBeCloseTo(-before, 1);
+    expect(Math.abs(at(v, turn + 0.045))).toBeLessThan(0.8 * Math.abs(before)); // unhurried, in a stroke this long
+    expect(at(v, turn + 0.085)).toBeCloseTo(-before, 1);
     // no step: a stiff arm's is the whole speed of the bow
     const jump = (c: Curve): number => Math.max(...c.filter((e) => Math.abs(e.time - turn) < 0.05).map((e, i, all) => (i ? Math.abs(e.value - all[i - 1].value) : 0)));
     expect(jump(v)).toBeLessThan(0.25 * Math.abs(before));
@@ -42,7 +43,62 @@ describe("an elastic wrist", () => {
     const f = curve(crossing, "bowForce");
     const [, , onto] = crossing.strokes;
     expect(at(f, onto - 0.001)).toBeGreaterThan(0.9 * at(f, onto - 0.03));
-    expect(at(f, onto)).toBeGreaterThan(4 * at(f, onto - 0.03));
+    expect(at(f, onto)).toBeGreaterThan(2 * at(f, onto - 0.03));
+    expect(at(f, onto)).toBeLessThan(3 * at(f, onto - 0.03));
+  });
+
+  it("turns more slowly, with less bite, into a long stroke", () => {
+    const turned = (length: number): { speed: number; bite: number } => {
+      const steady: Curve = [{ time: 0, value: -0.2 }, { time: 1, value: 0.2 }];
+      const { velocity, force } = giveAtTurns(steady, [{ time: 0, value: 0.4 }, { time: 1, value: 0.72 }], steady, [{ time: 1, end: 1 + length, crossing: false, give: 1 }]);
+      return { speed: at(velocity, 1.04) / 0.2, bite: at(force, 1.061) / 0.4 };
+    };
+    const [brisk, long] = [turned(0.23), turned(1)];
+    expect(brisk.speed).toBeCloseTo(1, 2);
+    expect(long.speed).toBeLessThan(0.75);
+    expect(long.bite).toBeLessThan(0.8 * brisk.bite);
+  });
+
+  describe("on the way to another string under a slur", () => {
+    const slur = "1 | E4/4( F4/4) E4/4( E5/4)"; // onto a higher string, on beat 4
+    const [rolled, caught] = [played(slur, "elastic"), played(slur, "stiff")];
+    const time = rolled.track.strings[rolled.track.strings.length - 1].time;
+
+    it("slows the bow and draws the new string out, without an accent", () => {
+      const v = curve(rolled, "bowVelocity");
+      const steady = at(v, time - 0.05);
+      expect(at(v, time) / steady).toBeCloseTo(0.5, 2);
+      expect(at(v, time + 0.05) / steady).toBeCloseTo(0.75, 1);
+      expect(at(v, time + 0.11) / steady).toBeCloseTo(1, 2);
+      const [f, was] = [curve(rolled, "bowForce"), curve(caught, "bowForce")];
+      const usual = at(f, time - 0.05);
+      const heaviest = (c: Curve): number => Math.max(...c.filter((e) => e.time >= time && e.time < time + 0.25).map((e) => e.value));
+      expect(heaviest(f)).toBeLessThan(1.85 * usual);
+      expect(heaviest(was)).toBeGreaterThan(2.2 * usual);
+      expect(at(f, time + 0.4)).toBeCloseTo(usual, 6);
+    });
+
+    it("does so where the note is long enough, and not on the same string", () => {
+      const gives = (bars: string, tempo: number): (number | undefined)[] =>
+        planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nstress: plain\nsection A\n${bars}`)).actions.filter((a) => a.bow === undefined && a.string !== undefined).map((a) => a.give);
+      expect(gives(slur, 60).filter((g) => g === 1).length).toBeGreaterThan(0);
+      expect(gives("1 | D4/16( B4/16 D4/16 B4/16) D4/4 D4/2", 120).every((g) => g === undefined)).toBe(true);
+      const same = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4( B4/4 A4/4 B4/4)"));
+      expect(same.actions.every((a) => a.bow !== undefined || a.give === undefined)).toBe(true);
+    });
+
+    it("makes way for a new stroke on the same note, where playing starts soon after", () => {
+      const hold = [{ time: 0, string: 1, stop: 0, bow: 1 as const, speed: 0.2, force: 0.4, bowX: -1 }, { time: 1, string: 2, give: 1 }, { time: 1.1 }];
+      const force = (give: number): Curve => curve(perform(hold.map((a) => (a.give ? { ...a, give } : a)), 2, "violin", 1.1), "bowForce");
+      for (const since of [0, 0.02, 0.05]) expect(at(force(1), 1.1 + since)).toBeCloseTo(at(force(0), 1.1 + since), 6);
+    });
+
+    it("starts from rest where playing starts there", () => {
+      const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${slur}`), { wrist: "elastic" });
+      const there = perform(plan.actions, plan.duration, "violin", time);
+      expect(Math.abs(at(curve(there, "bowVelocity"), time + 0.01))).toBeLessThan(0.1);
+      expect(at(curve(there, "bowVelocity"), time - 0.001)).toBeCloseTo(at(curve(caught, "bowVelocity"), time - 0.001), 6);
+    });
   });
 
   it("counts a string added to one that plays on as new", () => {
@@ -92,7 +148,7 @@ describe("an elastic wrist", () => {
     // the first frame is only 1 ms long, so the plain attack is not quite over after 160 ms
     const attack = Array.from({ length: 9 }, (_, i) => ({ time: 1 + i / 30, value: 0.3 * Math.min(1, (0.001 + i / 30) / 0.15) }));
     const { velocity } = giveAtTurns([{ time: 0, value: -0.3 }, ...attack], [{ time: 0, value: 0.4 }], [{ time: 1, value: 0.3 }], [{ time: 1, end: 2, crossing: false, give: 1 }]);
-    for (let since = 0.045; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
+    for (let since = 0.085; since < 0.3; since += 0.0025) expect(at(velocity, 1 + since)).toBeCloseTo(0.3, 6);
   });
 
   it("follows the music: loose for long joined strokes, stiff for quick or lifted ones", () => {
