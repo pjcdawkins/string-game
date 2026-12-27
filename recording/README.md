@@ -286,6 +286,7 @@ same level. 2.5 times is no better, and rasps. The other open strings, and the c
 
 As all of this now plays (`even: 0.8`, `gentle: 1`, the caught A), wrong notes over 20 seeds: Allemanda 0.5 +- 0.2, Corrente 0.3 +- 0.1, Sarabanda 0.1, the cello's Allemande 0.4 +- 0.2 and Sarabande 0.1 +- 0.1; over 10: Giga 1.1 +- 0.3,
 Allegro assai 2.2 +- 0.5, Prelude 0.6 +- 0.2, Courante 0.1 +- 0.1, Menuets 0.6 +- 0.2, Gigue and God Rest You Merry none, Caprice 4.0 +- 0.9, La Folia 4.1 +- 0.6. Only the Caprice (2.7 +- 0.5) and the Menuets (0.2 +- 0.1) had fewer before.
+Since short notes stand on their own (below) and the open C is firmer: Caprice 3.2 +- 0.8, La Folia 4.7 +- 0.4, Allegro assai 2.2 +- 0.4 (10 seeds); Corrente 0.5 +- 0.2, the cello's Allemande 0.1 +- 0.1, Courante 0.3 +- 0.2 with its phrasing (20 seeds).
 
 `gentle` (`--gentle`, 1 by default, 0 for not at all) lets the notes that come out loud in more gently (`letIn`, and `GENTLE` in `wrist.ts`), which the user asked for as they sound abrasive. The gentler turns above are only for strokes over 0.3 s, and the
 Allemanda's sixteenths have 0.26. It is wholly gentle if the note is 2 dB louder than usual, and not at all if it is 1 dB softer, or has an accent in the score: 135 of 337 strokes in the Allemanda. It is for strokes of 0.25 s or
@@ -685,7 +686,7 @@ The C2 that starts bar 35 failed in 3 of 20: the open C swings slowly, and let i
 
 `phrasing: 0.3`, `swell: 1` and `harmony: 2` again, and 123 instead of 126 (dotted quarter = 82; --fit says 123.5). The full closes are in F at bar 8 and in G minor in the middle of 30, the lighter ones in D minor in 3, 5, 22 and 34 and A minor in 16; phrases also start
 at 12, 25 and 27, around the echoes. The echoes of 11 and 26 stay as marked. The chords are our own reading, as the DCML corpus has no Giga. The middle 80% go at 80 to 83 dotted quarters a minute. It lasts 118 s, not 114, of which the A before the double bar takes 1. In
-the echoes the report says "the bow was not moving" of 14 short notes (22 without phrasing): it is slow there, but they speak. Wrong notes over 20 seeds: still being counted.
+the echoes the report says "the bow was not moving" of 14 short notes (22 without phrasing): it is slow there, but they speak. Wrong notes over 20 seeds: 1.1 +- 0.3 of 908, as without phrasing (over 10).
 
 ### Harmony in the swells
 
