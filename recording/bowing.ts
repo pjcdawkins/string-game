@@ -32,10 +32,10 @@ export const WRISTS = {
 export type Wrist = keyof typeof WRISTS;
 export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
 
-/** Strokes as short as STIFF_S (seconds) are played from the arm, with a stiff wrist. From LOOSE_S
- * on, a line of joined strokes is legato: sixteenths in an allemande have 0.21 to 0.25. */
-const STIFF_S = 0.16;
-const LOOSE_S = 0.2;
+/** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
+ * on it gives fully. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
+ * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
+const GIVES = { same: { stiff: 0.1, loose: 0.12 }, crossing: { stiff: 0.16, loose: 0.2 } };
 
 /** Does this start a stroke, end one or change what is held? */
 export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
@@ -46,13 +46,20 @@ export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
  * under a slur the length of the new note. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
 export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void {
   if (wrist === "stiff") return;
-  const giveFor = (seconds: number): number => (wrist ? 1 : Math.min(1, (seconds - STIFF_S) / (LOOSE_S - STIFF_S)));
+  const giveFor = (seconds: number, { stiff, loose }: { stiff: number; loose: number }): number => (wrist ? 1 : Math.min(1, (seconds - stiff) / (loose - stiff)));
   const strokes = actions.filter((a) => a.bow !== undefined);
+  const crossings = new Set<Action>();
+  let held: number[] = []; // the strings under the bow
+  for (const a of actions) {
+    const now: number[] = a.hold?.map((h) => h.string) ?? (a.string === undefined ? held : [a.string]);
+    if (now.some((s) => !held.includes(s))) crossings.add(a);
+    held = now;
+  }
   strokes.forEach((a, i) => {
     const before = strokes[i - 1];
     if (!before || !a.bow || a.retake || a.bow !== -before.bow!) return;
     const quicker = Math.min(a.time - before.time, (strokes[i + 1]?.time ?? end) - a.time);
-    const give = giveFor(quicker);
+    const give = giveFor(quicker, crossings.has(a) ? GIVES.crossing : GIVES.same);
     if (give > 0) a.give = give;
   });
   let under: number | undefined; // the string, if only one is under the bow
@@ -64,7 +71,7 @@ export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void
     else if (a.string !== undefined) under = a.string;
     if (a.bow !== undefined) bowing = a.bow !== 0;
     else if (bowing && from !== undefined && under !== undefined && from !== under) {
-      const give = giveFor((moves[i + 1]?.time ?? end) - a.time);
+      const give = giveFor((moves[i + 1]?.time ?? end) - a.time, GIVES.crossing);
       if (give > 0) a.give = give;
     }
   });

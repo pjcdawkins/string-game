@@ -1562,6 +1562,54 @@ adding any is nearly as safe once the bow takes 50 ms to get up to speed (0.8 ±
 0.03 further in each stroke than `strokeTravel` in `recording/bowing.ts` allows for: strokes
 alternate and each starts where the plan has it, so it is not made up for.
 
+**A lower note needs longer.** The user heard many sixteenths of the cello's Allemande as noisy and not fully speaking. They were:
+with a new bow on the same string, only a third of the time went in one slip a period, most of the rest in two or more
+(violin Allemanda: three quarters). The pitch was right, so no failed note showed it. The weight came back 15 ms after
+every turn, which is too soon for a long period. Best of 8, 15, 22, 30, 42 and 60 ms, new bows on the same string, bite 1.5, by the
+time in one slip a period (Allemandes and cello Prélude, 2 seeds):
+
+| | mean period | best | there | at 15 ms |
+|---|---|---|---|---|
+| violin E | 1.3 ms | 22 ms | 89% | 81% |
+| A | 1.9 | 22 (30: 85) | 87 | 82 |
+| D | 2.9 | 22 (30: 67) | 69 | 63 |
+| G (18 notes) | 4.2 | 22 | 83 | 69 |
+| cello A | 3.9 | 30 | 62 | 30 |
+| D | 5.8 | 42 | 54 | 35 |
+| G | 8.8 | 42 | 41 | 30 |
+
+At one pitch (300 Hz) the violin's D and the cello's A want about the same. So it goes by the period of the note, not by instrument (the user's
+suggestion: by the string, which with the finger sets that period): 15 ms and four periods (`LEAN_S`, `LEAN_PERIODS`), and a bite of 1.5, not 2.
+That is a fit. The best time grows more slowly than the period, and why is not known.
+
+Against 15 ms and a bite of 2 for the violin, and a fixed 30 ms and 1.5 for the cello, which was tried first, % of the time in one slip a period (new
+bows on the same string): violin Allemanda 77 to 83, Corrente 71 to 75 (1 seed); the cello's Allemande 58 and 56 (3 seeds), its Courante 30 and 30. So on
+the cello the rule replaces a number of its own and is no better than it. Failed notes a run (5 seeds): Allemanda 0 and 0, Corrente 0 and
+0.6 +- 0.6 (all in one seed), Allemande 1.4 +- 0.9 and 1.6 +- 0.8, Courante 0 and 0.
+
+Before the limit for quick notes moved (below), `npm run recording` of the Corrente with seed 1 said that the browser and Node renders differ. They
+parted within a few ms at 26.0 s and agreed again later, and with seed 2 and the same controls they agreed to 1e-7: probably a slip on the edge,
+tipped by rounding, not the timing of the controls. With the new limit both seeds agree.
+
+- *It is not the new strings*: the version before them did the same.
+- *A stiff wrist* is no better on the cello (31%). *Weight* up to twice, *speed* and *contact point* alone did little.
+- *Crossings* are as they were, about 48% on the cello, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+
+**How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
+(2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
+
+| | 80 ms | 100 | 120 | 140 | 160 | 200 | 300 |
+|---|---|---|---|---|---|---|---|
+| violin, same string | 40, 54 | 48, 61 | 50, 63 | 51, 70 | 58, 71 | 65, 76 | 75, 84 |
+| violin, crossing | 44, 32 | 51, 44 | 53, 46 | 56, 54 | 64, 54 | 67, 55 | 74, 74 |
+| cello, same string | 15, 21 | 18, 19 | 20, 29 | 23, 38 | 23, 45 | 23, 49 | 37, 66 |
+| cello, crossing | 15, 13 | 19, 21 | 24, 24 | 37, 29 | 31, 36 | 36, 44 | 45, 58 |
+
+In units of the time for the weight to come back, the cello gains clearly from 3 up and little at 2; the violin gains at every length tried.
+So the string does not ask for a stiff wrist in fast notes on one string, and there it is now stiff only up to 0.1 s (`GIVES` in
+`recording/bowing.ts`), a choice about how players play. At crossings on the violin a stiff one is as good or better up to 0.23 s, so those
+kept their limit.
+
 **Drawing a note out instead of accenting it** (the user's suggestion). On the new strings the accents
 where the bow comes to a string stood out in the Sarabanda, above all onto the G: the C#4 at the end of bar 5, crossed to
 under a slur, and the G3 after it, a bow change on the same string. The G is some 4 dB louder than it was. A string caught at full

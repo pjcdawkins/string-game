@@ -10,7 +10,7 @@ import { handsMove } from "../../recording/bowing";
 import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
-import { FINGER_RADIUS } from "../instrument";
+import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
@@ -111,6 +111,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   /** The string, or two, under the bow. */
   const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
 
+  /** Of the lowest note under the bow (seconds). */
+  const period = (): number => {
+    const { secondString: second } = player;
+    const held = [{ string: state.stringIdx, ...state }, ...(second ? [second] : [])];
+    return Math.max(...held.map(({ string, fingerOn, fingerPos }) => (fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1) / STRINGS_OF[instrument][string].spec.f0));
+  };
+
   const apply = (a: Action): void => {
     const from = bowed();
     if (a.string !== undefined) player.selectString(a.string);
@@ -137,7 +144,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), give: a.give! });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give! });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -154,6 +161,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
+    if (a.bow && sinceTurn) turns[turns.length - 1].period = period(); // with the finger in its new place
     if (a.contact !== undefined) player.bowPos = a.contact;
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
