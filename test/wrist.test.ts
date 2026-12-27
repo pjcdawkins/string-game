@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giveAtTurns } from "../src/player/wrist";
+import { giveAtCatches, giveAtTurns } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
@@ -11,7 +11,7 @@ const curve = ({ track }: Performance, name: ControlName): Curve => track.contro
 const at = (c: Curve, time: number): number => c.filter((e) => e.time <= time + 1e-9).pop()!.value;
 
 function played(bars: string, wrist: "stiff" | "elastic"): Performance {
-  const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist, shape: 0, even: 0 });
+  const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist, shape: 0, even: 0, gentle: 0 });
   return perform(plan.actions, plan.duration);
 }
 
@@ -51,7 +51,7 @@ describe("an elastic wrist", () => {
   it("goes by the note that is stopped, on either instrument", () => {
     // how long after the turn the weight is back to what it was
     const back = (instrument: "violin" | "cello", bars: string): number => {
-      const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0, even: 0 });
+      const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0, even: 0, gentle: 0 });
       const played = perform(plan.actions, plan.duration, instrument);
       const [, , turn] = played.strokes;
       const f = curve(played, "bowForce");
@@ -95,6 +95,18 @@ describe("an elastic wrist", () => {
     expect(turned(0.14, 1)).toEqual(turned(0.14));
   });
 
+  it("catches the violin's open A firmly in a slur, then draws it out, and no other string", () => {
+    const caught = (bars: string, instrument = "violin"): number =>
+      planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n${bars}`)).actions.filter((a) => a.catches).length;
+    expect(caught("1 | F4/4( G4/4 A4/4 B4/4)")).toBe(1);
+    expect(caught("1 | A3/4( B3/4 D4/4 E4/4)")).toBe(0);
+    expect(caught("1 | F3/4( G3/4 A3/4 B3/4)", "cello")).toBe(0);
+    const steady: Curve = [{ time: 0, value: 0.2 }];
+    const { velocity, force } = giveAtCatches(steady, steady, [{ time: 1, end: 1.25 }]);
+    expect([0.99, 1.02, 1.1, 1.3].map((t) => at(force, t) / 0.2)).toEqual([1, 1.8, 1, 1]);
+    expect([0.99, 1.02, 1.1, 1.3].map((t) => at(velocity, t) / 0.2)).toEqual([1, 0.7, 0.7, 1].map((x) => expect.closeTo(x, 9)));
+  });
+
   describe("on the way to another string under a slur", () => {
     const slur = "1 | E4/4( F4/4) E4/4( E5/4)"; // onto a higher string, on beat 4
     const [rolled, caught] = [played(slur, "elastic"), played(slur, "stiff")];
@@ -130,7 +142,7 @@ describe("an elastic wrist", () => {
     });
 
     it("starts from rest where playing starts there", () => {
-      const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${slur}`), { wrist: "elastic", shape: 0, even: 0 });
+      const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${slur}`), { wrist: "elastic", shape: 0, even: 0, gentle: 0 });
       const there = perform(plan.actions, plan.duration, "violin", time);
       expect(Math.abs(at(curve(there, "bowVelocity"), time + 0.01))).toBeLessThan(0.1);
       expect(at(curve(there, "bowVelocity"), time - 0.001)).toBeCloseTo(at(curve(caught, "bowVelocity"), time - 0.001), 6);
@@ -153,7 +165,7 @@ describe("an elastic wrist", () => {
   });
 
   it("ends with the stroke, also where playing starts anew under a slur", () => {
-    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4 B4/32( C5/8..) A4/4 B4/4`), { wrist: "elastic", shape: 0, even: 0 });
+    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4 B4/32( C5/8..) A4/4 B4/4`), { wrist: "elastic", shape: 0, even: 0, gentle: 0 });
     const under = plan.notes[2].start;
     const p = perform(plan.actions, plan.duration, "violin", under);
     expect(under - p.strokes[1]).toBeLessThan(0.15);
@@ -162,7 +174,7 @@ describe("an elastic wrist", () => {
   });
 
   it("starts from rest where playing starts at the turn, and gives at the next", () => {
-    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${line}`), { wrist: "elastic", shape: 0, even: 0 });
+    const plan = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n${line}`), { wrist: "elastic", shape: 0, even: 0, gentle: 0 });
     const there = prepare(plan.actions, [], plan.duration).startingAt(turn);
     const next = elastic.strokes[3];
     for (const name of ["bowVelocity", "bowForce"] as const) {

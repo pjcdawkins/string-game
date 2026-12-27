@@ -277,10 +277,14 @@ What the user wanted to keep is kept: against the notes around them, beats 1 and
 Another fingering, the user's other idea, would do little here: A4, B4 and C5 come out within 2 dB of the same on D and A, and F#4 is louder still on the G.
 Notes that a slur brings in on a new string are not made lighter by it, as they have the rule above.
 
-One thing is left. An open A that a slur brings in from another string (8 of them in the Allemanda, mostly 0.13 s) is not reliable, with or without `even`: from take to take it differs by 4.5 dB on average and up to 9 dB, at the right pitch,
-where other changes of string under a slur differ by 0.5 dB. More bow there, or pressing more for its speed, helps only in part. It looks like how the string gets going, not like the phrasing.
+*The open A in a slur.* The violin's open A, brought in from another string by a slur, was not reliable, with or without `even`: from take to take it differed by 5.7 dB on average in the Allemanda, at the right pitch, and by 5.1 in the Giga,
+as the string took its time to swing. Less weight is worse, more helps. Now the bow catches it with 1.8 times the weight for 0.05 s and draws it out at 0.7 of the speed (`CATCH` in `wrist.ts`). That leaves 0.8 dB, and 0.6 in the Giga, at the
+same level. 2.5 times is no better, and rasps. The other open strings, and the cello's, differ by some 1 dB as they are, and are not helped by it.
 
-`gentle: 1` (`--gentle 1`, 0 by default) lets the notes that come out loud in more gently (`letIn`, and `GENTLE` in `wrist.ts`), which the user asked for as they sound abrasive. The gentler turns above are only for strokes over 0.3 s, and the
+As all of this now plays (`even: 0.8`, `gentle: 1`, the caught A), wrong notes over 20 seeds: Allemanda 0.5 +- 0.2, Corrente 0.3 +- 0.1, Sarabanda 0.1, the cello's Allemande 0.4 +- 0.2 and Sarabande 0.1 +- 0.1; over 10: Giga 1.1 +- 0.3,
+Allegro assai 2.2 +- 0.5, Prelude 0.6 +- 0.2, Courante 0.1 +- 0.1, Menuets 0.6 +- 0.2, Gigue and God Rest You Merry none, Caprice 4.0 +- 0.9, La Folia 4.1 +- 0.6. Only the Caprice (2.7 +- 0.5) and the Menuets (0.2 +- 0.1) had fewer before.
+
+`gentle` (`--gentle`, 1 by default, 0 for not at all) lets the notes that come out loud in more gently (`letIn`, and `GENTLE` in `wrist.ts`), which the user asked for as they sound abrasive. The gentler turns above are only for strokes over 0.3 s, and the
 Allemanda's sixteenths have 0.26. It is wholly gentle if the note is 2 dB louder than usual, and not at all if it is 1 dB softer, or has an accent in the score: 135 of 337 strokes in the Allemanda. It is for strokes of 0.25 s or
 more, and less so down to 0.15 s. The user heard a first step and asked for more, "if it's physically plausible". In quick separate strokes an arm is hardly ever at a steady speed, so it may take about half the note to gather it: 90% comes after 0.11 s.
 
@@ -294,7 +298,7 @@ more, and less so down to 0.15 s. The user heard a first step and asked for more
 | Wrong notes, 20 seeds | 1.0 +- 0.2 | 0.3 +- 0.1 | 0.4 +- 0.2 |
 
 In the cello's Allemande the scrape goes from -1.2 to -5.0 dB. The bite stays at 1.2 (of the usual 1.5, or 2 on a new string): in 0.08 s with 0.6 notes start an octave high, six a take. 0.2 s with a bite of 0.8 is no gentler by this measure.
-The other three, over 20 seeds: the cello's Allemande 0.8 +- 0.3 (0.7 without; the F#3 that starts bar 8 now fails in 4 of 20), its Sarabande 0.1 +- 0.1 (0.1), the Sarabanda none (0.3 +- 0.1).
+The other three, over 20 seeds: the cello's Allemande 0.8 +- 0.3 (0.7 without; the F#3 that starts bar 8 failed in 4 of 20, as the first note of a trill was over before the bow had its speed: now the first note itself has to last 0.12 to 0.2 s), its Sarabande 0.1 +- 0.1 (0.1), the Sarabanda none (0.3 +- 0.1).
 
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
@@ -660,6 +664,12 @@ The third beat stays 4.7 dB below the others (4.5 before); the last note of the 
 
 *Is the harmony worth writing out?* Not for the swells. Without the `=` lines they differ by 0.1 to 0.2 dB in these four pieces, 0.7 dB at most, and no note moves by more than 9 ms. It is one voice of three, smoothed over 1.2 beats.
 The harmony does its work earlier, in finding where the phrases close. (It was then made louder: see below.) The method is in the `score-interpretation` skill, "Phrasing a baroque dance".
+
+### The Corrente's phrases
+
+The first quick dance. The same method, but `phrasing: 0.3`, as a dance in one flow bends less, with `swell: 1` and `harmony: 2`. The closes: A at bar 4 (light), F at 12 (full), and one long arch over E and A from 17 to the double bar; then D minor at 28
+(light), G minor at 37 (full, and the next phrase starts on the very next note), A at 44 (light), and after the C#6 of bar 49, the highest note, the last phrase from 50, with its turn aside at 51 (Bb, G#o7). The chords are our own reading, beat by beat.
+The tempo is 117 instead of 120, for the same top speed (--fit says 116.5). The middle 80% of its notes go at 113 to 119, and only the A that ends the first half is much broader. It lasts 84 s, not 81, and has 6 retakes, not 4. Wrong notes: 0.3 +- 0.1 of 431.
 
 ### Harmony in the swells
 

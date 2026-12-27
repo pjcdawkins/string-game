@@ -55,7 +55,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line |
 | `harmony: 1`, with `swell` and `=` lines | tense chords, and those far from the key, swell too, and relax where they resolve. The user preferred 2 |
 | `even: 0.8` | the bow makes up for notes the instrument plays louder or softer. On by default; 0 for not at all |
-| `gentle: 1` | the bow lets in the notes that come out loud more gently. For notes that sound abrasive. New: only on request |
+| `gentle: 1` | the bow lets in the notes that come out loud more gently. For notes that sound abrasive. On by default; 0 for not at all |
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
@@ -77,7 +77,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 
 The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 
-Not tried yet: quick dances (corrente, giga, menuet), which probably want less than 0.5; preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
+Quick dances want less: the Corrente has `phrasing: 0.3`, which the user has yet to judge. Not tried yet: gigas, menuets, preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
 
 ## 3. What a good player does
 
@@ -149,6 +149,8 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
   measure from, and do not commit it. It is one player: a guide, not a target.
 - Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
   note where it is.
+
+`node e2e/recording.mjs` plays the last *build*: use `npm run recording`, or build first, or a change in `src/` is not heard.
 
 Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0 --weight 0 --swell 0` every plan has to stay
 exactly as it was, unless changing it is the point.

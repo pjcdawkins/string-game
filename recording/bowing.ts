@@ -9,6 +9,7 @@ import { PLAYER_DEFAULTS } from "../src/state";
 import type { DynamicBow } from "../src/player/dynamics";
 import type { Action, Event } from "./plan";
 import type { Dynamic } from "./score";
+import type { InstrumentName } from "../src/instrument";
 import { retakeTime } from "./body";
 import { last } from "./score";
 
@@ -37,6 +38,10 @@ export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnP
  * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
 const GIVES = { same: { stiff: 0.1, loose: 0.12 }, crossing: { stiff: 0.16, loose: 0.2 } };
 
+/** The one open string that is slow to swing when a slur brings it in, and each time another: the violin's A. It is caught
+ * more firmly (see CATCH in wrist.ts). The others speak well as they are, and so do the cello's. */
+const SLOW_TO_SWING: Partial<Record<InstrumentName, number>> = { violin: 2 };
+
 /** Does this start a stroke, end one or change what is held? */
 export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
   bow !== undefined || string !== undefined || stop !== undefined || hold !== undefined;
@@ -44,7 +49,7 @@ export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
 /** Marks how far the wrist gives at each turn of the bow on the string, and where the bow rolls over
  * from one string to another under a slur. At a turn the quicker of the two strokes decides, and
  * under a slur the length of the new note. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
-export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void {
+export function loosenWrist(actions: Action[], end: number, wrist?: Wrist, instrument: InstrumentName = "violin"): void {
   if (wrist === "stiff") return;
   const giveFor = (seconds: number, { stiff, loose }: { stiff: number; loose: number }): number => (wrist ? 1 : Math.min(1, (seconds - stiff) / (loose - stiff)));
   const strokes = actions.filter((a) => a.bow !== undefined);
@@ -73,6 +78,7 @@ export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void
     else if (bowing && from !== undefined && under !== undefined && from !== under) {
       const give = giveFor((moves[i + 1]?.time ?? end) - a.time, GIVES.crossing);
       if (give > 0) a.give = give;
+      if (a.stop === 0 && under === SLOW_TO_SWING[instrument]) a.catches = true;
     }
   });
 }
@@ -435,19 +441,22 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
 
 /** A note counts as loud from so many dB over the usual one on, and wholly so from there. */
 const LOUD_DB = { from: -1, to: 2 };
+/** The first note itself needs this long (seconds), not only the stroke: the first of a trill would be over before the bow has its speed. */
+const LET_IN_S = { from: 0.12, to: 0.2 };
 
 /** A loud note with a brisk attack sounds abrasive, so the player lets it in more gently: marks how much so on each stroke
  * in `actions`. How loud a note is comes from the instrument and the bow together. An accent in the score is meant, and keeps its bite. */
-export function letIn(actions: Action[], strokes: BowStroke[], under: { time: number; level?: number; own?: number }[][], gentle: number): void {
+export function letIn(actions: Action[], strokes: BowStroke[], under: { time: number; seconds: number; level?: number; own?: number }[][], gentle: number): void {
   const starts = strokes.flatMap((stroke, k) => {
     const [first] = under[k];
     const a = actions.find((x) => x.bow && first && Math.abs(x.time - first.time) < 1e-6);
     if (!a?.speed || first.level === undefined || stroke.notes[0].event.item.accent) return [];
-    return [{ a, heard: first.level - (first.own ?? 0) + 20 * Math.log10(a.speed) }];
+    const time = Math.max(0, Math.min(1, (first.seconds - LET_IN_S.from) / (LET_IN_S.to - LET_IN_S.from)));
+    return [{ a, time, heard: first.level - (first.own ?? 0) + 20 * Math.log10(a.speed) }];
   });
   const usual = starts.reduce((sum, { heard }) => sum + heard, 0) / starts.length;
-  for (const { a, heard } of starts) {
-    const share = gentle * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from));
+  for (const { a, time, heard } of starts) {
+    const share = gentle * time * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from));
     if (share > 0) a.gentle = share;
   }
 }

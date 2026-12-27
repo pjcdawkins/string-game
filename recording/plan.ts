@@ -81,7 +81,7 @@ export interface PlanOptions {
   harmony?: number;
   /** How far the bow evens out the notes that this instrument plays louder or softer than others, from 0 for not at all to 1. 0.8 by default, unless the score has an `even:`. */
   even?: number;
-  /** How gently the bow lets in the notes that come out loud, at a new bow: 0, the default unless the score has a `gentle:`, to 1. */
+  /** How gently the bow lets in the notes that come out loud, at a new bow, from 0 for not at all to 1, the default unless the score has a `gentle:`. */
   gentle?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
@@ -129,6 +129,7 @@ export interface Action {
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
+  catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
 }
@@ -510,7 +511,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, swell, harmony, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("even", 0.8), share("gentle"), share("shape", 1), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, swell, harmony, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -571,6 +572,6 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
-  loosenWrist(actions, played(total), opts.wrist);
+  loosenWrist(actions, played(total), opts.wrist, instrument);
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

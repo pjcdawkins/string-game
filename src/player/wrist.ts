@@ -75,7 +75,7 @@ export interface Roll {
 }
 
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
-const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.min(1, share)) ** 2;
+const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.max(0, Math.min(1, share))) ** 2;
 
 /** From a stiff wrist's value to an elastic one's, as far as it gives. */
 const loosen = (stiff: number, elastic: number, { give }: { give: number }): number => stiff + (elastic - stiff) * give;
@@ -198,4 +198,34 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     add(bowed.force, time, f);
   }
   return bowed;
+}
+
+/** An open string that a slur brings in is caught firmly, with this share of the weight until `holdS`, back to the usual at `overS`, and
+ * then drawn out with this share of the speed, so that it is no louder for it. With only the usual bite it takes its time to swing, each time another. */
+const CATCH = { weight: 1.8, holdS: 0.05, overS: 0.07, speed: 0.7 };
+
+/** The bow's speed and force, where it catches an open string at `time` in mid-stroke, for a note that lasts to `end`. */
+export function giveAtCatches(velocity: Curve, force: Curve, catches: { time: number; end: number }[]): { velocity: Curve; force: Curve } {
+  if (!catches.length || !velocity.length || !force.length) return { velocity, force };
+  const shaped = (curve: Curve, over: number, share: (since: number) => number): Curve => {
+    const times = curve.map((e) => e.time);
+    for (const { time, end } of catches) {
+      for (let t = time; t < Math.min(end, time + over); t += STEP_S) times.push(t);
+      times.push(Math.min(end, time + over), end);
+    }
+    times.sort((a, b) => a - b);
+    const at = reader(curve);
+    const out: Curve = [];
+    let next = 0;
+    for (const time of times) {
+      while (catches[next]?.time <= time + 1e-9) next++;
+      const caught = catches[next - 1];
+      add(out, time, at(time).value * (caught && time < caught.end - 1e-9 ? share(time - caught.time) : 1));
+    }
+    return out;
+  };
+  return {
+    velocity: shaped(velocity, 0, () => CATCH.speed),
+    force: shaped(force, CATCH.overS, (since) => 1 + (CATCH.weight - 1) * passing((since - CATCH.holdS) / (CATCH.overS - CATCH.holdS))),
+  };
 }
