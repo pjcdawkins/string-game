@@ -14,7 +14,7 @@ npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
-npm run recording -- --score paganini-op1-24 --ease 1 --rubato 1   # by a player with a body
+npm run recording -- --score paganini-op1-24 --ease 1   # by a player with a body
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -747,6 +747,11 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
 
 Phrasing eases more than it hurries, so a piece gets longer. For the Allemanda the user asked for a tempo at which its fastest note goes as fast as before (58.5, not 60), and so the others were lowered too, by 1 to 3%. That was wrong: "most things have got too slow". All but
 the Allemanda are back at their own tempos, and the cello's Sarabande stays at 42, which the user asked for. Phrased, they last 1 to 2% longer than without. Speeds, wrong notes and some of the lengths above were measured at the lower tempos; at these, over 20 seeds (La Folia 8): Corrente 0.3 +- 0.1, Sarabanda 0.3 +- 0.2, Giga 0.7 +- 0.2, cello Allemande 0.8 +- 0.3 (0.1 at 64.25), Courante 0.1 +- 0.1, Menuets 0.5 +- 0.2, Gigue 0.1 +- 0.1, La Folia 3.6 +- 0.5.
+
+### Phrasing broadens the ends
+
+`rubato:` is gone. It broadened the end of every section, as measured from one violinist, and phrases now see to most of that. What was left, half of it, at the end of a piece or a variation, is part of `phrasing` (`BROADENS` in `plan.ts`): in full from 0.3 up, so in a quick dance too. "It's conservative
+compared to a human in a live concert but it's probably good for a recording". The Caprice, both Sarabandes and the carol play just as they did with their `rubato`; the other phrased pieces have it now as well, and La Folia, with its variations, lasts 504 s instead of 496. An excerpt that stops within a section does not broaden.
 
 ### Harmony in the swells
 

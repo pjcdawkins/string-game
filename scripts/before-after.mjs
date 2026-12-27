@@ -2,7 +2,7 @@
  * Records a score with two settings of the player and cuts a clip to compare them by ear: the first, a second of
  * silence, the second. How to use it: .claude/skills/score-interpretation/SKILL.md.
  *
- *   npm run before-after -- --score bwv1004-3-sarabanda --bars 5-11 --before phrasing=0,swell=0,rubato=1,tempo=46
+ *   npm run before-after -- --score bwv1004-3-sarabanda --bars 5-11 --before phrasing=0,swell=0
  *
  * Both are the real app (e2e/recording.mjs), at the first seed at which neither has a wrong note, so that a chance
  * slip is not taken for the difference. --fit only looks for the tempo at which both have the same top speed.

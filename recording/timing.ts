@@ -74,7 +74,8 @@ export function choosePace(ticks: number[], strict: (tick: number) => number, ne
   };
   const slower = new Map<string, number>();
   for (const name of new Set(named)) {
-    const own = load.flatMap((l, i) => (l !== undefined && named[i] === name ? [{ l, time: has(i), i }] : []));
+    // held notes are easy, and count: or a few grace notes between them would set the tempo
+    const own = load.flatMap((l, i) => (named[i] === name ? [{ l: l ?? 1, time: has(i), i }] : []));
     // each counts against the whole passage: a few hard notes do not set its tempo
     const long = suiting(own.map((o) => (runs.has(o.i) ? { ...o, l: 1 } : o)));
     const short = suiting(own.map((o) => (runs.has(o.i) ? o : { ...o, l: 1 })));
@@ -164,8 +165,8 @@ export function remembered(seconds: (tick: number) => number): (tick: number) =>
   };
 }
 
-/** `seconds`, broadening towards each end; `rubato` scales by how much. */
-export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat: number, rubato: number): (tick: number) => number {
+/** `seconds`, broadening towards each end; `much` scales by how much. */
+export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat: number, much: number): (tick: number) => number {
   const steps = ends.flatMap(({ tick, passage, beat: own = beat }) => {
     const beats = passage ? BROADER.passage : BROADER.part;
     return Array.from({ length: beats.length * STEPS }, (_, i) => {
@@ -176,7 +177,7 @@ export function broadenEnds(seconds: (tick: number) => number, ends: End[], beat
       const k = Math.floor(x);
       const [a, b] = [beats[k] ?? 1, beats[k + 1] ?? beats[k] + (beats[k] - (beats[k - 1] ?? 1))];
       // before the music starts there is nothing to broaden
-      return { from: Math.max(0, from), to: Math.max(0, to), more: rubato * (a + (b - a) * (x - k) - 1) };
+      return { from: Math.max(0, from), to: Math.max(0, to), more: much * (a + (b - a) * (x - k) - 1) };
     });
   });
   steps.sort((a, b) => a.from - b.from); // a short section can end within the broadening of the next

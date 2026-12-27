@@ -122,8 +122,8 @@ describe("choosing a pace", () => {
 });
 
 describe("a piece played with a body", () => {
-  const strict = planPerformance(caprice, { repeats: false, ease: 0, rubato: 0, phrasing: 0 });
-  const played = planPerformance(caprice, { repeats: false, ease: 1, rubato: 0 });
+  const strict = planPerformance(caprice, { repeats: false, ease: 0, phrasing: 0 });
+  const played = planPerformance(caprice, { repeats: false, ease: 1 });
 
   it("is played as before without one", () => {
     expect(strict.shifts).toBe(0);
@@ -160,15 +160,14 @@ describe("a piece played with a body", () => {
 
   it("leaves the Sarabanda in strict time", () => {
     const sarabanda = parseScore(sarabandaText);
-    expect(planPerformance(sarabanda, { ease: 1, rubato: 0 }).duration).toBe(planPerformance(sarabanda, { ease: 0, rubato: 0 }).duration);
+    expect(planPerformance(sarabanda, { ease: 1 }).duration).toBe(planPerformance(sarabanda, { ease: 0 }).duration);
   });
 
-  it("broadens at the end of each variation with rubato, whatever the body", () => {
-    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, ease: 0, rubato: 1, phrasing: 0 });
+  it("broadens at the end of each variation where phrases settle, whatever the body", () => {
+    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, ease: 0 });
     const at = (p: typeof plan, bar: number): number => p.notes.find((n) => n.bar === bar)!.start;
     const more = (bar: number): number => (at(plan, bar + 1) - at(plan, bar)) / (at(strict, bar + 1) - at(strict, bar));
-    expect(more(2)).toBeCloseTo(1, 6);
-    expect(more(4)).toBeGreaterThan(1.03);
+    expect(more(2)).toBeCloseTo(1, 1);
     expect(more(12)).toBeGreaterThan(1.4);
   });
 
@@ -179,9 +178,9 @@ describe("a piece played with a body", () => {
     expect(trill.every((n) => n.finger)).toBe(true);
   });
 
-  it("refuses a negative ease or rubato", () => {
+  it("refuses a negative ease or phrasing", () => {
     expect(() => planPerformance(caprice, { ease: -1 })).toThrow(/ease/);
-    expect(() => planPerformance(caprice, { rubato: -1 })).toThrow(/rubato/);
+    expect(() => planPerformance(caprice, { phrasing: -1 })).toThrow(/phrasing/);
   });
 
   describe("shifting", () => {

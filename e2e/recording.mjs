@@ -43,7 +43,6 @@ const { values: args } = parseArgs({
     together: { type: "string" },
     stress: { type: "string" },
     ease: { type: "string" },
-    rubato: { type: "string" },
     phrasing: { type: "string" },
     weight: { type: "string" },
     swell: { type: "string" },
@@ -82,7 +81,6 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --ease 1            how long the hands take over everything, as a share of what
                       recording/body.ts reckons (default: the score's, or 0: no time)
   --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
-  --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
@@ -140,7 +138,6 @@ const plan = planPerformance(score, {
   together: args.together,
   stress: args.stress,
   ease: args.ease === undefined ? undefined : Number(args.ease),
-  rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   weight: args.weight === undefined ? undefined : Number(args.weight),
   swell: args.swell === undefined ? undefined : Number(args.swell),
@@ -355,7 +352,6 @@ const name = [
   args.together,
   args.stress,
   args.ease && `ease${args.ease}`,
-  args.rubato && `rubato${args.rubato}`,
   args.phrasing && `phrasing${args.phrasing}`,
   args.weight && `weight${args.weight}`,
   args.swell && `swell${args.swell}`,

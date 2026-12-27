@@ -67,10 +67,7 @@ export interface PlanOptions {
   ease?: number;
   /** With `ease`: how much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
   slides?: number;
-  /** How far the tempo broadens towards the end of each section; 0, the default unless the
-   * score has a `rubato:`, for only a small slowing at the very end. 1 is as measured. */
-  rubato?: number;
-  /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
+  /** How far each phrase flows on and settles, and the music broadens at the end of a piece or variation; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
   /** How far the notes that carry the harmony stand out from those that adorn it; 0, the default unless the score
    * has a `weight:`, for not at all. */
@@ -229,6 +226,11 @@ export interface Event {
   grace?: boolean;
 }
 
+/** With `phrasing`, how far the music broadens at its ends, as a share of what one violinist did in concert (BROADER in timing.ts).
+ * Where phrases settle, that is in full from this much phrasing up, so that a quick dance, which wants less shape, still comes to an end. */
+const BROADENS = 0.5;
+const BROADENS_FROM = 0.3;
+
 /** How much louder a passage is (dB) for each 1 of tension. */
 const SWELL_DB = 5;
 
@@ -334,10 +336,10 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
       if (tick === began) continue;
       if (s.meta?.joined === "yes" && last(ends) && !last(ends)!.passage) ends.pop(); // what came before did not end
       else if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
-      ends.push({ tick, passage: false, beat });
+      if (last(s.bars)!.number <= to) ends.push({ tick, passage: false, beat }); // an excerpt may stop before that
     }
   }
-  if (ends.length) last(ends)!.passage = true;
+  if (last(ends)?.tick === tick) last(ends)!.passage = true;
   // an excerpt may stop in the middle of a phrase
   if (phrases.length && last(events)?.bar === last(last(score.sections)!.bars)!.number) last(phrases)!.close = 3;
   if (!events.length) throw new Error("no bars in that range");
@@ -511,17 +513,17 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat, beats } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
+  const [ease, phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("ease"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
   // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
   const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
   const settles = (baroque || closes) && phrasing > 0;
   const slowFrom =
-    !rubato && !settles && last(events)!.bar === lastBar
+    !phrasing && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
       : undefined;
   const even = (tick: number): number => {
@@ -544,9 +546,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const shaped = (): ((tick: number) => number) =>
     settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
-  // where phrases settle, that is how a part ends; rubato is left with the end of the piece, or of a passage
-  const broadens = settles ? ends.filter((e) => e.passage) : ends;
-  const seconds = rubato ? remembered(broadenEnds(phrased, broadens, beat, rubato)) : phrased;
+  // where phrases settle, that is how a part ends, and only the end of the piece, or of a variation, broadens
+  const seconds = phrasing ? remembered(settles ? broadenEnds(phrased, ends.filter((e) => e.passage), beat, BROADENS * Math.min(1, phrasing / BROADENS_FROM)) : broadenEnds(phrased, ends, beat, BROADENS * phrasing)) : phrased;
 
   const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });
   /** Is the open string too far from where the tuning puts this note? */

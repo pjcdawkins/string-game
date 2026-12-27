@@ -8,7 +8,6 @@ stress: light
 soft: 0.7
 repeats: yes
 ease: 1
-rubato: 0.5
 phrasing: 0.3
 swell: 1
 harmony: 2

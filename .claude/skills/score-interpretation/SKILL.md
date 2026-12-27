@@ -48,8 +48,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |
 | `strings: G D` (per section) | a colour the source asks for |
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
-| `rubato: 1` | each section broadens at its end |
-| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
+| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, and a piece or variation broadens at its end. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
 | `phrasing:` in a baroque score | also holds the last note of each section, and breathes before the next |
 | `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
 | `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line |
@@ -60,7 +59,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
-`ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
+`ease` defaults to 0. The Sarabanda and the Caprice set it. Try it with `--ease 1`, and
 only write them into a score when the user asks, as that changes what the app plays.
 
 ### Phrasing a baroque dance
@@ -70,7 +69,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 1. Find the closes, from the harmony and the bass: where does it arrive, and in which key? Put `,,` after a full close (a cadence in a new key, or home) and `,` after a lighter one. One every
    three to eight bars is usual; more is fussy. The mark goes before the first note of the *next* phrase, which is often in mid-bar, after the note of arrival. Bars that repeat in fours are a hint, not a rule.
 2. Is every section a real one? Where only a repeat, or its first ending, divides the music, give the later section `joined: yes`, or the player stops and breathes there.
-3. Set `phrasing: 0.5` and `swell: 1`. If the score has `rubato: 1`, make it 0.5: it then broadens only the end of the piece.
+3. Set `phrasing: 0.5` and `swell: 1`.
 4. Leave the tempo alone. Only the Allemanda was slowed, as the user asked for its fastest note to go as before (`--fit` finds that tempo); doing so to every piece made them "too slow".
 5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
 6. Record and cut with `npm run before-after -- --score NAME --before phrasing=0,swell=0,harmony=0 --bars A-B`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
@@ -78,7 +77,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 
 Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3` and `span: 2`, and so do the cello's Menuets (their halves `joined`) and Gigue (`span: 4`, as its bars are short: think of 3 to 6 seconds). So does La Folia (`span: 3`): in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
-The Caprice, with `span: 4` and `rubato: 0.5`, went the same way: `,,` before each second half; repeats close lightly by themselves.
+The Caprice, with `span: 4`, went the same way: `,,` before each second half; repeats close lightly by themselves.
 Not tried yet: preludes.
 
 ## 3. What a good player does
@@ -139,8 +138,8 @@ If the user approves a passage, keep it: check afterwards that its timing and fi
 To see the shape of a line or a bow, draw it: the `loudness-chart` skill, and for the tempo `speed-chart`.
 
 ```bash
-npm run recording -- --score NAME --bars 1-8 --ease 1 --rubato 1            # quick
-npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wrong notes, a few minutes
+npm run recording -- --score NAME --bars 1-8 --ease 1            # quick
+npm run recording -- --score NAME --ease 1 --seeds 20            # wrong notes, a few minutes
 ```
 
 - Judge wrong notes over 20 seeds, with their error; one run says little. **Player faults** must be none, or explained.
@@ -154,7 +153,7 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
 
 `node e2e/recording.mjs` plays the last *build*: use `npm run recording`, or build first, or a change in `src/` is not heard.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0 --weight 0 --swell 0` every plan has to stay
+Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --phrasing 0 --weight 0 --swell 0` every plan has to stay
 exactly as it was, unless changing it is the point.
 
 ## Not done yet

@@ -174,7 +174,7 @@ describe("MusicXML", () => {
 
 describe("the Caprice", () => {
   const caprice = parseScore(capriceText);
-  const { notes, actions, compromises } = planPerformance(caprice, { ease: 0, rubato: 0 });
+  const { notes, actions, compromises } = planPerformance(caprice, { ease: 0 });
   const inBars = (from: number, to: number): PlannedNote[] => notes.filter((n) => n.bar >= from && n.bar <= to);
 
   it("is complete, valid and in named parts", () => {
@@ -426,14 +426,12 @@ describe("turns, fermatas and marked bows", () => {
   it("runs on into a joined section: no close, no breath", () => {
     const text = (joined: string): string => `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | D5/4 E5/4 F5/4 G5/4\nsection B\n${joined}3 | D5/4 E5/4 F5/4 G5/4\n4 | D5/4 E5/4 F5/4 G5/4`;
     expect(formatScore(parseScore(text("joined: yes\n")))).toContain("joined: yes");
-    const last = (joined: string, rubato: number): number => {
-      const { notes } = planPerformance(parseScore(text(joined)), { phrasing: 1, rubato });
+    const last = (joined: string): number => {
+      const { notes } = planPerformance(parseScore(text(joined)), { phrasing: 1 });
       return notes[8].start - notes[7].start;
     };
-    for (const rubato of [0, 1]) {
-      expect(last("", rubato)).toBeGreaterThan(2);
-      expect(last("joined: yes\n", rubato)).toBeLessThan(1.03);
-    }
+    expect(last("")).toBeGreaterThan(2);
+    expect(last("joined: yes\n")).toBeLessThan(1.03);
   });
 
   it("eases into the close of a baroque phrase and out of it, on its last beat, without a jolt", () => {
@@ -509,9 +507,20 @@ describe("turns, fermatas and marked bows", () => {
     expect(new Set(levels(0.5, 0))).toEqual(new Set([1]));
   });
 
+  it("broadens at the end of a piece as far in a quick dance as in a slow one, but only if it is phrased", () => {
+    const text = "time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n1 | D5/1\n2 | D5/1\n3 | D5/4 E5/4 F5/4 G5/4";
+    const broadens = [0, 0.3, 0.5].map((phrasing) => {
+      const starts = planPerformance(parseScore(text), { phrasing }).notes.map((n) => n.start);
+      return starts[5] - starts[4] - (starts[4] - starts[3]);
+    });
+    expect(broadens[0]).toBeLessThan(broadens[1]);
+    expect(broadens[1]).toBeGreaterThan(0.05);
+    expect(Math.abs(broadens[2] - broadens[1])).toBeLessThan(0.05);
+  });
+
   it("broadens each cadence by its own beat", () => {
     const score = parseScore("time: 6/8\ntempo: 60\nsection A\ntempo: 60\n1 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\nsection B\ntime: 1/4\ntempo: 61\n3 | D5/4\n4 | D5/4\n5 | D5/4\n6 | D5/4\n7 | D5/4");
-    const starts = planPerformance(score, { rubato: 1 }).notes.map((n) => n.start);
+    const starts = planPerformance(score, { phrasing: 1 }).notes.map((n) => n.start);
     // all four dotted quarters before section B, not only its last four quarters
     expect(starts[3]).toBeGreaterThan(1.5 + 0.02);
   });
