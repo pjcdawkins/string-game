@@ -46,6 +46,7 @@ const { values: args } = parseArgs({
     rubato: { type: "string" },
     phrasing: { type: "string" },
     weight: { type: "string" },
+    shape: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
@@ -79,6 +80,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
+  --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -131,6 +133,7 @@ const plan = planPerformance(score, {
   rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   weight: args.weight === undefined ? undefined : Number(args.weight),
+  shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
 });
@@ -340,6 +343,7 @@ const name = [
   args.rubato && `rubato${args.rubato}`,
   args.phrasing && `phrasing${args.phrasing}`,
   args.weight && `weight${args.weight}`,
+  args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,

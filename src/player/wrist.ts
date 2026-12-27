@@ -20,15 +20,20 @@ import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
  * after another of SPEED_UP_S. */
 const SLOW_S = 0.02;
 const SPEED_UP_S = 0.04;
-/** On the same string the weight comes off and is back in these times. */
+/** On the same string the weight comes off in this time. */
 const LIGHTEN_S = 0.02;
-const LEAN_S = 0.015;
 const LIGHTENED = 0.97; // of the weight
 /** On a new string it stays on, with this share more at first, gone after CROSS_S. */
 const CROSS_WEIGHT = 0.5;
 const CROSS_S = 0.06;
 /** Getting up to speed so soon takes more bite than the usual attack (see KEY_ATTACK). */
 const BITE = 2;
+/** On the same string, a little less will do... */
+const SAME_BITE = 1.5;
+/** ...and the weight is back after LEAN_S and this many periods of the note: the bow turns the string's
+ * motion round over several trips of the wave. Back sooner, the string slips twice a period. */
+const LEAN_S = 0.015;
+const LEAN_PERIODS = 4;
 /** Into a long stroke there is time to draw the note out instead: the bow gathers speed more
  * slowly, and so needs less bite, and less weight on a new string. Strokes up to BRISK_S
  * (seconds) turn as above, and from BROAD_S on wholly like this. */
@@ -53,6 +58,7 @@ export interface Turn {
   time: number;
   end: number; // of the stroke
   crossing: boolean; // onto another string
+  period: number; // of the note it turns into (seconds); of two, the lower
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
 }
 
@@ -117,8 +123,9 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
       // a stroke shorter than the usual attack gets no further than it would have
       const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUp));
       if (since < ATTACK_S) v = loosen(v, swung, turn);
-      const bite = keyBite(since, { ...KEY_ATTACK, bite: BITE + (DRAWN.bite - BITE) * drawn }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / LEAN_S)), turn);
+      const usualBite = turn.crossing ? BITE : SAME_BITE;
+      const bite = keyBite(since, { ...KEY_ATTACK, bite: usualBite + (DRAWN.bite - usualBite) * drawn }) / keyBite(Math.max(0, pressed.time - turn.time));
+      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / (LEAN_S + LEAN_PERIODS * turn.period))), turn);
     }
     const coming = turns[next];
     if (coming) {

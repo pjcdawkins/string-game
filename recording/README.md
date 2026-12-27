@@ -204,11 +204,12 @@ picked these by ear:
 *The wrist* is not in the score: the user asked for it to depend on speed and articulation, as a
 player's does. Where the bow turns round on the string, the wrist and fingers give (`src/player/wrist.ts`),
 so that the bow swings through the turn and the string rings on. They heard it first in the Allemanda, "the
-epitome of legato 16ths", and then on the cello. For fast music a player stiffens it. So the quicker of the
-two strokes at a turn decides (`loosenWrist` in `bowing.ts`): stiff up to 0.16 s, fully elastic from 0.2 s.
-The pieces leave a gap there: sixteenths have 0.21 to 0.25 s in the allemandes and the cello's Prélude, and
-0.17 or less in the Corrente, the Giga and the Allegro assai. Where the bow is lifted it does not turn, so
-detached notes are left alone. Failed notes a run, in Node, 8 seeds (Prélude 16):
+epitome of legato 16ths", and then on the cello. For very fast music a player stiffens it. So the quicker of the
+two strokes at a turn decides (`loosenWrist` in `bowing.ts`): on one string stiff up to 0.1 s, fully elastic from 0.12 s, and onto
+another string stiff up to 0.16 s, fully elastic from 0.2 s, as quick crossings on the violin speak better so.
+It was the second pair for both, until the user preferred the 0.125 s sixteenths of the Corrente and the cello's Courante elastic (heard with
+the crossings loose too). Where the bow is lifted it does not turn, so detached notes are left alone. The lower the note, the
+longer the weight takes to come back (MODEL_NOTES "A lower note needs longer"). The table is from before both of these. Failed notes a run, in Node, 8 seeds (Prélude 16):
 
 | | stiff | by itself |
 |---|---|---|
@@ -224,7 +225,24 @@ detached notes are left alone. Failed notes a run, in Node, 8 seeds (Prélude 16
 | cello Menuets | 0.1 ± 0.1 | 0.5 ± 0.3 |
 | cello Sarabande (20 seeds) | 0.4 ± 0.1 | 0.1 ± 0.1 |
 
-The two gigues have no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
+The two gigues then had no turn long enough to loosen it: the same with both, 0.3 and 0.5 (4 seeds).
+
+With 0.1 s for the limit on one string, not 0.16 (6 seeds, La Folia 18):
+
+| | 0.16 s | 0.1 s |
+|---|---|---|
+| Corrente | 0.5 ± 0.5 | 0 |
+| Giga | 0.2 ± 0.2 | 0.5 ± 0.3 |
+| Allegro assai | 2.0 ± 0.7 | 1.7 ± 0.4 |
+| Caprice | 2.0 ± 0.6 | 1.7 ± 0.7 |
+| La Folia | 3.4 ± 0.4 | 5.0 ± 0.6 |
+| cello Courante, Gigue | 0 | 0 |
+
+La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most are not at a turn that this loosened.
+
+That was before notes were drawn out at string changes (below). With both, against that alone (8 seeds, La Folia 16), nothing is worse: La Folia
+4.2 ± 0.5 and now 3.2 ± 0.4, Allemanda 0.6 and 0.4, Corrente 0.9 and 0.2, Sarabanda 0.4 and 0.1, cello Allemande 0.9 and 0.1, Courante 0.2
+and 0.1, Sarabande 0.4 and 0.2 (0.1 to 0.5 either way).
 
 The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
 there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
@@ -564,6 +582,8 @@ As heard in the Allemanda, against the mean of all notes (dB, seed 1; the beats 
 
 So ornament used to be as loud as the chord notes around it.
 
+The user found the differences too much, so it stays off for now.
+
 Failed notes, 20 seeds: 0.6 +- 0.1 of 545 a run, as without it.
 
 ## A player with a body
@@ -606,6 +626,12 @@ other pieces do without, and are planned as they were. What the body can do is k
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
   score is where one starts. Only the carol plays with it; the figures are a first guess, not measured from a player. It knows
   nothing of harmony or contour. With `style: baroque` it is `settlePhrases` instead: see "The Allemanda's phrases".
+- *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, in every piece (`--shape 0` for none): a long bow, one note or a slur, is not even. The user, a violinist: it is "like
+  a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The
+  first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
+  the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
+  It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
+  "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

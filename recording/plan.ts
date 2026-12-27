@@ -19,6 +19,7 @@
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a softer or louder one where the score says so (see src/player/dynamics.ts), and a small slowing over the last
  *   bar of the piece. The score can also ask to hold a note (FERMATA) or slow down (RIT).
+ * - A long bow can have a shape of its own: see `shape`.
  * - Beats: a score can say what each beat weighs, `beats: strong strong weak`.
  * - Trills: alternate in one bow, starting on the written note, quickening, and
  *   stopping on it (see TRILL). Turns are played on the note, before what follows (see TURN).
@@ -72,6 +73,8 @@ export interface PlanOptions {
   /** How far the notes that carry the harmony stand out from those that adorn it; 0, the default unless the score
    * has a `weight:`, for not at all. */
   weight?: number;
+  /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
+  shape?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -467,12 +470,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("shape", 1), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -515,7 +518,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     for (const e of [...events, ...extra]) e.loud *= at.get(e.tick) ?? 1;
   }
   const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (weight && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
-  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics };
+  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
