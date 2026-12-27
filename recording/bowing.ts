@@ -37,6 +37,9 @@ export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnP
  * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
 const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 } };
 
+/** Reaching or leaving two strings this soon after a stroke starts (seconds) is part of its attack, as in a rolled chord. */
+const CHORD_S = 0.15;
+
 /** Does this start a stroke, end one or change what is held? */
 export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
   bow !== undefined || string !== undefined || stop !== undefined || hold !== undefined;
@@ -62,15 +65,18 @@ export function loosenWrist(actions: Action[], end: number, wrist?: Wrist): void
     const give = giveFor(quicker, crossings.has(a) ? GIVES.crossing : GIVES.same);
     if (give > 0) a.give = give;
   });
-  let under: number | undefined; // the string, if only one is under the bow
+  let under: number[] = []; // the strings, whether or not the bow moves
   let bowing = false;
+  let since = 0; // when this stroke started
   const moves = actions.filter(handsMove);
   moves.forEach((a, i) => {
     const from = under;
-    if (a.hold) under = undefined;
-    else if (a.string !== undefined) under = a.string;
-    if (a.bow !== undefined) bowing = a.bow !== 0;
-    else if (bowing && from !== undefined && under !== undefined && from !== under) {
+    if (a.hold) under = a.hold.map((h) => h.string);
+    else if (a.string !== undefined) under = [a.string];
+    if (a.bow !== undefined) [bowing, since] = [a.bow !== 0, a.time];
+    else if (bowing && from.length && under.some((s) => !from.includes(s))) {
+      // the bow rolls through a chord while it is still setting off
+      if (from.length + under.length > 2 && a.time - since < CHORD_S) return;
       const give = giveFor((moves[i + 1]?.time ?? end) - a.time, GIVES.crossing);
       if (give > 0) a.give = give;
     }

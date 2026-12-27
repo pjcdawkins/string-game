@@ -1420,7 +1420,7 @@ turn (median 1.1 mm, at most 6): no difference on the violin. In the cello's All
 fast passage never warms it. Tried with what there is, in the Giga and La Folia from bar 113 (before `STRICT`): thermal softening x1.6, about 1% more of the time clean
 in every kind of note, wrong notes the same within the scatter; hair 0.03 wide, 1 to 2% more, and wrong notes no fewer; a looser contact along the hair (`torsional` + 0.06), nothing clear.
 Hair is stiff along its length and should give little (some 40 kg/s against a string's 0.2 to 1, an estimate). A stick that gives under a change of weight,
-and rosin that stays warm over several notes, are not modelled and not tested.
+and rosin that stays warm over several notes, were tested later: "The notes that still slipped".
 
 **Not done.** Live playing: there crossings still jump, as the player cannot know what is coming. `evenOut` still reckons how loud a note is
 from its best place.
@@ -1449,7 +1449,78 @@ So the limit is now 0.08 s, with full give from 0.1 (La Folia then 82.7 ± 0.4% 
 third quicker: 82.5%, 4.3 ± 0.7. The weight back after 6 periods, not 4: 82.4%, 3.1 ± 0.4; after 2.5: 81.4%, 4.8 ± 0.6. Nothing beats what is there.
 
 *What is left.* A third of the wrong notes in La Folia are slurred, where the bow does not turn. Two notes have a fifth of them, whatever the
-wrist does: the G5 of bar 126, two new strings at once under a slur, and the open D of bar 207, after a soft C#4. Those are for the player to solve in other ways.
+wrist does: the G5 of bar 126, two new strings at once under a slur, and the open D of bar 207, after a soft C#4. Those are for the player to solve in other ways: see the next section.
+
+## The notes that still slipped, and whether heat would help
+
+**Why they slip.** Counted slip by slip, a wrong note does not jump on the way. The string slips twice a period from the start and never gets out of
+it. That is a bow too fast for its weight, so near the bridge, on a string that was silent (see "Crossings"). The two worst in La Folia:
+
+- *G5 in bar 126*: the wrist does nothing here. The rule for rolling over to a new string (`loosenWrist`) left out every change to or from two strings,
+  so two silent strings met the bow at full speed with half the weight each.
+- *Open D in bar 207*: after a soft note on the G the bow is 34 mm from the bridge, a tenth of the open string, and got up to speed in 80 ms, as
+  anywhere else. In 23 of 24 runs it then slipped twice a period; often the pitch still counted as right.
+
+**What the player does now** (`src/player/wrist.ts`)
+
+- *The bow rolls over to two strings as well*, slowing more and for longer than to one, with half as much weight again at first (`ROLL_ONTO_TWO`). That is about the weight it had: it
+  is the speed that gives. Time in one slip a period on such notes, bars 118-130, 8 seeds: 77% before, 84 now (80 with a quarter more, 87 with twice, but that has more accent). The weight it settles on is for both
+  strings. At first it was for one, which sank to half and doubled in one step after 0.3 s: no worse in wrong notes, but a bump. Not in a rolled chord, whose bow is still setting off (`CHORD_S`): slowed there as well,
+  a cello's Sarabande had its new bows on a new string clean 67% of the time, not 71 (40 seeds).
+- *A long stroke onto a new string gathers speed more slowly near the bridge*: up to twice as slowly, by (0.2 / share of the string)^2 (`nearness`). In 24 to 32 runs of bar 207, in one slip a period 0.2 to 0.3 s in:
+  9% before, 59% with 0.16 for the 0.2, 69 with 0.18, 78 with 0.2, 63 with 0.25. More weight instead: 22 to 47%. Only on the violin: a cello's bow is twice as heavy
+  for its speed, and slower it chokes the string (such notes 70 to 66% clean in the Sarabande, 61 to 53 in the Allemande).
+
+Wrong in 108 runs of each passage, before and after: the G5 38 and 1, the D 18 and 3, all notes of bars 124-127 and 205-208 101 and 17.
+
+Wrong notes a run, and % of the time in one slip a period, on the whole and by how a note is reached:
+
+| | seeds | wrong | new string, new bow | new string, slur |
+|---|---|---|---|---|
+| La Folia 113-216 | 16 | 3.6 +- 0.3, 2.6 +- 0.4 | 72.5, 74.5 | 80.3, 83.7 |
+| La Folia 1-112 | 8 | 3.9 +- 0.7, 3.1 +- 0.6 | 83.6, 84.7 | |
+| Caprice | 6 | 9.5 +- 1.7, 6.2 +- 1.5 | 69.9, 70.1 | |
+| Sarabanda | 12 | 1.3 +- 0.3, 0.7 +- 0.3 | 84.3, 87.7 | 87.0, 86.9 |
+| Allemanda | 8 | 1.5 +- 0.3, 0.9 +- 0.2 | 72.1, 72.7 | |
+| Allegro assai | 6 | 5.3 +- 1.4, 5.3 +- 1.2 | 56.4, 57.1 | |
+| God rest you merry | 8 | 0.1 +- 0.1, 0 | 73.6, 72.8 | |
+| cello Sarabande | 40 | 0.3 +- 0.1, 0.3 +- 0.1 | 70.9, 71.0 | 79.1, 78.4 |
+
+The Giga and the cello's Allemande and Prelude are played exactly as before. No one piece's fall in wrong notes is beyond doubt, but none has more. The accent is no greater (La Folia 1.9 and 1.8 dB). What is left
+is scattered over quick new bows of some 0.1 s. Live playing is unchanged: this needs to know what is coming.
+
+**Would a warmer rosin help?** (The user's question.) No, in this model. Tried in La Folia 113-216, 12 seeds each, with the player as before; accent is the most above 2 kHz in the first 125 ms, against the end of the note:
+
+| | wrong notes a run | one slip a period: same string, new bow | new string, new bow | new string, slur | accent |
+|---|---|---|---|---|---|
+| as it is | 3.6 +- 0.4 | 82.6% | 72.6% | 80.4% | 1.9 dB |
+| softening x1.6 | 4.3 +- 0.6 | 83.5 | 73.9 | 80.6 | 1.9 |
+| heat that stays 0.1 s as well, sliding friction | 5.0 +- 0.6 | 82.2 | 71.8 | 79.9 | 1.8 |
+| three times as much of it | 6.6 +- 0.5 | 80.2 | 71.1 | 78.0 | 1.9 |
+| the same, staying 1 s | 4.1 +- 0.6 | 81.4 | 71.2 | 78.1 | 1.9 |
+| heat that loosens the grip (static friction) by some 10 to 15% | 3.4 +- 0.5 | 83.4 | 72.0 | 80.2 | 1.9 |
+| cold rosin grips 17% more, warm as now | 3.1 +- 0.3 | 84.4 | 75.1 | 84.0 | 2.3 |
+| 17% more grip, no heat | 2.7 +- 0.5 | 84.3 | 74.8 | 82.9 | 2.3 |
+| 8% more grip, no heat | 4.3 +- 0.6 | 84.1 | 74.2 | 81.1 | 2.1 |
+| 40% more grip cold, loosened more by heat | 2.2 +- 0.3 | 84.1 | 76.1 | 83.5 | 2.6 |
+| hair that gives along its length, 2.3 g | 2.8 +- 0.5 | 83.7 | 72.8 | 80.2 | 1.9 |
+| 0.8 g | 5.0 +- 0.5 | 83.0 | 71.2 | 80.1 | 2.0 |
+| a stick that gives: the weight lags the hand, 14 Hz | 7.3 +- 0.8 | 68.8 | 66.6 | 75.0 | 2.1 |
+
+- *Heat that stays makes it worse.* The softer the sliding friction, the less hold a light bow has. Mansour et al. (2016) found the same direction in their
+  simulations: with a thermal friction the least force that works goes up "considerably", and so does the most.
+- *What helps is grip, and it need not be cold rosin*: the static friction 17% higher without any heat did as well. It costs 0.4 dB of accent, and
+  would change every stroke, live ones too. Not adopted; open.
+- *The hair*: a spring and mass at 1950 Hz, Q 10. The two rows differ in opposite directions and the slips hardly change, so nothing is shown. Mansour et al.: hair that gives lowers both the least and
+  the most force "by a small amount", and a flexible stick adds little to that.
+- *The stick* is crude, a lag of the whole weight, with the player not adapted to it. It blurs the wrist's quick unweighting, which is why it does so badly.
+
+What is known of the real thing, and what is not:
+
+- J. Woodhouse, euphonics.org 9.6.2 and 9.6.3: in a simulated transient the contact warms to some 70 degrees C, and goes up and down by some 30 within each period. Glass transition of a violin rosin: 49 degrees (measured).
+  His model starts each note at room temperature. So most of the warmth is a steady background, which ours leaves out. How long it lasts between notes was not found: 0.1 s and 1 s are guesses.
+- H. Mansour, J. Woodhouse, G. Scavone, "Enhanced wave-based modelling of musical strings", part 2 (Acta Acustica 102, 2016): cello hair, some 10 kg/s along its length (estimated, 50 hairs active), first resonance near
+  1950 Hz; Q 10 is Gough's estimate. K. Guettler, "Some physical properties of the modern violin bow": 4.2 to 6 g of hair; a bouncing rate of about 13 to 14 Hz a third of the way up from the frog.
 
 ## Dynamics (added later than the notes below)
 
@@ -1748,7 +1819,7 @@ under a slur, and the G3 after it, a bow change on the same string. The G is som
 speed needs up to three times the weight, and a quick turn nearly that. If the bow starts slower it needs far less:
 
 - *Under a slur* (`giveAtRolls`): the bow slows to half its speed as it rolls over and is back after 0.1 s, with only the bite of any
-  new note. As before, not for notes under 0.16 s, nor to or from two strings at once. The app's keys and mouse still catch the string.
+  new note. As before, not for notes under 0.16 s, nor then to or from two strings at once (that came later: "The notes that still slipped"). The app's keys and mouse still catch the string.
 - *At a turn* into a stroke of 0.5 s or more, 80 ms to get up to speed instead of 40, bite 1.2 instead of 2, and half the
   extra weight on a new string. Up to 0.3 s nothing changes.
 
