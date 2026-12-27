@@ -240,6 +240,10 @@ With 0.1 s for the limit on one string, not 0.16 (6 seeds, La Folia 18):
 
 La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most are not at a turn that this loosened.
 
+That was before notes were drawn out at string changes (below). With both, against that alone (8 seeds, La Folia 16), nothing is worse: La Folia
+4.2 ± 0.5 and now 3.2 ± 0.4, Allemanda 0.6 and 0.4, Corrente 0.9 and 0.2, Sarabanda 0.4 and 0.1, cello Allemande 0.9 and 0.1, Courante 0.2
+and 0.1, Sarabande 0.4 and 0.2 (0.1 to 0.5 either way).
+
 The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
 there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
 changes of string in the Sarabanda as accents (MODEL_NOTES "Drawing a note out").
@@ -537,6 +541,12 @@ other pieces do without, and are planned as they were. What the body can do is k
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
   score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
   nothing of harmony or contour.
+- *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, in every piece (`--shape 0` for none): a long bow, one note or a slur, is not even. The user, a violinist: it is "like
+  a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The
+  first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
+  the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
+  It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
+  "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
