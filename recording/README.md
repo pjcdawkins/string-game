@@ -573,10 +573,18 @@ So the score has `phrasing: 0.5` and `tempo: 58.5`: speeds go from 53 to 60, and
 
 ## Swells
 
-The user had this turned on for the Allemanda; no other score sets it. `swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
+The user had this turned on for the Allemanda. `swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
 relaxes, in full if it has 14 beats; the line, by how much higher it is than it has been of late; and the harmony, if it is written out, a seventh a little and a diminished chord more.
 Without a key the first two do it. In the Allemanda it is up to 2.8 dB each way by the half bar, always gradual. The high notes are the violin's weakest, so a swell towards them mostly
 makes up for that: the loudest and softest half bars are 7.6 dB apart, and 7.2 without. Failed notes, 20 seeds: 0.8 +- 0.3 of 545 a run.
+
+### The cello's Allemande
+
+The same method on a second piece (BWV 1007), with the Allemanda's settings: `phrasing: 0.5` and `swell: 1`. The phrases and the harmony are our reading, helped by a published
+analysis of the harmony. Full closes: bar 4 (G), bar 24 (A minor) and bar 29 (G). Light ones: bars 6, 8, 12 and 22. The tempo is 64.25, not 66, so that the fastest note goes at the old 66.
+
+Speeds go from 58 to 66 beats a minute, the middle 80% from 62.4 to 65.2. Barlines keep within 0.06 s of a steady pulse in the first half; in the second they come some 0.2 s late as a whole, from the slow start
+after the double bar. The swells are up to 2.6 dB each way by the half bar. It lasts 120 s, not 117. Failed notes, 20 seeds: 0.3 +- 0.1 of 507, and 0.6 +- 0.2 of 503 before.
 
 ## Pillars and ornament
 

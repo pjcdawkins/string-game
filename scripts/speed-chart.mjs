@@ -72,11 +72,30 @@ function optionsOf(text) {
   );
 }
 
+/** Where notes with grace notes are: those are played before the beat, and the plan has them at the same place in the score. */
+const graces = new Map();
+for (const s of score.sections) {
+  for (const b of s.bars.filter((b) => !b.upbeat)) {
+    let ticks = 0;
+    for (const it of b.items) {
+      if (it.graces) graces.set((b.number + ticks / beatTicks / beats).toFixed(4), it.graces.length);
+      ticks += it.length;
+    }
+  }
+}
+
 /** How fast each note goes: from where to where in the score, in bars, and beats a minute. */
 function lineFor(setting, name) {
   const plan = planPerformance(score, { ...(bars && { bars }), repeats: false, ...optionsOf(setting) });
   const at = ({ bar, beat }) => bar + (beat - 1) / beats;
-  const onsets = plan.notes.map((n) => ({ at: at(n), start: n.start })).sort((a, b) => a.start - b.start).filter((n, i, all) => !i || n.at > all[i - 1].at + 1e-6);
+  const skipped = new Map();
+  const onsets = plan.notes.map((n) => ({ at: at(n), start: n.start })).sort((a, b) => a.start - b.start).filter((n) => {
+    const place = n.at.toFixed(4);
+    const before = skipped.get(place) ?? 0;
+    if (before >= (graces.get(place) ?? 0)) return true;
+    skipped.set(place, before + 1);
+    return false;
+  }).filter((n, i, all) => !i || n.at > all[i - 1].at + 1e-6);
   const speeds = onsets.slice(0, -1).map((n, i) => {
     const next = onsets[i + 1];
     return [n.at, next.at, Number(((60 * beats * (next.at - n.at)) / (next.start - n.start)).toFixed(2))];
