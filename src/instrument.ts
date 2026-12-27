@@ -109,27 +109,31 @@ export const STRINGS: InstrumentString[] = [
   { name: "E5", numeral: "I", spec: { ...VIOLIN[3], loss: 0.25, nonlinearity: 0.06, tension: STRING_TENSION, torsional: 0.4, thermal: 0.25, polarisation: PLUCK_POLARISATION, bowWeight: E_WEIGHT } },
 ];
 
-// D'Addario Kaplan Solutions, as measured by Mansour, Woodhouse and Scavone (MODEL_NOTES)
+// D'Addario Kaplan Solutions, as measured by Mansour, Woodhouse and Scavone (MODEL_NOTES). Their strings lay on a
+// granite base. On three real cellos Percival measured 1.4 to 3 times that damping, so it is doubled.
+const ON_A_CELLO = 2;
 const CELLO = physical([
-  { f0: 220 * (2 / 3) ** 3, tension: 131.5, bendLoss: 10 },
-  { f0: 220 * (2 / 3) ** 2, tension: 135.5, bendLoss: 4.8 },
-  { f0: 220 * (2 / 3), tension: 135.9, bendLoss: 2.9 },
-  { f0: 220, tension: 171, bendLoss: 1.3 },
+  { f0: 220 * (2 / 3) ** 3, tension: 131.5, bendLoss: 10 * ON_A_CELLO },
+  { f0: 220 * (2 / 3) ** 2, tension: 135.5, bendLoss: 4.8 * ON_A_CELLO },
+  { f0: 220 * (2 / 3), tension: 135.9, bendLoss: 2.9 * ON_A_CELLO },
+  { f0: 220, tension: 171, bendLoss: 1.3 * ON_A_CELLO },
 ]);
 
-/** A cello bow is heavier, and its player leans on it more: the same Pressure is this
- * much more force. With less, the C often double-slips, or starts on an overtone. */
-const CELLO_BOW_WEIGHT = 2;
+/** Bow force per unit of Pressure on each of the cello's strings, 2 on the D: a cello bow is heavier than a violin's,
+ * and its player leans on it more. The least force that holds a note grows as the square of the string's
+ * impedance and the most as the impedance (Schelleng), so the middle between them, on a log scale, grows as its
+ * power 1.5. That is its square root here, as force acts on a string relative to its impedance. */
+const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 2 * Math.sqrt(impedance / CELLO[2].impedance));
 
 /** A cello's strings: C2 to A3, in pure fifths from the A an octave below the violin's.
  * The model's `loss` acts once per period, and a cello's periods are three times as long, so
  * with the violin's values its strings would ring for three times as long. It may well be
  * above 1 for that reason. The rest follows the violin's grading. See MODEL_NOTES.md, "Cello". */
 export const CELLO_STRINGS: InstrumentString[] = [
-  { name: "C2", numeral: "IV", spec: { ...CELLO[0], loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "G2", numeral: "III", spec: { ...CELLO[1], loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "D3", numeral: "II", spec: { ...CELLO[2], loss: 1.2, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
-  { name: "A3", numeral: "I", spec: { ...CELLO[3], loss: 1, nonlinearity: 0.2, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT } },
+  { name: "C2", numeral: "IV", spec: { ...CELLO[0], loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[0] } },
+  { name: "G2", numeral: "III", spec: { ...CELLO[1], loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[1] } },
+  { name: "D3", numeral: "II", spec: { ...CELLO[2], loss: 1.2, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[2] } },
+  { name: "A3", numeral: "I", spec: { ...CELLO[3], loss: 1, nonlinearity: 0.2, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[3] } },
 ];
 
 /** Each instrument's strings, all in the same order: lowest first. */

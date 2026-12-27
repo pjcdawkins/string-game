@@ -1117,8 +1117,9 @@ export class StringSim {
   tickComplete(bridgeIn: number): void {
     const rf = this.rfSm.tick(this.tgtRf);
     const vBow = this.bowVelSm.tick(this.tgtVel);
-    // small force noise gives the bow its breathy texture
-    const fb = this.bowForceSm.tick(this.tgtForce) * (1 + 0.08 * (Math.random() - 0.5));
+    // a little noise in the force, so that no two strokes are quite alike. More spoils the
+    // starts of notes, and is hardly heard as breath (MODEL_NOTES "What keeps a note from speaking cleanly")
+    const fb = this.bowForceSm.tick(this.tgtForce) * (1 + 0.02 * (Math.random() - 0.5));
 
     // --- nut reflection
     const nutOut = -this.nutCoeff * this.sAtNut;

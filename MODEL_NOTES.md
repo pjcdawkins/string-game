@@ -70,7 +70,8 @@ straight line, which takes some treble off at every read, and a short string is 
   already do, and most of what an E loses.
 - H. Mansour, J. Woodhouse, G. Scavone, "Enhanced wave-based modelling of musical strings", parts 1 and 2 (Acta Acustica
   102, 2016), table I: tension, impedance, stiffness and damping of D'Addario Kaplan Solutions cello strings, on a granite
-  base. The cello's `bendLoss` is fitted by eye to their formula at 2-4 kHz. Percival's cellos have 1.4 to 3 times as much.
+  base. The cello's `bendLoss` is fitted by eye to their formula at 2-4 kHz. Percival's cellos have 1.4 to 3 times as much. Since doubled for that
+  reason, see "What keeps a note from speaking cleanly"; the figures in this section are from before.
 - "Typical string properties", knutsacoustics.com: ranges of tension and impedance, which the violin's typical 44, 45, 55 and 77 N lie in.
 - C. Desvages (PhD thesis, Edinburgh 2018): Pickering's constants for violin strings.
 
@@ -1593,7 +1594,43 @@ tipped by rounding, not the timing of the controls. With the new limit both seed
 
 - *It is not the new strings*: the version before them did the same.
 - *A stiff wrist* is no better on the cello (31%). *Weight* up to twice, *speed* and *contact point* alone did little.
-- *Crossings* are as they were, about 48% on the cello, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+- *Crossings* are as they were, about 48% on the cello, and nothing tried here helped: more or longer extra weight, a quicker or slower start. What did is below.
+
+**What keeps a note from speaking cleanly** (added later). Three things in the model, found by changing one at a time and measuring how much of
+each note has one slip a period:
+
+- *The cello's strings were too little damped.* `bendLoss` came from strings on a granite base. On real cellos Percival measured 1.4 to 3 times that
+  (see "What makes one string unlike another"), so it is doubled. Every kind of note gains; three times as much gains little more.
+- *All its strings had the same weight*, 2. The C and G wanted more, the A less. The least force that holds a note grows as the square of the
+  impedance and the most as the impedance, so the middle goes as its square root in these units: 3.0, 2.4, 2 and 1.8. The violin gains
+  nothing clear by the same rule, and keeps its own.
+- *The noise in the bow's force* was +-4%, new at every sample. It upset string changes above all (two pieces each, 0.12 to 0.3 s a note):
+
+| noise, times what it was | 2 | 1 | 1/2 | 1/4 | 0 |
+|---|---|---|---|---|---|
+| violin, crossing | 55 | 63 | 72 | 79 | 86 |
+| cello, crossing | 38 | 51 | 54 | 56 | 68 |
+
+  Slower noise of the same size (below 1 or 5 kHz) is no better; below 100 Hz, as good as 1/4 on the violin only. It was there for breath, but lifts
+  what lies between the harmonics by 1 to 5 dB at most, at some -55, where recordings have -30 to -45. It is now 1/4. Not 0: then every take is the
+  same, wrong notes too (Sarabanda 2, Corrente 1, La Folia 5, every time). Breath that can be heard would have to be added to the sound, not to the force.
+
+All three, against before, on two other takes of the whole pieces (notes of 0.12 to 0.4 s), % of the time in one slip a period:
+
+| | same string | crossing | slurred |
+|---|---|---|---|
+| cello Prelude | 50 to 59 | 42 to 57 | 66 to 86 |
+| cello Allemande | 59 to 67 | 49 to 61 | 81 to 87 |
+| cello Courante | 43 to 61 | 31 to 51 | 71 to 84 |
+| violin Allemanda | 82 to 82 | 68 to 78 | 85 to 84 |
+| violin Corrente | 75 to 74 | 71 to 78 | 81 to 79 |
+
+Wrong notes a run: none in 8 takes of each of the six movements of the cello suite (before: Prelude 1.1 +- 0.5, Menuets 0.5 +- 0.4, others up to 0.25).
+On the violin, 8 takes: Allemanda 0.4 to 0, Corrente 0.25 to 0; 16 of La Folia: 3.5 +- 0.4 to 3.2 +- 0.3. The Sarabanda is worse, 0.04 to 0.4 +- 0.2 (24 takes):
+two notes next to each other start an octave high in 1 take of 5. Attack maps: 79 to 80% clean.
+
+*No help*: torsion, thermal friction, loss at the bridge, stiffness, the pitch drift, the second polarisation, a nearer or farther contact point,
+a faster or slower bow. A flat hair (0.05) gains a little on new bows and loses as much under slurs.
 
 **How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
 (2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
@@ -2042,7 +2079,7 @@ and 12 semitones up.
 - *Loss and darkness act once per period.* A cello's periods are three times as long, so the
   violin's values would ring three times as long and too brightly. With 1–1.6 for `loss`,
   open plucks fall 40 dB in 3.4 (A) to 7.9 s (C), the violin's in 1.0 to 3.4 s.
-- *A heavier bow* (`bowWeight` 1.3; now 2, see "What makes one string unlike another"). With the violin's, the open C had a bad patch exactly at
+- *A heavier bow* (`bowWeight` 1.3; now 1.8 to 3, see "What makes one string unlike another"). With the violin's, the open C had a bad patch exactly at
   the default pressure: over 12 noise seeds it caught the fundamental 3 times at 0.45, but
   12 times at 0.35 and at 0.55. More darkness, loss, torsion or thermal softening
   helped only partly. At 1.3 it is 12 of 12, and all strings and stops lock at the
