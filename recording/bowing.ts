@@ -706,8 +706,8 @@ const DRIFT = Math.log(4 / 3) / REACH_STEPS;
 /**
  * Where the bow is as it moves from one distance to the next. Away from the bridge it goes before
  * the change, while the bow is still heavy, and towards it after, once it is heavy: a light
- * bow near the bridge is what catches the wrong note. `drifts`: under a long bow with a shape it also
- * moves by next to nothing, in one go.
+ * bow near the bridge is what catches the wrong note. `drifts`: in a plan whose long bows have a shape,
+ * any change smaller than DRIFT is made in one go, under whichever bow it comes.
  */
 export function reachSteps(reach: BowDistance[], drifts = false): BowDistance[] {
   return reach.flatMap((to, i) => {
