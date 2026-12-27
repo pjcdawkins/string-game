@@ -81,6 +81,8 @@ export interface PlanOptions {
   harmony?: number;
   /** How far the bow evens out the notes that this instrument plays louder or softer than others, from 0 for not at all to 1. 0.8 by default, unless the score has an `even:`. */
   even?: number;
+  /** How gently the bow lets in the notes that come out loud, at a new bow: 0, the default unless the score has a `gentle:`, to 1. */
+  gentle?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
 }
@@ -126,6 +128,7 @@ export interface Action {
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
+  gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
 }
@@ -502,12 +505,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "harmony" | "even" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, swell, harmony, evens, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("even", 0.8), share("shape", 1), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, swell, harmony, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("even", 0.8), share("gentle"), share("shape", 1), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -554,7 +557,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   }
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
   const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || ((weight || swell) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
-  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }) };
+  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {

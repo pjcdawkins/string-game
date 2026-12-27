@@ -370,6 +370,15 @@ describe("turns, fermatas and marked bows", () => {
     expect(evened[2] / plain[2]).toBeGreaterThan(1.05);
   });
 
+  it("lets loud notes in gently, if asked, but not an accent", () => {
+    const starts = (note: string, gentle?: number): number[] =>
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 ${note} B4/4 B4/4\n2 | B4/1`), { gentle, even: 0, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.gentle ?? 0);
+    expect(starts("A4/4")).toEqual([0, 0, 0, 0, 0]);
+    expect(starts("A4/4", 1)).toEqual([0, 1, 0, 0, 0]); // A4 is one of the violin's loudest
+    expect(starts("A4/4", 0.5)[1]).toBe(0.5);
+    expect(starts("A4/4>", 1)[1]).toBe(0);
+  });
+
   it("runs on into a joined section: no close, no breath", () => {
     const text = (joined: string): string => `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | D5/4 E5/4 F5/4 G5/4\nsection B\n${joined}3 | D5/4 E5/4 F5/4 G5/4\n4 | D5/4 E5/4 F5/4 G5/4`;
     expect(formatScore(parseScore(text("joined: yes\n")))).toContain("joined: yes");

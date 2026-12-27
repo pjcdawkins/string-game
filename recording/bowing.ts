@@ -252,6 +252,8 @@ export interface BowStyle {
   shares?: { time: number; share: number }[];
   /** How far the bow evens out the notes that bloom and the dull ones (see evenLine). */
   even?: number;
+  /** How gently the loud notes start (see letIn). */
+  gentle?: number;
   /** How much shape a long bow has (see SHAPE). */
   shape?: number;
 }
@@ -429,6 +431,25 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
     before = { string: string ?? -1, level: heard, weight: weight * open * eased };
   });
   return shares;
+}
+
+/** A note counts as loud from so many dB over the usual one on, and wholly so from there. */
+const LOUD_DB = { from: -1, to: 2 };
+
+/** A loud note with a brisk attack sounds abrasive, so the player lets it in more gently: marks how much so on each stroke
+ * in `actions`. How loud a note is comes from the instrument and the bow together. An accent in the score is meant, and keeps its bite. */
+export function letIn(actions: Action[], strokes: BowStroke[], under: { time: number; level?: number; own?: number }[][], gentle: number): void {
+  const starts = strokes.flatMap((stroke, k) => {
+    const [first] = under[k];
+    const a = actions.find((x) => x.bow && first && Math.abs(x.time - first.time) < 1e-6);
+    if (!a?.speed || first.level === undefined || stroke.notes[0].event.item.accent) return [];
+    return [{ a, heard: first.level - (first.own ?? 0) + 20 * Math.log10(a.speed) }];
+  });
+  const usual = starts.reduce((sum, { heard }) => sum + heard, 0) / starts.length;
+  for (const { a, heard } of starts) {
+    const share = gentle * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from));
+    if (share > 0) a.gentle = share;
+  }
 }
 
 /** One stroke as the bow plays it, wherever on its hair. */

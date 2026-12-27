@@ -144,7 +144,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give! });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {

@@ -83,6 +83,16 @@ describe("an elastic wrist", () => {
     expect(long.bite).toBeLessThan(0.92 * brisk.bite);
   });
 
+  it("gathers speed more slowly, with less bite, into a note that is let in gently, if there is time", () => {
+    const steady: Curve = [{ time: 0, value: -0.2 }, { time: 1, value: 0.2 }];
+    const turned = (length: number, gentle?: number): ReturnType<typeof giveAtTurns> =>
+      giveAtTurns(steady, [{ time: 0, value: 0.4 }, { time: 1, value: 0.72 }], steady, [{ time: 1, end: 1 + length, crossing: false, period: 1 / 440, give: 1, gentle }]);
+    expect(at(turned(0.26, 1).velocity, 1.04)).toBeLessThan(0.6 * at(turned(0.26).velocity, 1.04));
+    expect(at(turned(0.26, 1).force, 1.061)).toBeLessThan(0.95 * at(turned(0.26).force, 1.061));
+    expect(at(turned(0.26, 1).velocity, 1.13)).toBeCloseTo(0.2, 3); // there in the end
+    expect(turned(0.14, 1)).toEqual(turned(0.14));
+  });
+
   describe("on the way to another string under a slur", () => {
     const slur = "1 | E4/4( F4/4) E4/4( E5/4)"; // onto a higher string, on beat 4
     const [rolled, caught] = [played(slur, "elastic"), played(slur, "stiff")];

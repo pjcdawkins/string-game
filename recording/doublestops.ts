@@ -27,7 +27,7 @@ import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, letIn, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -660,6 +660,7 @@ export function planVoices(
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+  if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
   placeContact(actions, times, reachSteps(distances, !!style.shape), at);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }

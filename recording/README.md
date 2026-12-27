@@ -270,7 +270,8 @@ most of what each note is off by. The user heard it at 0.5 and asked for 0.8, as
 | the cello's Sarabande, the same | 4 of 142 (2.2) | 7 (2.0) |
 
 A note gets at most 6 dB less bow, and 3 dB more: with 2 the dull notes stay behind (10 joins over 8 dB), and with 4 the bow is half as fast again as it ever was. The Allemanda has 16 retakes instead of 13, as the bow is planned
-anew. Wrong notes over 20 seeds: 1.0 +- 0.2, against 0.8 +- 0.2, and the Sarabanda 0.3 +- 0.1, against 0.4 +- 0.2.
+anew. Wrong notes over 20 seeds: 1.0 +- 0.2, against 0.8 +- 0.2, and the Sarabanda 0.3 +- 0.1, against 0.4 +- 0.2. The other pieces, over 10 seeds, without and with it: Corrente 0.0 and 0.7 +- 0.4, Giga 0.9 and 1.1, Allegro assai 3.5 and 1.8,
+Prelude 1.1 and 0.7, Courante 0.0 and 0.2, Menuets 0.2 and 0.6, Gigue none, God Rest You Merry 0.3 and 0.0, Caprice 2.7 +- 0.5 and 4.1 +- 0.7, La Folia 4.1 and 4.9 +- 0.6: some up, some down, and most within the error.
 
 What the user wanted to keep is kept: against the notes around them, beats 1 and 3 are 1.9 dB louder and those between beats 0.4 softer (2.1 and 0.4 without), and new down bows are 1.4 dB above up bows (1.3).
 Another fingering, the user's other idea, would do little here: A4, B4 and C5 come out within 2 dB of the same on D and A, and F#4 is louder still on the G.
@@ -278,6 +279,12 @@ Notes that a slur brings in on a new string are not made lighter by it, as they 
 
 One thing is left. An open A that a slur brings in from another string (8 of them in the Allemanda, mostly 0.13 s) is not reliable, with or without `even`: from take to take it differs by 4.5 dB on average and up to 9 dB, at the right pitch,
 where other changes of string under a slur differ by 0.5 dB. More bow there, or pressing more for its speed, helps only in part. It looks like how the string gets going, not like the phrasing.
+
+`gentle: 1` (`--gentle 1`, 0 by default) lets the notes that come out loud in more gently (`letIn`), which the user asked for as they sound abrasive. The gentler turns above are only for strokes over 0.3 s, and the Allemanda's sixteenths have
+0.26. Now any stroke of 0.25 s or more, and less so down to 0.15 s, can take 0.12 s to reach its speed instead of 0.04, with a bite of 1.2 instead of 1.5 (2 on a new string). It does so wholly if the note is 2 dB louder than usual, and not at all if
+it is 1 dB softer, or has an accent in the score. In the Allemanda that is 135 of 337 strokes. In the louder third of its short notes, what is above 2.5 kHz in the first 60 ms goes from 0.2 to 2.0 dB below what it is once the
+note is steady, and they are within 3 dB of their full level after 55 ms, not 35. The soft third stays as it was. In the cello's Allemande it is 1.1 dB. A bite of 0.6 to 0.9 with it makes little difference to the scrape, and notes start an octave high. Wrong notes over 20 seeds: 0.3 +- 0.1,
+against 1.0 +- 0.2.
 
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
