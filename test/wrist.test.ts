@@ -173,6 +173,14 @@ describe("an elastic wrist", () => {
     expect(actions.filter((a) => a.give && a.bow === undefined)).toHaveLength(1);
   });
 
+  it("is back at speed by the end of a short double stop", () => {
+    const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
+    const { velocity } = giveAtRolls(speed, force, force, [{ time: 1, end: 1.2, pair: true, give: 1 }]);
+    expect(at(velocity, 1.1)).toBeLessThan(0.25);
+    expect(at(velocity, 1.199)).toBeGreaterThan(0.99 * 0.3);
+    expect(at(velocity, 1.2)).toBe(0.3);
+  });
+
   it("settles on the weight for both strings of a double stop, without a step", () => {
     const [stiff, elastic] = (["stiff", "elastic"] as const).map((wrist) => curve(played("1 | D4/4( [A4 F5]/2.)", wrist), "bowForce"));
     const joined = 1; // well into the bar, by the plan's own time

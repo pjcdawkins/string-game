@@ -179,9 +179,10 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     if (roll && time < roll.end - 1e-9) {
       const since = time - roll.time;
       const { speedUpS, lean } = roll.pair ? ROLL_ONTO_TWO : ROLL;
-      v = loosen(v, v * slowed(since / speedUpS, roll), roll);
+      const back = Math.min(speedUpS, roll.end - roll.time); // before the hands do anything else
+      v = loosen(v, v * slowed(since / back, roll), roll);
       // the player's own bite, which this replaces, may last a frame longer
-      if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since) * (1 + lean * passing(since / speedUpS)), roll);
+      if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since) * (1 + lean * passing(since / back)), roll);
     }
     const coming = rolls[next];
     if (coming && coming.time - time < SLOW_S) v = loosen(v, v * slowed((coming.time - time) / SLOW_S, coming), coming);
