@@ -321,7 +321,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           const phrase = last(phrases)!;
           if (item.pitches.length && at % beat === 0) phrase.arrives = tick;
           const closed = phrases[phrases.length - 2];
-          if (closed && phrase.from === tick) closed.close = item.phrase ?? 3;
+          if (closed && phrase.from === tick) closed.close = pass ? 1 : (item.phrase ?? 3); // before a repeat, lightly: the section is not over
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
@@ -333,7 +333,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
       }
       if (tick === began) continue;
       if (s.meta?.joined === "yes" && last(ends) && !last(ends)!.passage) ends.pop(); // what came before did not end
-      if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
+      else if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
       ends.push({ tick, passage: false, beat });
     }
   }

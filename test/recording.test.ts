@@ -379,6 +379,13 @@ describe("turns, fermatas and marked bows", () => {
     expect(Math.max(...shares("16"))).toBeLessThan(0.1351);
   });
 
+  it("closes only lightly before a repeat", () => {
+    const text = "time: 4/4\ntempo: 120\nrepeats: yes\nsection A repeat\n1 | D5/2 A4/2\n2 | D5/1\nsection B\n3 | ,, D5/1\n4 | D5/1";
+    const [first, again] = planPerformance(parseScore(text), { phrasing: 1, shape: 0 }).notes.filter((n) => n.bar === 2);
+    expect(first.end - first.start).toBeLessThan(2.3); // 2 as written
+    expect(again.end - again.start).toBeLessThan(2.4);
+  });
+
   it("holds the last note of a section, and not the grace notes that open the next", () => {
     const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/2 A4/2\n2 | ,, D5/1\nsection B\n3 | {D4 F5}D5/1";
     const [strict, phrased] = [0, 1].map((phrasing) => planPerformance(parseScore(text), { phrasing, shape: 0 }).notes);

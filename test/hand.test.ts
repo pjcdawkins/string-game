@@ -122,7 +122,7 @@ describe("choosing a pace", () => {
 });
 
 describe("a piece played with a body", () => {
-  const strict = planPerformance(caprice, { repeats: false, ease: 0, rubato: 0 });
+  const strict = planPerformance(caprice, { repeats: false, ease: 0, rubato: 0, phrasing: 0 });
   const played = planPerformance(caprice, { repeats: false, ease: 1, rubato: 0 });
 
   it("is played as before without one", () => {
@@ -164,7 +164,7 @@ describe("a piece played with a body", () => {
   });
 
   it("broadens at the end of each variation with rubato, whatever the body", () => {
-    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, ease: 0, rubato: 1 });
+    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, ease: 0, rubato: 1, phrasing: 0 });
     const at = (p: typeof plan, bar: number): number => p.notes.find((n) => n.bar === bar)!.start;
     const more = (bar: number): number => (at(plan, bar + 1) - at(plan, bar)) / (at(strict, bar + 1) - at(strict, bar));
     expect(more(2)).toBeCloseTo(1, 6);

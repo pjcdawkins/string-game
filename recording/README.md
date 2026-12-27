@@ -731,6 +731,18 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
 
 3.8 +- 0.4 notes of 2698 go wrong in a run, over 10 seeds, and 4.2 +- 0.6 without all this.
 
+### The Caprice's phrases
+
+`phrasing: 0.3`, `swell: 1`, `harmony: 2`, as La Folia. The harmony is our reading.
+
+- *Phrases* are the halves of each variation, four bars and eight, with a full close between them. The first half is repeated, and closes only lightly before that: a repeat is no longer taken for the end of a section, with a hold and a breath (`unfold` in `plan.ts`).
+  The last variation runs on into the Finale, which has phrases at 148 and where it turns to A major, at 152.
+- *`span: 4`*, as its bars take less than a second: 3.7 s. The swell then turns once in 3.4 bars, and in 2.1 without.
+- *`rubato: 0.5`*, not 1, as phrases settle by themselves. The last bar of a variation takes 1.5 to 2.0 s, a little longer than before; that of the first half no longer broadens by itself.
+- *Tempos* are as they were: --fit asks for 1% less. It lasts 223 s, not 221, with the same four retakes.
+
+3.3 +- 0.5 notes of 1607 go wrong in a run, over 20 seeds, and 2.9 +- 0.5 without all this.
+
 ### Harmony in the swells
 
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose
