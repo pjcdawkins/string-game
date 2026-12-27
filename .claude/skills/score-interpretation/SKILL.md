@@ -59,6 +59,23 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 `ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
 only write them into a score when the user asks, as that changes what the app plays.
 
+### Phrasing a baroque dance
+
+Four pieces went this way (two allemandes, two sarabandes, violin and cello) with the same amounts, so start from them. What has to be read is where the phrases close.
+
+1. Find the closes, from the harmony and the bass: where does it arrive, and in which key? Put `,,` after a full close (a cadence in a new key, or home) and `,` after a lighter one. One every
+   three to eight bars is usual; more is fussy. The mark goes before the first note of the *next* phrase, which is often in mid-bar, after the note of arrival. Bars that repeat in fours are a hint, not a rule.
+2. Is every section a real one? Where only a repeat, or its first ending, divides the music, give the later section `joined: yes`, or the player stops and breathes there.
+3. Set `phrasing: 0.5` and `swell: 1`. If the score has `rubato: 1`, make it 0.5: it then broadens only the end of the piece.
+4. Fit the tempo, so that the top speed stays what the user knows: `npm run before-after -- --score NAME --before phrasing=0,swell=0,rubato=1,tempo=OLD --fit`. With `ease`, prefer a tempo near it that keeps the
+   number of retakes, as the bow is planned anew for each.
+5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
+6. Record and cut with the same command and `--bars` instead of `--fit`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
+
+The harmony (`=` lines) is optional, and hardly worth writing out as things are: without it the swells of these four differ by 0.1 to 0.2 dB, 0.7 at most. It is needed for `weight`.
+
+Not tried yet: quick dances (corrente, giga, menuet), which probably want less than 0.5; preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
+
 ## 3. What a good player does
 
 Learned by ear, mostly by getting it wrong first.
@@ -106,7 +123,7 @@ Learned by ear, mostly by getting it wrong first.
 2. Look at the present plan first: list the events in question (`planPerformance` with the options) with bar, beat,
    length and gap. Most surprises were visible there: retakes in a running line, octaves held with 2-3.
 3. Change the layer it belongs to. Prefer one rule that a player would recognise to several special cases.
-4. Record before and after, and cut a short clip: old version, a second of silence, new version. Send that first, then the whole piece.
+4. Record before and after, and cut a short clip: old version, a second of silence, new version (`npm run before-after`, if options of the plan make the difference). Send that first, then the whole piece.
 5. Ask one concrete question about it. You cannot hear it, so say what was measured and leave the verdict to the user.
 6. When the user corrects a choice, put the reason in the README in a line or two, with the numbers.
 

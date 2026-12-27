@@ -288,7 +288,33 @@ const PIECES = [
   suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120" }, {
     changes: [["27 | G2/8 B3/8 G3/16( F#3/16) E3/16( D3/16) B2/8 D#3/8", "27 | G2/8 B3/8 A3/16( G3/16) F#3/16( E3/16) B2/8 D#3/8"]],
   }),
-  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "40", beats: "strong strong weak", ease: "1", rubato: "1" }), // the source's 30 is very slow
+  // the source's 30 is very slow
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "39.5", beats: "strong strong weak", ease: "1", rubato: "0.5", phrasing: "0.5", swell: "1" }, {
+    // a reading: see README, "The cello's Sarabande"
+    chords: {
+      1: "G C .",
+      2: "F#o G .",
+      3: "G7 C .",
+      4: "F#o D .",
+      5: "D7 G .",
+      6: "Em A7 .",
+      7: "A7 D C#o",
+      8: "A D .",
+      9: "D D7 .",
+      10: "G B7 .",
+      11: "B7 . Em",
+      12: "Em . .",
+      13: "Bo C .",
+      14: "G#o7 Am .",
+      15: "D7 G F#o",
+      16: "D G .",
+    },
+    changes: [
+      // where phrases start
+      ["5  | A3/16 F#3/16( D3/16 C3/16) B2/8. G2/16 B2/16( D3/16 G3/16 A3/16)", "5  | , A3/16 F#3/16( D3/16 C3/16) B2/8. G2/16 B2/16( D3/16 G3/16 A3/16)"],
+      ["13 | [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)", "13 | ,, [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)"],
+    ],
+  }),
   suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light" }, {
     daCapo: 24,
     changes: [19, 67].map((bar) => [`${bar} | C#3/8( D3/8 A3/4) E3/8( F#3/16 G3/16)`, `${bar} | C#3/8( E3/8 A3/4) E3/8( F#3/16 G3/16)`]),

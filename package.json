@@ -18,6 +18,7 @@
     "attack-maps": "node scripts/attack-maps.mjs",
     "loudness-chart": "node scripts/loudness-chart.mjs",
     "speed-chart": "node scripts/speed-chart.mjs",
+    "before-after": "node scripts/before-after.mjs",
     "e2e": "vite build && node e2e/smoke.mjs",
     "recording": "vite build && node e2e/recording.mjs",
     "performance": "vite build && node e2e/performance.mjs"

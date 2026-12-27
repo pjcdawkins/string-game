@@ -610,6 +610,16 @@ seeds: 0.1 +- 0.1 of 301. Two violinists hold the end of the first half less tha
 
 The lower half of the chord in bar 21, two As an octave apart, rings some 10 dB louder than the rest of it, and in about 1 take of 10 speaks weakly instead. That was so before; the report does not judge notes touched in passing.
 
+### The cello's Sarabande
+
+The fourth piece, as a test of how far this carries: nothing in the player was changed for it, and the amounts are the violin Sarabanda's. All that was read are its phrases, four of four bars: a light close
+in bar 4 (D), the half in bar 8, and a full one in bar 12 (E minor). The tempo is 39.5, not 40, found by `npm run before-after -- --fit`, which also gives the tempos of both allemandes as they had been chosen by hand, and 46 for the Sarabanda's 45.5.
+The third beat stays 4.7 dB below the others (4.5 before); the last note of the first half gets 1.95 s and a breath of 0.36 s, not 1.74 and none. It lasts 76 s, not 74. Failed notes, 20 seeds: 0.3 +- 0.1 of 182
+(0.1 +- 0.1 before), all of them the G#2 in bar 14 (3 of 20) or the C#3 in bar 8 (2 of 20).
+
+*Is the harmony worth writing out?* Not for the swells. Without the `=` lines they differ by 0.1 to 0.2 dB in these four pieces, 0.7 dB at most, and no note moves by more than 9 ms. It is one voice of three, smoothed over 1.2 beats.
+The harmony does its work earlier, in finding where the phrases close. To hear more of it, `SAYS.harmony` in `tension.ts` would have to rise. The method is in the `score-interpretation` skill, "Phrasing a baroque dance".
+
 ## Pillars and ornament
 
 With `weight: 1` (`--weight 1`) the notes that carry the harmony stand out from those that adorn it (`weight.ts`). It changes how loud notes are, and no
