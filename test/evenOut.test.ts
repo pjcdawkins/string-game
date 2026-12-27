@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evenOut } from "../recording/bowing";
+import { evenLine, evenOut } from "../recording/bowing";
 import type { BowStroke, BowStyle } from "../recording/bowing";
 import { noteLevel } from "../recording/loudness";
 import { contactFor, planPerformance } from "../recording/plan";
@@ -30,6 +30,21 @@ describe("how loud a note comes out", () => {
 });
 
 describe("evening out", () => {
+  it("hands on what a note gets to the quick ones under its bow, but not to the next bow", () => {
+    const deep = { seconds: 0.3, level: 6 };
+    const line = [{ seconds: 3, level: 0 }, { ...deep, turns: true }, { seconds: 0.07, level: 0 }, { seconds: 0.07, level: 0, turns: true }];
+    const [, first, under, next] = evenLine(line, 1);
+    expect(first).toBeLessThan(-5);
+    expect(under).toBe(first);
+    expect(next).toBeCloseTo(0, 6);
+  });
+
+  it("does not change all at once as notes get longer", () => {
+    const own = (seconds: number): number => evenLine([{ seconds: 3, level: 0 }, { seconds, level: 6, turns: true }], 1)[1];
+    expect(own(0.08)).toBeCloseTo(0, 6);
+    expect(Math.abs(own(0.121) - own(0.119))).toBeLessThan(0.5);
+  });
+
   it("gives a note less bow where a slur would make it stick out on a new string", () => {
     const [, d, cSharp] = speeds(planned("1 | E4/4( D4/4 C#4/4)"));
     expect(cSharp).toBeLessThan(0.75 * d);

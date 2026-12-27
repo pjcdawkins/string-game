@@ -277,6 +277,9 @@ What the user wanted to keep is kept: against the notes around them, beats 1 and
 Another fingering, the user's other idea, would do little here: A4, B4 and C5 come out within 2 dB of the same on D and A, and F#4 is louder still on the G.
 Notes that a slur brings in on a new string are not made lighter by it, as they have the rule above.
 
+*Short notes.* A note under 0.12 s used to copy what the one before it got, which was meant for trills. So in a line of short separate bows one deep note, played 6 dB softer, took a whole bar with it, and the Giga changed everywhere when its
+sixteenths went from 0.119 to 0.122 s. Now a new bow starts afresh, and the evening fades in from 0.08 to 0.12 s. The Allemanda, both Sarabandes, the Prelude and the Menuets play as before, within 1 dB.
+
 *The open A in a slur.* The violin's open A, brought in from another string by a slur, was not reliable, with or without `even`: from take to take it differed by 5.7 dB on average in the Allemanda, at the right pitch, and by 5.1 in the Giga,
 as the string took its time to swing. Less weight is worse, more helps. Now the bow catches it with 1.8 times the weight for 0.05 s and draws it out at 0.7 of the speed (`CATCH` in `wrist.ts`). That leaves 0.8 dB, and 0.6 in the Giga, at the
 same level. 2.5 times is no better, and rasps. The other open strings, and the cello's, differ by some 1 dB as they are, and are not helped by it.
@@ -675,7 +678,14 @@ The tempo is 117 instead of 120, for the same top speed (--fit says 116.5). The 
 
 As the violin's Corrente, which the user approved: `phrasing: 0.3`, `swell: 1`, `harmony: 2`, and 117 instead of 120 (--fit says 116.5). It closes in G at bar 8 and in E minor at 28 (both full, in mid-bar), and lightly in G at 22 and before 14 and 36, where the line
 climbs over a held D, and later G. The harmony is our reading, helped by the DCML corpus as in the Allemande. The middle 80% go at 114 to 119. It lasts 66 s, not 63, with 4 retakes, not 6. Wrong notes over 20 seeds: 0.5 +- 0.2 of 417, against 0.1 +- 0.1 over 10 without phrasing.
-Two low notes on new bows jump an octave now and then: the C2 of bar 35 (3 of 20) and the G2 of bar 8 (2 of 20). Not looked into yet.
+The C2 that starts bar 35 failed in 3 of 20: the open C swings slowly, and let in very gently it can start an octave high (bars 34 and 35 alone: 5 of 100 with `gentle: 1`, 3 with 0.5, none with 0.25 or 0). So it gets 0.25 at most
+(`OPEN_C`). The G2 of bar 8 failed in 2 of 20, but in none of 100 in bars 7 and 8 alone.
+
+### The Giga's phrases
+
+`phrasing: 0.3`, `swell: 1` and `harmony: 2` again, and 123 instead of 126 (dotted quarter = 82; --fit says 123.5). The full closes are in F at bar 8 and in G minor in the middle of 30, the lighter ones in D minor in 3, 5, 22 and 34 and A minor in 16; phrases also start
+at 12, 25 and 27, around the echoes. The echoes of 11 and 26 stay as marked. The chords are our own reading, as the DCML corpus has no Giga. The middle 80% go at 80 to 83 dotted quarters a minute. It lasts 118 s, not 114, of which the A before the double bar takes 1. In
+the echoes the report says "the bow was not moving" of 14 short notes (22 without phrasing): it is slow there, but they speak. Wrong notes over 20 seeds: still being counted.
 
 ### Harmony in the swells
 

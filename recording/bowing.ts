@@ -382,16 +382,20 @@ const LEAST_SHARE = 0.5;
  * Players aim for an even line, though none gets all of the way. */
 const EVENED = { less: -6, more: 3 };
 
+/** The longer a note, up to WEIGHED_S, the more of this it gets. From here (seconds) on: at one limit for all, a slightly slower tempo changed a whole piece. */
+const NOTICED_S = 0.08;
+
 /** How much more bow (dB) each note gets for that, in order: `even` is 0 for none, and 1 for as much as it takes. Notes
- * that are too short to be weighed go as the one before. */
-export function evenLine(notes: { seconds: number; level?: number }[], even: number): number[] {
-  const weighed = notes.filter((n) => n.level !== undefined && n.seconds >= WEIGHED_S);
-  const time = weighed.reduce((sum, n) => sum + n.seconds, 0);
-  const usual = weighed.reduce((sum, n) => sum + n.seconds * n.level!, 0) / time;
+ * that are too short to be weighed go as the one before under the same bow; one that has a bow of its own (`turns`) is left alone. */
+export function evenLine(notes: { seconds: number; level?: number; turns?: boolean }[], even: number): number[] {
+  const weighs = (seconds: number): number => Math.max(0, Math.min(1, (seconds - NOTICED_S) / (WEIGHED_S - NOTICED_S)));
+  const weighed = notes.filter((n) => n.level !== undefined);
+  const time = weighed.reduce((sum, n) => sum + weighs(n.seconds) * n.seconds, 0);
+  const usual = time && weighed.reduce((sum, n) => sum + weighs(n.seconds) * n.seconds * n.level!, 0) / time;
   let own = 0;
-  return notes.map(({ seconds, level }) => {
-    if (level === undefined) own = 0;
-    else if (seconds >= WEIGHED_S) own = Math.max(EVENED.less, Math.min(EVENED.more, even * (usual - level)));
+  return notes.map(({ seconds, level, turns }) => {
+    if (level === undefined || turns) own = 0;
+    if (level !== undefined) own += weighs(seconds) * (Math.max(EVENED.less, Math.min(EVENED.more, even * (usual - level))) - own);
     return own;
   });
 }
@@ -443,20 +447,25 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
 const LOUD_DB = { from: -1, to: 2 };
 /** The first note itself needs this long (seconds), not only the stroke: the first of a trill would be over before the bow has its speed. */
 const LET_IN_S = { from: 0.12, to: 0.2 };
+/** The cello's open C swings so slowly that, let in more gently than this, it now and then starts an octave high. */
+const OPEN_C = 0.25;
+
+/** The most gently that a string lets itself be brought in. */
+export const mostGentle = (instrument: InstrumentName, string: number, stop: number): number => (instrument === "cello" && string === 0 && stop === 0 ? OPEN_C : 1);
 
 /** A loud note with a brisk attack sounds abrasive, so the player lets it in more gently: marks how much so on each stroke
- * in `actions`. How loud a note is comes from the instrument and the bow together. An accent in the score is meant, and keeps its bite. */
-export function letIn(actions: Action[], strokes: BowStroke[], under: { time: number; seconds: number; level?: number; own?: number }[][], gentle: number): void {
+ * in `actions`, but no more than each note's `most`. How loud a note is comes from the instrument and the bow together. An accent in the score is meant, and keeps its bite. */
+export function letIn(actions: Action[], strokes: BowStroke[], under: { time: number; seconds: number; level?: number; own?: number; most?: number }[][], gentle: number): void {
   const starts = strokes.flatMap((stroke, k) => {
     const [first] = under[k];
     const a = actions.find((x) => x.bow && first && Math.abs(x.time - first.time) < 1e-6);
     if (!a?.speed || first.level === undefined || stroke.notes[0].event.item.accent) return [];
     const time = Math.max(0, Math.min(1, (first.seconds - LET_IN_S.from) / (LET_IN_S.to - LET_IN_S.from)));
-    return [{ a, time, heard: first.level - (first.own ?? 0) + 20 * Math.log10(a.speed) }];
+    return [{ a, time, most: first.most ?? 1, heard: first.level - (first.own ?? 0) + 20 * Math.log10(a.speed) }];
   });
   const usual = starts.reduce((sum, { heard }) => sum + heard, 0) / starts.length;
-  for (const { a, time, heard } of starts) {
-    const share = gentle * time * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from));
+  for (const { a, time, most, heard } of starts) {
+    const share = Math.min(most, gentle * time * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from)));
     if (share > 0) a.gentle = share;
   }
 }

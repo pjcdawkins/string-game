@@ -27,7 +27,7 @@ import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, letIn, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -594,9 +594,9 @@ export function planVoices(
   });
   // how loud each note comes out, for the bow to even out
   const evenly = unders.map((under) =>
-    under.map((n) => {
+    under.map((n, i) => {
       const alone = !planned.some((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
-      return { time: n.start, seconds: n.end - n.start, string: n.string, level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
+      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
     })
   );
   if (style.even) {

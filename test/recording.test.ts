@@ -370,6 +370,13 @@ describe("turns, fermatas and marked bows", () => {
     expect(evened[2] / plain[2]).toBeGreaterThan(1.05);
   });
 
+  it("lets the cello's open C in only a little gently, as it would start an octave high", () => {
+    const most = (note: string): number =>
+      Math.max(...planPerformance(parseScore(`instrument: cello\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | D3/4 ${note} D3/4 D3/4\n2 | D3/1`), { even: 0, shape: 0 }).actions.filter((a) => a.bow && a.string === 0).map((a) => a.gentle ?? 0));
+    expect(most("f C2/4")).toBeLessThanOrEqual(0.25);
+    expect(most("f D2/4")).toBeGreaterThan(0.25);
+  });
+
   it("lets loud notes in gently, but not an accent, nor one that is over at once", () => {
     const starts = (note: string, gentle?: number): number[] =>
       planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 ${note} B4/4 B4/4\n2 | B4/1`), { gentle, even: 0, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.gentle ?? 0);
@@ -744,7 +751,7 @@ describe("planning", () => {
     const lifts = (text: string, articulation?: "held"): number =>
       planPerformance(parseScore(text), { articulation }).actions.filter((a) => a.bow === 0).length;
     expect(lifts(gigaText)).toBeGreaterThan(100);
-    expect(lifts(gigaText, "held")).toBe(1); // the end
+    expect(lifts(gigaText, "held")).toBe(2); // the end of each half
   });
 
   it("lets a third belong to a quick line of steps, but not to an arpeggio or a slow line", () => {
