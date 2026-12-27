@@ -3,7 +3,7 @@
  * looking at the shape of a line. How to use and read it: .claude/skills/loudness-chart/SKILL.md.
  *
  *   npm run loudness-chart -- --score la-folia --bars 1-4
- *   npm run loudness-chart -- --score la-folia --bars 1-4 --line shape=0 --line shape=3
+ *   npm run loudness-chart -- --score la-folia --bars 1-4 --line shape=0 --line shape=1
  *   npm run loudness-chart -- --score la-folia --bars 1-4 --save before.json   # then change the code
  *   npm run loudness-chart -- --score la-folia --bars 1-4 --with before.json
  *
@@ -22,7 +22,7 @@ const { values: args } = parseArgs({
   options: {
     score: { type: "string", default: "la-folia" },
     bars: { type: "string", default: "1-4" },
-    line: { type: "string", multiple: true }, // options of the plan, as shape=3,stress=plain; one for each line
+    line: { type: "string", multiple: true }, // options of the plan, as shape=0,stress=plain; one for each line
     name: { type: "string", multiple: true }, // for each of those
     save: { type: "string" },
     with: { type: "string" }, // drawn first, as "before"
@@ -36,8 +36,8 @@ if (args.help) {
   console.log(`npm run loudness-chart -- [options]
   --score NAME       a file in recording/scores (default: la-folia)
   --bars 1-4 | 5     (default: 1-4)
-  --line shape=3     options of the plan (PlanOptions in recording/plan.ts), with commas between; up to three lines
-  --name "Level 3"   what to call each line, in the same order
+  --line shape=0     options of the plan (PlanOptions in recording/plan.ts), with commas between; up to three lines
+  --name "Even bows"  what to call each line, in the same order
   --save FILE.json   also keep the lines, to compare with after a change to the code
   --with FILE.json   draw the first line kept there too, as "Before"; two at most of --line then
   --seeds 4          how many seeds of bow noise to average
@@ -66,7 +66,7 @@ const settings = args.line ?? [""];
 if (settings.length > (args.with ? 2 : 3)) throw new Error("no more than three lines can be told apart");
 const score = parseScore(await readFile(path.join(root, "recording/scores", `${args.score}.txt`), "utf8"));
 
-/** `shape=3,stress=plain` as options. */
+/** `shape=0,stress=plain` as options. */
 function optionsOf(text) {
   return Object.fromEntries(
     text.split(",").filter(Boolean).map((pair) => {

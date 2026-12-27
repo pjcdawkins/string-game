@@ -67,7 +67,7 @@ export interface PlanOptions {
   rubato?: number;
   /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
-  /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up; 0, the default unless the score has a `shape:`, for even. */
+  /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
@@ -456,7 +456,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("shape"), share("slides", 1)];
+  const [ease, rubato, phrasing, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("shape", 1), share("slides", 1)];
   const slowFrom =
     !rubato && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick

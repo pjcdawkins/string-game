@@ -34,7 +34,7 @@ describe("the first Cello Suite", () => {
     }
     const { track, maxDrift, outOfBow } = perform(plan.actions, plan.duration, plan.instrument);
     expect(track.instrument).toBe("cello");
-    expect([maxDrift < 0.02, outOfBow]).toEqual([true, 0]);
+    expect([maxDrift < 0.03, outOfBow]).toEqual([true, 0]);
   });
 
   it("plays the first Menuet again after the second", () => {

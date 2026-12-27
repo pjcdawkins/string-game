@@ -78,7 +78,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
   --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
-  --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 0)
+  --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)

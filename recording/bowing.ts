@@ -429,7 +429,7 @@ const FOLLOW = { every: 0.05, lands: 0.1 };
  *   note, earlier before a lower one, by `leans` of the bow for each semitone, and earliest before a rest.
  * - The arm is heavier at the heel than at the tip, so a down bow fades and an up bow grows, by `heel` from end to
  *   end, in any bow of `drawn` seconds or more. Players learn to hide that, but not all of it. */
-const SHAPE = { from: 0.5, opens: 0.25, sung: 2, leans: 0.03, most: 0.2, heel: 0.12, drawn: 1 };
+const SHAPE = { from: 0.5, opens: 0.75, sung: 2, leans: 0.03, most: 0.2, heel: 0.36, drawn: 1 };
 
 /** How loud a stroke of `lasts` seconds is, `x` of the way through it, as a share of its mean. */
 export function shapeAt(x: number, { dir, notes, leads = -Infinity }: Pick<BowStroke, "dir" | "leads"> & { notes: unknown[] }, lasts: number, shape: number): number {

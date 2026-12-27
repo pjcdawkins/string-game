@@ -13,7 +13,7 @@ It takes some 10 to 20 s for a few bars, and needs no build.
 npm run loudness-chart -- --score la-folia --bars 1-4
 
 # settings against each other: options of the plan, commas between several
-npm run loudness-chart -- --score la-folia --bars 1-4 --line shape=0 --line shape=3 --name Plain --name "Level 3"
+npm run loudness-chart -- --score la-folia --bars 1-4 --line shape=0 --line shape=1 --name "Even bows" --name "With shape"
 
 # a change to the code: keep the line first, then draw both
 npm run loudness-chart -- --score la-folia --bars 1-4 --save /tmp/before.json

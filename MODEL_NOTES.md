@@ -1448,13 +1448,13 @@ the range of the real ones; a cello by 4.6, as the least of them.
 
 **Not done.** Hairpins in a score. Dynamics in the app's own controls, where speed, pressure and contact point stay the user's.
 
-### Within long bows: a trial, off in every score
+### Within long bows
 
-`bowFor` takes any loudness, so a long bow can have a shape of its own (`--shape 1`, `shapeAt` in `recording/bowing.ts`). What it
-means in the music is in recording/README.md. At 1 a bow opens out by up to 0.25 of the step from f to p, 1.5 dB. How far the level moves
-within bows of 1.2 s or more, median of the first 32 s, and wrong notes a run (24 seeds, 8 at 7):
+`bowFor` takes any loudness, so a long bow has a shape of its own (`shapeAt` in `recording/bowing.ts`; `--shape 0` for none, or `shape: 0` in a score). What it
+means in the music is in recording/README.md. A bow opens out by up to 0.75 of the step from f to p, 4.5 dB. How far the level moves
+within bows of 1.2 s or more, median of the first 32 s, and wrong notes a run (24 seeds, 8 for the last):
 
-| | without | 3 | 3, first version | 7, first version |
+| | without | as now | first version | the same, 2.3 times as much |
 |---|---|---|---|---|
 | Sarabanda, dB | 5.9 | 7.4 | 8.6 | 10.9 |
 | La Folia, dB | 6.2 | 8.8 | 9.1 | 12.7 |
@@ -1468,8 +1468,11 @@ beat came as a drop to half the bow within 0.3 s, just as the shape was at its f
 that drop. Now it is level at its ends and its fullest, the lighter beat is spread as far to each side of it as the bow reaches, and all of it
 moves together every 0.05 s, from 0.1 s after a note starts. A bow without a shape gives way as before.
 
+The other pieces, 4 seeds each, wrong notes a run without and with it: Allemanda 0.8 and 0.5, Corrente 0.5 and 0, Giga 0.5 and 0.8, cello Prélude 1.5 and 0.5, Allemande 0 and 0.5,
+Menuets 1.0 and 0.3, La Folia 3.5 and 3.0 (0.3 to 1.0 either way), and none in the cello's Courante and Gigue and the carol; the bowed notes of the Caprice are as they were. Allegro assai, 18 seeds: 2.7 and 3.3 (0.5 either way).
+
 Much of the movement without it is the lightened third beat. Double stops stay as they were (0.3 cents from the plan), and so does the share of
-the time in one slip a period, on average: single notes change in both directions. From 7 up the bow all but stops in some notes
+the time in one slip a period, on average: single notes change in both directions. With 2.3 times as much the bow all but stops in some notes
 that also fade into a weak beat, such as the C#5 on the third of the Sarabanda's bar 8.
 
 *A step too many* (found on the strings before #121, with an arc of loudness over whole phrases, tried first and taken out again; phrasing is being done another way). The bow at first moved
