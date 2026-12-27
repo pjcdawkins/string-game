@@ -89,7 +89,9 @@ describe("an elastic wrist", () => {
       giveAtTurns(steady, [{ time: 0, value: 0.4 }, { time: 1, value: 0.72 }], steady, [{ time: 1, end: 1 + length, crossing: false, period: 1 / 440, give: 1, gentle }]);
     expect(at(turned(0.26, 1).velocity, 1.04)).toBeLessThan(0.6 * at(turned(0.26).velocity, 1.04));
     expect(at(turned(0.26, 1).force, 1.061)).toBeLessThan(0.95 * at(turned(0.26).force, 1.061));
-    expect(at(turned(0.26, 1).velocity, 1.13)).toBeCloseTo(0.2, 3); // there in the end
+    expect(at(turned(0.26, 1).velocity, 1.17)).toBeCloseTo(0.2, 3); // there in the end
+    expect(at(turned(0.26, 1).velocity, 0.97)).toBeGreaterThan(-0.19); // and slower into the turn
+    expect(at(turned(0.26).velocity, 0.97)).toBe(-0.2);
     expect(turned(0.14, 1)).toEqual(turned(0.14));
   });
 

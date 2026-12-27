@@ -39,8 +39,9 @@ const LEAN_PERIODS = 4;
  * (seconds) turn as above, and from BROAD_S on wholly like this. */
 const DRAWN = { speedUpS: 0.08, bite: 1.2, crossWeight: 0.25 };
 /** A note that comes out loud can be let in more gently still, in any stroke that has the time: not at all in `from`
- * seconds, all the way from `to` on. With less bite than this it starts an octave high. */
-const GENTLE = { speedUpS: 0.12, bite: 1.2, crossWeight: 0.25, from: 0.15, to: 0.25 };
+ * seconds, all the way from `to` on. In quick separate strokes the arm is hardly ever at a steady speed, so the bow slows down
+ * for longer before the turn too (`slowS`), and has 90% of its speed after 0.11 s. The weight takes `leanS` longer to come back. */
+const GENTLE = { speedUpS: 0.16, bite: 1.2, crossWeight: 0.1, slowS: 0.04, leanS: 0.03, from: 0.15, to: 0.25 };
 const BRISK_S = 0.3;
 const BROAD_S = 0.5;
 /** Onto another string under a slur: the bow slows to this share of its speed over the last
@@ -82,10 +83,13 @@ const loosen = (stiff: number, elastic: number, { give }: { give: number }): num
 /** How far a turn is drawn out, 0 to 1. */
 const drawnOut = ({ time, end }: Turn): number => Math.min(1, Math.max(0, (end - time - BRISK_S) / (BROAD_S - BRISK_S)));
 
+/** How gently a turn is taken, 0 to 1, if there is time. */
+const gentleness = ({ time, end, gentle = 0 }: Turn): number => gentle * Math.min(1, Math.max(0, (end - time - GENTLE.from) / (GENTLE.to - GENTLE.from)));
+
 /** How the bow gathers speed out of a turn, and its weight there. */
-function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: number } {
+function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: number; leanS: number } {
   const drawn = drawnOut(turn);
-  const gentle = (turn.gentle ?? 0) * Math.min(1, Math.max(0, (turn.end - turn.time - GENTLE.from) / (GENTLE.to - GENTLE.from)));
+  const gentle = gentleness(turn);
   const between = (brisk: number, broad: number, soft: number): number => {
     const usual = brisk + (broad - brisk) * drawn;
     return usual + (soft - usual) * gentle;
@@ -94,6 +98,7 @@ function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: numb
     speedUpS: between(SPEED_UP_S, DRAWN.speedUpS, GENTLE.speedUpS),
     bite: between(turn.crossing ? BITE : SAME_BITE, DRAWN.bite, GENTLE.bite),
     crossWeight: between(CROSS_WEIGHT, DRAWN.crossWeight, GENTLE.crossWeight),
+    leanS: LEAN_S + LEAN_PERIODS * turn.period + GENTLE.leanS * gentle,
   };
 }
 
@@ -116,8 +121,9 @@ function add(curve: Curve, time: number, value: number): void {
 export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
   if (!turns.length || !velocity.length || !force.length) return { velocity, force };
   const times = [...velocity, ...force].map((e) => e.time);
-  for (const { time, end } of turns) {
-    for (let t = time - Math.max(SLOW_S, LIGHTEN_S); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
+  for (const turn of turns) {
+    const { time, end } = turn;
+    for (let t = time - Math.max(SLOW_S, LIGHTEN_S, gentleness(turn) ? GENTLE.slowS : 0); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
     times.push(time);
     if (end < Infinity) times.push(end);
   }
@@ -136,17 +142,18 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
-      const { speedUpS, bite: firmest, crossWeight } = wayOut(turn);
+      const { speedUpS, bite: firmest, crossWeight, leanS } = wayOut(turn);
       // a stroke shorter than the usual attack gets no further than it would have
       const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUpS));
       if (since < ATTACK_S) v = loosen(v, swung, turn);
       const bite = keyBite(since, { ...KEY_ATTACK, bite: firmest }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / (LEAN_S + LEAN_PERIODS * turn.period))), turn);
+      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / leanS)), turn);
     }
     const coming = turns[next];
     if (coming) {
       const left = coming.time - time;
-      if (left < SLOW_S) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / SLOW_S), coming);
+      const slowS = SLOW_S + (GENTLE.slowS - SLOW_S) * gentleness(coming);
+      if (left < slowS) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / slowS), coming);
       if (left < LIGHTEN_S && !coming.crossing) f = loosen(f, f * (1 - LIGHTENED * passing(left / LIGHTEN_S)), coming);
     }
     add(bowed.velocity, time, v);
