@@ -113,12 +113,15 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   /** The string, or two, under the bow. */
   const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
 
-  /** Of the lowest note under the bow (seconds). */
-  const period = (): number => {
+  /** Each string under the bow, and how much of it is left to sound. */
+  const sounding = (): { string: number; length: number }[] => {
     const { secondString: second } = player;
     const held = [{ string: state.stringIdx, ...state }, ...(second ? [second] : [])];
-    return Math.max(...held.map(({ string, fingerOn, fingerPos }) => (fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1) / STRINGS_OF[instrument][string].spec.f0));
+    return held.map(({ string, fingerOn, fingerPos }) => ({ string, length: fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1 }));
   };
+
+  /** Of the lowest note under the bow (seconds). */
+  const period = (): number => Math.max(...sounding().map(({ string, length }) => length / STRINGS_OF[instrument][string].spec.f0));
 
   const apply = (a: Action): void => {
     const from = bowed();
@@ -136,7 +139,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const starts = newStroke !== undefined && same(a.time, newStroke);
     const rolling = rolls[rolls.length - 1];
     if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
-    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, give: a.give });
+    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
@@ -146,7 +149,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give! });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give! });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -163,8 +166,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
-    if (a.bow && sinceTurn) turns[turns.length - 1].period = period(); // with the finger in its new place
     if (a.contact !== undefined) player.bowPos = a.contact;
+    if (a.bow && sinceTurn) {
+      const turn = turns[turns.length - 1]; // with the finger and the bow in their new places
+      turn.period = period();
+      // a cello's bow is heavy enough for its speed there: a slower one only chokes the string
+      if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
+    }
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
 
