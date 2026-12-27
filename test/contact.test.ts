@@ -44,6 +44,8 @@ describe("the bow along the string", () => {
     const wanted = [{ time: 0, value: 0.88 }, { time: 1, value: 0.92 }];
     const stopped = drift({ ...bow, wanted, velocity: [{ time: 0, value: 0.3 }, { time: 0.9, value: 0 }, { time: 1.1, value: -0.3 }], end: 2 });
     expect(Math.abs(at(stopped, 1.09) - at(stopped, 0.91)) * mm).toBeLessThan(0.1);
+    const resting = drift({ ...bow, wanted: [{ time: 0, value: 0.88 }, { time: 10, value: 0.92 }], velocity: steady(0), end: 20 }).map((e) => e.value);
+    expect((Math.max(...resting) - Math.min(...resting)) * mm).toBeLessThan(0.05);
     const lifted = drift({ ...bow, wanted, on: [{ time: 0, value: 1 }, { time: 0.9, value: 0 }, { time: 1.1, value: 1 }], end: 2 });
     expect(at(lifted, 0.89)).toBeCloseTo(0.88, 2);
     expect(at(lifted, 1.11)).toBeCloseTo(0.92, 2);

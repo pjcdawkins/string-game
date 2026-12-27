@@ -86,9 +86,9 @@ for (const name of positionals) {
     was = place;
   }
   slants.sort((a, b) => a - b);
-  const slant = (p) => slants[Math.floor(p * (slants.length - 1))].toFixed(1);
+  const slant = (p) => slants[Math.floor(p * (slants.length - 1))]?.toFixed(1) ?? "-"; // none if all is plucked
   const size = jumps.length ? `, median ${q(0.5)} mm, 95% ${q(0.95)}, most ${q(1)}` : "";
-  console.log(`${name}: ${jumped.length} of ${starts.length} note starts jump (${((100 * jumped.length) / starts.length).toFixed(0)}%)${size}; along the string ${(along / plan.duration).toFixed(1)} mm/s; slant median ${slant(0.5)}, 95% ${slant(0.95)}, most ${slant(1)} degrees`);
+  console.log(`${name}: ${jumped.length} of ${starts.length} note starts jump (${((100 * jumped.length) / Math.max(1, starts.length)).toFixed(0)}%)${size}; along the string ${(along / plan.duration).toFixed(1)} mm/s; slant median ${slant(0.5)}, 95% ${slant(0.95)}, most ${slant(1)} degrees`);
   if (!args.list) continue;
   for (const j of jumps) {
     const n = bowed.find((x) => Math.abs(x.start - j.time) < STEP_S);

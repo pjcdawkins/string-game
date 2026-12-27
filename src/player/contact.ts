@@ -40,8 +40,8 @@ const HAIR_MM = 570;
 const AIR_MM = 2000;
 /** ...and it does not matter where it is, or hardly: enough to have an answer. */
 const AIR_CARES = 0.001;
-/** A bow that has stopped (mm/s): not zero, to divide by. */
-const STOPPED_MM = 2;
+/** A bow that has stopped (mm/s): not zero, to divide by, but too slow to drift at all. */
+const STOPPED_MM = 0.1;
 const STEP_S = 0.01;
 /** A smaller move than this (mm) is not worth a new control. */
 const LEAST_MM = 0.05;
