@@ -379,7 +379,7 @@ movement), `composer:`, `source:` (an address, then who made it) and `licence:`.
 
 Every chord of three or four notes used to be spread in 0.12 s, or half its time if it was shorter. The user wanted that to follow "the speed and length of the chord". So it takes 17% of the time
 until something in the chord changes (`ROLL` in `doublestops.ts`), and at most 0.35 s. It is never quicker than 0.12 s unless the chord is under 0.24 s, as the upper notes then miss more often: so only chords
-longer than 0.7 s are new. In the Sarabanda most now take 0.20 to 0.24 s. It applies to every piece, and moves no beat. Failed notes, 20 seeds: Sarabanda 0.3 +- 0.1 of 299 (before 0.1 +- 0.1), cello Allemande, with the longer join too, 0.6 +- 0.2 of 507 (0.3 +- 0.1).
+longer than 0.7 s are new. In the Sarabanda most now take 0.20 to 0.24 s. It applies to every piece, and moves no beat. The user found it a clear improvement. Failed notes, 20 seeds: Sarabanda 0.3 +- 0.1 of 299 (before 0.1 +- 0.1), cello Allemande, with the longer join too, 0.6 +- 0.2 of 507 (0.3 +- 0.1).
 
 ## The Caprice
 
@@ -581,8 +581,8 @@ So the score has `phrasing: 0.5` and `tempo: 58.5`: speeds go from 53 to 60, and
 
 The user missed time "on the final note of the first half, and before the second half starts", above all in the cello's Allemande, whose last note led straight into the next upbeat; the
 Allemanda has a short rest there. The three violinists take 2.1 to 3.9 beats over the Allemanda's last chord and rest, at seven joins, where 1.75 are written: 1.2 more on average. So at
-the end of a section the last note is held for 0.9 beats more, and a breath of 0.7 follows, any written rest included, both times `phrasing` (`finishSections`). At 0.5 the Allemanda
-takes 2.4 beats there; the cello holds its note for 1.06 s, not 0.77, and is then silent for 0.33 s. The last note of the piece is held as well. Nothing of it is given back.
+the end of a section the last note is held for 0.9 s more, and a breath of 0.7 s follows, any written rest included, both times `phrasing` (`finishSections`). At 0.5 the Allemanda
+takes 2.4 beats there; the cello holds its note for 1.09 s, not 0.77, and is then silent for 0.35 s. The user found it a clear improvement. The last note of the piece is held as well. Nothing of it is given back.
 
 ## Swells
 
@@ -598,6 +598,17 @@ analysis of the harmony. Full closes: bar 4 (G), bar 24 (A minor) and bar 29 (G)
 
 Speeds go from 58 to 66 beats a minute, the middle 80% from 62.4 to 65.2. Barlines keep within 0.06 s of a steady pulse in the first half; in the second they come some 0.2 s late as a whole, from the slow start
 after the double bar. The swells are up to 2.6 dB each way by the half bar. It lasts 120 s, not 117. Failed notes, 20 seeds: 0.3 +- 0.1 of 507, and 0.6 +- 0.2 of 503 before.
+
+### The Sarabanda's phrases
+
+The same again for the violin's Sarabanda, whose harmony and phrases are our own reading. Full closes: bar 8 (A, the half), bar 16 (G minor) and the first beat of bar 24, where the coda starts. Light ones: bars 5, 13 and 21.
+Its sections at bars 10 and 24 are there only for the repeat, so they say `joined: yes`: no phrase ends there.
+
+It had time of its own already, from `ease` and `rubato`. The breaths of the bow stay. `rubato` is 0.5, and with `phrasing` it broadens only the end of the piece; the phrases see to the rest. The tempo is
+45.5, not 46, for the same top speed (52); at 45 the bow is planned otherwise and breathes elsewhere. The third beat is still light, 3.8 dB below the others (4.1 before). It lasts 114 s, not 112. Failed notes, 20
+seeds: 0.1 +- 0.1 of 301. Two violinists hold the end of the first half less than we do: one by 0.6 s once and not at all the other time, one hardly.
+
+The lower half of the chord in bar 21, two As an octave apart, rings some 10 dB louder than the rest of it, and in about 1 take of 10 speaks weakly instead. That was so before; the report does not judge notes touched in passing.
 
 ## Pillars and ornament
 

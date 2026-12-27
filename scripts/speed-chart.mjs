@@ -114,7 +114,7 @@ if (args.save) await writeFile(args.save, JSON.stringify({ score: args.score, li
 
 /** Where phrases start, and how firmly the one before closes. */
 const phrases = score.sections.flatMap((s, k) => {
-  const found = s.bars.filter((b) => !b.upbeat).flatMap((b) => {
+  const found = s.bars.filter((b) => !b.upbeat && !b.firstEnding).flatMap((b) => {
     let ticks = 0;
     return b.items.flatMap((it) => {
       const here = b.number + ticks / beatTicks / beats;
@@ -122,7 +122,7 @@ const phrases = score.sections.flatMap((s, k) => {
       return it.phrase ? [{ at: here, close: it.phrase }] : [];
     });
   });
-  return k ? [{ at: s.bars.find((b) => !b.upbeat).number, close: 3 }, ...found] : found;
+  return k && s.meta?.joined !== "yes" ? [{ at: s.bars.find((b) => !b.upbeat).number, close: 3 }, ...found] : found;
 });
 
 // --- draw ------------------------------------------------------------------

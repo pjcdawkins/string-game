@@ -37,7 +37,7 @@
  *
  * A section's name can be several words. Lines such as `tempo: 100` right after it are
  * for that section only: `tempo`, `time`, `key`, `beats` (see bowing.ts), and `strings: G D` for the
- * only strings to play it on. `season: christmas` at the top puts stars behind the instrument in the app. `instrument: cello` at the top is for a cello, not a violin.
+ * only strings to play it on, and `joined: yes` if the music runs on into it, as where only a repeat divides it: no phrase starts or closes there. `season: christmas` at the top puts stars behind the instrument in the app. `instrument: cello` at the top is for a cello, not a violin.
  */
 
 import { midi } from "../src/intonation";
@@ -112,7 +112,7 @@ for (const n of [1, 2, 4, 8, 16, 32]) {
 for (const n of [7, 9]) LENGTHS.set(`4:${n}`, WHOLE / 4 / n);
 const LENGTH_NAMES = new Map([...LENGTHS].map(([name, ticks]) => [ticks, name]));
 
-export const SECTION_META = ["tempo", "time", "key", "beats", "strings"];
+export const SECTION_META = ["tempo", "time", "key", "beats", "strings", "joined"];
 
 /** Can this length be written in the format? */
 export const isWritable = (ticks: number): boolean => LENGTH_NAMES.has(ticks);

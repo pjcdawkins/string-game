@@ -357,6 +357,19 @@ describe("turns, fermatas and marked bows", () => {
     }
   });
 
+  it("runs on into a joined section: no close, no breath", () => {
+    const text = (joined: string): string => `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | D5/4 E5/4 F5/4 G5/4\nsection B\n${joined}3 | D5/4 E5/4 F5/4 G5/4\n4 | D5/4 E5/4 F5/4 G5/4`;
+    expect(formatScore(parseScore(text("joined: yes\n")))).toContain("joined: yes");
+    const last = (joined: string, rubato: number): number => {
+      const { notes } = planPerformance(parseScore(text(joined)), { phrasing: 1, rubato });
+      return notes[8].start - notes[7].start;
+    };
+    for (const rubato of [0, 1]) {
+      expect(last("", rubato)).toBeGreaterThan(2);
+      expect(last("joined: yes\n", rubato)).toBeLessThan(1.03);
+    }
+  });
+
   it("eases into the close of a baroque phrase and out of it, on its last beat, without a jolt", () => {
     const run = "D5/16 E5/16 F5/16 G5/16 ";
     const bar = (n: number, middle = run): string => `${n} | ${run}${middle}${run}${run}\n`;

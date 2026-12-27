@@ -307,7 +307,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
         for (const item of b.items) {
           if (item.dynamic) loud = loudness[item.dynamic];
-          if (item.phrase || tick === began) phrases.push({ from: tick, arrives: tick, close: 0 });
+          if (item.phrase || (tick === began && !(phrases.length && s.meta?.joined === "yes"))) phrases.push({ from: tick, arrives: tick, close: 0 });
           const phrase = last(phrases)!;
           if (item.pitches.length && at % beat === 0) phrase.arrives = tick;
           const closed = phrases[phrases.length - 2];
@@ -322,6 +322,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
       }
       if (tick === began) continue;
+      if (s.meta?.joined === "yes" && last(ends) && !last(ends)!.passage) ends.pop(); // what came before did not end
       if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
       ends.push({ tick, passage: false, beat });
     }
@@ -526,9 +527,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const strict = remembered(even);
   const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat) : () => 0;
   const shaped = (): ((tick: number) => number) =>
-    settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), beat, strict, phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
+    settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
-  const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
+  // where phrases settle, that is how a part ends; rubato is left with the end of the piece, or of a passage
+  const broadens = settles ? ends.filter((e) => e.passage) : ends;
+  const seconds = rubato ? remembered(broadenEnds(phrased, broadens, beat, rubato)) : phrased;
 
   const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });
   /** Is the open string too far from where the tuning puts this note? */

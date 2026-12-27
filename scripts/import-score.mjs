@@ -139,17 +139,61 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       time: "3/4",
-      tempo: "46",
+      tempo: "45.5",
       stress: "light",
       beats: "strong strong weak",
       style: "baroque",
       ease: "1",
-      rubato: "1",
+      rubato: "0.5",
+      phrasing: "0.5",
+      swell: "1",
+    },
+    // a reading: see README, "The Sarabanda's phrases"
+    chords: {
+      "1": "Dm Gm .",
+      "2": "C#o7 A7 .",
+      "3": "Dm Am Bb",
+      "4": "Cm D7 .",
+      "5": "Gm . A7",
+      "6": "C#o7 A7 .",
+      "7": "Dm C#o7 Dm",
+      "8": "A . .",
+      "9": "A7 . .",
+      "10": "D7 G7 .",
+      "11": "C Dm7 G7",
+      "12": "C C7 .",
+      "13": "D7 Gm Eb",
+      "14": "Cm D7 .",
+      "15": "Cm Gm D7",
+      "16": "Gm . .",
+      "17": "C7 . .",
+      "18": "F D7 .",
+      "19": "G E7 Am",
+      "20": "A Gm A7",
+      "21": "C#o7 Dm .",
+      "22": "Eb . C#o7",
+      "23": "Dm . A7",
+      "24a": "Dm . A7",
+      "25a": "A7 . .",
+      "24": "Dm . .",
+      "25": "Bb Gm A7",
+      "26": "Dm G#o7 .",
+      "27": "A7 . .",
+      "28": "Dm . .",
     },
     changes: [
       // bar 3, the user's reading: two slurs over held notes, then the D5 alone
       ["3  | A4/8 Bb4/8 Bb4/8 A4/8 A4/8 D5/8", "3  | A4/8( Bb4/8) Bb4/8( A4/8) A4/8 D5/8"],
       ["+  | [D4 F4]/4 [C4 E4]/4 [Bb3 D4]/4", "+  | [D4 F4]/4 [C4 E4]/4 [Bb3 D4]/8 r/8"],
+      // where only the repeat divides the music, and where phrases start
+      ["section C repeat", "section C repeat\njoined: yes"],
+      ["section D", "section D\njoined: yes"],
+      ["5  | [G3 D4 Bb4]/8 D5/16( C5/16 Bb4/16 A4/16 G4/16 F4/16 E4/16 D4/16 C#4/16 D4/16)", "5  | [G3 D4 Bb4]/8 , D5/16( C5/16 Bb4/16 A4/16 G4/16 F4/16 E4/16 D4/16 C#4/16 D4/16)"],
+      ["13 | [C5 F#5]/4tr [Bb4 G5]/8( D5/8) [G4 Eb5]/8( Bb4/8)", "13 | [C5 F#5]/4tr [Bb4 G5]/8( D5/8) , [G4 Eb5]/8( Bb4/8)"],
+      ["16 | G5/4 G3/4~ G3/16 G4/32( A4/32 Bb4/32 C5/32 D5/32 F4/32)", "16 | G5/4 G3/4~ G3/16 ,, G4/32( A4/32 Bb4/32 C5/32 D5/32 F4/32)"],
+      ["22 | G3/16 Bb4/16( Eb5/16 G5/16 Eb5/16 Bb4/16 G4/16 Eb4/16) Bb5/16 C#5/32( D5/32 E5/16) G4/16", "22 | , G3/16 Bb4/16( Eb5/16 G5/16 Eb5/16 Bb4/16 G4/16 Eb4/16) Bb5/16 C#5/32( D5/32 E5/16) G4/16"],
+      ["24a | D5/8. C5/16( Bb4/16 A4/16 G4/16 F4/16 E4/16 D4/16 C#4/16 D4/32 E4/32)", "24a | D5/8. ,, C5/16( Bb4/16 A4/16 G4/16 F4/16 E4/16 D4/16 C#4/16 D4/32 E4/32)"],
+      ["24 | D5/16 D4/16 F4/16 A4/16 G4/16( F4/16 E4/16 D4/16 C4/16 Bb3/16) C4/16( A3/16)", "24 | D5/16 ,, D4/16 F4/16 A4/16 G4/16( F4/16 E4/16 D4/16 C4/16 Bb3/16) C4/16( A3/16)"],
     ],
   },
   {
@@ -394,7 +438,10 @@ for (const { file, source, inside = "score.xml", from, count, meta, options, daC
       score.sections.push({ ...s, name: `${s.name}, da capo`, repeat: false, bars: s.bars.map((b) => ({ ...b, number: b.number + bars })) });
     }
   }
-  for (const b of score.sections.flatMap((s) => s.bars)) if (chords?.[b.number] && !b.upbeat) b.chords = chords[b.number].split(" ");
+  for (const b of score.sections.flatMap((s) => s.bars)) {
+    const named = chords?.[`${b.number}${b.firstEnding ? "a" : ""}`];
+    if (named && !b.upbeat) b.chords = named.split(" ");
+  }
   let text = formatScore(score);
   for (const [imported, played] of changes) {
     if (text.split(`${imported}\n`).length !== 2) throw new Error(`${file}: not there exactly once: ${imported}`);

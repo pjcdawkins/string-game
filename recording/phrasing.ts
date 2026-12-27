@@ -45,9 +45,9 @@ const LATE = 1.5; // it falls later, the higher this is
  * a note comes this much sooner (seconds) for each 1 of tension. So the pulse cannot drift. */
 const URGES_S = 0.09;
 /** At the end of a section the last note is held so much longer than written, and then the player breathes for
- * so long, any written rest included, before the next starts (beats). */
-const HOLDS = 0.9;
-const BREATHES = 0.7;
+ * so long, any written rest included, before the next starts (seconds: a breath is no longer in a slow piece). */
+const HOLDS_S = 0.9;
+const BREATHES_S = 0.7;
 /** From 0 to 1 with no corner at either end: any is heard as a jolt. */
 const gently = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
 /**
@@ -115,11 +115,10 @@ export interface Finish {
 }
 
 /** `seconds`, with each section's last note held and a breath after it. The pulse starts afresh there, so nothing is given back. */
-export function finishSections(seconds: (tick: number) => number, finishes: Finish[], beat: number, tempo: (tick: number) => number, phrasing: number): (tick: number) => number {
+export function finishSections(seconds: (tick: number) => number, finishes: Finish[], phrasing: number): (tick: number) => number {
   const stretches = finishes.flatMap(({ from, until, next }) => {
-    const second = phrasing * (tempo(from) - tempo(from - beat)); // a beat, as written
-    const hold = { from, to: until, more: HOLDS * second };
-    return next > until ? [hold, { from: until, to: next, more: Math.max(0, BREATHES * second - (seconds(next) - seconds(until))) }] : [hold];
+    const hold = { from, to: until, more: phrasing * HOLDS_S };
+    return next > until ? [hold, { from: until, to: next, more: Math.max(0, phrasing * BREATHES_S - (seconds(next) - seconds(until))) }] : [hold];
   });
   return (tick) => stretches.reduce((time, { from, to, more }) => time + more * Math.max(0, Math.min(1, (tick - from) / (to - from))), seconds(tick));
 }
