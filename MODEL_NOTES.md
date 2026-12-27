@@ -1587,12 +1587,9 @@ bows on the same string): violin Allemanda 77 to 83, Corrente 71 to 75 (1 seed);
 the cello the rule replaces a number of its own and is no better than it. Failed notes a run (5 seeds): Allemanda 0 and 0, Corrente 0 and
 0.6 +- 0.6 (all in one seed), Allemande 1.4 +- 0.9 and 1.6 +- 0.8, Courante 0 and 0.
 
-`npm run recording` of the Corrente with seed 1 says that the browser and Node renders differ. They part within a few ms at 26.0 s and agree
-again later, and with seed 2 and the same controls they agree to 1e-7: probably a slip on the edge, tipped by rounding, not the timing of the controls.
-
-- *It is not the new strings*: the version before them did the same.
-- *A stiff wrist* is no better on the cello (31%). *Weight* up to twice, *speed* and *contact point* alone did little.
-- *Crossings* are as they were, about 48% on the cello, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+Before the limit for quick notes moved (below), `npm run recording` of the Corrente with seed 1 said that the browser and Node renders differ. They
+parted within a few ms at 26.0 s and agreed again later, and with seed 2 and the same controls they agreed to 1e-7: probably a slip on the edge,
+tipped by rounding, not the timing of the controls. With the new limit both seeds agree.
 
 **How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
 (2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
