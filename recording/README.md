@@ -240,6 +240,10 @@ With 0.1 s for the limit on one string, not 0.16 (6 seeds, La Folia 18):
 
 La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most are not at a turn that this loosened.
 
+That was before notes were drawn out at string changes (below). With both, against that alone (8 seeds, La Folia 16), nothing is worse: La Folia
+4.2 ± 0.5 and now 3.2 ± 0.4, Allemanda 0.6 and 0.4, Corrente 0.9 and 0.2, Sarabanda 0.4 and 0.1, cello Allemande 0.9 and 0.1, Courante 0.2
+and 0.1, Sarabande 0.4 and 0.2 (0.1 to 0.5 either way).
+
 The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
 there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
 changes of string in the Sarabanda as accents (MODEL_NOTES "Drawing a note out").
