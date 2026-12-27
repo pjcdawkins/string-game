@@ -319,9 +319,11 @@ export function lineStrokes(line: LineNote[], { baroque, breathes }: BowStyle): 
   });
 }
 
+/** In a quick run the bow stays on the string, as there is no time to lift it: a note up to `none` seconds has no lift, and from `full` on a whole one. */
+const BOUNCES_S = { none: 0.13, full: 0.17 };
 /** How long the bow is off the string after a stroke whose last note has `seconds`. */
 export const liftAfter = (seconds: number, articulation: Articulation): number =>
-  Math.min(ARTICULATIONS[articulation].max, ARTICULATIONS[articulation].share * seconds);
+  Math.min(ARTICULATIONS[articulation].max, ARTICULATIONS[articulation].share * seconds) * Math.max(0, Math.min(1, (seconds - BOUNCES_S.none) / (BOUNCES_S.full - BOUNCES_S.none)));
 
 /** A staccato note loses half its length, but this much of it always sounds. */
 const STACCATO = { share: 0.5, max: 0.2, sounds: 0.09 };

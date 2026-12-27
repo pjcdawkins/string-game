@@ -31,6 +31,18 @@ describe("tension", () => {
     expect(line[18]).toBeLessThan(flat[18] - 0.1);
   });
 
+  it("makes no waves shorter than it is told, but keeps the longer ones", () => {
+    const wave = (half: number, span: number): number => {
+      const pitches = Array.from({ length: 48 }, (_, i) => ({ tick: i * BEAT, item: parseScore(`time: 4/4\nsection A\n1 | ${Math.floor(i / half) % 2 ? "D5" : "D4"}/1`).sections[0].bars[0].items[0] }));
+      const tension = tensionOf(pitches.map((p) => ({ ...p, item: { ...p.item, length: BEAT } })), [], [{ from: 0 }], 48 * BEAT, BEAT, 0, span);
+      const one = tensionOf(pitches.map((p) => ({ ...p, item: { ...p.item, length: BEAT, pitches: pitches[0].item.pitches } })), [], [{ from: 0 }], 48 * BEAT, BEAT);
+      const middle = Array.from({ length: 24 }, (_, i) => tension((12 + i) * BEAT) - one((12 + i) * BEAT));
+      return Math.max(...middle) - Math.min(...middle);
+    };
+    expect(wave(2, 8)).toBeLessThan(0.25 * wave(2, 0));
+    expect(wave(8, 8)).toBeGreaterThan(0.5 * wave(8, 0));
+  });
+
   it("finds a chord more tense the further it is from home", () => {
     const home = homeOf("D", "minor");
     const [tonic, dominant, away, diminished] = ["Dm", "A7", "E7", "G#o7"].map((name) => tenseness({ name, home }));

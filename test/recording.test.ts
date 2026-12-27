@@ -750,7 +750,7 @@ describe("planning", () => {
     expect(notes.slice(1).map((n, i) => n.start - notes[i].end > 0.01)).toEqual([false, true, true, false, false, true, false]);
     const lifts = (text: string, articulation?: "held"): number =>
       planPerformance(parseScore(text), { articulation }).actions.filter((a) => a.bow === 0).length;
-    expect(lifts(gigaText)).toBeGreaterThan(100);
+    expect(lifts(gigaText)).toBeGreaterThan(20); // its eighths; the sixteenths stay on the string
     expect(lifts(gigaText, "held")).toBe(2); // the end of each half
   });
 
@@ -760,15 +760,16 @@ describe("planning", () => {
       return notes.flatMap((n, i) => (notes[i + 1]?.start - n.end > 0.001 ? [`${n.name} ${notes[i + 1].name}`] : []));
     };
     const line = "F5/16 E5/16 D5/16 F5/16 Bb5/16 A5/16 G5/16 F5/16"; // the Giga, bar 3
-    expect(lifted(line, 126)).toEqual(["F5 Bb5"]);
+    expect(lifted(line, 80)).toEqual(["F5 Bb5"]);
     expect(lifted(line, 60)).toHaveLength(7); // slow notes are all lifted
     expect(lifted("D4/8. E4/16 F4/8. E4/16", 100)).toEqual([]); // but a dotted pair belongs together
-    expect(lifted("C4/16 E4/16 G4/16 E4/16 C4/16 E4/16 G4/16 C5/16", 126)).toHaveLength(7);
+    expect(lifted("C4/16 E4/16 G4/16 E4/16 C4/16 E4/16 G4/16 C5/16", 80)).toHaveLength(7);
+    expect(lifted("C4/16 E4/16 G4/16 E4/16 C4/16 E4/16 G4/16 C5/16", 126)).toEqual([]); // too quick to lift
   });
 
   it("keeps Baroque conventions to scores that ask for them", () => {
     const plan = (style: string): ReturnType<typeof planPerformance> =>
-      planPerformance(parseScore(`time: 4/4\n${style}key: D minor\ntempo: 120\narticulation: lifted\nsection A\n1 | F4/16 E4/16 D4/8 C4/4tr r/2`));
+      planPerformance(parseScore(`time: 4/4\n${style}key: D minor\ntempo: 80\narticulation: lifted\nsection A\n1 | F4/16 E4/16 D4/8 C4/4tr r/2`));
     const joined = (p: ReturnType<typeof plan>): boolean => p.notes[1].start - p.notes[0].end < 1e-6;
     expect([plan("style: baroque\n"), plan("")].map((p) => [joined(p), p.notes[3].name])).toEqual([[true, "D4"], [false, "C4"]]);
     for (const p of [plan("style: baroque\n"), plan("")]) expect(p.notes[p.notes.length - 1].name).toBe("C4");

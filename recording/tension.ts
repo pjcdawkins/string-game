@@ -41,8 +41,12 @@ interface Placed {
   item: Item;
 }
 
-/** Tension at each tick, 0 on average and within about 1 of that. `phrases` in order, `total` where the music ends, `harmonic` scales what the harmony says. */
-export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phrase, "from">[], total: number, beat: number, harmonic = 0): (tick: number) => number {
+/** Spread, as a share of a wave's length, that leaves a quarter of the wave. Anything shorter than half of that goes altogether. */
+const HUSHES = 0.25;
+
+/** Tension at each tick, 0 on average and within about 1 of that. `phrases` in order, `total` where the music ends, `harmonic` scales what the harmony says.
+ * The line and the harmony make no wave shorter than about `span` beats: in a quick dance, where beats go by fast, they would have the music come and go every few notes. */
+export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phrase, "from">[], total: number, beat: number, harmonic = 0, span = 0): (tick: number) => number {
   const count = Math.ceil((total / beat) * FINE) + 1;
   const curve = new Float64Array(count);
   /** The mean of what is given (from where, how long, and what), near each point. */
@@ -60,9 +64,10 @@ export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phras
   };
 
   const line = events.flatMap(({ tick, item: { pitches, length } }) => (pitches.length ? [{ at: tick, lasts: length, value: pitches.reduce((sum, p) => sum + midi(p), 0) / pitches.length }] : []));
-  const [here, late] = [near(line, NEAR), near(line, FAR)];
+  const least = HUSHES * span;
+  const [here, late] = [near(line, Math.max(NEAR, least)), near(line, Math.max(FAR, 3 * least))];
   // beat by beat, so that a chord that is held is not only felt at its middle
-  const harmony = near(chords.flatMap((c) => Array.from({ length: Math.round(c.ticks / beat) }, (_, i) => ({ at: c.tick + i * beat, lasts: beat, value: tenseness(c) }))), FELT);
+  const harmony = near(chords.flatMap((c) => Array.from({ length: Math.round(c.ticks / beat) }, (_, i) => ({ at: c.tick + i * beat, lasts: beat, value: tenseness(c) }))), Math.max(FELT, least));
   let k = 0;
   for (let i = 0; i < count; i++) {
     const tick = (i / FINE) * beat;

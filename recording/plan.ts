@@ -79,6 +79,8 @@ export interface PlanOptions {
   swell?: number;
   /** How much the harmony has a say in that tension, next to the phrase and the line; 0 unless the score has a `harmony:`. It needs chords in the score. */
   harmony?: number;
+  /** The line and the harmony shape nothing shorter than so many bars, in time or loudness; 0, for no such limit, unless the score has a `span:`. */
+  span?: number;
   /** How far the bow evens out the notes that this instrument plays louder or softer than others, from 0 for not at all to 1. 0.8 by default, unless the score has an `even:`. */
   even?: number;
   /** How gently the bow lets in the notes that come out loud, at a new bow, from 0 for not at all to 1, the default unless the score has a `gentle:`. */
@@ -503,15 +505,15 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
-  const { beat } = metre(score, last(score.sections));
+  const { beat, beats } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, swell, harmony, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -533,7 +535,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
-  const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat, harmony) : () => 0;
+  const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat, harmony, span * beats) : () => 0;
   const shaped = (): ((tick: number) => number) =>
     settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
