@@ -33,16 +33,19 @@ export interface Phrase {
 }
 
 /** How much slower than written a phrase arrives, by how firmly it closes. */
-const SETTLES = [0, 0.14, 0.25, 0.45];
+const SETTLES = [0, 0.07, 0.15, 0.3];
 /** The tempo falls away over so long before that (seconds), hardly at first... */
 const LEAD_S = 2.5;
 const LATE = 2; // ...later, the higher this is
 /** ...and picks up again over so long, once the next phrase starts: longer after a firmer close, or it lurches. */
-const RECOVER_S = [0, 1.6, 2.4, 3.4];
+const RECOVER_S = [0, 1.6, 2, 3];
 /** From 0 to 1 with no corner at either end: any is heard as a jolt. */
 const gently = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
-/** What that takes is given back in the middle of the phrase, but the line never hurries by more than this. */
-const HURRY = 0.06;
+/**
+ * The pulse is regular on the whole. What a close takes is given back over so long on either side of it, so that the chord it arrives on, a pillar, falls in time and only what is between them bends.
+ * The end of a section is not given back: the pulse starts afresh there.
+ */
+const GIVE_S = 12;
 const STEP_S = 0.02;
 
 /** `seconds`, settling at the end of each phrase and easing out of it; `total` is the tick where the music ends. */
@@ -50,31 +53,35 @@ export function settlePhrases(seconds: (tick: number) => number, phrases: Phrase
   const start = seconds(phrases[0].from);
   const count = Math.ceil((seconds(total) - start) / STEP_S) + 1;
   const slower = new Float64Array(count); // than written, in each step
-  const add = (from: number, to: number, much: (time: number) => number): void => {
+  /** Adds `much` between two times, and returns how long that takes. */
+  const add = (from: number, to: number, much: (time: number) => number, into = slower): number => {
+    let sum = 0;
     for (let i = Math.max(0, Math.floor((from - start) / STEP_S)); i < count; i++) {
       const time = start + (i + 0.5) * STEP_S;
       if (time > to) break;
-      if (time >= from) slower[i] += much(time);
+      if (time < from) continue;
+      into[i] += much(time);
+      sum += much(time) * STEP_S;
     }
+    return sum;
   };
+  let opens = start; // the section
   phrases.forEach(({ from, arrives, close }, k) => {
     const most = phrasing * SETTLES[close];
     const [began, arrival, end] = [from, arrives, phrases[k + 1]?.from ?? total].map(seconds);
     const lead = Math.min(LEAD_S, ((arrival - began) * 2) / 3); // a short phrase settles later
-    if (lead > 0) add(arrival - lead, arrival, (time) => most * gently(((time - arrival + lead) / lead) ** LATE));
-    add(arrival, end, () => most);
-    add(end, end + RECOVER_S[close], (time) => most * gently(1 - (time - end) / RECOVER_S[close]));
-  });
-  phrases.forEach(({ from }, k) => {
-    const [began, end] = [from, phrases[k + 1]?.from ?? total].map(seconds);
-    let owed = 0;
-    for (let i = 0; i < count; i++) {
-      const time = start + (i + 0.5) * STEP_S;
-      if (time >= began && time <= end) owed += slower[i] * STEP_S;
-    }
-    // a hump over the phrase, half as high on average as at its top
-    const hurry = Math.min(HURRY * phrasing, (2 * owed) / (end - began));
-    add(began, end, (time) => -hurry * Math.sin((Math.PI * (time - began)) / (end - began)) ** 2);
+    let took = 0;
+    if (lead > 0) took += add(arrival - lead, arrival, (time) => most * gently(((time - arrival + lead) / lead) ** LATE));
+    took += add(arrival, end, () => most);
+    took += add(end, end + RECOVER_S[close], (time) => most * gently(1 - (time - end) / RECOVER_S[close]));
+    if (close === 3) opens = end;
+    if (close === 3 || !took) return;
+    const closing = phrases.slice(k).find((p) => p.close === 3);
+    const until = Math.min(arrival + GIVE_S, closing ? seconds(closing.arrives) : seconds(total));
+    const since = Math.max(arrival - GIVE_S, opens);
+    const hump = (time: number): number => gently(1 - Math.abs(time - arrival) / GIVE_S);
+    const area = add(since, until, hump, new Float64Array(count));
+    add(since, until, (time) => (-hump(time) * took) / area);
   });
   const later = new Float64Array(count + 1);
   for (let i = 0; i < count; i++) later[i + 1] = later[i] + slower[i] * STEP_S;

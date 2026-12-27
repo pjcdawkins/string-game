@@ -331,8 +331,8 @@ describe("turns, fermatas and marked bows", () => {
       return notes.map((n, i) => (notes[i + 1]?.start ?? duration) - n.start);
     };
     const [comma, close, strict] = [lasts(",", 1), lasts(",,", 1), lasts(",,", 0)];
-    expect(comma[8]).toBeGreaterThan(1.07);
-    expect(close[8]).toBeGreaterThan(comma[8] + 0.1);
+    expect(comma[8]).toBeGreaterThan(1.03);
+    expect(close[8]).toBeGreaterThan(comma[8] + 0.04);
     expect(close[19]).toBeGreaterThan(close[8] + 0.1); // the end of a section
     expect(close[31]).toBeGreaterThan(close[8] + 0.1); // and of the piece
     expect(Math.min(...close)).toBeGreaterThan(0.93);
@@ -348,9 +348,21 @@ describe("turns, fermatas and marked bows", () => {
     const text = `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n${bar(1)}${bar(2, "D5/16 E5/16 F5/16 ,, G5/16 ")}${bar(3)}`;
     const { notes } = planPerformance(parseScore(text), { phrasing: 1, bars: [1, 3] });
     const slower = notes.slice(1).map((n, i) => (n.start - notes[i].start) / 0.25);
-    expect(slower[20]).toBeGreaterThan(1.22); // on the beat it closes on, not only on its last note
+    expect(slower[20]).toBeGreaterThan(1.09); // on the beat it closes on, not only on its last note
     const steps = slower.slice(1, 32).map((s, i) => Math.abs(s - slower[i]));
     expect(Math.max(...steps)).toBeLessThan(0.08);
+  });
+
+  it("keeps a broad pulse in a baroque section, whose closes fall in time", () => {
+    const run = "D5/16 E5/16 F5/16 G5/16 ";
+    const bar = (n: number, mark = ""): string => `${n} | D5/16 ${mark} E5/16 F5/16 G5/16 ${run.repeat(3)}\n`;
+    const bars = Array.from({ length: 16 }, (_, i) => bar(i + 1, i === 5 || i === 10 ? ",," : "")).join("");
+    const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n${bars}`), { phrasing: 1 });
+    const late = notes.filter((n) => n.beat === 1).map((n) => n.start - notes[0].start - 4 * (n.bar - 1));
+    expect(late).toHaveLength(16);
+    expect(Math.max(...late.map(Math.abs))).toBeLessThan(0.2);
+    expect(Math.abs(late[5])).toBeLessThan(0.1);
+    expect(Math.abs(late[10])).toBeLessThan(0.1);
   });
 
   it("broadens each cadence by its own beat", () => {

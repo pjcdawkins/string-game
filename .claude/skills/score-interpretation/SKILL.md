@@ -128,9 +128,10 @@ exactly as it was, unless changing it is the point.
 ## Not done yet
 
 *Dynamics* by harmony and contour: leaning into tense chords and high points, and relaxing out of them. The user calls it a fundamental musical
-idea, but wants it balanced with other concerns, and music without a key has to work too. So harmony should be one source of tension among several,
+idea, but wants it balanced with other concerns (the pillars above should be heard as such), and music without a key has to work too. So harmony should be one source of tension among several,
 each optional, and a score that names no chords gets none from it.
 
 *Phrasing* knows only where phrases start (README, "The Allemanda's phrases"), not where their high points are. It comes from reading the music, not
 from the body, so it is not part of `ease`. Where a phrase settles, ease in from the beat before and out over longer: a tempo that comes
 back at once is heard as abrupt. Players run through many light arrivals, but take time at high points.
+Keep a broad pulse: the big chord changes are pillars that fall in time, and what lies between them is largely ornament, which may bend and is paid back around them.

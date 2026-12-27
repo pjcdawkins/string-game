@@ -508,26 +508,35 @@ the light ones in bars 1, 12, 18 and 31 were added where all three players take 
 
 The arch of `shapePhrases` is for a song. Baroque lines go in time until they settle onto the last beat of the phrase (`settlePhrases`), as in the
 Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): over 2.5 s, hardly at first. At the close it is
-14, 25 or 45% slower than written, by how firm that is. The middle flows at most 6% faster to make up for some of it, so the piece takes 131.5 s, not 128.4.
+7, 15 or 30% slower than written, by how firm that is.
+
+The pulse stays regular on the whole. In the user's words, "the big chord changes are pillars and many of the notes between are ornamentation". So what a
+close takes is given back over the 12 s on either side of it, and the chord it arrives on falls in time: within 0.12 s of a steady pulse at every close
+but the last of each half. Those are not given back, as the pulse starts afresh after the double bar. The piece takes 130.0 s, not 128.4.
 
 At first the tempo was back within 1 s, fastest at once, and it was slowest on the last note, which in bar 6 is the third sixteenth of the beat. The user found
 the amount "about right", but the pick-up and the start of bar 6 very abrupt. So a phrase now arrives on its last *beat*, eased into from the beat before, and
-the tempo comes back over 1.6, 2.4 or 3.4 s, longer after a firmer close, with no corner anywhere.
+the tempo comes back over 1.6, 2 or 3 s, longer after a firmer close, with no corner anywhere.
+
+Then it settled by 14, 25 and 45% and flowed 6% faster between, giving back only some of it. The user missed the pulse, and found the notes' speeds too far apart. Bars had been
+3.8 to 5.1 s long, and the second half ran over 2 s late; away from the double bar they are now 3.9 to 4.2 s. Notes are 0.96 to 1.30 times their
+length, not 0.94 to 1.45. The violinists below are less regular than either: without the ends of the halves their bars vary by 5 to 12% (standard deviation), these by 2%
+and the version before by 6%. But theirs change more from one beat to the next, where that version wandered slowly.
 
 The figures were set against three violinists in the [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset) (Telmanyi, Sato, Jongerius; the last two with repeats,
 averaged), from its alignments, whose steps are 32 ms. How much longer (%) than its neighbours each beat is, from two beats before the close to one after:
 
 | Close | here | players |
 |---|---|---|
-| 6, 1 | 1 16 22 17 | -7 3 22 16 |
-| 15, 3 | 0 16 22 16 | 9 6 22 4 |
-| 16, 3 | 2 21 36 36 | -1 16 45 35 |
-| 23, 1 | 2 16 22 17 | 18 14 18 3 |
+| 6, 1 | -2 7 11 7 | -7 3 22 16 |
+| 15, 3 | -3 6 11 6 | 9 6 22 4 |
+| 16, 3 | -1 15 26 26 | -1 16 45 35 |
+| 23, 1 | -2 7 11 7 | 18 14 18 3 |
 
-Over all beats the correlation with their average is 0.77, and 0.68 without the ends of the two halves. With single players it is 0.57 to 0.65; theirs
+Over all beats the correlation with their average is 0.78, and 0.66 without the ends of the two halves. With single players it is 0.56 to 0.66; theirs
 with each other are 0.31 to 0.56. But the marks and figures were chosen with these same recordings in view, so that is a fit, not a test.
 
-Failed notes, 20 seeds: 0.7 +- 0.2 of 545 a run, and 0.6 +- 0.2 in strict time, so no more than before.
+Failed notes, 20 seeds: 0.6 +- 0.2 of 545 a run, and 0.6 +- 0.2 in strict time, so no more than before.
 
 ## A player with a body
 
