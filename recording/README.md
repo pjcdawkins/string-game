@@ -717,6 +717,20 @@ do no harm, so only the quick ones of a cello with a bow of their own, which hav
 
 Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, Allemande 0.1 +- 0.1, Courante 0.5 +- 0.2, Sarabande 0.1 +- 0.1; over 10: Prelude 0.5 +- 0.2.
 
+### La Folia's phrases
+
+`phrasing: 0.3`, `swell: 1`, `harmony: 2`, as the quick dances, and it is as long as five of them.
+
+- *The ground gives the phrases.* Dm A Dm C F C Dm A, then the same to a close on Dm: a full close (`,,`) after every eight bars of it, and a light one (`,`) after four where they are slow, in the theme, Var. 4, the Finale and the Coda. Var. 9 and 10 have two bars of it in each of theirs. The harmony is our
+  reading: the ground, and what each variation makes of it. The theme's return, which strays to F# minor and D major, has the most notes from outside the key.
+- *Where one variation runs into the next* (2 into 3, the theme's upbeat into 9, 9 into 10, 11 into 12) the later one is `joined`. After the others the player holds the last note a little, and breathes for 0.2 s.
+- *`span: 3`.* It counts in the piece's last metre, 3/4, so it is nine quarters in every metre: 5 s at the quickest tempo, and two bars of the longest, 9/8. The swell turns once every 2 to 5 bars, and only the grandest, in Var. 6, reaches 4 dB.
+- *Tempos* are 2% lower, so that the fastest notes are as fast as before. It lasts 506 s, not 488. Within a variation the bars go at 94 to 102% of what is written, but for the last.
+- *No `style: baroque`*, as this is Kreisler's Corelli: that would change the trills and the bow as well. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
+- *Grace notes that open a section* belong to it. The hold at the end of Var. 12 fell on those of the Finale, not on the chord with the fermata: the first bar was at 82% of its tempo, and is now at 96%.
+
+3.8 +- 0.4 notes of 2698 go wrong in a run, over 10 seeds, and 4.2 +- 0.6 without all this.
+
 ### Harmony in the swells
 
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose

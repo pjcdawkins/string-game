@@ -224,12 +224,12 @@ describe("La Folia", () => {
     expect(folia.sections.flatMap((s) => s.bars)).toHaveLength(212);
     expect(new Set(folia.sections.map((s) => s.meta?.time ?? folia.meta.time))).toEqual(new Set(["3/4", "6/8", "9/8", "4/4", "12/8", "2/4"]));
     expect(folia.meta.licence).toBe("CC BY-NC-SA 4.0");
-    expect(tempos).toEqual([60, 70, 80, 90, 100, 110]); // not those of fermatas and the rit.
+    expect(tempos).toEqual([59, 69, 78, 88, 98, 108]); // not those of fermatas and the rit.
   });
 
   it("holds the melody over the tremolos of Var. 4", () => {
-    const [f4] = inBar(65).filter((n) => n.name === "F4");
-    expect(f4.end - f4.start).toBeCloseTo((1.5 * 60) / 70, 2);
+    const [f4] = planPerformance(folia, { phrasing: 0 }).notes.filter((n) => n.bar === 65 && n.name === "F4");
+    expect(f4.end - f4.start).toBeCloseTo((1.5 * 60) / 69, 2);
     expect(inBar(65).filter((n) => n.name === "A3")).toHaveLength(18);
     // but for the ends of voices cut by a grace note, only one is let go
     const early = compromises.filter((c) => c.includes("let go") && !c.includes("beat 3.92"));
@@ -377,6 +377,16 @@ describe("turns, fermatas and marked bows", () => {
     };
     expect(Math.max(...shares("4"))).toBeGreaterThan(0.14);
     expect(Math.max(...shares("16"))).toBeLessThan(0.1351);
+  });
+
+  it("holds the last note of a section, and not the grace notes that open the next", () => {
+    const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/2 A4/2\n2 | ,, D5/1\nsection B\n3 | {D4 F5}D5/1";
+    const [strict, phrased] = [0, 1].map((phrasing) => planPerformance(parseScore(text), { phrasing, shape: 0 }).notes);
+    const lasts = (notes: typeof strict): number[] => notes.map((n) => n.end - n.start);
+    const [was, now] = [lasts(strict), lasts(phrased)];
+    expect(now[2]).toBeGreaterThan(was[2] + 0.5); // the last of A
+    expect(now[3]).toBeLessThan(1.3 * was[3]);
+    expect(now[4]).toBeLessThan(1.3 * was[4]);
   });
 
   it("starts a soft low note on the cello with some weight, and then lightens", () => {

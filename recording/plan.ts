@@ -351,7 +351,10 @@ function finishes(events: Event[], extra: Event[], phrases: Phrase[], total: num
   const all = [...events, ...extra].filter((e) => e.item.pitches.length);
   const end = (e: Event): number => e.tick + e.item.length;
   return phrases.flatMap(({ close }, k) => {
-    const next = phrases[k + 1]?.from ?? total;
+    // what comes next opens with its grace notes, if it has any
+    let opens = events.findIndex((e) => e.tick >= (phrases[k + 1]?.from ?? total));
+    while (events[opens - 1]?.grace) opens--;
+    const next = events[opens]?.tick ?? total;
     const before = all.filter((e) => e.tick < next);
     if (close !== 3 || !before.length) return [];
     const from = Math.max(...before.map((e) => e.tick));
@@ -514,7 +517,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return given;
   };
   const [ease, rubato, phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
-  const settles = baroque && phrasing > 0;
+  // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
+  const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
+  const settles = (baroque || closes) && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
