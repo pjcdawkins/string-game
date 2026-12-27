@@ -28,6 +28,10 @@
  *   4  | D5/16( C5/16) Bb4/8 G4/4 F#4/4tr
  *   +  | Eb4/8 r/8 A3/2
  *
+ * and one for its harmony, where that is written out, a chord a beat and "." for the same one still (see weight.ts):
+ *
+ *   =  | Dm . A7 .
+ *
  * There a tie holds the whole chord it is on. A bar number with an "a", as in 24a,
  * is part of a first ending.
  *
@@ -39,6 +43,7 @@
 import { midi } from "../src/intonation";
 import type { Pitch } from "../src/intonation";
 import { strungFor } from "./strings";
+import { chordTones } from "./weight";
 
 export { midi };
 export type { Pitch };
@@ -80,6 +85,8 @@ export interface Bar {
   items: Item[];
   /** Voices below or inside the first, as long as the bar. */
   voices?: Item[][];
+  /** What the harmony is on each beat; "." for the same as before. */
+  chords?: string[];
 }
 export interface Section {
   name: string;
@@ -134,7 +141,7 @@ export function parseScore(text: string): Score {
       score.sections.push({ name: sec[1], repeat: !!sec[2], bars: [] });
       return;
     }
-    const bar = /^(up|\+|\d+a?)\s*\|\s*(.+)$/.exec(line);
+    const bar = /^(up|\+|=|\d+a?)\s*\|\s*(.+)$/.exec(line);
     if (!bar) {
       const meta = /^([\w-]+):\s*(.+)$/.exec(line) ?? fail("expected a bar, a section or key: value");
       const section = last(score.sections);
@@ -145,6 +152,12 @@ export function parseScore(text: string): Score {
     }
     const section = last(score.sections) ?? fail("bar before any section");
     const before = last(section.bars) ?? last(score.sections[score.sections.length - 2]?.bars ?? []);
+    if (bar[1] === "=") {
+      const host = last(section.bars) ?? fail("harmony before any bar");
+      host.chords = bar[2].trim().split(/\s+/);
+      for (const name of host.chords) if (name !== ".") chordTones(name);
+      return;
+    }
     const upbeat = bar[1] === "up";
     const items: Item[] = [];
     let dynamic: Dynamic | undefined;
@@ -222,6 +235,7 @@ export function formatScore(score: Score): string {
       };
       line(b.upbeat ? "up" : `${b.number}${b.firstEnding ? "a" : ""}`, b.items);
       for (const voice of b.voices ?? []) line("+", voice);
+      if (b.chords) lines.push(`=  | ${b.chords.join(" ")}`);
     }
   }
   return lines.join("\n") + "\n";
@@ -262,6 +276,7 @@ export function validateScore(score: Score): string[] {
       // the last bar gives up the time its section's upbeat takes
       const want = b.upbeat ? upbeat : b === last(bars) ? full - upbeat : full;
       if (ticks(b) !== want) problems.push(`bar ${b.number}: ${ticks(b)} ticks, expected ${want}`);
+      if (b.chords && b.chords.length !== metre(score, s).beats) problems.push(`bar ${b.number}: ${b.chords.length} chords for ${metre(score, s).beats} beats`);
       for (const voice of b.voices ?? []) {
         if (length(voice) !== want) problems.push(`bar ${b.number}: a voice has ${length(voice)} ticks, expected ${want}`);
         for (const it of voice) {

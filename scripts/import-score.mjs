@@ -56,8 +56,44 @@ const PIECES = [
       key: "D minor",
       style: "baroque",
       stress: "light",
+      phrasing: "1",
       time: "4/4",
       tempo: "60",
+    },
+    // a reading of what a single line only implies, a chord a beat: see README, "Pillars and ornament"
+    chords: {
+      1: "Dm . A7 .",
+      2: "Dm Bb A7 .",
+      3: "Dm . Em7b5 C7",
+      4: "F . Gm .",
+      5: "C7 F Gm C7",
+      6: "F Dm A7 .",
+      7: "Dm . E7 .",
+      8: "Am Dm G C",
+      9: "F Dm E7 .",
+      10: ". . . .",
+      11: "F Em Dm C",
+      12: "Bo Am Dm Bb",
+      13: ". . . .",
+      14: "E7 . . .",
+      15: "Am E7 Am A7",
+      16: "Dm G#o7 A .",
+      17: "A7 . . .",
+      18: "Gm Bb Cm F7",
+      19: "Bb Eb Cm D",
+      20: "D7 . Eb Dm",
+      21: "Cm Bb Eb D7",
+      22: ". . Gm .",
+      23: "Gm . C7 .",
+      24: "F . C7 .",
+      25: "Dm . Am F7",
+      26: "Bb . C7 .",
+      27: "F C7 . Dm",
+      28: "Bm7b5 A7 . Dm",
+      29: "Gm7 F7 . Bb",
+      30: "Em7b5 D7 Gm Eb",
+      31: ". . A7 .",
+      32: "Dm A Dm .",
     },
     changes: [
       // where phrases start, and ",," after a full close: see README, "The Allemanda's phrases"
@@ -299,7 +335,7 @@ const PIECES = [
   },
 ];
 
-for (const { file, source, inside = "score.xml", from, count, meta, options, daCapo, verses, changes = [] } of PIECES) {
+for (const { file, source, inside = "score.xml", from, count, meta, options, daCapo, verses, chords, changes = [] } of PIECES) {
   const xml = execFileSync("unzip", ["-p", path.join(scores, source), inside], {
     encoding: "utf8",
     maxBuffer: 2 ** 26,
@@ -312,6 +348,7 @@ for (const { file, source, inside = "score.xml", from, count, meta, options, daC
       score.sections.push({ ...s, name: `${s.name}, da capo`, repeat: false, bars: s.bars.map((b) => ({ ...b, number: b.number + bars })) });
     }
   }
+  for (const b of score.sections.flatMap((s) => s.bars)) if (chords?.[b.number] && !b.upbeat) b.chords = chords[b.number].split(" ");
   let text = formatScore(score);
   for (const [imported, played] of changes) {
     if (text.split(`${imported}\n`).length !== 2) throw new Error(`${file}: not there exactly once: ${imported}`);

@@ -353,6 +353,14 @@ describe("turns, fermatas and marked bows", () => {
     expect(Math.max(...steps)).toBeLessThan(0.08);
   });
 
+  it("plans every excerpt of a phrased piece", () => {
+    for (let bar = 1; bar <= 32; bar++) {
+      const { notes, duration } = planPerformance(allemanda, { bars: [bar, bar] });
+      expect(notes.every((n) => n.end > n.start)).toBe(true);
+      expect(duration).toBeGreaterThan(3.5);
+    }
+  });
+
   it("keeps a broad pulse in a baroque section, whose closes fall in time", () => {
     const run = "D5/16 E5/16 F5/16 G5/16 ";
     const bar = (n: number, mark = ""): string => `${n} | D5/16 ${mark} E5/16 F5/16 G5/16 ${run.repeat(3)}\n`;
@@ -698,7 +706,7 @@ describe("planning", () => {
   });
 
   it("places every note in time, in tune and on the string", () => {
-    const plan = planPerformance(allemanda, { tempo: 60 });
+    const plan = planPerformance(allemanda, { tempo: 60, phrasing: 0 });
     expect(plan.notes[1].start).toBeCloseTo(0.25, 9); // bar 1 after the upbeat
     for (const n of plan.notes) {
       expect(n.end).toBeGreaterThan(n.start);

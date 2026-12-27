@@ -67,6 +67,7 @@ export function settlePhrases(seconds: (tick: number) => number, phrases: Phrase
   };
   let opens = start; // the section
   phrases.forEach(({ from, arrives, close }, k) => {
+    if (!close) return;
     const most = phrasing * SETTLES[close];
     const [began, arrival, end] = [from, arrives, phrases[k + 1]?.from ?? total].map(seconds);
     const lead = Math.min(LEAD_S, ((arrival - began) * 2) / 3); // a short phrase settles later

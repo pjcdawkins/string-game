@@ -46,6 +46,8 @@ import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
 import { settlePhrases, shapePhrases } from "./phrasing";
 import type { Phrase } from "./phrasing";
+import { weigh } from "./weight";
+import type { Chord } from "./weight";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -67,6 +69,9 @@ export interface PlanOptions {
   rubato?: number;
   /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
+  /** How far the notes that carry the harmony stand out from those that adorn it; 0, the default unless the score
+   * has a `weight:`, for not at all. */
+  weight?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -216,7 +221,7 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: Phrase[] } {
+function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: Phrase[]; chords: Chord[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
@@ -224,6 +229,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   const passages: Passage[] = [];
   const ends: End[] = [];
   const phrases: Phrase[] = [];
+  const chords: Chord[] = [];
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -274,6 +280,12 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         if (last(passages)?.name !== name) passages.push({ from: tick, name });
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
+        const barTick = tick;
+        b.chords?.forEach((name, i) => {
+          const still = last(chords);
+          if (name !== ".") chords.push({ tick: barTick + i * beat, ticks: beat, name });
+          else if (still) still.ticks += beat;
+        });
         for (const voice of b.voices ?? []) {
           let into = 0;
           let last: number | undefined; // these voices come and go with the bar
@@ -308,7 +320,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   // an excerpt may stop in the middle of a phrase
   if (phrases.length && last(events)?.bar === last(last(score.sections)!.bars)!.number) last(phrases)!.close = 3;
   if (!events.length) throw new Error("no bars in that range");
-  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases };
+  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases, chords };
 }
 
 /** How long a grace note lasts, and the most of the note before that they may all take. */
@@ -448,19 +460,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
   const soft = Number(score.meta.soft ?? LOUDNESS.p);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual loudness, not "${score.meta.soft}"`);
-  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts, { ...LOUDNESS, p: soft });
+  const { events, extra, tempos, passages, ends, phrases, chords } = unfold(score, opts, { ...LOUDNESS, p: soft });
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, slides] = [share("ease"), share("rubato"), share("phrasing"), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -497,7 +509,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
-  const dynamics = events.flatMap(({ item, loud, tick }) => (item.dynamic ? [{ tick, loud }] : []));
+  if (weight) {
+    const louder = weigh(events, chords);
+    const at = new Map(events.map((e, i) => [e.tick, 10 ** ((weight * louder[i]) / 20)]));
+    for (const e of [...events, ...extra]) e.loud *= at.get(e.tick) ?? 1;
+  }
+  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (weight && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const style: BowStyle = { stress, articulation, baroque, seconds, dynamics };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });

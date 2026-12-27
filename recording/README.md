@@ -485,8 +485,8 @@ Allemande bar 8. Both are too short for a pitch to settle.
 
 ## The Allemanda's phrases
 
-Its running sixteenths hide where it closes, so somebody has to read it. The marks are in the score, but it has no `phrasing:` line yet, so
-the app still plays it in strict time; `--phrasing 1` turns them on.
+Its running sixteenths hide where it closes, so somebody has to read it. The user approved the result below, so the score
+has `phrasing: 1`; `--phrasing 0` is strict time.
 
 | Bar, beat | What closes there | Mark |
 |---|---|---|
@@ -538,6 +538,34 @@ with each other are 0.31 to 0.56. But the marks and figures were chosen with the
 
 Failed notes, 20 seeds: 0.6 +- 0.2 of 545 a run, and 0.6 +- 0.2 in strict time, so no more than before.
 
+## Pillars and ornament
+
+With `weight: 1` (`--weight 1`) the notes that carry the harmony stand out from those that adorn it (`weight.ts`). It changes how loud notes are, and no
+times. A new chord is 2 dB louder if it holds for two beats or more, and 1 dB if for one. A note between beats that is not in the chord is 1.5 dB softer.
+
+The harmony is written in the score, a line under each bar with a chord a beat (`=  | Dm . A7 .`). It is a reading, as a single line only implies its chords.
+73 of its 86 changes fell where the [DCML corpus](https://github.com/DCMLab/bach_solo) has one too, before bar 22 was corrected against it. Finding the changes from the notes alone was tried on
+68 movements in that corpus, by how much the pitches differ from beat to beat, how low the note is and the place in the bar: 0.74 (area under the curve, 0.5 being chance), and 0.72
+by the place in the bar alone. That is not enough to go by, and in an allemande most beats bring a new chord anyway.
+
+Harmony is one source among several, and may be silent. Without it, as in music with no key, a low note on the beat after a leap down is a lesser pillar,
+and a note between beats that comes and goes by step adorns; both count 0.6 times as much. The user's caution: contour and harmony will not always work,
+and have to be balanced with other concerns. No score relies on that yet, and nobody has listened to it.
+
+As heard in the Allemanda, against the mean of all notes (dB, seed 1; the beats were stressed before too):
+
+| | notes | `--weight 0` | 1 |
+|---|---|---|---|
+| a chord that holds | 30 | 2.2 | 3.7 |
+| a chord for one beat | 55 | 0.9 | 2.0 |
+| other notes on the beat | 41 | -0.7 | -0.4 |
+| chord notes between | 262 | -0.4 | -0.1 |
+| ornament | 153 | 0.1 | -1.1 |
+
+So ornament used to be as loud as the chord notes around it.
+
+Failed notes, 20 seeds: 0.6 +- 0.1 of 545 a run, as without it.
+
 ## A player with a body
 
 The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
@@ -576,7 +604,7 @@ other pieces do without, and are planned as they were. What the body can do is k
   needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
 - *Phrasing* (`shapePhrases` in `phrasing.ts`), interpretation: with `phrasing: 1` each phrase starts 9% slower than written, flows on
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
-  score is where one starts. Only the carol plays with it so far; the figures are a first guess, not measured from a player. It knows
+  score is where one starts. Only the carol plays with it; the figures are a first guess, not measured from a player. It knows
   nothing of harmony or contour. With `style: baroque` it is `settlePhrases` instead: see "The Allemanda's phrases".
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
