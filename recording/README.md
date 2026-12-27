@@ -687,20 +687,14 @@ The C2 that starts bar 35 failed in 3 of 20: the open C swings slowly, and let i
 `phrasing: 0.3`, `swell: 1` and `harmony: 2` again, and 123 instead of 126 (dotted quarter = 82; --fit says 124). The full closes are in F at bar 8 and in G minor in the middle of 30, the lighter ones in D minor in 5 and 34 and A minor in 16; phrases also start
 at 12, after the echo, and at 25. The echoes of 11 and 26 stay as marked. The chords are our own reading, as the DCML corpus has no Giga. The middle 80% go at 80 to 83 dotted quarters a minute. It lasts 118 s, not 114, of which the A before the double bar takes 1.
 
-The user found it "too jerky", as if there was "a change every few notes", and wanted shapes of two bars or more. There were two causes:
+The user found it "too jerky", as if there was "a change every few notes", and wanted shapes of two bars or more. What was looked at:
 
 - *The shaping.* The line is heard over 1.5 beats and the harmony over 0.7. That is slow in an allemande, but beats go by quickly here: the swell turned round every bar, by up to 6.3 dB in half a bar. So a score can say how short a shape may be: with `span: 2`
   (`--span 2`) neither makes waves shorter than two bars. It now turns every two bars, 3.2 dB at most in half a bar. Three phrases that were hardly longer than that are gone.
-- *The lifts.* Sixteenths of 0.12 s were lifted after 0.08, and came out 9 dB softer than the slurred ones between them, by threes. No player lifts the bow in such a run: notes up to 0.13 s now stay on the string, and those from 0.17 s are lifted in full (`BOUNCES_S`).
-  So the eighths still bounce. The Corrente's and the cello Gigue's quickest notes stay on the string too.
+- *The lifts?* In the arpeggios the separate sixteenths are lifted after 0.08 of their 0.12 s, and come out 9 dB softer than the slurred ones between them, by threes. Leaving them on the string, as nothing under 0.13 s was lifted, brought the notes over 6 dB
+  from the one before down from 21% to 6% (4% in the Allemanda). But the user found the lifting there "nice and idiomatic", so it is back: contrast between slurred and lifted notes is part of the figure, and not a fault to even out.
 
-| from one note to the next (seed 1 or 2) | on average | over 6 dB |
-|---|---|---|
-| Allemanda | 2.3 dB | 4% |
-| Giga, first try | 3.8 dB | 21% |
-| Giga, now | 2.5 dB | 6% |
-
-Wrong notes over 20 seeds: 1.6 +- 0.4 of 908 (1.1 +- 0.3 on the first try). The D6 of bar 7 starts an octave high in 3 of 20. Corrente 0.6 +- 0.2, the cello's Gigue none.
+Wrong notes over 20 seeds: 1.0 +- 0.2 of 908 (1.6 +- 0.4 on the string).
 
 ### Harmony in the swells
 
