@@ -50,6 +50,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
 | `rubato: 1` | each section broadens at its end |
 | `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
+| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase, the height of the line, and the harmony if it is written out |
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
@@ -126,16 +127,15 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
 - Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
   note where it is.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0 --weight 0` every plan has to stay
+Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0 --weight 0 --swell 0` every plan has to stay
 exactly as it was, unless changing it is the point.
 
 ## Not done yet
 
-*Dynamics* over a phrase, by harmony and contour: leaning into tense chords and high points, and relaxing out of them. `weight.ts` weighs single notes only. The user calls it a fundamental musical
-idea, but wants it balanced with other concerns (the pillars above should be heard as such), and music without a key has to work too. So harmony should be one source of tension among several,
-each optional, and a score that names no chords gets none from it.
+*Tension* (`tension.ts`) is a first version. The user calls dynamics by harmony and contour a fundamental musical idea, but wants it balanced with other
+concerns, and music without a key has to work too: keep its sources separate, each of them optional.
 
 *Phrasing* knows only where phrases start (README, "The Allemanda's phrases"), not where their high points are. It comes from reading the music, not
 from the body, so it is not part of `ease`. Where a phrase settles, ease in from the beat before and out over longer: a tempo that comes
-back at once is heard as abrupt. Players run through many light arrivals, but take time at high points.
+back at once is heard as abrupt. Closes that all have one shape, with strict time between them, are too: draw the `speed-chart`. Players run through many light arrivals, but take time at high points.
 Keep a broad pulse: the big chord changes are pillars that fall in time, and what lies between them is largely ornament, which may bend and is paid back around them.

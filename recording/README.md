@@ -525,11 +525,11 @@ through them. The [DCML corpus](https://github.com/DCMLab/bach_solo) ends phrase
 the light ones in bars 1, 12, 18 and 31 were added where all three players take time. Bar 9 is a reading: only one of them clearly does.
 
 The arch of `shapePhrases` is for a song. Baroque lines go in time until they settle onto the last beat of the phrase (`settlePhrases`), as in the
-Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): over 2.5 s, hardly at first. At the close it is
-7, 15 or 30% slower than written, by how firm that is.
+Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): hardly at first. The rest of this section is how the
+figures came about; the ones in use are at its end.
 
 The pulse stays regular on the whole. In the user's words, "the big chord changes are pillars and many of the notes between are ornamentation". So what a
-close takes is given back over the 12 s on either side of it, and the chord it arrives on falls in time: within 0.12 s of a steady pulse at every close
+close takes is given back over some 12 s on either side of it, and the chord it arrives on falls in time: within 0.12 s of a steady pulse at every close
 but the last of each half. Those are not given back, as the pulse starts afresh after the double bar. The piece takes 130.0 s, not 128.4.
 
 At first the tempo was back within 1 s, fastest at once, and it was slowest on the last note, which in bar 6 is the third sixteenth of the beat. The user found
@@ -541,7 +541,7 @@ Then it settled by 14, 25 and 45% and flowed 6% faster between, giving back only
 length, not 0.94 to 1.45. The violinists below are less regular than either: without the ends of the halves their bars vary by 5 to 12% (standard deviation), these by 2%
 and the version before by 6%. But theirs change more from one beat to the next, where that version wandered slowly.
 
-The figures were set against three violinists in the [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset) (Telmanyi, Sato, Jongerius; the last two with repeats,
+That was 7, 15 and 30%, and the violinists below are compared with it. The figures were set against three violinists in the [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset) (Telmanyi, Sato, Jongerius; the last two with repeats,
 averaged), from its alignments, whose steps are 32 ms. How much longer (%) than its neighbours each beat is, from two beats before the close to one after:
 
 | Close | here | players |
@@ -555,6 +555,25 @@ Over all beats the correlation with their average is 0.78, and 0.66 without the 
 with each other are 0.31 to 0.56. But the marks and figures were chosen with these same recordings in view, so that is a fit, not a test.
 
 Failed notes, 20 seeds: 0.6 +- 0.2 of 545 a run, and 0.6 +- 0.2 in strict time, so no more than before.
+
+*Organic time.* A chart of the speed (`npm run speed-chart`) then showed strict time for bars on end, and the same dip at every close. The user agreed: "the speed changes
+are too abrupt compared to the rest". So now:
+
+- A close is 4.5, 9 or 20% slower. The tempo falls towards it over 40% of the phrase and picks up over 30% of the next, within limits, so no two go alike. The end of a
+  half is felt coming from before its last phrase: bars 15 and 16 are one long broadening.
+- Between closes the player moves on as the music grows tense and eases as it relaxes: a note comes 0.09 s sooner for each 1 of tension (`tension.ts`, below). As that
+  moves notes and not the tempo, the pulse cannot drift.
+
+Speeds go from 50 to 63 beats a minute, not 46 to 62, and the middle 80% from 56.7 to 62.0, about as before; each close is within 0.1 s of the pulse, but for the ends of the halves. `phrasing: 0.8` would be a
+fifth less of all of it. The correlation with the three violinists fell from 0.78 to 0.66. Away from the closes nothing tried explains their give and take (the height of the line, its rise,
+leaps, the harmony, how quick the notes are, the beat: all within 0.21), and there they agree with each other only by 0.25 to 0.31. So this is a choice, not a copy.
+
+## Swells
+
+`swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
+relaxes, in full if it has 14 beats; the line, by how much higher it is than it has been of late; and the harmony, if it is written out, a seventh a little and a diminished chord more.
+Without a key the first two do it. In the Allemanda it is up to 2.8 dB each way by the half bar, always gradual. The high notes are the violin's weakest, so a swell towards them mostly
+makes up for that: the loudest and softest half bars are 7.6 dB apart, and 7.2 without. Failed notes, 20 seeds: 0.8 +- 0.3 of 545 a run.
 
 ## Pillars and ornament
 

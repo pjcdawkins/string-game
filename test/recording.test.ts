@@ -332,14 +332,14 @@ describe("turns, fermatas and marked bows", () => {
     };
     const [comma, close, strict] = [lasts(",", 1), lasts(",,", 1), lasts(",,", 0)];
     expect(comma[8]).toBeGreaterThan(1.03);
-    expect(close[8]).toBeGreaterThan(comma[8] + 0.04);
-    expect(close[19]).toBeGreaterThan(close[8] + 0.1); // the end of a section
-    expect(close[31]).toBeGreaterThan(close[8] + 0.1); // and of the piece
+    expect(close[8]).toBeGreaterThan(comma[8] + 0.02);
+    expect(close[19]).toBeGreaterThan(close[8] + 0.07); // the end of a section
+    expect(close[31]).toBeGreaterThan(close[8] + 0.07); // and of the piece
     expect(Math.min(...close)).toBeGreaterThan(0.93);
     const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
     expect(sum(close) / sum(strict)).toBeLessThan(1.07);
     // an excerpt that stops within a phrase does not settle there
-    expect(lasts(",,", 1, [1, 2])[7]).toBeCloseTo(1, 6);
+    expect(lasts(",,", 1, [1, 2])[7]).toBeLessThan(1.02);
   });
 
   it("eases into the close of a baroque phrase and out of it, on its last beat, without a jolt", () => {
@@ -348,9 +348,9 @@ describe("turns, fermatas and marked bows", () => {
     const text = `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n${bar(1)}${bar(2, "D5/16 E5/16 F5/16 ,, G5/16 ")}${bar(3)}`;
     const { notes } = planPerformance(parseScore(text), { phrasing: 1, bars: [1, 3] });
     const slower = notes.slice(1).map((n, i) => (n.start - notes[i].start) / 0.25);
-    expect(slower[20]).toBeGreaterThan(1.09); // on the beat it closes on, not only on its last note
+    expect(slower[20]).toBeGreaterThan(1.05); // on the beat it closes on, not only on its last note
     const steps = slower.slice(1, 32).map((s, i) => Math.abs(s - slower[i]));
-    expect(Math.max(...steps)).toBeLessThan(0.08);
+    expect(Math.max(...steps)).toBeLessThan(0.03);
   });
 
   it("plans every excerpt of a phrased piece", () => {

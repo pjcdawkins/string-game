@@ -46,6 +46,7 @@ const { values: args } = parseArgs({
     rubato: { type: "string" },
     phrasing: { type: "string" },
     weight: { type: "string" },
+    swell: { type: "string" },
     shape: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
@@ -80,6 +81,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --rubato 1          how much each section broadens at its end (default: the score's, or 0)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
+  --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
   --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
@@ -133,6 +135,7 @@ const plan = planPerformance(score, {
   rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   weight: args.weight === undefined ? undefined : Number(args.weight),
+  swell: args.swell === undefined ? undefined : Number(args.swell),
   shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
@@ -343,6 +346,7 @@ const name = [
   args.rubato && `rubato${args.rubato}`,
   args.phrasing && `phrasing${args.phrasing}`,
   args.weight && `weight${args.weight}`,
+  args.swell && `swell${args.swell}`,
   args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,

@@ -47,6 +47,7 @@ import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
 import { settlePhrases, shapePhrases } from "./phrasing";
 import type { Phrase } from "./phrasing";
+import { tensionOf } from "./tension";
 import { weigh } from "./weight";
 import type { Chord } from "./weight";
 import type { ShiftKind } from "./shifts";
@@ -73,6 +74,8 @@ export interface PlanOptions {
   /** How far the notes that carry the harmony stand out from those that adorn it; 0, the default unless the score
    * has a `weight:`, for not at all. */
   weight?: number;
+  /** How far the music swells and fades as its tension does (see tension.ts); 0, the default unless the score has a `swell:`, for not at all. */
+  swell?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
 }
@@ -214,6 +217,9 @@ export interface Event {
   key: Key;
   grace?: boolean;
 }
+
+/** How much louder a passage is (dB) for each 1 of tension. */
+const SWELL_DB = 5;
 
 /** From `tick` on, this many quarters a minute. */
 interface TempoMark {
@@ -470,12 +476,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "ease" | "rubato" | "phrasing" | "weight" | "swell" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, weight, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("shape", 1), share("slides", 1)];
+  const [ease, rubato, phrasing, weight, swell, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("weight"), share("swell"), share("shape", 1), share("slides", 1)];
   const settles = baroque && phrasing > 0;
   const slowFrom =
     !rubato && !settles && last(events)!.bar === lastBar
@@ -497,8 +503,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
+  const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat) : () => 0;
   const shaped = (): ((tick: number) => number) =>
-    settles ? settlePhrases(strict, phrases, total, phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
+    settles ? settlePhrases(strict, phrases, total, phrasing, tension) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
   const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
 
@@ -517,7 +524,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     const at = new Map(events.map((e, i) => [e.tick, 10 ** ((weight * louder[i]) / 20)]));
     for (const e of [...events, ...extra]) e.loud *= at.get(e.tick) ?? 1;
   }
-  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (weight && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
+  if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
+  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || ((weight || swell) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
