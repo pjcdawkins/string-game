@@ -22,7 +22,8 @@ import type { Curve } from "./wrist";
 /** The cost of a slant (its tangent, squared) against that of being off the best place (as a share
  * of its distance from the bridge, squared), each for as long as it lasts. */
 const SLANT = 3;
-/** The most it can be aslant (its tangent, some 11 degrees), whatever that costs. */
+/** The most it can be aslant (its tangent, some 11 degrees), whatever that costs. It goes by the speed at each step,
+ * so around a turn it can be a fraction of a mm over. */
 const MOST_SLANT = 0.2;
 /** Being too far from the bridge costs this many times more than being too near, and so does being
  * off either way on two strings. */

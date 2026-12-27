@@ -1380,10 +1380,11 @@ least cost: being off the best place, as a share of the distance from the bridge
 
 - *Long notes get their place, quick ones share one.* The bow sets off before the change and arrives after it. In a trill it keeps still.
 - *It errs towards the bridge.* Too near is mended with weight; too far out, a stopped note jumps an octave whatever the weight.
-  So too far costs 12 times more (`TOO_FAR`). With both alike, the Giga had 62% of the time in one slip a period on the same string, and has 68 now (70 when it jumped).
+  So too far costs 12 times more (`STRICT`). With both alike, the Giga had 62% of the time in one slip a period on the same string, and has 68 now (70 when it jumped).
 - *On two strings it keeps close to its place*, and errs neither way: too near, the lower note jumps, as too far the higher. Erring towards the bridge there
   too, the slurred octaves of the Caprice's Var. 3 made 7.3 wrong notes a run.
-- *Never more than some 11 degrees* (`MOST_SLANT`), whatever that costs.
+- *No more than some 11 degrees* (`MOST_SLANT`), whatever that costs. Around a turn, where hardly any hair passes, the 10 ms steps let it go over
+  by some 0.2 mm at most: up to 18 degrees, in 20 samples of 20 ms in all of La Folia and 125 in the Caprice.
 - *Weight makes up for place.* Where the bow is nearer the bridge than is best, it leans in, in proportion (`LEAN`). In theory it is the square, but
   that gave more accent (above 2 kHz in the first 125 ms: 2.2 dB, not 1.7) and no fewer wrong notes. Without any, crossings under a slur were
   clean 64% of the time in La Folia's bars 17-48, and with it 80.
@@ -1413,10 +1414,10 @@ A freer slant (`SLANT` 1) was no better in the Giga or La Folia.
 
 **A roll of the hair.** The user, a violinist: at a bow change the wrist can roll the hair and so move the contact a few mm at once, with up bows usually further
 from the bridge, mostly in Baroque playing; a cellist's wrist is the other way round, so perhaps not there. Tried as a cheaper move within 30 ms of each
-turn (median 1.1 mm, at most 6): no difference on the violin. In the cello's Allemande new bows on the same string went from 50 to 53% clean (4 seeds, before `TOO_FAR`). Left out.
+turn (median 1.1 mm, at most 6): no difference on the violin. In the cello's Allemande new bows on the same string went from 50 to 53% clean (4 seeds, before `STRICT`). Left out.
 
 **Is it the violin's fault?** (The user's question.) In part it may be. The bow here is a given speed and a given force: neither the hair nor the stick gives, and the rosin forgets its heat in 0.4 ms, so a
-fast passage never warms it. Tried with what there is, in the Giga and La Folia from bar 113 (before `TOO_FAR`): thermal softening x1.6, about 1% more of the time clean
+fast passage never warms it. Tried with what there is, in the Giga and La Folia from bar 113 (before `STRICT`): thermal softening x1.6, about 1% more of the time clean
 in every kind of note, wrong notes the same within the scatter; hair 0.03 wide, 1 to 2% more, and wrong notes no fewer; a looser contact along the hair (`torsional` + 0.06), nothing clear.
 Hair is stiff along its length and should give little (some 40 kg/s against a string's 0.2 to 1, an estimate). A stick that gives under a change of weight,
 and rosin that stays warm over several notes, are not modelled and not tested.

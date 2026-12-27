@@ -56,13 +56,29 @@ for (const name of positionals) {
       return c[i].value;
     };
   };
-  const [placeAt, speedAt, onAt] = ["bowPosition", "bowVelocity", "bowOn"].map(reader);
+  const [placeAt, onAt] = ["bowPosition", "bowOn"].map(reader);
   const slants = [];
   let along = 0;
   let was;
+  // the hair drawn since the last sample: the speed changes a lot within one at a turn or an attack
+  const speeds = track.controls.filter((c) => c.name === "bowVelocity");
+  let next = 0;
+  let speed = 0;
+  let upTo = 0;
+  const drawnBy = (time) => {
+    let mm = 0;
+    for (; speeds[next]?.time <= time; next++) {
+      mm += Math.abs(speed) * HAIR_MM * (speeds[next].time - upTo);
+      upTo = speeds[next].time;
+      speed = speeds[next].value;
+    }
+    mm += Math.abs(speed) * HAIR_MM * (time - upTo);
+    upTo = time;
+    return mm;
+  };
   for (let t = 0; t < plan.duration; t += SAMPLE_S) {
     const place = onAt(t) > 0.5 ? (1 - placeAt(t)) * mm : undefined;
-    const drawn = Math.abs(speedAt(t)) * HAIR_MM * SAMPLE_S;
+    const drawn = drawnBy(t);
     if (place !== undefined && was !== undefined) {
       along += Math.abs(place - was);
       if (drawn > 20 * SAMPLE_S) slants.push((Math.atan(Math.abs(place - was) / drawn) * 180) / Math.PI);
