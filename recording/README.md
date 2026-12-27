@@ -240,6 +240,18 @@ With 0.1 s for the limit on one string, not 0.16 (6 seeds, La Folia 18):
 
 La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most are not at a turn that this loosened.
 
+The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
+there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
+changes of string in the Sarabanda as accents (MODEL_NOTES "Drawing a note out").
+
+*Evening out* (`evenOut` in `bowing.ts`). A violinist hears a note bloom and gives it less bow. The player now knows how loud each
+note comes out (`loudness.ts`) and does two things with that. The user heard the C#4 at the end of the Sarabanda's bar 5 stick out, 6 dB above
+the D4 before it, and called 1 to 2 dB fine; and they suggested that where one thing already makes an accent, the others should hold back.
+
+- A note that a slur brings in on a new string may be 1.5 dB louder than the one before, and so may those that follow until the bow is back at its usual speed.
+  A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
+- A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
+
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"

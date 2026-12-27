@@ -5,7 +5,10 @@
  * string is wrenched round, which rasps, and is then damped by a slow, heavy bow. An
  * elastic hand lets the hair swing through the turn in one movement, and its give takes the
  * weight off for a moment, so that the string rings through it. Turning onto another string,
- * which has no motion of its own yet, the arm leans in instead.
+ * which has no motion of its own yet, the arm leans in instead, but unhurriedly: caught at
+ * full speed a string needs so much weight that every change of string is an accent. For
+ * the same reason the bow slows as it rolls over to another string under a slur, and draws
+ * the new one out.
  *
  * The hand gives way before the turn, so the player has to know that it is coming. In a
  * piece they do; a key press does not say. So this works on what the bow has been
@@ -31,6 +34,15 @@ const SAME_BITE = 1.5;
  * motion round over several trips of the wave. Back sooner, the string slips twice a period. */
 const LEAN_S = 0.015;
 const LEAN_PERIODS = 4;
+/** Into a long stroke there is time to draw the note out instead: the bow gathers speed more
+ * slowly, and so needs less bite, and less weight on a new string. Strokes up to BRISK_S
+ * (seconds) turn as above, and from BROAD_S on wholly like this. */
+const DRAWN = { speedUpS: 0.08, bite: 1.2, crossWeight: 0.25 };
+const BRISK_S = 0.3;
+const BROAD_S = 0.5;
+/** Onto another string under a slur: the bow slows to this share of its speed over the last
+ * SLOW_S, and is back after `speedUpS`, with no more bite than any new note. */
+const ROLL = { speed: 0.5, speedUpS: 0.1 };
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;
@@ -50,11 +62,21 @@ export interface Turn {
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
 }
 
+/** The bow rolling over to another string in mid-stroke. */
+export interface Roll {
+  time: number;
+  end: number; // when the hands next do something
+  give: number;
+}
+
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
 const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.min(1, share)) ** 2;
 
 /** From a stiff wrist's value to an elastic one's, as far as it gives. */
-const loosen = (stiff: number, elastic: number, { give }: Turn): number => stiff + (elastic - stiff) * give;
+const loosen = (stiff: number, elastic: number, { give }: { give: number }): number => stiff + (elastic - stiff) * give;
+
+/** How far a turn is drawn out, 0 to 1. */
+const drawnOut = ({ time, end }: Turn): number => Math.min(1, Math.max(0, (end - time - BRISK_S) / (BROAD_S - BRISK_S)));
 
 /** Reads a curve at times that only go forward. */
 function reader(curve: Curve): (time: number) => { time: number; value: number } {
@@ -63,6 +85,11 @@ function reader(curve: Curve): (time: number) => { time: number; value: number }
     while (curve[i + 1]?.time <= time + 1e-9) i++;
     return curve[i];
   };
+}
+
+/** Adds a value to a curve, if it is a new one. */
+function add(curve: Curve, time: number, value: number): void {
+  if (curve[curve.length - 1]?.value !== value) curve.push({ time, value });
 }
 
 /** The bow's speed and force, with an elastic wrist at each of these turns. `aim` is the
@@ -81,9 +108,6 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
   const aimAt = reader(aim);
   const forceAt = reader(force);
   const bowed: { velocity: Curve; force: Curve } = { velocity: [], force: [] };
-  const add = (curve: Curve, time: number, value: number): void => {
-    if (curve[curve.length - 1]?.value !== value) curve.push({ time, value });
-  };
   let next = 0; // the first turn still to come
   for (const time of times) {
     while (turns[next]?.time <= time + 1e-9) next++;
@@ -93,11 +117,15 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
+      const drawn = drawnOut(turn);
+      const speedUp = SPEED_UP_S + (DRAWN.speedUpS - SPEED_UP_S) * drawn;
+      const crossWeight = CROSS_WEIGHT + (DRAWN.crossWeight - CROSS_WEIGHT) * drawn;
       // a stroke shorter than the usual attack gets no further than it would have
-      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / SPEED_UP_S));
+      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUp));
       if (since < ATTACK_S) v = loosen(v, swung, turn);
-      const bite = keyBite(since, { ...KEY_ATTACK, bite: turn.crossing ? BITE : SAME_BITE }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + CROSS_WEIGHT * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / (LEAN_S + LEAN_PERIODS * turn.period))), turn);
+      const usualBite = turn.crossing ? BITE : SAME_BITE;
+      const bite = keyBite(since, { ...KEY_ATTACK, bite: usualBite + (DRAWN.bite - usualBite) * drawn }) / keyBite(Math.max(0, pressed.time - turn.time));
+      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / (LEAN_S + LEAN_PERIODS * turn.period))), turn);
     }
     const coming = turns[next];
     if (coming) {
@@ -105,6 +133,44 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
       if (left < SLOW_S) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / SLOW_S), coming);
       if (left < LIGHTEN_S && !coming.crossing) f = loosen(f, f * (1 - LIGHTENED * passing(left / LIGHTEN_S)), coming);
     }
+    add(bowed.velocity, time, v);
+    add(bowed.force, time, f);
+  }
+  return bowed;
+}
+
+/** The bow's speed and force, drawing out each string that it rolls over to under a slur.
+ * `settled` is the force without any bite. */
+export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls: Roll[]): { velocity: Curve; force: Curve } {
+  if (!rolls.length || !velocity.length || !force.length) return { velocity, force };
+  const times = [...velocity, ...force].map((e) => e.time);
+  for (const { time, end } of rolls) {
+    for (let t = time - SLOW_S; t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
+    times.push(time);
+    if (end < Infinity) times.push(end);
+  }
+  times.sort((a, b) => a - b);
+
+  const speedAt = reader(velocity);
+  const forceAt = reader(force);
+  const settledAt = reader(settled);
+  const bowed: { velocity: Curve; force: Curve } = { velocity: [], force: [] };
+  const slowed = (share: number): number => 1 - (1 - ROLL.speed) * passing(share);
+  let next = 0; // the first still to come
+  for (const time of times) {
+    while (rolls[next]?.time <= time + 1e-9) next++;
+    let v = speedAt(time).value;
+    let f = forceAt(time).value;
+    const unbitten = settledAt(time).value;
+    const roll = rolls[next - 1];
+    if (roll && time < roll.end - 1e-9) {
+      const since = time - roll.time;
+      v = loosen(v, v * slowed(since / ROLL.speedUpS), roll);
+      // the player's own bite, which this replaces, may last a frame longer
+      if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since), roll);
+    }
+    const coming = rolls[next];
+    if (coming && coming.time - time < SLOW_S) v = loosen(v, v * slowed((coming.time - time) / SLOW_S), coming);
     add(bowed.velocity, time, v);
     add(bowed.force, time, f);
   }

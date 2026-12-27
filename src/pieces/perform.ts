@@ -6,6 +6,7 @@
  * own settings. The result is a track for the audio worklet and, for the same
  * times, what the scene should draw.
  */
+import { handsMove } from "../../recording/bowing";
 import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
@@ -13,8 +14,8 @@ import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
-import { giveAtTurns } from "../player/wrist";
-import type { Curve, Turn } from "../player/wrist";
+import { giveAtRolls, giveAtTurns } from "../player/wrist";
+import type { Curve, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
 /** Silence before the first note. */
@@ -95,6 +96,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   let maxDrift = 0;
   let outOfBow = 0;
   const turns: Turn[] = [];
+  const rolls: Roll[] = []; // onto another string in mid-stroke
+  const settled: Curve = []; // the bow's force without any bite
   const aim: Curve = []; // the speed the bow is heading for
   let sinceTurn = false; // the stroke now being drawn started with one
 
@@ -121,13 +124,18 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     // with a new stroke, or alone for a p or f under a slur
     if (a.speed !== undefined) state.autoBowSpeed = a.speed;
     if (a.force !== undefined) state.bowForce = a.force;
+    settled.push({ time: a.time, value: state.bowForce });
     if (a.hold) {
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
-    if (a.bow === undefined && newStroke !== undefined && same(a.time, newStroke) && player.bowDir !== 0) {
+    const starts = newStroke !== undefined && same(a.time, newStroke);
+    const rolling = rolls[rolls.length - 1];
+    if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
+    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, give: a.give });
+    if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
       again(player.bowDir);
@@ -135,7 +143,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
-      sinceTurn = !!a.give && !(newStroke !== undefined && same(a.time, newStroke));
+      sinceTurn = !!a.give && !starts;
       if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give! });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
@@ -171,14 +179,15 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
-  if (turns.length) track.controls = withGive(track.controls, aim, turns);
+  if (turns.length || rolls.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls });
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow's controls reshaped where the wrist gives; the rest as they were. */
-function withGive(controls: Track["controls"], aim: Curve, turns: Turn[]): Track["controls"] {
+function withGive(controls: Track["controls"], { aim, turns, settled, rolls }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[] }): Track["controls"] {
   const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
-  const { velocity, force } = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
+  const turned = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
+  const { velocity, force } = giveAtRolls(turned.velocity, turned.force, settled, rolls);
   return [
     ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
