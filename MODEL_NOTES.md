@@ -1349,10 +1349,80 @@ for the one kept):
 - Limiting the move to 0.04, to keep a bow near the bridge near it: at contact 0.95,
   7.5% fail against 0.4% without the limit, and 5.2% with no move at all.
 
-**Not shown.** The drawn bow stays where the hand holds it.
+**Not shown** in live playing: the drawn bow stays where the hand holds it.
 
 **Still weak.** A light or fast bow. Bowing at 0.80, where the bow is already further
 out than the crossing asks for.
+
+## The bow drifts along the string (added later than the notes below)
+
+Three rules place the bow: it follows the finger (`contactFor`), moves with the dynamics (`bowFor`) and meets a new string further out
+(`CROSS_BRIDGE_DISTANCE`). Only the second took any time. The user heard the bow switch between places for almost every note of some
+variations in La Folia, which no bow can do. `node scripts/contact-point.mjs PIECE --list` lists every jump. Before:
+
+| | note starts with a jump | median / 95% / most | along the string |
+|---|---|---|---|
+| La Folia | 49% | 2.8 / 12 / 23 mm | 14 mm/s |
+| Allemanda | 82% | 2.7 / 8 / 21 | 18 |
+| Caprice | 81% | 3.4 / 16 / 30 | 34 |
+| cello Prelude | 77% | 5.5 / 28 / 41 | 49 |
+| cello Allemande | 76% | 6.0 / 17 / 44 | 37 |
+| cello Courante | 68% | 5.8 / 17 / 41 | 44 |
+
+Examples: the trill in bar 3 of La Folia, 3.7 mm there and back with each beat; bar 55 (Var. 2), 10 jumps in 12 notes of 136 ms; bar 97 (Var. 6),
+33 to 52 mm for a note of 111 ms. Bar 1 of the cello's Prelude: 83 to 110 mm on the second note, back to 90, and out to 99 on the third.
+
+**What a bow can do.** On the string, the hair does not slide sideways. Drawn aslant, the bow drifts by its own travel times the slant (its tangent).
+So it hardly moves when slow, and not at all while it turns. Off the string it is free.
+
+**The compromises** (`src/player/contact.ts`). The rules above now only say where the bow would best be. For pieces, the player looks ahead and finds the path of
+least cost: being off the best place, as a share of the distance from the bridge, squared, against 3 times the slant squared (`SLANT`).
+
+- *Long notes get their place, quick ones share one.* The bow sets off before the change and arrives after it. In a trill it keeps still.
+- *It errs towards the bridge.* Too near is mended with weight; too far out, a stopped note jumps an octave whatever the weight.
+  So too far costs 12 times more (`TOO_FAR`). With both alike, the Giga had 62% of the time in one slip a period on the same string, and has 68 now (70 when it jumped).
+- *On two strings it keeps close to its place*, and errs neither way: too near, the lower note jumps, as too far the higher. Erring towards the bridge there
+  too, the slurred octaves of the Caprice's Var. 3 made 7.3 wrong notes a run.
+- *Never more than some 11 degrees* (`MOST_SLANT`), whatever that costs.
+- *Weight makes up for place.* Where the bow is nearer the bridge than is best, it leans in, in proportion (`LEAN`). In theory it is the square, but
+  that gave more accent (above 2 kHz in the first 125 ms: 2.2 dB, not 1.7) and no fewer wrong notes. Without any, crossings under a slur were
+  clean 64% of the time in La Folia's bars 17-48, and with it 80.
+
+Now nothing jumps, the bow goes 2 to 6 mm/s along the string, and the slant is within 6 degrees for 95% of the time (Caprice 11). The scene draws the bow where it is.
+
+**What it costs.** Wrong notes a run, and % of the time in one slip a period, by how a note is reached, before and after (4 to 12 seeds; the first bars of each piece):
+
+| bars | wrong | same string, new bow | new string, new bow | same, slur | new, slur |
+|---|---|---|---|---|---|
+| La Folia 1-48 | 0.3 +- 0.3, 0.5 +- 0.3 | 91, 93 | 86, 89 | 98, 98 | 73, 81 |
+| La Folia 65-112 | 2.2 +- 0.3, 3.5 +- 0.4 | 73, 72 | 87, 86 | 80, 80 | 75, 76 |
+| La Folia 113-216 | 1.8 +- 0.5, 5.5 +- 1.0 | 83, 82 | 75, 73 | 91, 92 | 75, 80 |
+| Caprice 1-60 | 0.5 +- 0.2, 3.8 +- 0.7 | 72, 75 | 80, 78 | 95, 94 | 67, 63 |
+| Giga 1-20 * | 0.5 +- 0.3, 0.7 +- 0.2 | 70, 68 | 66, 62 | 90, 90 | 28, 34 |
+| Allemanda 1-16 * | 0.5 +- 0.3, 0.8 +- 0.5 | 83, 78 | 72, 68 | 94, 94 | 68, 71 |
+| Corrente 1-24 * | 0, 0.5 +- 0.3 | 75, 73 | 76, 71 | 90, 92 | 45, 53 |
+| cello Prelude 1-20 * | 1.0 +- 0.7, 0.5 +- 0.2 | 55, 49 | 48, 45 | 86, 89 | 60, 55 |
+| cello Allemande 1-16 | 0.2 +- 0.2, 0.7 +- 0.3 | 61, 55 | 52, 52 | 86, 85 | 64, 60 |
+| cello Courante 1-18 * | 0, 0 | 50, 49 | 46, 45 | 82, 79 | 49, 48 |
+
+(* before the rule for two strings and the limit on the slant. The Allegro assai and the other cello movements were not run.)
+
+So it is not free: some wrong notes come back, all octaves, scattered over quick stopped notes, and quick new bows are a few % less clean. Part of the old
+cleanness came from the jump itself: in the cello's Allemande a new bow in the same place, as a share of the string, was cleaner when the bow had just jumped.
+A freer slant (`SLANT` 1) was no better in the Giga or La Folia.
+
+**A roll of the hair.** The user, a violinist: at a bow change the wrist can roll the hair and so move the contact a few mm at once, with up bows usually further
+from the bridge, mostly in Baroque playing; a cellist's wrist is the other way round, so perhaps not there. Tried as a cheaper move within 30 ms of each
+turn (median 1.1 mm, at most 6): no difference on the violin. In the cello's Allemande new bows on the same string went from 50 to 53% clean (4 seeds, before `TOO_FAR`). Left out.
+
+**Is it the violin's fault?** (The user's question.) In part it may be. The bow here is a given speed and a given force: neither the hair nor the stick gives, and the rosin forgets its heat in 0.4 ms, so a
+fast passage never warms it. Tried with what there is, in the Giga and La Folia from bar 113 (before `TOO_FAR`): thermal softening x1.6, about 1% more of the time clean
+in every kind of note, wrong notes the same within the scatter; hair 0.03 wide, 1 to 2% more, and wrong notes no fewer; a looser contact along the hair (`torsional` + 0.06), nothing clear.
+Hair is stiff along its length and should give little (some 40 kg/s against a string's 0.2 to 1, an estimate). A stick that gives under a change of weight,
+and rosin that stays warm over several notes, are not modelled and not tested.
+
+**Not done.** Live playing: there crossings still jump, as the player cannot know what is coming. `evenOut` still reckons how loud a note is
+from its best place.
 
 ## Dynamics (added later than the notes below)
 

@@ -389,7 +389,7 @@ where the Bach pieces stop at D6. It asked for things the scores could not say b
 - *A tempo for each part*, the source's. `--tempo` moves them all alike.
 - *Strings*: Var. 3 is `strings: G D`, for the source's "sempre sul G e D".
 - *High positions*: the bow moves nearer the bridge as the finger goes up, in every piece
-  (MODEL_NOTES "The player on these strings"). Under two notes it goes by the lower finger, within 0.18 of
+  (MODEL_NOTES "The player on these strings"), as far as it can get in the time ("The bow drifts along the string"). Under two notes it goes by the lower finger, within 0.18 of
   what the higher leaves to sound.
 - *Tenths* (Var. 6) are held where the fingers are no more than 0.34 of the string apart.
 

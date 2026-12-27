@@ -6,6 +6,7 @@
  * own settings. The result is a track for the audio worklet and, for the same
  * times, what the scene should draw.
  */
+import { HANDS } from "../../recording/body";
 import { handsMove } from "../../recording/bowing";
 import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
@@ -14,6 +15,7 @@ import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
+import { drift, leanIn } from "../player/contact";
 import { giveAtRolls, giveAtTurns } from "../player/wrist";
 import type { Curve, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
@@ -180,6 +182,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     t = a.time;
   }
   if (turns.length || rolls.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls });
+  const place = drifting(track);
+  for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
@@ -193,6 +197,26 @@ function withGive(controls: Track["controls"], { aim, turns, settled, rolls }: {
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
     ...force.map((e) => ({ ...e, name: "bowForce" as const })),
   ].sort((a, b) => a.time - b.time);
+}
+
+/** Has the bow drift along the string in the track instead of jumping, and says where it then is
+ * at times that only go forward. */
+function drifting(track: Track): (time: number) => number | undefined {
+  const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
+  const wanted = curve("bowPosition");
+  const { stringMm } = HANDS[track.instrument ?? "violin"];
+  const pair = [{ time: 0, value: 0 }, ...track.strings.map(({ time, second }) => ({ time, value: second === undefined ? 0 : 1 }))];
+  const place = drift({ wanted, velocity: curve("bowVelocity"), on: curve("bowOn"), pair, end: track.end, stringMm });
+  track.controls = [
+    ...track.controls.filter(({ name }) => name !== "bowPosition" && name !== "bowForce"),
+    ...place.map((e) => ({ ...e, name: "bowPosition" as const })),
+    ...leanIn(curve("bowForce"), wanted, place).map((e) => ({ ...e, name: "bowForce" as const })),
+  ].sort((a, b) => a.time - b.time);
+  let i = 0;
+  return (time) => {
+    while (place[i + 1]?.time <= time + 1e-9) i++;
+    return place[i]?.value;
+  };
 }
 
 /** The hands as they are now. */
