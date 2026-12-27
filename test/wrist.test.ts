@@ -184,11 +184,11 @@ describe("an elastic wrist", () => {
     };
     expect(give("16", 66)).toEqual(Array(7).fill(1)); // 0.23 s each
     expect(give("32", 60)).toEqual(Array(7).fill(1)); // 0.125 s, as in a corrente
-    expect(give("32", 80)).toEqual(Array(7).fill(undefined)); // under 0.1 s
+    expect(give("32", 100)).toEqual(Array(7).fill(undefined)); // under 0.08 s
     // sooner stiff onto another string
     expect(give("32", 60, "", "B3")).toEqual(Array(7).fill(undefined));
     expect(give("16", 66, "", "B3")).toEqual(Array(7).fill(1));
-    for (const between of [give("32", 68)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.11 and 0.18 s
+    for (const between of [give("32", 83)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.09 and 0.18 s
       expect(between).toBeGreaterThan(0.3);
       expect(between).toBeLessThan(0.7);
     }

@@ -1424,6 +1424,32 @@ and rosin that stays warm over several notes, are not modelled and not tested.
 **Not done.** Live playing: there crossings still jump, as the player cannot know what is coming. `evenOut` still reckons how loud a note is
 from its best place.
 
+## More give at quick bow changes
+
+Would a more elastic wrist win back what the drifting bow costs? A little, in how cleanly the string slips; not in wrong notes. Measured
+with the drifting bow, and with the shape of long bows from the same time.
+
+*Which turns give.* On one string the wrist was stiff up to 0.1 s and gave fully from 0.12. With 0.08 s (fully from 0.096 when measured), % of the
+time in one slip a period on new bows on the same string, and wrong notes a run (8 seeds, La Folia 24):
+
+| | 0.1 s | 0.08 s | wrong, 0.1 s | wrong, 0.08 s |
+|---|---|---|---|---|
+| Allegro assai 1-40 | 52.7 ± 1.4 | 59.8 ± 1.1 | 2.3 ± 0.3 | 2.3 ± 0.5 |
+| Caprice 1-60 | 74.0 ± 0.9 | 76.6 ± 0.9 | 1.8 ± 0.4 | 1.5 ± 0.5 |
+| Giga 1-20 | 68.2 ± 0.8 | 70.3 ± 0.4 | 0.6 ± 0.2 | 1.0 ± 0.3 |
+| La Folia 113-216 | 82.0 ± 0.2 | 82.9 ± 0.3 | 4.3 ± 0.3 | 3.7 ± 0.3 |
+| Corrente 1-24 | 71.8 ± 1.2 | 71.8 ± 1.2 | 0.9 ± 0.4 | 1.4 ± 0.5 |
+
+So the limit is now 0.08 s, with full give from 0.1 (La Folia then 82.7 ± 0.4% and 3.3 ± 0.5 wrong, Caprice 75.2 ± 1.0% and 1.5 ± 0.4). 0.06 is no better. The cello Prélude, Courante and Gigue have no stroke so short: the same. Onto another string a limit of
+0.12 or 0.09 s instead of 0.16 did nothing for the notes, and at 0.09 s perhaps made them worse, so that stays. Elastic at every turn, La Folia
+113-216 had 5.1 ± 0.9 wrong; stiff at every turn, 4.4 ± 0.8 (8 seeds).
+
+*How far it gives* (La Folia 113-216, 8 seeds, with 0.08 s: 3.0 ± 0.5 wrong, 82.7% clean). The turn half as slow again: 83.5%, but 5.0 ± 1.1 wrong. A
+third quicker: 82.5%, 4.3 ± 0.7. The weight back after 6 periods, not 4: 82.4%, 3.1 ± 0.4; after 2.5: 81.4%, 4.8 ± 0.6. Nothing beats what is there.
+
+*What is left.* A third of the wrong notes in La Folia are slurred, where the bow does not turn. Two notes have a fifth of them, whatever the
+wrist does: the G5 of bar 126, two new strings at once under a slur, and the open D of bar 207, after a soft C#4. Those are for the player to solve in other ways.
+
 ## Dynamics (added later than the notes below)
 
 A p in a score halved speed and pressure together. In the string pressure brightens and speed darkens, so
@@ -1711,8 +1737,8 @@ tipped by rounding, not the timing of the controls. With the new limit both seed
 | cello, crossing | 15, 13 | 19, 21 | 24, 24 | 37, 29 | 31, 36 | 36, 44 | 45, 58 |
 
 In units of the time for the weight to come back, the cello gains clearly from 3 up and little at 2; the violin gains at every length tried.
-So the string does not ask for a stiff wrist in fast notes on one string, and there it is now stiff only up to 0.1 s (`GIVES` in
-`recording/bowing.ts`), a choice about how players play. At crossings on the violin a stiff one is as good or better up to 0.23 s, so those
+So the string does not ask for a stiff wrist in fast notes on one string, and there it was made stiff only up to 0.1 s (`GIVES` in
+`recording/bowing.ts`), a choice about how players play, and since then up to 0.08 ("More give at quick bow changes"). At crossings on the violin a stiff one is as good or better up to 0.23 s, so those
 kept their limit.
 
 **Drawing a note out instead of accenting it** (the user's suggestion). On the new strings the accents
