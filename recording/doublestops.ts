@@ -649,7 +649,7 @@ export function planVoices(
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
-  placeContact(actions, times, reachSteps(distances, !!(style.phrases ?? style.shape)), at);
+  placeContact(actions, times, reachSteps(distances, !!style.shape), at);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 

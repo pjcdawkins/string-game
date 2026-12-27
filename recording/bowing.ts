@@ -11,8 +11,6 @@ import type { Action, Event } from "./plan";
 import type { Dynamic } from "./score";
 import { retakeTime } from "./body";
 import { last } from "./score";
-import { arcOf } from "./phrasing";
-import type { Phrase } from "./phrasing";
 
 /** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
  * which the bow is off the string, and the most that may be. */
@@ -252,8 +250,6 @@ export interface BowStyle {
   dynamics: { tick: number; loud: number }[];
   /** How much of its bow each note gets from each time on, so that none sticks out: see evenOut. */
   shares?: { time: number; share: number }[];
-  /** With an arc over each phrase: how strong, and the phrases (in ticks). */
-  phrases?: { arc: number; arcs: Phrase[] };
   /** How much shape a long bow has (see SHAPE). */
   shape?: number;
 }
@@ -421,10 +417,7 @@ interface Drawn {
   changes: { time: number; speed: number; force: number; distance: number }[]; // on the way, speed as a share of the opening one
 }
 
-/** A stroke this long (seconds) or longer follows the phrase as it is drawn; a shorter one
- * is as loud all through as the phrase is in its middle. */
-const FOLLOWS_S = 1;
-/** How often it then moves on: with each note, and about this often through a longer one. Never just after a
+/** How often a long bow moves on to its next level: with each note, and about this often through a longer one. Never just after a
  * finger lands: each step is a frame of the player's, and another so soon changes how the finger comes down. */
 const FOLLOW_S = 0.1;
 
@@ -447,29 +440,19 @@ export function shapeAt(x: number, { dir, notes, leads = -Infinity }: Pick<BowSt
   return 2 ** (shape * (opens * open + dir * SHAPE.heel * upTo(SHAPE.drawn) * (0.5 - x)));
 }
 
-/** How the phrase, and the bow itself, shape a stroke: how loud from each time on, as a share of what is written. */
-function levelsUnder(stroke: BowStroke, end: number, { phrases, shape = 0, seconds }: BowStyle): { time: number; level: number }[] {
+/** How the bow is shaped under a stroke: how loud from each time on, as a share of what is written. */
+function levelsUnder(stroke: BowStroke, end: number, { shape = 0 }: BowStyle): { time: number; level: number }[] {
   const { notes, starts = [] } = stroke;
   const from = notes[0].start;
-  if (!phrases && !shape) return [{ time: from, level: 1 }];
   const to = last(notes)!.end; // whatever is given up at its end
-  const { tick } = notes[0].event;
-  const under = phrases && (phrases.arcs.find((p) => tick < p.to) ?? last(phrases.arcs)!);
-  const phrase = under && { from: seconds(under.from), high: seconds(under.high), to: seconds(under.to) };
-  const steps = [from];
-  if (shape ? to - from > SHAPE.from + 1e-6 : to - from >= FOLLOWS_S) {
-    const landings = [from, ...starts.filter((t) => t > from + 1e-6 && t < to - 1e-6), to].filter((t, i, all) => !i || t > all[i - 1] + 1e-6);
-    steps.push(...landings.slice(1).flatMap((next, i) => {
-      const count = Math.max(1, Math.round((next - landings[i]) / FOLLOW_S));
-      return Array.from({ length: count }, (_, k) => landings[i] + ((k + 1) * (next - landings[i])) / count);
-    }).slice(0, -1));
-  }
+  if (!shape || to - from <= SHAPE.from + 1e-6) return [{ time: from, level: 1 }];
+  const landings = [from, ...starts.filter((t) => t > from + 1e-6 && t < to - 1e-6), to].filter((t, i, all) => !i || t > all[i - 1] + 1e-6);
+  const steps = landings.slice(1).flatMap((next, i) => {
+    const count = Math.max(1, Math.round((next - landings[i]) / FOLLOW_S));
+    return Array.from({ length: count }, (_, k) => landings[i] + (k * (next - landings[i])) / count);
+  });
   return steps
-    .map((time, i) => {
-      const middle = (time + (steps[i + 1] ?? to)) / 2;
-      const arc = phrase ? arcOf(phrase, middle, phrases.arc) : 1;
-      return { time, level: arc * shapeAt((middle - from) / (to - from), stroke, to - from, shape) };
-    })
+    .map((time, i) => ({ time, level: shapeAt(((time + (steps[i + 1] ?? to)) / 2 - from) / (to - from), stroke, to - from, shape) }))
     .filter((p) => p.time < end);
 }
 
@@ -480,7 +463,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const opens = shares[0]?.share ?? 1;
   const weight = strokeWeight(stroke, stress) * opens;
 
-  // what changes on the way: a p or f under a slur, the phrase and the bow itself, and weaker beats
+  // what changes on the way: a p or f under a slur, the shape of the bow, and weaker beats
   const marked = style.dynamics.map(({ tick, loud }) => ({ time: style.seconds(tick), loud })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
   const [{ level }, ...levels] = levelsUnder(stroke, end, style);
   const opening = { loud: first.event.loud, weight: 1, light: 1, share: 1, level };
@@ -701,7 +684,7 @@ const DRIFT = Math.log(4 / 3) / REACH_STEPS;
 /**
  * Where the bow is as it moves from one distance to the next. Away from the bridge it goes before
  * the change, while the bow is still heavy, and towards it after, once it is heavy: a light
- * bow near the bridge is what catches the wrong note. `drifts`: within a phrase or a long bow it also
+ * bow near the bridge is what catches the wrong note. `drifts`: under a long bow with a shape it also
  * moves by next to nothing, in one go.
  */
 export function reachSteps(reach: BowDistance[], drifts = false): BowDistance[] {
