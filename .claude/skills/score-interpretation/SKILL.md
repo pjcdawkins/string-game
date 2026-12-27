@@ -109,6 +109,8 @@ If the user approves a passage, keep it: check afterwards that its timing and fi
 
 ## 5. Measure
 
+To see the shape of a line or a bow, draw it: the `loudness-chart` skill.
+
 ```bash
 npm run recording -- --score NAME --bars 1-8 --ease 1 --rubato 1            # quick
 npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wrong notes, a few minutes
