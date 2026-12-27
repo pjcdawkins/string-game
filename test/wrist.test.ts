@@ -195,6 +195,13 @@ describe("an elastic wrist", () => {
     expect(give("16", 66, "articulation: lifted\n")).toEqual(Array(7).fill(undefined));
   });
 
+  it("counts a string that joins or leaves in a quick double stop by what is new under the bow", () => {
+    const { actions } = planPerformance(parseScore("time: 2/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/32 A4/32 [D4 A4]/32 [D4 A4]/32 A4/32 A4/32 A4/4 r/16"));
+    const strokes = actions.filter((a) => a.bow);
+    // 0.125 s each: only the turn that brings in the D string is a crossing
+    expect(strokes.slice(1, 6).map((a) => a.give)).toEqual([1, undefined, 1, 1, 1]);
+  });
+
   it("can be the same at every turn, but only in a way there is", () => {
     const quick = parseScore("time: 2/4\ntempo: 120\nsection A\n1 | A4/8 B4/8 A4/16 B4/16 A4/16 B4/16");
     const gives = (wrist?: "stiff" | "elastic"): (number | undefined)[] => planPerformance(quick, { wrist }).actions.filter((a) => a.bow).slice(1).map((a) => a.give);
