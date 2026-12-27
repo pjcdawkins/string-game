@@ -334,6 +334,17 @@ describe("turns, fermatas and marked bows", () => {
     expect(actions.filter((a) => notes.some((n) => a.time > n.start + 1e-6 && a.time < n.start + 0.04))).toEqual([]);
   });
 
+  it("shapes a long bow in one curve, on into a lighter beat", () => {
+    const { actions } = planPerformance(parseScore("time: 3/4\ntempo: 60\nbeats: strong strong weak\nstress: light\nsection A\n1 | D4/2.\n2 | E4/2.\n3 | D4/2.\n"), { shape: 3 });
+    const forces = actions.filter((a) => a.force && a.time < 3 - 1e-6).map((a) => a.force!);
+    const fullest = forces.indexOf(Math.max(...forces));
+    expect(fullest).toBeGreaterThan(5);
+    for (let i = 1; i < forces.length; i++) {
+      expect(Math.sign(forces[i] - forces[i - 1]) * (i <= fullest ? 1 : -1)).toBeGreaterThan(i > 5 ? 0 : -1.1); // up, then down
+      expect(Math.abs(Math.log2(forces[i] / forces[i - 1]))).toBeLessThan(0.12);
+    }
+  });
+
   it("shapes no two long bows alike: by their length, and where the line goes", () => {
     const levels = (seconds: number, leads?: number, notes = 1): number[] => Array.from({ length: 101 }, (_, i) => shapeAt(i / 100, { dir: 1, leads, notes: Array(notes).fill(0) }, seconds, 1));
     const fullest = (l: number[]): number => l.indexOf(Math.max(...l));

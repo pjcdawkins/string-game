@@ -1454,16 +1454,21 @@ the range of the real ones; a cello by 4.6, as the least of them.
 means in the music is in recording/README.md. At 1 a bow opens out by up to 0.25 of the step from f to p, 1.5 dB. How far the level moves
 within bows of 1.2 s or more, median of the first 32 s, and wrong notes a run (24 seeds, 8 at 7):
 
-| | without | 3 | 7 |
-|---|---|---|---|
-| Sarabanda, dB | 5.9 | 8.6 | 10.9 |
-| La Folia, dB | 6.2 | 9.1 | 12.7 |
-| cello Sarabande, dB | 4.2 | 6.1 | 6.6 |
-| Sarabanda, wrong of 299 | 0.08 +- 0.06 | 0.25 +- 0.12 | 0.25 +- 0.16 |
-| La Folia, bars 1 to 32, of 137 | 0.13 +- 0.07 | 0.13 +- 0.07 | 0.00 +- 0.00 |
-| cello Sarabande, of 182 | 0.17 +- 0.08 | 0.08 +- 0.06 | 0.38 +- 0.18 |
+| | without | 3 | 3, first version | 7, first version |
+|---|---|---|---|---|
+| Sarabanda, dB | 5.9 | 7.4 | 8.6 | 10.9 |
+| La Folia, dB | 6.2 | 8.8 | 9.1 | 12.7 |
+| cello Sarabande, dB | 4.2 | 6.5 | 6.1 | 6.6 |
+| Sarabanda, wrong of 299 | 0.08 +- 0.06 | 0.17 +- 0.08 | 0.25 +- 0.12 | 0.25 +- 0.16 |
+| La Folia, bars 1 to 32, of 137 | 0.13 +- 0.07 | 0.08 +- 0.06 | 0.13 +- 0.07 | 0 |
+| cello Sarabande, of 182 | 0.17 +- 0.08 | 0.08 +- 0.06 | 0.08 +- 0.06 | 0.38 +- 0.18 |
 
-Much of the movement without it is the lightened third beat. Double stops stay as they were (0.3 cents from the plan; 0.45 on the cello at 7), and so does the share of
+*Smoother* (the user, of the first version, in La Folia: "it seems it should be smoother"). It was half a sine, steepest at its ends, so that two bows met in a corner; the lighter third
+beat came as a drop to half the bow within 0.3 s, just as the shape was at its fullest; and it moved in steps of 0.1 s, up to 1 dB each, on another grid than
+that drop. Now it is level at its ends and its fullest, the lighter beat is spread as far to each side of it as the bow reaches, and all of it
+moves together every 0.05 s, from 0.1 s after a note starts. A bow without a shape gives way as before.
+
+Much of the movement without it is the lightened third beat. Double stops stay as they were (0.3 cents from the plan), and so does the share of
 the time in one slip a period, on average: single notes change in both directions. From 7 up the bow all but stops in some notes
 that also fade into a weak beat, such as the C#5 on the third of the Sarabanda's bar 8.
 
@@ -1472,7 +1477,7 @@ along the string in five small steps for each change of level, 50 to 12 ms apart
 then went from 99% one slip to 32, and jumped an octave in 6 of 32 runs. It was not the movement, 0.1 mm in that note:
 steps that changed nothing did it as well (90 to 51%). Every action of a plan is a frame of the
 player's, and a frame just after a finger lands changes how the finger comes down. So a bow that changes on its way now does so as
-notes start and then about every 0.1 s, and a small move along the string is one step. (Then 90%, as without.) The pitch checks
+notes start, and again only from 0.1 s after, and a small move along the string is one step. (Then 90%, as without.) The pitch checks
 saw this one, but the slips showed it sooner. Whatever else adds actions to a plan should keep away from the landings too.
 
 ## Smoother bow changes: a trial, not in the player

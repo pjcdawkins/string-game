@@ -546,7 +546,8 @@ other pieces do without, and are planned as they were. What the body can do is k
   first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
   the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
   On a phone's speaker the user did not hear 3, with the beats as they are; at 10 with `--stress plain`, "certainly". Then the player learnt to even out its accents, and 3
-  is the suggestion again: it adds 2 to 3 dB within a long bow, about half as much again as was there.
+  is the suggestion again: it adds 1.5 to 2.5 dB within a long bow. The user found La Folia
+  "a great example", but wanted it smoother, so the shape is now one curve, together with the lighter beats (MODEL_NOTES "Within long bows").
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
