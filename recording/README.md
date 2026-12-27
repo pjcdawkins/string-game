@@ -642,7 +642,7 @@ makes up for that: the loudest and softest half bars are 7.6 dB apart, and 7.2 w
 ### The cello's Allemande
 
 The same method on a second piece (BWV 1007), with the Allemanda's settings: `phrasing: 0.5` and `swell: 1`. The phrases and the harmony are our reading, helped by a published
-analysis of the harmony. Full closes: bar 4 (G), bar 24 (A minor) and bar 29 (G). Light ones: bars 6, 8, 12 and 22. The tempo is 64.25, not 66, so that the fastest note goes at the old 66.
+analysis of the harmony. Full closes: bar 4 (G), bar 24 (A minor) and bar 29 (G). Light ones: bars 6, 8, 12 and 22. It was first played at 64.25, not 66 (see "The tempos" below).
 
 Speeds go from 58 to 66 beats a minute, the middle 80% from 62.4 to 65.2. Barlines keep within 0.06 s of a steady pulse in the first half; in the second they come some 0.2 s late as a whole, from the slow start
 after the double bar. The swells are up to 2.6 dB each way by the half bar. It lasts 120 s, not 117. Failed notes, 20 seeds: 0.3 +- 0.1 of 507, and 0.6 +- 0.2 of 503 before.
@@ -652,8 +652,8 @@ after the double bar. The swells are up to 2.6 dB each way by the half bar. It l
 The same again for the violin's Sarabanda, whose harmony and phrases are our own reading. Full closes: bar 8 (A, the half), bar 16 (G minor) and the first beat of bar 24, where the coda starts. Light ones: bars 5, 13 and 21.
 Its sections at bars 10 and 24 are there only for the repeat, so they say `joined: yes`: no phrase ends there.
 
-It had time of its own already, from `ease` and `rubato`. The breaths of the bow stay. `rubato` is 0.5, and with `phrasing` it broadens only the end of the piece; the phrases see to the rest. The tempo is
-45.5, not 46, for the same top speed (52); at 45 the bow is planned otherwise and breathes elsewhere. The third beat is still light, 3.8 dB below the others (4.1 before). It lasts 114 s, not 112. Failed notes, 20
+It had time of its own already, from `ease` and `rubato`. The breaths of the bow stay. `rubato` is 0.5, and with `phrasing` it broadens only the end of the piece; the phrases see to the rest. At first the tempo was
+45.5, not 46 (see "The tempos" below). The third beat is still light, 3.8 dB below the others (4.1 before). It lasts 113 s, not 112. Failed notes, 20
 seeds: 0.1 +- 0.1 of 301. Two violinists hold the end of the first half less than we do: one by 0.6 s once and not at all the other time, one hardly.
 
 The lower half of the chord in bar 21, two As an octave apart, rings some 10 dB louder than the rest of it, and in about 1 take of 10 speaks weakly instead. That was so before; the report does not judge notes touched in passing.
@@ -673,18 +673,18 @@ The harmony does its work earlier, in finding where the phrases close. (It was t
 
 The first quick dance. The same method, but `phrasing: 0.3`, as a dance in one flow bends less, with `swell: 1` and `harmony: 2`. The closes: A at bar 4 (light), F at 12 (full), and one long arch over E and A from 17 to the double bar; then D minor at 28
 (light), G minor at 37 (full, and the next phrase starts on the very next note), A at 44 (light), and after the C#6 of bar 49, the highest note, the last phrase from 50, with its turn aside at 51 (Bb, G#o7). The chords are our own reading, beat by beat.
-The tempo is 117 instead of 120, for the same top speed (--fit says 116.5). The middle 80% of its notes go at 113 to 119, and only the A that ends the first half is much broader. It lasts 84 s, not 81, and has 6 retakes, not 4. Wrong notes: 0.3 +- 0.1 of 431.
+At 117, as at first, the middle 80% of its notes go at 113 to 119, and only the A that ends the first half is much broader. It lasts 82 s, not 81, and has 6 retakes, not 4. Wrong notes: 0.3 +- 0.1 of 431.
 
 ### The cello's Courante
 
-As the violin's Corrente, which the user approved: `phrasing: 0.3`, `swell: 1`, `harmony: 2`, and 117 instead of 120 (--fit says 116.5). It closes in G at bar 8 and in E minor at 28 (both full, in mid-bar), and lightly in G at 22 and before 14 and 36, where the line
+As the violin's Corrente, which the user approved: `phrasing: 0.3`, `swell: 1`, `harmony: 2`. It closes in G at bar 8 and in E minor at 28 (both full, in mid-bar), and lightly in G at 22 and before 14 and 36, where the line
 climbs over a held D, and later G. The harmony is our reading, helped by the DCML corpus as in the Allemande. The middle 80% go at 114 to 119. It lasts 66 s, not 63, with 4 retakes, not 6. Wrong notes over 20 seeds: 0.5 +- 0.2 of 417, against 0.1 +- 0.1 over 10 without phrasing.
 The C2 that starts bar 35 failed in 3 of 20: the open C swings slowly, and let in very gently it can start an octave high (bars 34 and 35 alone: 5 of 100 with `gentle: 1`, 3 with 0.5, none with 0.25 or 0). So it gets 0.25 at most
 (`OPEN_C`). The G2 of bar 8 failed in 2 of 20, but in none of 100 in bars 7 and 8 alone.
 
 ### The Giga's phrases
 
-`phrasing: 0.3`, `swell: 1` and `harmony: 2` again, and 123 instead of 126 (dotted quarter = 82; --fit says 124). The full closes are in F at bar 8 and in G minor in the middle of 30, the lighter ones in D minor in 5 and 34 and A minor in 16; phrases also start
+`phrasing: 0.3`, `swell: 1` and `harmony: 2` again. The full closes are in F at bar 8 and in G minor in the middle of 30, the lighter ones in D minor in 5 and 34 and A minor in 16; phrases also start
 at 12, after the echo, and at 25. The echoes of 11 and 26 stay as marked. The chords are our own reading, as the DCML corpus has no Giga. The middle 80% go at 80 to 83 dotted quarters a minute. It lasts 118 s, not 114, of which the A before the double bar takes 1.
 
 The user found it "too jerky", as if there was "a change every few notes", and wanted shapes of two bars or more. What was looked at:
@@ -703,10 +703,10 @@ With the lifts back, the user found the Giga "much better", so the Corrente and 
 
 The last of the dances, as the others: `phrasing: 0.3`, `swell: 1`, `harmony: 2`. The harmony is our reading, helped by the DCML corpus.
 
-*Menuets.* `span: 2`, and 117 instead of 120 (--fit says 116.5). Phrases of four bars, with full closes at each half and in the middle of 16 (E minor) and at 40 (B flat). The halves of each menuet are `joined`, as a hold and a breath every eight bars stop the
+*Menuets.* `span: 2`. Phrases of four bars, with full closes at each half and in the middle of 16 (E minor) and at 40 (B flat). The halves of each menuet are `joined`, as a hold and a breath every eight bars stop the
 dance: they are left for where one menuet gives way to the other. The middle 80% go at 114 to 119. It lasts 113 s, not 108.
 
-*Gigue.* Its bars are half as long as those of the violin's Giga, so `span: 4`; 2 would allow what was too jerky there. 130 instead of 132 (dotted quarter = 87). Closes: light in bars 4 and 8, full in E minor at 20 and on the first note of 28, and light in D at 24.
+*Gigue.* Its bars are half as long as those of the violin's Giga, so `span: 4`; 2 would allow what was too jerky there. Closes: light in bars 4 and 8, full in E minor at 20 and on the first note of 28, and light in D at 24.
 The middle 80% go at 83 to 88. It lasts 48 s, not 46.
 
 *Soft low notes.* The D2 at the end of the Courante's first half began an octave high in 3 of 20 takes. It started with 1.45 of weight for its speed (some 2 is usual), and at 1.7, in bars 1 to 18 alone, it failed in 1 of 40 at most. So on the cello's C string a stroke starts with 1.75 at least
@@ -725,7 +725,7 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
   reading: the ground, and what each variation makes of it. The theme's return, which strays to F# minor and D major, has the most notes from outside the key.
 - *Where one variation runs into the next* (2 into 3, the theme's upbeat into 9, 9 into 10, 11 into 12) the later one is `joined`. After the others the player holds the last note a little, and breathes for 0.2 s.
 - *`span: 3`.* It counts in the piece's last metre, 3/4, so it is nine quarters in every metre: 5 s at the quickest tempo, and two bars of the longest, 9/8. The swell turns once every 2 to 5 bars, and only the grandest, in Var. 6, reaches 4 dB.
-- *Tempos* are 2% lower, so that the fastest notes are as fast as before. It lasts 506 s, not 488. Within a variation the bars go at 94 to 102% of what is written, but for the last.
+- *Tempos* are the source's. It lasts 496 s, not 488. Within a variation the bars go at 94 to 102% of what is written, but for the last.
 - *No `style: baroque`*, as this is Kreisler's Corelli: that would change the trills and the bow as well. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
 - *Grace notes that open a section* belong to it. The hold at the end of Var. 12 fell on those of the Finale, not on the chord with the fermata: the first bar was at 82% of its tempo, and is now at 96%.
 
@@ -739,9 +739,14 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
   The last variation runs on into the Finale, which has phrases at 148 and where it turns to A major, at 152.
 - *`span: 4`*, as its bars take less than a second: 3.7 s. The swell then turns once in 3.4 bars, and in 2.1 without.
 - *`rubato: 0.5`*, not 1, as phrases settle by themselves. The last bar of a variation takes 1.5 to 2.0 s, a little longer than before; that of the first half no longer broadens by itself.
-- *Tempos* are as they were: --fit asks for 1% less. It lasts 223 s, not 221, with the same four retakes.
+- *Tempos* are as they were. It lasts 223 s, not 221, with the same four retakes.
 
 3.3 +- 0.5 notes of 1607 go wrong in a run, over 20 seeds, and 2.9 +- 0.5 without all this.
+
+### The tempos
+
+Phrasing eases more than it hurries, so a piece gets longer. For the Allemanda the user asked for a tempo at which its fastest note goes as fast as before (58.5, not 60), and so the others were lowered too, by 1 to 3%. That was wrong: "most things have got too slow". All but
+the Allemanda are back at their own tempos, and the cello's Sarabande stays at 42, which the user asked for. Phrased, they last 1 to 2% longer than without. Speeds, wrong notes and some of the lengths above were measured at the lower tempos; at these, over 20 seeds (La Folia 8): Corrente 0.3 +- 0.1, Sarabanda 0.3 +- 0.2, Giga 0.7 +- 0.2, cello Allemande 0.8 +- 0.3 (0.1 at 64.25), Courante 0.1 +- 0.1, Menuets 0.5 +- 0.2, Gigue 0.1 +- 0.1, La Folia 3.6 +- 0.5.
 
 ### Harmony in the swells
 

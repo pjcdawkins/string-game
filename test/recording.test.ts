@@ -224,12 +224,12 @@ describe("La Folia", () => {
     expect(folia.sections.flatMap((s) => s.bars)).toHaveLength(212);
     expect(new Set(folia.sections.map((s) => s.meta?.time ?? folia.meta.time))).toEqual(new Set(["3/4", "6/8", "9/8", "4/4", "12/8", "2/4"]));
     expect(folia.meta.licence).toBe("CC BY-NC-SA 4.0");
-    expect(tempos).toEqual([59, 69, 78, 88, 98, 108]); // not those of fermatas and the rit.
+    expect(tempos).toEqual([60, 70, 80, 90, 100, 110]); // not those of fermatas and the rit.
   });
 
   it("holds the melody over the tremolos of Var. 4", () => {
     const [f4] = planPerformance(folia, { phrasing: 0 }).notes.filter((n) => n.bar === 65 && n.name === "F4");
-    expect(f4.end - f4.start).toBeCloseTo((1.5 * 60) / 69, 2);
+    expect(f4.end - f4.start).toBeCloseTo((1.5 * 60) / 70, 2);
     expect(inBar(65).filter((n) => n.name === "A3")).toHaveLength(18);
     // but for the ends of voices cut by a grace note, only one is let go
     const early = compromises.filter((c) => c.includes("let go") && !c.includes("beat 3.92"));

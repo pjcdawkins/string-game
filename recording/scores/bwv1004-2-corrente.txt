@@ -7,7 +7,7 @@ key: D minor
 style: baroque
 stress: light
 time: 3/4
-tempo: 117
+tempo: 120
 articulation: lifted
 phrasing: 0.3
 swell: 1

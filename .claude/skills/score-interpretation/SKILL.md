@@ -71,10 +71,9 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
    three to eight bars is usual; more is fussy. The mark goes before the first note of the *next* phrase, which is often in mid-bar, after the note of arrival. Bars that repeat in fours are a hint, not a rule.
 2. Is every section a real one? Where only a repeat, or its first ending, divides the music, give the later section `joined: yes`, or the player stops and breathes there.
 3. Set `phrasing: 0.5` and `swell: 1`. If the score has `rubato: 1`, make it 0.5: it then broadens only the end of the piece.
-4. Fit the tempo, so that the top speed stays what the user knows: `npm run before-after -- --score NAME --before phrasing=0,swell=0,rubato=1,tempo=OLD --fit`. With `ease`, prefer a tempo near it that keeps the
-   number of retakes, as the bow is planned anew for each.
+4. Leave the tempo alone. Only the Allemanda was slowed, as the user asked for its fastest note to go as before (`--fit` finds that tempo); doing so to every piece made them "too slow".
 5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
-6. Record and cut with the same command and `--bars` instead of `--fit`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
+6. Record and cut with `npm run before-after -- --score NAME --before phrasing=0,swell=0,harmony=0 --bars A-B`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
 
 The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 

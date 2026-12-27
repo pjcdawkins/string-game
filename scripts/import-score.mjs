@@ -123,7 +123,7 @@ const PIECES = [
       style: "baroque",
       stress: "light",
       time: "3/4",
-      tempo: "117",
+      tempo: "120",
       articulation: "lifted",
       phrasing: "0.3",
       swell: "1",
@@ -209,7 +209,7 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       time: "3/4",
-      tempo: "45.5",
+      tempo: "46",
       stress: "light",
       beats: "strong strong weak",
       style: "baroque",
@@ -280,7 +280,7 @@ const PIECES = [
       style: "baroque",
       stress: "strong",
       time: "12/8",
-      tempo: "123", // dotted quarter = 82
+      tempo: "126", // dotted quarter = 84
       articulation: "lifted",
       phrasing: "0.3",
       swell: "1",
@@ -364,7 +364,7 @@ const PIECES = [
       ["B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 F3/16", "B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 D3/16"], // bar 11
     ],
   }),
-  suite(2, "Allemande", 42, 34, { stress: "light", phrasing: "0.5", swell: "1", harmony: "2", time: "4/4", tempo: "64.25" }, {
+  suite(2, "Allemande", 42, 34, { stress: "light", phrasing: "0.5", swell: "1", harmony: "2", time: "4/4", tempo: "66" }, {
     // a reading, as in the violin's Allemanda: see README, "The cello's Allemande"
     chords: {
       1: "G . . .",
@@ -412,7 +412,7 @@ const PIECES = [
       ["29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 E3/16 G3/16 A3/16 C#4/16", "29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 ,, E3/16 G3/16 A3/16 C#4/16"],
     ],
   }),
-  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "117", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
+  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
     // a reading: see README, "The cello's Courante"
     chords: {
       1: "G . .",
@@ -495,7 +495,7 @@ const PIECES = [
       ["13 | [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)", "13 | ,, [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)"],
     ],
   }),
-  suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "117", articulation: "light", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
+  suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
     daCapo: 24,
     // a reading: see README, "The cello's Menuets and Gigue"; 49 to 72 are the da capo
     chords: {
@@ -600,8 +600,8 @@ const PIECES = [
       },
     },
   }),
-  // dotted quarter = 87; a bar is half as long as one of the violin's Giga, hence the span
-  suite(6, "Gigue", 184, 36, { stress: "strong", time: "6/8", tempo: "130", articulation: "lifted", phrasing: "0.3", swell: "1", harmony: "2", span: "4" }, {
+  // dotted quarter = 88; a bar is half as long as one of the violin's Giga, hence the span
+  suite(6, "Gigue", 184, 36, { stress: "strong", time: "6/8", tempo: "132", articulation: "lifted", phrasing: "0.3", swell: "1", harmony: "2", span: "4" }, {
     chords: {
       1: "G C",
       2: "G .",
@@ -871,7 +871,7 @@ const PIECES = [
       key: "D minor",
       stress: "light",
       time: "3/4",
-      tempo: "59",
+      tempo: "60",
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
@@ -884,22 +884,22 @@ const PIECES = [
       // the source has double bars, metres and tempos, but no names. The theme leans on its
       // second beat, as a sarabande does.
       sections: {
-        1: { name: "Theme", meta: { tempo: "59", beats: "strong strong weak" } },
-        17: { name: "Var. 1", meta: { tempo: "108", beats: "strong strong weak" } },
-        33: { name: "Var. 2", meta: { tempo: "108" } },
-        49: { name: "Var. 3", meta: { tempo: "108", joined: "yes" } },
-        65: { name: "Var. 4", meta: { tempo: "69" } },
-        81: { name: "Var. 5", meta: { tempo: "108" } },
-        97: { name: "Var. 6", meta: { tempo: "88" } },
-        113: { name: "Var. 7", meta: { tempo: "88" } },
-        129: { name: "Var. 8", meta: { tempo: "78" } },
-        145: { name: "Theme again", meta: { tempo: "78", beats: "strong strong weak" } },
-        161: { name: "Var. 9", meta: { tempo: "78", joined: "yes" } },
-        169: { name: "Var. 10", meta: { tempo: "108", joined: "yes" } },
-        177: { name: "Var. 11", meta: { tempo: "69" } },
-        185: { name: "Var. 12", meta: { tempo: "98", joined: "yes" } },
-        197: { name: "Finale", meta: { tempo: "69" } },
-        205: { name: "Coda", meta: { tempo: "69", beats: "strong strong weak" } },
+        1: { name: "Theme", meta: { tempo: "60", beats: "strong strong weak" } },
+        17: { name: "Var. 1", meta: { tempo: "110", beats: "strong strong weak" } },
+        33: { name: "Var. 2", meta: { tempo: "110" } },
+        49: { name: "Var. 3", meta: { tempo: "110", joined: "yes" } },
+        65: { name: "Var. 4", meta: { tempo: "70" } },
+        81: { name: "Var. 5", meta: { tempo: "110" } },
+        97: { name: "Var. 6", meta: { tempo: "90" } },
+        113: { name: "Var. 7", meta: { tempo: "90" } },
+        129: { name: "Var. 8", meta: { tempo: "80" } },
+        145: { name: "Theme again", meta: { tempo: "80", beats: "strong strong weak" } },
+        161: { name: "Var. 9", meta: { tempo: "80", joined: "yes" } },
+        169: { name: "Var. 10", meta: { tempo: "110", joined: "yes" } },
+        177: { name: "Var. 11", meta: { tempo: "70" } },
+        185: { name: "Var. 12", meta: { tempo: "100", joined: "yes" } },
+        197: { name: "Finale", meta: { tempo: "70" } },
+        205: { name: "Coda", meta: { tempo: "70", beats: "strong strong weak" } },
       },
     },
     // the ground, a bar to each chord, and what the variations make of it
