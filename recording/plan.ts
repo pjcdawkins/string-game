@@ -15,7 +15,8 @@
  * - Lengths: every note is held until the next, unless the score or an option
  *   names an articulation that lifts the bow between strokes. A rest lifts it.
  * - Left hand: the finger lands, jumps or lifts exactly as its note starts.
- * - Contact: the bow stays at the app's default contact point, but for loud and soft.
+ * - Contact: what suits each note best, from its finger and how loud it is. How near the bow gets is
+ *   up to the player (src/player/contact.ts).
  * - Phrasing: a slightly faster bow on the downbeat and the half bar (or more
  *   of a difference, and lighter up bows, see STRESSES), a softer or louder one where the score says so (see src/player/dynamics.ts), and a small slowing over the last
  *   bar of the piece. The score can also ask to hold a note (FERMATA) or slow down (RIT).
@@ -103,7 +104,7 @@ export interface Action {
    * with this share of their pressure. */
   slide?: { string: number; stop: number; press: number }[];
   ready?: boolean; // the fingers of `hold` are down before the bow comes
-  contact?: number;
+  contact?: number; // where the bow would best be from now on; it drifts there (src/player/contact.ts)
   /** Start a stroke (direction ±1), or lift the bow (0). */
   bow?: -1 | 0 | 1;
   speed?: number; // the app's bow-speed setting; without `bow`, a change during the stroke

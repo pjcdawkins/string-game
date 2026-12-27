@@ -205,7 +205,7 @@ picked these by ear:
 player's does. Where the bow turns round on the string, the wrist and fingers give (`src/player/wrist.ts`),
 so that the bow swings through the turn and the string rings on. They heard it first in the Allemanda, "the
 epitome of legato 16ths", and then on the cello. For very fast music a player stiffens it. So the quicker of the
-two strokes at a turn decides (`loosenWrist` in `bowing.ts`): on one string stiff up to 0.1 s, fully elastic from 0.12 s, and onto
+two strokes at a turn decides (`loosenWrist` in `bowing.ts`): on one string stiff up to 0.08 s, fully elastic from 0.1 s, and onto
 another string stiff up to 0.16 s, fully elastic from 0.2 s, as quick crossings on the violin speak better so.
 It was the second pair for both, until the user preferred the 0.125 s sixteenths of the Corrente and the cello's Courante elastic (heard with
 the crossings loose too). Where the bow is lifted it does not turn, so detached notes are left alone. The lower the note, the
@@ -243,6 +243,8 @@ La Folia (2696 notes) perhaps pays for it. Its failures are scattered, and most 
 That was before notes were drawn out at string changes (below). With both, against that alone (8 seeds, La Folia 16), nothing is worse: La Folia
 4.2 ± 0.5 and now 3.2 ± 0.4, Allemanda 0.6 and 0.4, Corrente 0.9 and 0.2, Sarabanda 0.4 and 0.1, cello Allemande 0.9 and 0.1, Courante 0.2
 and 0.1, Sarabande 0.4 and 0.2 (0.1 to 0.5 either way).
+
+The limit on one string is now 0.08 s: MODEL_NOTES "More give at quick bow changes".
 
 The wrist also gives where a slur goes over to another string, if the new note is long enough by the same rule: the bow starts slowly
 there and draws the string out, instead of leaning into it. Turns into strokes over 0.3 s are gentler too. The user heard the
@@ -393,7 +395,7 @@ where the Bach pieces stop at D6. It asked for things the scores could not say b
 - *A tempo for each part*, the source's. `--tempo` moves them all alike.
 - *Strings*: Var. 3 is `strings: G D`, for the source's "sempre sul G e D".
 - *High positions*: the bow moves nearer the bridge as the finger goes up, in every piece
-  (MODEL_NOTES "The player on these strings"). Under two notes it goes by the lower finger, within 0.18 of
+  (MODEL_NOTES "The player on these strings"), as far as it can get in the time ("The bow drifts along the string"). Under two notes it goes by the lower finger, within 0.18 of
   what the higher leaves to sound.
 - *Tenths* (Var. 6) are held where the fingers are no more than 0.34 of the string apart.
 

@@ -33,9 +33,9 @@ export type Wrist = keyof typeof WRISTS;
 export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
 
 /** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
- * on it gives fully. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
+ * on it gives fully. 0.08 is about the limit of a player's separate bows. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
  * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
-const GIVES = { same: { stiff: 0.1, loose: 0.12 }, crossing: { stiff: 0.16, loose: 0.2 } };
+const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 } };
 
 /** Does this start a stroke, end one or change what is held? */
 export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>

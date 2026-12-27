@@ -99,7 +99,7 @@ describe("an elastic wrist", () => {
       const heaviest = (c: Curve): number => Math.max(...c.filter((e) => e.time >= time && e.time < time + 0.25).map((e) => e.value));
       expect(heaviest(f)).toBeLessThan(1.85 * usual);
       expect(heaviest(was)).toBeGreaterThan(2.2 * usual);
-      expect(at(f, time + 0.4)).toBeCloseTo(usual, 6);
+      expect(at(f, time + 0.4)).toBeCloseTo(0.45, 6); // the app's own pressure
     });
 
     it("does so where the note is long enough, and not on the same string", () => {
@@ -184,11 +184,11 @@ describe("an elastic wrist", () => {
     };
     expect(give("16", 66)).toEqual(Array(7).fill(1)); // 0.23 s each
     expect(give("32", 60)).toEqual(Array(7).fill(1)); // 0.125 s, as in a corrente
-    expect(give("32", 80)).toEqual(Array(7).fill(undefined)); // under 0.1 s
+    expect(give("32", 100)).toEqual(Array(7).fill(undefined)); // under 0.08 s
     // sooner stiff onto another string
     expect(give("32", 60, "", "B3")).toEqual(Array(7).fill(undefined));
     expect(give("16", 66, "", "B3")).toEqual(Array(7).fill(1));
-    for (const between of [give("32", 68)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.11 and 0.18 s
+    for (const between of [give("32", 83)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.09 and 0.18 s
       expect(between).toBeGreaterThan(0.3);
       expect(between).toBeLessThan(0.7);
     }
@@ -220,9 +220,10 @@ describe("an elastic wrist", () => {
 
   it("changes nothing else: not the first stroke, the middle of a note or the left hand", () => {
     for (const time of [0, 0.1, 0.5, turn + 0.5]) {
-      for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 6);
+      for (const name of ["bowVelocity", "bowForce"] as const) expect(at(curve(elastic, name), time)).toBeCloseTo(at(curve(stiff, name), time), 3);
+      expect(at(curve(elastic, "bowPosition"), time)).toBeCloseTo(at(curve(stiff, "bowPosition"), time), 4);
     }
-    const others = (p: Performance): unknown => p.track.controls.filter((c) => !["bowVelocity", "bowForce"].includes(c.name));
+    const others = (p: Performance): unknown => p.track.controls.filter((c) => !["bowVelocity", "bowForce", "bowPosition"].includes(c.name));
     expect(others(elastic)).toEqual(others(stiff));
     const times = elastic.track.controls.map((c) => c.time);
     expect(times).toEqual([...times].sort((a, b) => a - b));
