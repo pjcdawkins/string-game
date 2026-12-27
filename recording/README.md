@@ -696,6 +696,9 @@ The user found it "too jerky", as if there was "a change every few notes", and w
 
 Wrong notes over 20 seeds: 1.0 +- 0.2 of 908 (1.6 +- 0.4 on the string).
 
+With the lifts back, the user found the Giga "much better", so the Corrente and the cello's Courante have `span: 2` too. The Corrente's swell turned round every 1.2 bars and now every 2.3, with 2.7 dB at most in half a bar, not 5.2. The Courante's did so every
+2.3 bars already, but with 2.8 dB at most, not 4.7. Both stay at 117. Wrong notes over 20 seeds: Corrente 0.6 +- 0.2 (0.5 +- 0.2 without), Courante 0.6 +- 0.2 (0.3 +- 0.2), with the long D2 of its bar 18 an octave high in 3 of 20.
+
 ### Harmony in the swells
 
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose

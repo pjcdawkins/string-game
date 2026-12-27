@@ -12,6 +12,7 @@ tempo: 117
 phrasing: 0.3
 swell: 1
 harmony: 2
+span: 2
 
 section A repeat
 up | G3/8

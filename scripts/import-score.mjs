@@ -128,6 +128,7 @@ const PIECES = [
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
+      span: "2",
     },
     chords: {
       1: "Dm A7 .",
@@ -411,7 +412,7 @@ const PIECES = [
       ["29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 E3/16 G3/16 A3/16 C#4/16", "29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 ,, E3/16 G3/16 A3/16 C#4/16"],
     ],
   }),
-  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "117", phrasing: "0.3", swell: "1", harmony: "2" }, {
+  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "117", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
     // a reading: see README, "The cello's Courante"
     chords: {
       1: "G . .",
