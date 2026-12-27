@@ -1591,6 +1591,10 @@ Before the limit for quick notes moved (below), `npm run recording` of the Corre
 parted within a few ms at 26.0 s and agreed again later, and with seed 2 and the same controls they agreed to 1e-7: probably a slip on the edge,
 tipped by rounding, not the timing of the controls. With the new limit both seeds agree.
 
+- *It is not the new strings*: the version before them did the same.
+- *A stiff wrist* is no better on the cello (31%). *Weight* up to twice, *speed* and *contact point* alone did little.
+- *Crossings* are as they were, about 48% on the cello, and nothing tried helped: more or longer extra weight, a quicker or slower start. Still to do.
+
 **How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
 (2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
 
