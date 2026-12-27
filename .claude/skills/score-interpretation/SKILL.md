@@ -52,7 +52,8 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
 | `phrasing:` in a baroque score | also holds the last note of each section, and breathes before the next |
 | `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
-| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase, the height of the line, and the harmony if it is written out |
+| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line |
+| `harmony: 1`, with `swell` and `=` lines | tense chords, and those far from the key, swell too, and relax where they resolve. New: only on request |
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
@@ -72,7 +73,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
 6. Record and cut with the same command and `--bars` instead of `--fit`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
 
-The harmony (`=` lines) is optional, and hardly worth writing out as things are: without it the swells of these four differ by 0.1 to 0.2 dB, 0.7 at most. It is needed for `weight`.
+The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 
 Not tried yet: quick dances (corrente, giga, menuet), which probably want less than 0.5; preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
 

@@ -289,7 +289,7 @@ const PIECES = [
     changes: [["27 | G2/8 B3/8 G3/16( F#3/16) E3/16( D3/16) B2/8 D#3/8", "27 | G2/8 B3/8 A3/16( G3/16) F#3/16( E3/16) B2/8 D#3/8"]],
   }),
   // the source's 30 is very slow
-  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "39.5", beats: "strong strong weak", ease: "1", rubato: "0.5", phrasing: "0.5", swell: "1" }, {
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "42", beats: "strong strong weak", ease: "1", rubato: "0.5", phrasing: "0.5", swell: "1" }, {
     // a reading: see README, "The cello's Sarabande"
     chords: {
       1: "G C .",

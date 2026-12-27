@@ -47,6 +47,7 @@ const { values: args } = parseArgs({
     phrasing: { type: "string" },
     weight: { type: "string" },
     swell: { type: "string" },
+    harmony: { type: "string" },
     shape: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
@@ -82,6 +83,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
+  --harmony 1         how much of that tension is from the harmony, if the score has it (default: the score's, or 0)
   --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
@@ -136,6 +138,7 @@ const plan = planPerformance(score, {
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   weight: args.weight === undefined ? undefined : Number(args.weight),
   swell: args.swell === undefined ? undefined : Number(args.swell),
+  harmony: args.harmony === undefined ? undefined : Number(args.harmony),
   shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
@@ -347,6 +350,7 @@ const name = [
   args.phrasing && `phrasing${args.phrasing}`,
   args.weight && `weight${args.weight}`,
   args.swell && `swell${args.swell}`,
+  args.harmony && `harmony${args.harmony}`,
   args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,

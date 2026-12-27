@@ -5,15 +5,17 @@
  * It is interpretation, and knows nothing of the violin. Several sources each have a say, and any may be silent:
  * - the phrase builds up and relaxes again, the more so the longer it is;
  * - the line: higher than it has been of late is more tense, whatever the key, or without any;
- * - the harmony, where the score writes it out ("=" lines): a seventh wants to go on, a diminished chord more so.
+ * - the harmony, where the score writes it out ("=" lines) and asks for it (`harmony:`): a seventh wants to go on, a diminished chord
+ *   more so, and a chord with notes from outside the key is far from home. It relaxes where that resolves.
  */
 import { midi } from "../src/intonation";
 import type { Phrase } from "./phrasing";
 import type { Item } from "./score";
+import { chordTones } from "./weight";
 import type { Chord } from "./weight";
 
 /** How much each source says. */
-const SAYS = { phrase: 0.6, line: 0.4, harmony: 0.25 };
+const SAYS = { phrase: 0.6, line: 0.4, harmony: 0.6 };
 /** A phrase is at its most tense this far through, and one of so many beats builds up in full. */
 const SUMMIT = 0.62;
 const LONG = 14;
@@ -22,20 +24,25 @@ const NEAR = 1.5;
 const FAR = 7;
 const HIGH = 6;
 /** Beats: a harmony is not felt all at once. */
-const FELT = 1.2;
+const FELT = 0.7;
+/** How tense a chord is by its kind, and more for each of its notes from outside the key. */
+const CHORD = { seventh: 0.35, diminished: 0.7, foreign: 0.3, most: 1.2 };
 /** Points a beat, between which it is a straight line: the notes are no quicker than a tempo can be felt to change. */
 const FINE = 4;
 
 const smooth = (x: number): number => (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, x)))) / 2;
-const tenseness = (name: string): number => (/o|b5/.test(name) ? 1 : /7/.test(name) ? 0.5 : 0);
+export function tenseness({ name, home }: Pick<Chord, "name" | "home">): number {
+  const foreign = home ? [...chordTones(name)].filter((tone) => !home.has(tone)).length : 0;
+  return Math.min(CHORD.most, (/o|b5/.test(name) ? CHORD.diminished : /7/.test(name) ? CHORD.seventh : 0) + CHORD.foreign * foreign);
+}
 
 interface Placed {
   tick: number;
   item: Item;
 }
 
-/** Tension at each tick, 0 on average and within about 1 of that. `phrases` in order, `total` where the music ends. */
-export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phrase, "from">[], total: number, beat: number): (tick: number) => number {
+/** Tension at each tick, 0 on average and within about 1 of that. `phrases` in order, `total` where the music ends, `harmonic` scales what the harmony says. */
+export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phrase, "from">[], total: number, beat: number, harmonic = 0): (tick: number) => number {
   const count = Math.ceil((total / beat) * FINE) + 1;
   const curve = new Float64Array(count);
   /** The mean of what is given (from where, how long, and what), near each point. */
@@ -54,7 +61,8 @@ export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phras
 
   const line = events.flatMap(({ tick, item: { pitches, length } }) => (pitches.length ? [{ at: tick, lasts: length, value: pitches.reduce((sum, p) => sum + midi(p), 0) / pitches.length }] : []));
   const [here, late] = [near(line, NEAR), near(line, FAR)];
-  const harmony = near(chords.map(({ tick, ticks, name }) => ({ at: tick, lasts: ticks, value: tenseness(name) })), FELT);
+  // beat by beat, so that a chord that is held is not only felt at its middle
+  const harmony = near(chords.flatMap((c) => Array.from({ length: Math.round(c.ticks / beat) }, (_, i) => ({ at: c.tick + i * beat, lasts: beat, value: tenseness(c) }))), FELT);
   let k = 0;
   for (let i = 0; i < count; i++) {
     const tick = (i / FINE) * beat;
@@ -62,7 +70,7 @@ export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phras
     const [from, to] = [phrases[k]?.from ?? 0, phrases[k + 1]?.from ?? total];
     const x = to > from ? (tick - from) / (to - from) : 0;
     const arc = smooth(x < SUMMIT ? x / SUMMIT : (1 - x) / (1 - SUMMIT)) * Math.min(1, (to - from) / beat / LONG);
-    curve[i] = SAYS.phrase * arc + SAYS.line * Math.tanh((here[i] - late[i]) / HIGH) + SAYS.harmony * harmony[i];
+    curve[i] = SAYS.phrase * arc + SAYS.line * Math.tanh((here[i] - late[i]) / HIGH) + harmonic * SAYS.harmony * harmony[i];
   }
   const mean = curve.reduce((a, b) => a + b, 0) / count;
   return (tick) => {

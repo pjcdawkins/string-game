@@ -587,7 +587,7 @@ takes 2.4 beats there; the cello holds its note for 1.09 s, not 0.77, and is the
 ## Swells
 
 The user had this turned on for the Allemanda. `swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
-relaxes, in full if it has 14 beats; the line, by how much higher it is than it has been of late; and the harmony, if it is written out, a seventh a little and a diminished chord more.
+relaxes, in full if it has 14 beats; the line, by how much higher it is than it has been of late; and the harmony, if it is asked for (below).
 Without a key the first two do it. In the Allemanda it is up to 2.8 dB each way by the half bar, always gradual. The high notes are the violin's weakest, so a swell towards them mostly
 makes up for that: the loudest and softest half bars are 7.6 dB apart, and 7.2 without. Failed notes, 20 seeds: 0.8 +- 0.3 of 545 a run.
 
@@ -614,11 +614,19 @@ The lower half of the chord in bar 21, two As an octave apart, rings some 10 dB 
 
 The fourth piece, as a test of how far this carries: nothing in the player was changed for it, and the amounts are the violin Sarabanda's. All that was read are its phrases, four of four bars: a light close
 in bar 4 (D), the half in bar 8, and a full one in bar 12 (E minor). The tempo is 39.5, not 40, found by `npm run before-after -- --fit`, which also gives the tempos of both allemandes as they had been chosen by hand, and 46 for the Sarabanda's 45.5.
+The user then wanted it "a touch quicker": 42, at which it lasts 72 s, and fails 0.3 +- 0.1 notes as before.
 The third beat stays 4.7 dB below the others (4.5 before); the last note of the first half gets 1.95 s and a breath of 0.36 s, not 1.74 and none. It lasts 76 s, not 74. Failed notes, 20 seeds: 0.3 +- 0.1 of 182
 (0.1 +- 0.1 before), all of them the G#2 in bar 14 (3 of 20) or the C#3 in bar 8 (2 of 20).
 
 *Is the harmony worth writing out?* Not for the swells. Without the `=` lines they differ by 0.1 to 0.2 dB in these four pieces, 0.7 dB at most, and no note moves by more than 9 ms. It is one voice of three, smoothed over 1.2 beats.
-The harmony does its work earlier, in finding where the phrases close. To hear more of it, `SAYS.harmony` in `tension.ts` would have to rise. The method is in the `score-interpretation` skill, "Phrasing a baroque dance".
+The harmony does its work earlier, in finding where the phrases close. (It was then made louder: see below.) The method is in the `score-interpretation` skill, "Phrasing a baroque dance".
+
+### Harmony in the swells
+
+`harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose
+raised seventh in minor belongs to it. So in D minor Dm is 0, A7 0.35, E7 0.95 and G#o7 1.2. That is felt over 0.7 beats, not 1.2, counts 0.6 in the tension, and relaxes where the chord resolves. In the Allemanda it asks for up to
+2.9 dB; as heard, most beats change by -1.5 to 1.4 dB, and at 2 by -1.9 to 1.8. Bar 13 (Bb) steps back, bar 14 (E7) grows, and Am relaxes. In bars 9 and 10, in long slurs, little of it comes out.
+It is off unless a score asks for it, while the user listens. The old, inaudible share of the harmony is gone with it. No recording was at hand to measure how violinists do it.
 
 ## Pillars and ornament
 

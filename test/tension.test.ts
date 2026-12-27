@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
-import { tensionOf } from "../recording/tension";
+import { tenseness, tensionOf } from "../recording/tension";
+import { homeOf } from "../recording/weight";
 import type { Chord } from "../recording/weight";
 
 const BEAT = 1008;
 /** The tension of these notes, one a beat. */
-function along(notes: string, chords: Chord[] = [], phrases = [{ from: 0 }]): number[] {
+function along(notes: string, chords: Chord[] = [], phrases = [{ from: 0 }], harmonic = 1): number[] {
   const { items } = parseScore(`time: 4/4\nsection A\n1 | ${notes.trim().split(/\s+/).map((n) => `${n}/4`).join(" ")}`).sections[0].bars[0];
-  const tension = tensionOf(items.map((item, i) => ({ tick: i * BEAT, item })), chords, phrases, items.length * BEAT, BEAT);
+  const tension = tensionOf(items.map((item, i) => ({ tick: i * BEAT, item })), chords, phrases, items.length * BEAT, BEAT, harmonic);
   return items.map((_, i) => tension((i + 0.5) * BEAT));
 }
 const same = (n: number, name = "A4"): string => Array(n).fill(name).join(" ");
@@ -30,11 +31,24 @@ describe("tension", () => {
     expect(line[18]).toBeLessThan(flat[18] - 0.1);
   });
 
-  it("feels the harmony, if there is any", () => {
+  it("finds a chord more tense the further it is from home", () => {
+    const home = homeOf("D", "minor");
+    const [tonic, dominant, away, diminished] = ["Dm", "A7", "E7", "G#o7"].map((name) => tenseness({ name, home }));
+    expect(tonic).toBe(0);
+    expect(dominant).toBeGreaterThan(tonic);
+    expect(away).toBeGreaterThan(dominant);
+    expect(diminished).toBeGreaterThan(away);
+    expect(tenseness({ name: "E7" })).toBe(dominant); // in no key, only its kind counts
+    expect(homeOf()).toBeUndefined();
+  });
+
+  it("feels the harmony, if there is any and it is asked for", () => {
     const chord = (at: number, ticks: number, name: string): Chord => ({ tick: at * BEAT, ticks: ticks * BEAT, name });
     const t = along(same(24), [chord(0, 6, "Dm"), chord(6, 4, "C#o7"), chord(10, 14, "Dm")]);
     const flat = along(same(24));
     expect(t[7] - t[2]).toBeGreaterThan(flat[7] - flat[2] + 0.1);
+    expect(t[12] - t[2]).toBeCloseTo(flat[12] - flat[2], 1); // it lets go again
+    expect(along(same(24), [chord(6, 4, "C#o7")], [{ from: 0 }], 0)).toEqual(flat);
   });
 
   it("swells with it, and only as asked", () => {
