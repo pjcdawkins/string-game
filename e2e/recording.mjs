@@ -84,7 +84,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
-  --even 0.5          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0)
+  --even 0.8          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0.8; 0 for not at all)
   --harmony 1         how much of that tension is from the harmony, if the score has it (default: the score's, or 0)
   --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording

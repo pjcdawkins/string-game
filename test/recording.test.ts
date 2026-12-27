@@ -357,14 +357,15 @@ describe("turns, fermatas and marked bows", () => {
     }
   });
 
-  it("evens out a line, if asked: less bow for notes that bloom, more for dull ones, within limits", () => {
+  it("evens out a line: less bow for notes that bloom, more for dull ones, within limits", () => {
     const line = [{ seconds: 0.25, level: 0 }, { seconds: 0.25, level: 10 }, { seconds: 0.05, level: 0 }, { seconds: 0.25, level: -10 }, { seconds: 0.25 }, { seconds: 0.25, level: 0 }];
     expect(evenLine(line, 0).map(Math.abs)).toEqual([0, 0, 0, 0, 0, 0]);
-    expect(evenLine(line, 0.4)).toEqual([0, -4, -4, 2, 0, 0]);
-    expect(evenLine(line, 1)[1]).toBe(-5);
+    expect(evenLine(line, 0.4)).toEqual([0, -4, -4, 3, 0, 0]);
+    expect(evenLine(line, 1)[1]).toBe(-6);
     const score = "time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1";
-    const speeds = (even: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
+    const speeds = (even?: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
     const [plain, evened] = [speeds(0), speeds(0.5)];
+    expect(speeds()).toEqual(speeds(0.8)); // the default
     expect(evened[1] / plain[1]).toBeLessThan(0.85); // A4 is one of the violin's loudest
     expect(evened[2] / plain[2]).toBeGreaterThan(1.05);
   });
@@ -569,7 +570,7 @@ describe("planning", () => {
 
   it("leans lightly on the beats unless told otherwise", () => {
     const force = (header: string): number[] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`), { shape: 0 }).actions.filter((a) => a.bow).map((a) => a.force!);
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`), { shape: 0, even: 0 }).actions.filter((a) => a.bow).map((a) => a.force!);
     expect(force("")).toEqual(force("stress: light\n"));
     expect(force("")[0]).toBeGreaterThan(force("")[1]);
     expect(new Set(force("stress: plain\n")).size).toBe(1);
@@ -631,7 +632,7 @@ describe("planning", () => {
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0 });
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0, even: 0 });
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["D5", 0.5, true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
@@ -670,7 +671,7 @@ describe("planning", () => {
   });
 
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
-    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`), { shape: 0 });
+    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`), { shape: 0, even: 0 });
     const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
     const [first, second, third] = soft.actions.filter((a) => a.speed);
     const p = bowFor(0.5, 2);

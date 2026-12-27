@@ -256,10 +256,24 @@ the D4 before it, and called 1 to 2 dB fine; and they suggested that where one t
   A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
 - A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
 
-`even: 0.5` (`--even 0.5`, 0 by default) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure the same. Nor are
-there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by 4.6 dB in the median, and by over 8 dB at 105 of 533 joins, mostly as the violin itself is louder on some notes: which note
-it is explains 70% of the variance (A4 comes out 11 dB above B4 under the same slur). In the cello's Allemande it is 54%, and half the jump. `noteLevel` foresees that well for the violin (r 0.83), less so for the cello (0.61). So each
-note gets half of what it is off by back in its bow, from 5 dB less to 2 dB more. Then some 25 joins are over 8 dB; at 1 fewer still. Wrong notes, over 20 seeds: 0.7 +- 0.2, against 0.8 +- 0.2. No score sets it until the user has judged it.
+`even` (`--even`, 0.8 by default, 0 for not at all) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure
+the same. Nor are there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by over 4 dB in the median, and by over 8 dB at 1 join in 5, mostly as the violin itself is louder on some notes: which note
+it is explains 70% of the variance (A4 comes out 11 dB above B4 under the same slur). In the cello's Allemande it is 54%, and half the jump. `noteLevel` foresees that well for the violin (r 0.83), less so for the cello (0.61). So the bow makes up for
+most of what each note is off by. The user heard it at 0.5 and asked for 0.8, as "a violinist would be going for 100%".
+
+| Joins over 8 dB (median join) | `even: 0` | 0.8 |
+|---|---|---|
+| Allemanda | 106 of 539 (4.2 dB) | 7 (2.2) |
+| Sarabanda, with up to 2 dB more bow | 35 of 240 (3.8) | 16 (2.5) |
+| God Rest You Merry, the same | 22 of 133 (3.1) | 2 (2.1) |
+| the cello's Allemande, the same | 9 of 473 (2.5) | 5 (2.1) |
+| the cello's Sarabande, the same | 4 of 142 (2.2) | 7 (2.0) |
+
+A note gets at most 6 dB less bow, and 3 dB more: with 2 the dull notes stay behind (10 joins over 8 dB), and with 4 the bow is half as fast again as it ever was. The Allemanda has 16 retakes instead of 13, as the bow is planned
+anew. Wrong notes over 20 seeds: 1.0 +- 0.2, against 0.8 +- 0.2, and the Sarabanda 0.3 +- 0.1, against 0.4 +- 0.2.
+
+What the user wanted to keep is kept: against the notes around them, beats 1 and 3 are 1.9 dB louder and those between beats 0.4 softer (2.1 and 0.4 without), and new down bows are 1.4 dB above up bows (1.3).
+Another fingering, the user's other idea, would do little here: A4, B4 and C5 come out within 2 dB of the same on D and A, and F#4 is louder still on the G.
 Notes that a slur brings in on a new string are not made lighter by it, as they have the rule above.
 
 One thing is left. An open A that a slur brings in from another string (8 of them in the Allemanda, mostly 0.13 s) is not reliable, with or without `even`: from take to take it differs by 4.5 dB on average and up to 9 dB, at the right pitch,

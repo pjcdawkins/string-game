@@ -54,7 +54,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
 | `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line |
 | `harmony: 1`, with `swell` and `=` lines | tense chords, and those far from the key, swell too, and relax where they resolve. The user preferred 2 |
-| `even: 0.5` | the bow makes up for notes the instrument plays louder or softer. For a line that sounds jerky from note to note. New: only on request |
+| `even: 0.8` | the bow makes up for notes the instrument plays louder or softer. On by default; 0 for not at all |
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 

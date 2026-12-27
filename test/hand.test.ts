@@ -186,7 +186,7 @@ describe("a piece played with a body", () => {
 
   describe("shifting", () => {
     const shift = (bars: string, slides?: number): ReturnType<typeof planPerformance> =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\nsection A\nstrings: E\n1 | ${bars}\n2 | A5/1`), { ease: 1, slides, shape: 0 });
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nsection A\nstrings: E\n1 | ${bars}\n2 | A5/1`), { ease: 1, slides, shape: 0, even: 0 });
     const slid = (p: ReturnType<typeof shift>): typeof p.actions => p.actions.filter((a) => a.slide);
 
     it("carries the finger towards the new note under a slur, and lightens the bow", () => {

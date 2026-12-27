@@ -371,8 +371,8 @@ const BLOOMS_S = 0.3;
 const LEAST_SHARE = 0.5;
 
 /** Beyond that, a player can even out the whole line: a note that comes out louder than most gets less bow, and a dull one more, up to so much (dB).
- * Not all of the way, or the violin would have no colours. With more bow than that the strings do not keep up. */
-const EVENED = { less: -5, more: 2 };
+ * Players aim for an even line, though none gets all of the way. */
+const EVENED = { less: -6, more: 3 };
 
 /** How much more bow (dB) each note gets for that, in order: `even` is 0 for none, and 1 for as much as it takes. Notes
  * that are too short to be weighed go as the one before. */
