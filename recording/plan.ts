@@ -44,7 +44,8 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
-import { shapePhrases } from "./phrasing";
+import { settlePhrases, shapePhrases } from "./phrasing";
+import type { Phrase } from "./phrasing";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -215,14 +216,14 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
+function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: Phrase[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
   const tempos: TempoMark[] = [];
   const passages: Passage[] = [];
   const ends: End[] = [];
-  const phrases: number[] = []; // where each starts
+  const phrases: Phrase[] = [];
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -284,7 +285,11 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
         for (const item of b.items) {
           if (item.dynamic) loud = loudness[item.dynamic];
-          if (item.phrase || tick === began) phrases.push(tick);
+          if (item.phrase || tick === began) phrases.push({ from: tick, arrives: tick, close: 0 });
+          const phrase = last(phrases)!;
+          if (item.pitches.length) phrase.arrives = tick;
+          const closed = phrases[phrases.length - 2];
+          if (closed && phrase.from === tick) closed.close = item.phrase ?? 3;
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
@@ -300,6 +305,8 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
     }
   }
   if (ends.length) last(ends)!.passage = true;
+  // an excerpt may stop in the middle of a phrase
+  if (phrases.length && last(events)?.bar === last(last(score.sections)!.bars)!.number) last(phrases)!.close = 3;
   if (!events.length) throw new Error("no bars in that range");
   return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases };
 }
@@ -454,8 +461,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return given;
   };
   const [ease, rubato, phrasing, slides] = [share("ease"), share("rubato"), share("phrasing"), share("slides", 1)];
+  const settles = baroque && phrasing > 0;
   const slowFrom =
-    !rubato && last(events)!.bar === lastBar
+    !rubato && !settles && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
       : undefined;
   const even = (tick: number): number => {
@@ -474,7 +482,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
-  const phrased = phrasing ? remembered(shapePhrases(strict, [...phrases, total], phrasing)) : strict;
+  const shaped = (): ((tick: number) => number) =>
+    settles ? settlePhrases(strict, phrases, total, phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
+  const phrased = phrasing ? remembered(shaped()) : strict;
   const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
 
   const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });

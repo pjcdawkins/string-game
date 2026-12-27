@@ -322,6 +322,26 @@ describe("turns, fermatas and marked bows", () => {
     expect(() => starts(-1)).toThrow(/phrasing/);
   });
 
+  it("settles a baroque phrase onto its last note, as firmly as it closes, and keeps time elsewhere", () => {
+    const bar = (n: number): string => `${n} | D5/4 E5/4 F5/4 G5/4\n`;
+    const text = (mark: string): string => `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n${bar(1)}${bar(2)}3 | A5/4 ${mark} G5/4 F5/4 E5/4\n${bar(4)}${bar(5)}section B\n${bar(6)}${bar(7)}${bar(8)}`;
+    expect(formatScore(parseScore(text(",,")))).toContain("3  | A5/4 ,, G5/4");
+    const lasts = (mark: string, phrasing: number, bars?: [number, number]): number[] => {
+      const { notes, duration } = planPerformance(parseScore(text(mark)), { phrasing, bars });
+      return notes.map((n, i) => (notes[i + 1]?.start ?? duration) - n.start);
+    };
+    const [comma, close, strict] = [lasts(",", 1), lasts(",,", 1), lasts(",,", 0)];
+    expect(comma[8]).toBeGreaterThan(1.07);
+    expect(close[8]).toBeGreaterThan(comma[8] + 0.1);
+    expect(close[19]).toBeGreaterThan(close[8] + 0.1); // the end of a section
+    expect(close[31]).toBeGreaterThan(close[8] + 0.1); // and of the piece
+    expect(Math.min(...close)).toBeGreaterThan(0.93);
+    const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
+    expect(sum(close) / sum(strict)).toBeLessThan(1.03);
+    // an excerpt that stops within a phrase does not settle there
+    expect(lasts(",,", 1, [1, 2])[7]).toBeCloseTo(1, 6);
+  });
+
   it("broadens each cadence by its own beat", () => {
     const score = parseScore("time: 6/8\ntempo: 60\nsection A\ntempo: 60\n1 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\nsection B\ntime: 1/4\ntempo: 61\n3 | D5/4\n4 | D5/4\n5 | D5/4\n6 | D5/4\n7 | D5/4");
     const starts = planPerformance(score, { rubato: 1 }).notes.map((n) => n.start);

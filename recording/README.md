@@ -483,6 +483,43 @@ Wrong notes a run, over 8 seeds (the Sarabande 20):
 Two fail in most runs: the D4 that starts the trill in Courante bar 10, and the F#3 that starts the mordent in
 Allemande bar 8. Both are too short for a pitch to settle.
 
+## The Allemanda's phrases
+
+Its running sixteenths hide where it closes, so somebody has to read it. The marks are in the score, but it has no `phrasing:` line yet, so
+the app still plays it in strict time; `--phrasing 1` turns them on.
+
+| Bar, beat | What closes there | Mark |
+|---|---|---|
+| 6, 1 | F major, the first full close | `,,` |
+| 15, 3 | A minor, after the long dominant and the piece's highest notes | `,,` |
+| 16, 3 | the A major chord, a half close: the end of the section | (section) |
+| 23, 1 | G minor, after two bars pressing into it | `,,` |
+| 28, 1 | no close: the line reaches A5, and the long last sequence starts | `,` |
+| 32, 3 | D minor, the end | (section) |
+
+Lighter arrivals (D minor in bar 3, A minor in 11, B flat in 19, F in 25) had commas at first. They are gone, as the players below run straight
+through them. The [DCML corpus](https://github.com/DCMLab/bach_solo) ends phrases at 6, 16, 23 and 32 too, but not at 15 or 28.
+
+The arch of `shapePhrases` is for a song. Baroque lines go in time until they settle onto the last note of the phrase (`settlePhrases`), as in the
+Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): over 2.5 s, hardly at first. That note is 10, 25 or 45% longer
+than written, by how firm the close is, and the tempo is back a second after it. The middle flows at most 6% faster to make up for it, so the piece
+takes 129.4 s, not 128.4.
+
+The figures were set against three violinists in the [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset) (Telmanyi, Sato, Jongerius; the last two with repeats,
+averaged), from its alignments, whose steps are 32 ms. How much longer (%) than its neighbours each beat is, from two beats before the close to one after:
+
+| Close | here | players |
+|---|---|---|
+| 6, 1 | 0 6 19 3 | -7 3 22 16 |
+| 15, 3 | 2 13 21 2 | 9 6 22 4 |
+| 16, 3 | -4 12 36 34 | -1 16 45 35 |
+| 23, 1 | 2 13 21 3 | 18 14 18 3 |
+
+Over all beats the correlation with their average is 0.72, and 0.53 without the ends of the two halves. With single players it is 0.47 to 0.64; theirs
+with each other are 0.31 to 0.56. But the marks and figures were chosen with these same recordings in view, so that is a fit, not a test.
+
+Failed notes, 20 seeds: 1.1 +- 0.3 of 545 a run, and 0.6 +- 0.2 in strict time, which chance can explain.
+
 ## A player with a body
 
 The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
@@ -521,8 +558,8 @@ other pieces do without, and are planned as they were. What the body can do is k
   needs and a tenth of a beat more, and the next three win it back. The piece is as long as before.
 - *Phrasing* (`shapePhrases` in `phrasing.ts`), interpretation: with `phrasing: 1` each phrase starts 9% slower than written, flows on
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
-  score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
-  nothing of harmony or contour.
+  score is where one starts. Only the carol plays with it so far; the figures are a first guess, not measured from a player. It knows
+  nothing of harmony or contour. With `style: baroque` it is `settlePhrases` instead: see "The Allemanda's phrases".
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

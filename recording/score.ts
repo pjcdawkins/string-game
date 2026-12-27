@@ -21,7 +21,7 @@
  * and "n" and "v" ask for a down and an up bow. {A5 C6}E6/8 has two
  * grace notes, slurred to the note and played just before its beat. "rit" between notes slows
  * down from there to the last note of the section. A "," between notes, as a singer's breath mark, is where a new
- * phrase starts, in the first voice (see phrasing.ts); each section starts one too.
+ * phrase starts, in the first voice (see phrasing.ts), and ",," where one does after a full close; each section starts one too.
  *
  * Music in several voices adds a line for each further voice below its bar:
  *
@@ -65,10 +65,12 @@ export interface Item {
   fermata?: boolean;
   bow?: 1 | -1; // down or up, as marked
   rit?: boolean; // slower and slower from here to the end of the section
-  phrase?: boolean; // a phrase starts with it
+  phrase?: Close; // a phrase starts with it, after such a close
 }
 /** What the note below a turn is, against the key: as the key has it (""), or altered. */
 export type Turn = "" | "#" | "b" | "=";
+/** How firmly a phrase closes before the next: 1 is a comma, 2 a full close, within a section. */
+export type Close = 1 | 2;
 export const DYNAMICS = ["p", "mp", "mf", "f", "ff"] as const;
 export type Dynamic = (typeof DYNAMICS)[number];
 export interface Bar {
@@ -147,7 +149,7 @@ export function parseScore(text: string): Score {
     const items: Item[] = [];
     let dynamic: Dynamic | undefined;
     let rit = false;
-    let phrase = false;
+    let phrase: Close | undefined;
     for (const m of bar[2].matchAll(/((?:\{[^}]*\})?(?:\[[^\]]*\]|[^\s/]+))\/(\S+)|(\S+)/g)) {
       const mark = DYNAMICS.find((d) => d === m[3]);
       if (mark) {
@@ -158,8 +160,8 @@ export function parseScore(text: string): Score {
         rit = true;
         continue;
       }
-      if (m[3] === ",") {
-        phrase = true;
+      if (m[3] === "," || m[3] === ",,") {
+        phrase = m[3] === "," ? 1 : 2;
         continue;
       }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
@@ -177,8 +179,8 @@ export function parseScore(text: string): Score {
       if (tail[9]) item.bow = tail[9] === "n" ? 1 : -1;
       if (rit) item.rit = true;
       rit = false;
-      if (phrase) item.phrase = true;
-      phrase = false;
+      if (phrase) item.phrase = phrase;
+      phrase = undefined;
       if (tail[2] === "tr") item.trill = true;
       else if (tail[2] === "mo") item.mordent = true;
       else if (tail[2]) item.turn = tail[2].slice(2) as Turn;
@@ -214,7 +216,7 @@ export function formatScore(score: Score): string {
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
           const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.tenuto && "-", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
           const graces = it.graces ? `{${it.graces.map(pitchName).join(" ")}}` : "";
-          return `${it.phrase ? ", " : ""}${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
+          return `${it.phrase ? `${",".repeat(it.phrase)} ` : ""}${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
         });
         lines.push(`${label.padEnd(2)} | ${items.join(" ")}`);
       };

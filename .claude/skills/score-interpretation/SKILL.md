@@ -49,7 +49,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `strings: G D` (per section) | a colour the source asks for |
 | `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
 | `rubato: 1` | each section broadens at its end |
-| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time |
+| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time. With `style: baroque` it goes in time and settles onto its last note, more after `,,`, a full close, and at the end of a section |
 
 `ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
 only write them into a score when the user asks, as that changes what the app plays.
@@ -127,6 +127,9 @@ exactly as it was, unless changing it is the point.
 
 ## Not done yet
 
-*Phrasing* by harmony and contour. `phrasing.ts` gives every phrase the same shape, wherever its high point is, and only
-the Christmas carol uses it. The Allemanda needs phrasing most and is metronomic without it. It comes from reading
-the music, not from the body, so it is not part of `ease`.
+*Dynamics* by harmony and contour: leaning into tense chords and high points, and relaxing out of them. The user calls it a fundamental musical
+idea, but wants it balanced with other concerns, and music without a key has to work too. So harmony should be one source of tension among several,
+each optional, and a score that names no chords gets none from it.
+
+*Phrasing* knows only where phrases start (README, "The Allemanda's phrases"), not where their high points are. It comes from reading the music, not
+from the body, so it is not part of `ease`. Mark few phrases: players run straight through light arrivals.
