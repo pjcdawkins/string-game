@@ -57,6 +57,7 @@ const PIECES = [
       style: "baroque",
       stress: "light",
       phrasing: "0.5",
+      swell: "1",
       time: "4/4",
       tempo: "58.5",
     },

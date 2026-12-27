@@ -573,7 +573,7 @@ So the score has `phrasing: 0.5` and `tempo: 58.5`: speeds go from 53 to 60, and
 
 ## Swells
 
-`swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
+The user had this turned on for the Allemanda; no other score sets it. `swell: 1` (`--swell 1`) has the music swell and fade with its tension, the same curve that bends the time, by 5 dB for each 1. Three sources add up (`tension.ts`): the phrase, which builds until 62% of the way and
 relaxes, in full if it has 14 beats; the line, by how much higher it is than it has been of late; and the harmony, if it is written out, a seventh a little and a diminished chord more.
 Without a key the first two do it. In the Allemanda it is up to 2.8 dB each way by the half bar, always gradual. The high notes are the violin's weakest, so a swell towards them mostly
 makes up for that: the loudest and softest half bars are 7.6 dB apart, and 7.2 without. Failed notes, 20 seeds: 0.8 +- 0.3 of 545 a run.
