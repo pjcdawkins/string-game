@@ -9,6 +9,7 @@ style: baroque
 stress: light
 phrasing: 0.5
 swell: 1
+harmony: 2
 time: 4/4
 tempo: 64.25
 

@@ -14,6 +14,7 @@ ease: 1
 rubato: 0.5
 phrasing: 0.5
 swell: 1
+harmony: 2
 
 section A repeat
 1  | [G2 D3 B3]/4 C4/4.( B3/8)

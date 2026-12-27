@@ -256,6 +256,15 @@ the D4 before it, and called 1 to 2 dB fine; and they suggested that where one t
   A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
 - A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
 
+`even: 0.5` (`--even 0.5`, 0 by default) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure the same. Nor are
+there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by 4.6 dB in the median, and by over 8 dB at 105 of 533 joins, mostly as the violin itself is louder on some notes: which note
+it is explains 70% of the variance (A4 comes out 11 dB above B4 under the same slur). In the cello's Allemande it is 54%, and half the jump. `noteLevel` foresees that well for the violin (r 0.83), less so for the cello (0.61). So each
+note gets half of what it is off by back in its bow, from 5 dB less to 2 dB more. Then some 25 joins are over 8 dB; at 1 fewer still. Wrong notes, over 20 seeds: 0.7 +- 0.2, against 0.8 +- 0.2. No score sets it until the user has judged it.
+Notes that a slur brings in on a new string are not made lighter by it, as they have the rule above.
+
+One thing is left. An open A that a slur brings in from another string (8 of them in the Allemanda, mostly 0.13 s) is not reliable, with or without `even`: from take to take it differs by 4.5 dB on average and up to 9 dB, at the right pitch,
+where other changes of string under a slur differ by 0.5 dB. More bow there, or pressing more for its speed, helps only in part. It looks like how the string gets going, not like the phrasing.
+
 `--wrist stiff` or `--wrist elastic` has it the same at every turn, to compare.
 
 `stress` leans on the beats and lightens up bows on slower notes (the "good" and "bad"
@@ -626,7 +635,7 @@ The harmony does its work earlier, in finding where the phrases close. (It was t
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose
 raised seventh in minor belongs to it. So in D minor Dm is 0, A7 0.35, E7 0.95 and G#o7 1.2. That is felt over 0.7 beats, not 1.2, counts 0.6 in the tension, and relaxes where the chord resolves. In the Allemanda it asks for up to
 2.9 dB; as heard, most beats change by -1.5 to 1.4 dB, and at 2 by -1.9 to 1.8. Bar 13 (Bb) steps back, bar 14 (E7) grows, and Am relaxes. In bars 9 and 10, in long slurs, little of it comes out.
-It is off unless a score asks for it, while the user listens. The old, inaudible share of the harmony is gone with it. No recording was at hand to measure how violinists do it.
+The user heard it and preferred it at 2, so the four Bach dances with `swell` have `harmony: 2`. Wrong notes over 20 seeds: Allemanda 0.8 +- 0.2, the cello's Allemande 0.5 +- 0.2 and Sarabande 0.3 +- 0.3, all as before; the Sarabanda 0.4 +- 0.2, from 0.1 +- 0.1, as the F4 in bar 5 now slips an octave up in 4 of 20. The old, inaudible share of the harmony is gone with it. No recording was at hand to measure how violinists do it.
 
 ## Pillars and ornament
 

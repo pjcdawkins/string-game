@@ -250,6 +250,8 @@ export interface BowStyle {
   dynamics: { tick: number; loud: number }[];
   /** How much of its bow each note gets from each time on, so that none sticks out: see evenOut. */
   shares?: { time: number; share: number }[];
+  /** How far the bow evens out the notes that bloom and the dull ones (see evenLine). */
+  even?: number;
   /** How much shape a long bow has (see SHAPE). */
   shape?: number;
 }
@@ -368,6 +370,24 @@ const BLOOMS_S = 0.3;
 /** The least of its bow that a note gets, with both of these: with less it might not speak. */
 const LEAST_SHARE = 0.5;
 
+/** Beyond that, a player can even out the whole line: a note that comes out louder than most gets less bow, and a dull one more, up to so much (dB).
+ * Not all of the way, or the violin would have no colours. With more bow than that the strings do not keep up. */
+const EVENED = { less: -5, more: 2 };
+
+/** How much more bow (dB) each note gets for that, in order: `even` is 0 for none, and 1 for as much as it takes. Notes
+ * that are too short to be weighed go as the one before. */
+export function evenLine(notes: { seconds: number; level?: number }[], even: number): number[] {
+  const weighed = notes.filter((n) => n.level !== undefined && n.seconds >= WEIGHED_S);
+  const time = weighed.reduce((sum, n) => sum + n.seconds, 0);
+  const usual = weighed.reduce((sum, n) => sum + n.seconds * n.level!, 0) / time;
+  let own = 0;
+  return notes.map(({ seconds, level }) => {
+    if (level === undefined) own = 0;
+    else if (seconds >= WEIGHED_S) own = Math.max(EVENED.less, Math.min(EVENED.more, even * (usual - level)));
+    return own;
+  });
+}
+
 /**
  * A violinist hears a note bloom, and gives it less bow. `level` is how loud each note under a stroke
  * would come out with the same bow (dB), and undefined for two at once.
@@ -375,8 +395,10 @@ const LEAST_SHARE = 0.5;
  * - Accents do not add up: a stronger beat has less stress if the bow turns there (`joined`)
  *   and the note is a louder one anyway.
  * An accent in the score is meant, and stays.
+ * `own` is what each note gets already (dB), from evenLine; `level` is with that. Where a slur goes over to another string it
+ * does not lighten the note as well: an open string that is brought in so lightly may not get going.
  */
-export function evenOut(strokes: BowStroke[], ends: number[], under: { time: number; seconds: number; string: number; level?: number }[][], joined: boolean[], style: BowStyle): { time: number; share: number }[] {
+export function evenOut(strokes: BowStroke[], ends: number[], under: { time: number; seconds: number; string: number; level?: number; own?: number }[][], joined: boolean[], style: BowStyle): { time: number; share: number }[] {
   const shares: { time: number; share: number }[] = [];
   const db = (ratio: number): number => 20 * Math.log10(ratio);
   let before: { string: number; level?: number; weight: number } | undefined; // as heard, and of its stroke
@@ -392,7 +414,8 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
     let share = 1;
     let string: number | undefined;
     let heard: number | undefined;
-    under[k].forEach((n, i) => {
+    under[k].forEach((given, i) => {
+      const n = i && given.string !== string && given.own && given.own < 0 ? { ...given, own: 0, level: given.level! - given.own } : given;
       if (i && n.seconds >= WEIGHED_S && (share < 1 || n.string !== string)) {
         const meant = stroke.notes.some((m) => m.event.item.accent && Math.abs(m.start - n.time) < 1e-6);
         const louder = !meant && n.level !== undefined && heard !== undefined ? n.level - heard : 0;
@@ -400,7 +423,7 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
       }
       string = n.string;
       heard = n.level === undefined ? undefined : n.level + db(share);
-      shares.push({ time: n.time, share: open * share });
+      shares.push({ time: n.time, share: n.own ? Math.max(LEAST_SHARE, open * share * 10 ** (n.own / 20)) : open * share });
     });
     const eased = last(easing(stroke, ends[k], style))?.weight ?? 1;
     before = { string: string ?? -1, level: heard, weight: weight * open * eased };

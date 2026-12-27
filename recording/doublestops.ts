@@ -27,7 +27,7 @@ import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenOut, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -599,6 +599,12 @@ export function planVoices(
       return { time: n.start, seconds: n.end - n.start, string: n.string, level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
     })
   );
+  if (style.even) {
+    const line = evenly.flat();
+    evenLine(line, style.even).forEach((own, i) => {
+      if (own) Object.assign(line[i], { own, level: line[i].level! + own });
+    });
+  }
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
   // with a body, the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = ease ? planBow(bow, full, joins, bowStyle, ease) : { places: undefined, ends: full };

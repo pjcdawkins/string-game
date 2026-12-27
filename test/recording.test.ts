@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
-import { LOUDNESS, shapeAt, shareBow } from "../recording/bowing";
+import { evenLine, LOUDNESS, shapeAt, shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
@@ -355,6 +355,18 @@ describe("turns, fermatas and marked bows", () => {
       expect(last(end, 1).silent).toBeCloseTo(0.7, 1);
       expect(last(end, 1).held).toBeGreaterThan(last(end, 0).held + 0.7);
     }
+  });
+
+  it("evens out a line, if asked: less bow for notes that bloom, more for dull ones, within limits", () => {
+    const line = [{ seconds: 0.25, level: 0 }, { seconds: 0.25, level: 10 }, { seconds: 0.05, level: 0 }, { seconds: 0.25, level: -10 }, { seconds: 0.25 }, { seconds: 0.25, level: 0 }];
+    expect(evenLine(line, 0).map(Math.abs)).toEqual([0, 0, 0, 0, 0, 0]);
+    expect(evenLine(line, 0.4)).toEqual([0, -4, -4, 2, 0, 0]);
+    expect(evenLine(line, 1)[1]).toBe(-5);
+    const score = "time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1";
+    const speeds = (even: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
+    const [plain, evened] = [speeds(0), speeds(0.5)];
+    expect(evened[1] / plain[1]).toBeLessThan(0.85); // A4 is one of the violin's loudest
+    expect(evened[2] / plain[2]).toBeGreaterThan(1.05);
   });
 
   it("runs on into a joined section: no close, no breath", () => {

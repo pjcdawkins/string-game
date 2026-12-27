@@ -57,7 +57,7 @@ const PIECES = [
       style: "baroque",
       stress: "light",
       phrasing: "0.5",
-      swell: "1",
+      swell: "1", harmony: "2",
       time: "4/4",
       tempo: "58.5",
     },
@@ -146,7 +146,7 @@ const PIECES = [
       ease: "1",
       rubato: "0.5",
       phrasing: "0.5",
-      swell: "1",
+      swell: "1", harmony: "2",
     },
     // a reading: see README, "The Sarabanda's phrases"
     chords: {
@@ -237,7 +237,7 @@ const PIECES = [
       ["B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 F3/16", "B3/16 D3/16( F3/16 E3/16) F3/16 D3/16 G#3/16 D3/16"], // bar 11
     ],
   }),
-  suite(2, "Allemande", 42, 34, { stress: "light", phrasing: "0.5", swell: "1", time: "4/4", tempo: "64.25" }, {
+  suite(2, "Allemande", 42, 34, { stress: "light", phrasing: "0.5", swell: "1", harmony: "2", time: "4/4", tempo: "64.25" }, {
     // a reading, as in the violin's Allemanda: see README, "The cello's Allemande"
     chords: {
       1: "G . . .",
@@ -289,7 +289,7 @@ const PIECES = [
     changes: [["27 | G2/8 B3/8 G3/16( F#3/16) E3/16( D3/16) B2/8 D#3/8", "27 | G2/8 B3/8 A3/16( G3/16) F#3/16( E3/16) B2/8 D#3/8"]],
   }),
   // the source's 30 is very slow
-  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "42", beats: "strong strong weak", ease: "1", rubato: "0.5", phrasing: "0.5", swell: "1" }, {
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "42", beats: "strong strong weak", ease: "1", rubato: "0.5", phrasing: "0.5", swell: "1", harmony: "2" }, {
     // a reading: see README, "The cello's Sarabande"
     chords: {
       1: "G C .",
