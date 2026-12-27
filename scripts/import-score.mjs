@@ -56,9 +56,9 @@ const PIECES = [
       key: "D minor",
       style: "baroque",
       stress: "light",
-      phrasing: "1",
+      phrasing: "0.5",
       time: "4/4",
-      tempo: "60",
+      tempo: "58.5",
     },
     // a reading of what a single line only implies, a chord a beat: see README, "Pillars and ornament"
     chords: {

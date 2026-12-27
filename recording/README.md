@@ -504,7 +504,7 @@ Allemande bar 8. Both are too short for a pitch to settle.
 ## The Allemanda's phrases
 
 Its running sixteenths hide where it closes, so somebody has to read it. The user approved the result below, so the score
-has `phrasing: 1`; `--phrasing 0` is strict time.
+has a `phrasing:` line; `--phrasing 0` is strict time.
 
 | Bar, beat | What closes there | Mark |
 |---|---|---|
@@ -567,6 +567,9 @@ are too abrupt compared to the rest". So now:
 Speeds go from 50 to 63 beats a minute, not 46 to 62, and the middle 80% from 56.7 to 62.0, about as before; each close is within 0.1 s of the pulse, but for the ends of the halves. `phrasing: 0.8` would be a
 fifth less of all of it. The correlation with the three violinists fell from 0.78 to 0.66. Away from the closes nothing tried explains their give and take (the height of the line, its rise,
 leaps, the harmony, how quick the notes are, the beat: all within 0.21), and there they agree with each other only by 0.25 to 0.31. So this is a choice, not a copy.
+
+The user found that "certainly smoother", but "the speedups are too much", and asked for half the variation and for the fastest note to go at the old tempo of 60.
+So the score has `phrasing: 0.5` and `tempo: 58.5`: speeds go from 53 to 60, and the middle 80% from 56.9 to 59.4.
 
 ## Swells
 
