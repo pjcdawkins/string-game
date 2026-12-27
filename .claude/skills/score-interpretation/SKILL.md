@@ -77,7 +77,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 
 The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 
-Quick dances want less: the Corrente has `phrasing: 0.3`, which the user has yet to judge. Not tried yet: gigas, menuets, preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
+Quick dances want less: the Corrente, which the user approved, and the cello's Courante have `phrasing: 0.3`. Not tried yet: gigas, menuets, preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
 
 ## 3. What a good player does
 

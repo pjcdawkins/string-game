@@ -671,6 +671,12 @@ The first quick dance. The same method, but `phrasing: 0.3`, as a dance in one f
 (light), G minor at 37 (full, and the next phrase starts on the very next note), A at 44 (light), and after the C#6 of bar 49, the highest note, the last phrase from 50, with its turn aside at 51 (Bb, G#o7). The chords are our own reading, beat by beat.
 The tempo is 117 instead of 120, for the same top speed (--fit says 116.5). The middle 80% of its notes go at 113 to 119, and only the A that ends the first half is much broader. It lasts 84 s, not 81, and has 6 retakes, not 4. Wrong notes: 0.3 +- 0.1 of 431.
 
+### The cello's Courante
+
+As the violin's Corrente, which the user approved: `phrasing: 0.3`, `swell: 1`, `harmony: 2`, and 117 instead of 120 (--fit says 116.5). It closes in G at bar 8 and in E minor at 28 (both full, in mid-bar), and lightly in G at 22 and before 14 and 36, where the line
+climbs over a held D, and later G. The harmony is our reading, helped by the DCML corpus as in the Allemande. The middle 80% go at 114 to 119. It lasts 66 s, not 63, with 4 retakes, not 6. Wrong notes over 20 seeds: 0.5 +- 0.2 of 417, against 0.1 +- 0.1 over 10 without phrasing.
+Two low notes on new bows jump an octave now and then: the C2 of bar 35 (3 of 20) and the G2 of bar 8 (2 of 20). Not looked into yet.
+
 ### Harmony in the swells
 
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose
