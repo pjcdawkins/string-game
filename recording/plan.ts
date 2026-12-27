@@ -287,7 +287,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           if (item.dynamic) loud = loudness[item.dynamic];
           if (item.phrase || tick === began) phrases.push({ from: tick, arrives: tick, close: 0 });
           const phrase = last(phrases)!;
-          if (item.pitches.length) phrase.arrives = tick;
+          if (item.pitches.length && at % beat === 0) phrase.arrives = tick;
           const closed = phrases[phrases.length - 2];
           if (closed && phrase.from === tick) closed.close = item.phrase ?? 3;
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);

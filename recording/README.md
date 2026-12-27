@@ -490,35 +490,44 @@ the app still plays it in strict time; `--phrasing 1` turns them on.
 
 | Bar, beat | What closes there | Mark |
 |---|---|---|
+| 1, 4 | no close: the first gesture rises to a held E5 | `,` |
 | 6, 1 | F major, the first full close | `,,` |
+| 9, 2 | no close: a breath before the long dominant of A minor | `,` |
+| 12, 3 | the falling sequence comes to rest on D4 | `,` |
 | 15, 3 | A minor, after the long dominant and the piece's highest notes | `,,` |
 | 16, 3 | the A major chord, a half close: the end of the section | (section) |
+| 18, 2 | no close: the line has leapt to F5 | `,` |
 | 23, 1 | G minor, after two bars pressing into it | `,,` |
 | 28, 1 | no close: the line reaches A5, and the long last sequence starts | `,` |
+| 31, 2 | no close: the high Bb5, before the last dominant | `,` |
 | 32, 3 | D minor, the end | (section) |
 
 Lighter arrivals (D minor in bar 3, A minor in 11, B flat in 19, F in 25) had commas at first. They are gone, as the players below run straight
-through them. The [DCML corpus](https://github.com/DCMLab/bach_solo) ends phrases at 6, 16, 23 and 32 too, but not at 15 or 28.
+through them. The [DCML corpus](https://github.com/DCMLab/bach_solo) ends phrases at 6, 16, 23 and 32 too, but not at the others. The user wanted settling "more and more often", so
+the light ones in bars 1, 12, 18 and 31 were added where all three players take time. Bar 9 is a reading: only one of them clearly does.
 
-The arch of `shapePhrases` is for a song. Baroque lines go in time until they settle onto the last note of the phrase (`settlePhrases`), as in the
-Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): over 2.5 s, hardly at first. That note is 10, 25 or 45% longer
-than written, by how firm the close is, and the tempo is back a second after it. The middle flows at most 6% faster to make up for it, so the piece
-takes 129.4 s, not 128.4.
+The arch of `shapePhrases` is for a song. Baroque lines go in time until they settle onto the last beat of the phrase (`settlePhrases`), as in the
+Baroque presets of the KTH rules ([Director Musices](https://github.com/docfry/Director-Musices)): over 2.5 s, hardly at first. At the close it is
+14, 25 or 45% slower than written, by how firm that is. The middle flows at most 6% faster to make up for some of it, so the piece takes 131.5 s, not 128.4.
+
+At first the tempo was back within 1 s, fastest at once, and it was slowest on the last note, which in bar 6 is the third sixteenth of the beat. The user found
+the amount "about right", but the pick-up and the start of bar 6 very abrupt. So a phrase now arrives on its last *beat*, eased into from the beat before, and
+the tempo comes back over 1.6, 2.4 or 3.4 s, longer after a firmer close, with no corner anywhere.
 
 The figures were set against three violinists in the [Bach Violin Dataset](https://github.com/salu133445/bach-violin-dataset) (Telmanyi, Sato, Jongerius; the last two with repeats,
 averaged), from its alignments, whose steps are 32 ms. How much longer (%) than its neighbours each beat is, from two beats before the close to one after:
 
 | Close | here | players |
 |---|---|---|
-| 6, 1 | 0 6 19 3 | -7 3 22 16 |
-| 15, 3 | 2 13 21 2 | 9 6 22 4 |
-| 16, 3 | -4 12 36 34 | -1 16 45 35 |
-| 23, 1 | 2 13 21 3 | 18 14 18 3 |
+| 6, 1 | 1 16 22 17 | -7 3 22 16 |
+| 15, 3 | 0 16 22 16 | 9 6 22 4 |
+| 16, 3 | 2 21 36 36 | -1 16 45 35 |
+| 23, 1 | 2 16 22 17 | 18 14 18 3 |
 
-Over all beats the correlation with their average is 0.72, and 0.53 without the ends of the two halves. With single players it is 0.47 to 0.64; theirs
+Over all beats the correlation with their average is 0.77, and 0.68 without the ends of the two halves. With single players it is 0.57 to 0.65; theirs
 with each other are 0.31 to 0.56. But the marks and figures were chosen with these same recordings in view, so that is a fit, not a test.
 
-Failed notes, 20 seeds: 1.1 +- 0.3 of 545 a run, and 0.6 +- 0.2 in strict time, which chance can explain.
+Failed notes, 20 seeds: 0.7 +- 0.2 of 545 a run, and 0.6 +- 0.2 in strict time, so no more than before.
 
 ## A player with a body
 

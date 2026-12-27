@@ -28,22 +28,24 @@ export function shapePhrases(seconds: (tick: number) => number, starts: number[]
 
 export interface Phrase {
   from: number; // tick
-  arrives: number; // where its last note starts
+  arrives: number; // the last beat in it that a note starts on
   close: 0 | 1 | 2 | 3; // not at all, as in an excerpt; a comma; a full close; the end of a section
 }
 
-/** How much longer the last note of a phrase is than written, by how firmly it closes. */
-const SETTLES = [0, 0.1, 0.25, 0.45];
-/** The tempo falls away over so long before that note (seconds), hardly at first... */
+/** How much slower than written a phrase arrives, by how firmly it closes. */
+const SETTLES = [0, 0.14, 0.25, 0.45];
+/** The tempo falls away over so long before that (seconds), hardly at first... */
 const LEAD_S = 2.5;
-const LATE = 3; // ...as this power of the time
-/** ...and picks up again over so long, after it. */
-const RECOVER_S = 1;
+const LATE = 2; // ...later, the higher this is
+/** ...and picks up again over so long, once the next phrase starts: longer after a firmer close, or it lurches. */
+const RECOVER_S = [0, 1.6, 2.4, 3.4];
+/** From 0 to 1 with no corner at either end: any is heard as a jolt. */
+const gently = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
 /** What that takes is given back in the middle of the phrase, but the line never hurries by more than this. */
 const HURRY = 0.06;
 const STEP_S = 0.02;
 
-/** `seconds`, settling at the end of each phrase; `total` is the tick where the music ends. */
+/** `seconds`, settling at the end of each phrase and easing out of it; `total` is the tick where the music ends. */
 export function settlePhrases(seconds: (tick: number) => number, phrases: Phrase[], total: number, phrasing: number): (tick: number) => number {
   const start = seconds(phrases[0].from);
   const count = Math.ceil((seconds(total) - start) / STEP_S) + 1;
@@ -58,10 +60,10 @@ export function settlePhrases(seconds: (tick: number) => number, phrases: Phrase
   phrases.forEach(({ from, arrives, close }, k) => {
     const most = phrasing * SETTLES[close];
     const [began, arrival, end] = [from, arrives, phrases[k + 1]?.from ?? total].map(seconds);
-    const lead = Math.min(LEAD_S, (arrival - began) / 2); // a short phrase settles later
-    if (lead > 0) add(arrival - lead, arrival, (time) => most * ((time - arrival + lead) / lead) ** LATE);
+    const lead = Math.min(LEAD_S, ((arrival - began) * 2) / 3); // a short phrase settles later
+    if (lead > 0) add(arrival - lead, arrival, (time) => most * gently(((time - arrival + lead) / lead) ** LATE));
     add(arrival, end, () => most);
-    add(end, end + RECOVER_S, (time) => most * (1 - (time - end) / RECOVER_S) ** 2);
+    add(end, end + RECOVER_S[close], (time) => most * gently(1 - (time - end) / RECOVER_S[close]));
   });
   phrases.forEach(({ from }, k) => {
     const [began, end] = [from, phrases[k + 1]?.from ?? total].map(seconds);
