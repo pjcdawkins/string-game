@@ -57,9 +57,14 @@ function pluckPoint(n: PlannedNote, planned: PlannedNote[]): number {
   return 1 - (1 - n.stop) * 2 ** (-semitones / 12);
 }
 
-/** Time on each lower pair of a rolled chord, if the chord is long enough. Any
+/** Time on each lower pair of a rolled chord (seconds), if the chord is long enough. Any
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
+/** A chord that lasts is spread more slowly: over this share of its time, but no more than so long. */
+const ROLL = { share: 0.17, most: 0.35 };
+/** ...when the chord has `lasts` seconds before anything in it changes, and the bow makes `steps` moves. */
+export const rollTime = (lasts: number, steps: number): number =>
+  Math.min(Math.max(ROLL_S, Math.min(ROLL.most, ROLL.share * lasts)), lasts / 2 / Math.max(1, steps));
 
 const DOUBLE_COST = {
   reach: 4, // two fingers as far apart along the strings as `span` in strings.ts (six semitones on a violin)...
@@ -464,7 +469,7 @@ export function planVoices(
     }
     const next = Math.min(ticks[i + 1] ?? Infinity, ...choice.steps.flat().map((h) => notes[h.note].end));
     const way = choice.steps;
-    const roll = Math.min(ROLL_S, (seconds(next) - at) / 2 / Math.max(1, way.length - 1));
+    const roll = rollTime(seconds(next) - at, way.length - 1);
     if (way.length > 1) {
       const names = (held: Held[]): string => held.map((h) => pitchName(notes[h.note].pitch)).join(" ");
       compromises.push(`${where(notes[way[0][0].note].event)}: chord rolled, ${way.map(names).join(" then ")}`);

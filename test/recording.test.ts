@@ -337,9 +337,24 @@ describe("turns, fermatas and marked bows", () => {
     expect(close[31]).toBeGreaterThan(close[8] + 0.07); // and of the piece
     expect(Math.min(...close)).toBeGreaterThan(0.93);
     const sum = (list: number[]): number => list.reduce((a, b) => a + b, 0);
-    expect(sum(close) / sum(strict)).toBeLessThan(1.07);
+    const inside = (list: number[]): number[] => list.filter((_, i) => i !== 19 && i !== 31); // the last notes are held
+    expect(sum(inside(close)) / sum(inside(strict))).toBeLessThan(1.07);
     // an excerpt that stops within a phrase does not settle there
     expect(lasts(",,", 1, [1, 2])[7]).toBeLessThan(1.02);
+  });
+
+  it("holds the last note of a baroque section, and breathes before the next", () => {
+    const text = (end: string): string => `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n1 | D5/4 E5/4 F5/4 G5/4\n2 | D5/4 E5/4 ${end}\nsection B\n3 | D5/4 E5/4 F5/4 G5/4`;
+    const last = (end: string, phrasing: number): { held: number; silent: number } => {
+      const { notes } = planPerformance(parseScore(text(end)), { phrasing });
+      const k = notes.findIndex((n) => n.bar === 3);
+      return { held: notes[k - 1].end - notes[k - 1].start, silent: notes[k].start - notes[k - 1].end };
+    };
+    expect(last("F5/2", 0).silent).toBeLessThan(0.05);
+    for (const end of ["F5/2", "F5/4. r/8"]) { // a written rest counts
+      expect(last(end, 1).silent).toBeCloseTo(0.7, 1);
+      expect(last(end, 1).held).toBeGreaterThan(last(end, 0).held + 0.7);
+    }
   });
 
   it("eases into the close of a baroque phrase and out of it, on its last beat, without a jolt", () => {

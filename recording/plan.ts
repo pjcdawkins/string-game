@@ -45,7 +45,8 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
-import { settlePhrases, shapePhrases } from "./phrasing";
+import { finishSections, settlePhrases, shapePhrases } from "./phrasing";
+import type { Finish } from "./phrasing";
 import type { Phrase } from "./phrasing";
 import { tensionOf } from "./tension";
 import { weigh } from "./weight";
@@ -332,6 +333,26 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases, chords };
 }
 
+/** How each section ends. Where no rest is written before the next, the last notes give up a little of
+ * their time for one, or there would be nothing to breathe in. */
+const REST = 1 / 8; // beats
+function finishes(events: Event[], extra: Event[], phrases: Phrase[], total: number, beat: number): Finish[] {
+  const all = [...events, ...extra].filter((e) => e.item.pitches.length);
+  const end = (e: Event): number => e.tick + e.item.length;
+  return phrases.flatMap(({ close }, k) => {
+    const next = phrases[k + 1]?.from ?? total;
+    const before = all.filter((e) => e.tick < next);
+    if (close !== 3 || !before.length) return [];
+    const from = Math.max(...before.map((e) => e.tick));
+    let until = Math.max(...before.map(end));
+    if (until >= next && next < total) {
+      until = next - Math.min(REST * beat, (next - from) / 4);
+      for (const e of before) if (end(e) > until) e.item = { ...e.item, length: until - e.tick };
+    }
+    return [{ from, until, next: next < total ? next : until }];
+  });
+}
+
 /** How long a grace note lasts, and the most of the note before that they may all take. */
 const GRACE_S = 0.05;
 const GRACE_SHARE = 0.5;
@@ -505,7 +526,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const strict = remembered(even);
   const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat) : () => 0;
   const shaped = (): ((tick: number) => number) =>
-    settles ? settlePhrases(strict, phrases, total, phrasing, tension) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
+    settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), beat, strict, phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
   const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
 

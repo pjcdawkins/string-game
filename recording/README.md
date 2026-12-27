@@ -375,6 +375,12 @@ write the text format by hand; it is described at the top of `score.ts`. It then
 in the app too. The list shows `title:` (split at its last `: ` into the work and the
 movement), `composer:`, `source:` (an address, then who made it) and `licence:`.
 
+### Spreading chords
+
+Every chord of three or four notes used to be spread in 0.12 s, or half its time if it was shorter. The user wanted that to follow "the speed and length of the chord". So it takes 17% of the time
+until something in the chord changes (`ROLL` in `doublestops.ts`), and at most 0.35 s. It is never quicker than 0.12 s unless the chord is under 0.24 s, as the upper notes then miss more often: so only chords
+longer than 0.7 s are new. In the Sarabanda most now take 0.20 to 0.24 s. It applies to every piece, and moves no beat. Failed notes, 20 seeds: Sarabanda 0.3 +- 0.1 of 299 (before 0.1 +- 0.1), cello Allemande, with the longer join too, 0.6 +- 0.2 of 507 (0.3 +- 0.1).
+
 ## The Caprice
 
 Paganini's Caprice No. 24 is here as a challenge: a theme, eleven variations and a finale, up to F7,
@@ -570,6 +576,13 @@ leaps, the harmony, how quick the notes are, the beat: all within 0.21), and the
 
 The user found that "certainly smoother", but "the speedups are too much", and asked for half the variation and for the fastest note to go at the old tempo of 60.
 So the score has `phrasing: 0.5` and `tempo: 58.5`: speeds go from 53 to 60, and the middle 80% from 56.9 to 59.4.
+
+### Between the halves
+
+The user missed time "on the final note of the first half, and before the second half starts", above all in the cello's Allemande, whose last note led straight into the next upbeat; the
+Allemanda has a short rest there. The three violinists take 2.1 to 3.9 beats over the Allemanda's last chord and rest, at seven joins, where 1.75 are written: 1.2 more on average. So at
+the end of a section the last note is held for 0.9 beats more, and a breath of 0.7 follows, any written rest included, both times `phrasing` (`finishSections`). At 0.5 the Allemanda
+takes 2.4 beats there; the cello holds its note for 1.06 s, not 0.77, and is then silent for 0.33 s. The last note of the piece is held as well. Nothing of it is given back.
 
 ## Swells
 

@@ -103,10 +103,21 @@ describe("holding two strings", () => {
   it("rolls chords from the lower pair onto the upper, fingers ready", () => {
     const four = held("1 | [G3 D4 Bb4 G5]/1");
     expect(four.notes.map((n) => [n.name, n.string, n.rolled])).toEqual([["G3", 0, true], ["D4", 1, true], ["Bb4", 2, false], ["G5", 3, false]]);
-    expect(four.actions[1]).toMatchObject({ time: 0.12, ready: true });
+    expect(four.actions[1]).toMatchObject({ time: 0.35, ready: true });
     const three = held("1 | [G3 D4 Bb4]/1");
     expect(sounding(three, 0.05)).toEqual(["G3", "D4"]);
     expect(sounding(three, 0.5)).toEqual(["D4", "Bb4"]);
+  });
+
+  it("spreads a chord more slowly the longer it lasts, at any tempo", () => {
+    const spread = (chord: string, tempo: number): number => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nsection A\n1 | [G3 D4 Bb4 G5]/${chord} D4/${chord} r/2\n2 | D4/1`), {});
+      return notes.find((n) => n.name === "Bb4")!.start;
+    };
+    expect(spread("4", 60)).toBeCloseTo(0.17, 2);
+    expect(spread("4", 40)).toBeCloseTo(0.255, 2);
+    expect(spread("4", 120)).toBeCloseTo(0.12, 2); // no quicker than the strings can speak...
+    expect(spread("4", 300)).toBeCloseTo(0.1, 2); // ...unless that is half of the chord
   });
 
   it("lets a held note go when its string is needed, and says so", () => {

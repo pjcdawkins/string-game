@@ -44,6 +44,10 @@ const LATE = 1.5; // it falls later, the higher this is
 /** Between closes the player moves on as the music grows tense and eases as it relaxes (see tension.ts):
  * a note comes this much sooner (seconds) for each 1 of tension. So the pulse cannot drift. */
 const URGES_S = 0.09;
+/** At the end of a section the last note is held so much longer than written, and then the player breathes for
+ * so long, any written rest included, before the next starts (beats). */
+const HOLDS = 0.9;
+const BREATHES = 0.7;
 /** From 0 to 1 with no corner at either end: any is heard as a jolt. */
 const gently = (x: number): number => (1 - Math.cos(Math.PI * x)) / 2;
 /**
@@ -101,4 +105,21 @@ export function settlePhrases(seconds: (tick: number) => number, phrases: Phrase
     const i = Math.min(count - 1, Math.floor(x));
     return time + later[i] + (later[i + 1] - later[i]) * (x - i) - phrasing * URGES_S * (tension(tick) - tension(phrases[0].from));
   };
+}
+
+/** The last note or chord of a section, and what comes after it. */
+export interface Finish {
+  from: number; // tick
+  until: number; // where it stops sounding...
+  next: number; // ...and where the next section starts: the same tick at the end of the piece
+}
+
+/** `seconds`, with each section's last note held and a breath after it. The pulse starts afresh there, so nothing is given back. */
+export function finishSections(seconds: (tick: number) => number, finishes: Finish[], beat: number, tempo: (tick: number) => number, phrasing: number): (tick: number) => number {
+  const stretches = finishes.flatMap(({ from, until, next }) => {
+    const second = phrasing * (tempo(from) - tempo(from - beat)); // a beat, as written
+    const hold = { from, to: until, more: HOLDS * second };
+    return next > until ? [hold, { from: until, to: next, more: Math.max(0, BREATHES * second - (seconds(next) - seconds(until))) }] : [hold];
+  });
+  return (tick) => stretches.reduce((time, { from, to, more }) => time + more * Math.max(0, Math.min(1, (tick - from) / (to - from))), seconds(tick));
 }
