@@ -699,6 +699,24 @@ Wrong notes over 20 seeds: 1.0 +- 0.2 of 908 (1.6 +- 0.4 on the string).
 With the lifts back, the user found the Giga "much better", so the Corrente and the cello's Courante have `span: 2` too. The Corrente's swell turned round every 1.2 bars and now every 2.3, with 2.7 dB at most in half a bar, not 5.2. The Courante's did so every
 2.3 bars already, but with 2.8 dB at most, not 4.7. Both stay at 117. Wrong notes over 20 seeds: Corrente 0.6 +- 0.2 (0.5 +- 0.2 without), Courante 0.6 +- 0.2 (0.3 +- 0.2), with the long D2 of its bar 18 an octave high in 3 of 20.
 
+### The cello's Menuets and Gigue
+
+The last of the dances, as the others: `phrasing: 0.3`, `swell: 1`, `harmony: 2`. The harmony is our reading, helped by the DCML corpus.
+
+*Menuets.* `span: 2`, and 117 instead of 120 (--fit says 116.5). Phrases of four bars, with full closes at each half and in the middle of 16 (E minor) and at 40 (B flat). The halves of each menuet are `joined`, as a hold and a breath every eight bars stop the
+dance: they are left for where one menuet gives way to the other. The middle 80% go at 114 to 119. It lasts 113 s, not 108.
+
+*Gigue.* Its bars are half as long as those of the violin's Giga, so `span: 4`; 2 would allow what was too jerky there. 130 instead of 132 (dotted quarter = 87). Closes: light in bars 4 and 8, full in E minor at 20 and on the first note of 28, and light in D at 24.
+The middle 80% go at 83 to 88. It lasts 48 s, not 46.
+
+*Soft low notes.* The D2 at the end of the Courante's first half began an octave high in 3 of 20 takes. It started with 1.45 of weight for its speed (some 2 is usual), and at 1.7, in bars 1 to 18 alone, it failed in 1 of 40 at most. So on the cello's C string a stroke starts with 1.75 at least
+and lightens after 0.1 s (`firmlyInto`): six notes in the Suite.
+
+In the Menuets the F#3 of bar 47, soft at a close, began an octave high in 16 of 40 takes. The bow was at 0.136 of the string, as softer notes are played further from the bridge, and near a seventh a new bow finds the octave. At 0.13, or with a tenth more weight, none of 40 failed. Many notes are there and
+do no harm, so only the quick ones of a cello with a bow of their own, which have no time to recover, now stay within 0.135 (`RECOVERS_S`): 85 in the Allemande, 31 in the Menuets, 12 in the Gigue, 4 elsewhere in the Suite.
+
+Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, Allemande 0.1 +- 0.1, Courante 0.5 +- 0.2, Sarabande 0.1 +- 0.1; over 10: Prelude 0.5 +- 0.2.
+
 ### Harmony in the swells
 
 `harmony: 1` (`--harmony 1`), next to `swell`, gives the harmony a say that can be heard. A chord is tense by its kind (a seventh 0.35, a diminished one 0.7) and by how far it is from home: 0.3 for each note from outside the key, whose

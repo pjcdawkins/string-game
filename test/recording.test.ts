@@ -370,6 +370,25 @@ describe("turns, fermatas and marked bows", () => {
     expect(evened[2] / plain[2]).toBeGreaterThan(1.05);
   });
 
+  it("keeps the bow of a soft quick note on the cello near enough to the bridge", () => {
+    const shares = (length: string): number[] => {
+      const { notes, actions } = planPerformance(parseScore(`instrument: cello\ntime: 4/4\ntempo: 80\nsection A\n1 | p F#3/${length} G3/${length} F#3/${length} G3/${length}\n2 | F#3/1`), { shape: 0 });
+      return notes.slice(0, 4).map((n) => (1 - actions.filter((x) => x.contact && x.time <= n.start + 1e-6).pop()!.contact!) / (1 - n.stop));
+    };
+    expect(Math.max(...shares("4"))).toBeGreaterThan(0.14);
+    expect(Math.max(...shares("16"))).toBeLessThan(0.1351);
+  });
+
+  it("starts a soft low note on the cello with some weight, and then lightens", () => {
+    const bows = (note: string): { speed?: number; force?: number }[] =>
+      planPerformance(parseScore(`instrument: cello\ntime: 4/4\ntempo: 60\nsection A\n1 | p ${note}/1\n2 | D3/1`), { shape: 0 }).actions.filter((a) => a.speed !== undefined);
+    const [start, later] = bows("D2").map((a) => a.force! / a.speed!);
+    expect(start).toBeCloseTo(1.75, 6);
+    expect(later).toBeLessThan(1.6);
+    const [higher] = bows("D4").map((a) => a.force! / a.speed!);
+    expect(higher).toBeLessThan(1.6);
+  });
+
   it("lets the cello's open C in only a little gently, as it would start an octave high", () => {
     const most = (note: string): number =>
       Math.max(...planPerformance(parseScore(`instrument: cello\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | D3/4 ${note} D3/4 D3/4\n2 | D3/1`), { even: 0, shape: 0 }).actions.filter((a) => a.bow && a.string === 0).map((a) => a.gentle ?? 0));

@@ -144,7 +144,7 @@ const escape = (text) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 const text = (x, y, words, more = "") => `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" ${more}>${escape(words)}</text>`;
 
 let svg = text(LEFT, 36, `${score.meta.title}${args.bars ? `, bar${args.bars.includes("-") ? "s" : ""} ${args.bars.replace("-", " to ")}` : ""}`, `font-size="22" font-weight="600" fill="${INK}"`);
-svg += text(LEFT, 60, `Speed of each note, in beats a minute: higher is faster. Dark line: ${written}, as written. Above: where phrases start, after a light close (,) or a full one (,,), or a double bar (‖).`, `font-size="15" fill="${FAINT}"`);
+svg += text(LEFT, 60, `Speed of each note, in beats a minute: higher is faster. Dark line: ${+Number(written).toFixed(1)}, as written. Above: where phrases start, after a light close (,) or a full one (,,), or a double bar (‖).`, `font-size="15" fill="${FAINT}"`);
 let along = LEFT;
 lines.forEach(({ name }, i) => {
   svg += `<line x1="${along}" x2="${along + 26}" y1="85" y2="85" stroke="${colours[i]}" stroke-width="4"/>${text(along + 34, 90, name, `font-size="15" fill="${INK}"`)}`;

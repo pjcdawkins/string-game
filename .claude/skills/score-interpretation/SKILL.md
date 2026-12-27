@@ -78,7 +78,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 
 The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
 
-Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3` and `span: 2`. Not tried yet: menuets, preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
+Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3` and `span: 2`, and so do the cello's Menuets (their halves `joined`) and Gigue (`span: 4`, as its bars are short: think of 3 to 6 seconds). Not tried yet: preludes; anything that is not baroque, where `phrasing` is the simpler arch and `swell` has not been heard.
 
 ## 3. What a good player does
 

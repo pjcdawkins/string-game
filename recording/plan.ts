@@ -156,7 +156,7 @@ export interface Plan {
 export const CONTACT = 0.88;
 /** The bow follows the finger: it is never further from the bridge than this share of the string left to
  * sound. At a whole fraction of it, a seventh or above all a fifth, a new bow can start an octave high. */
-const BRIDGE_SHARE = 0.135;
+export const BRIDGE_SHARE = 0.135;
 /** Under two notes it follows the lower finger, as a heavier bow is needed nearer the bridge, but is
  * no further away than this share of the shorter string. */
 const SHORTER_SHARE = 0.18;

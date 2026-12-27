@@ -450,6 +450,27 @@ const LET_IN_S = { from: 0.12, to: 0.2 };
 /** The cello's open C swings so slowly that, let in more gently than this, it now and then starts an octave high. */
 const OPEN_C = 0.25;
 
+/** The cello's thick C string needs at least this much weight for the speed of the bow to start on the right note (the app's settings; some 2 is usual). */
+const LEAST_WEIGHT = 1.75;
+/** ...until it swings (seconds). */
+const SWINGS_S = 0.12;
+
+/** A soft low note on a cello starts with some weight, and lightens at the next change of its bow. */
+export function firmlyInto(actions: Action[], strokes: BowStroke[], under: { time: number; string: number }[][], instrument: InstrumentName): void {
+  if (instrument !== "cello") return;
+  strokes.forEach((_, k) => {
+    const [first] = under[k];
+    const a = first?.string === 0 ? actions.find((x) => x.bow && Math.abs(x.time - first.time) < 1e-6) : undefined;
+    if (!a?.speed || !a.force || a.force >= LEAST_WEIGHT * a.speed) return;
+    const force = a.force;
+    a.force = LEAST_WEIGHT * a.speed;
+    // a bow that does not change by itself lightens once the string swings
+    const next = actions.find((x) => x.time > a.time + 1e-6 && (x.speed !== undefined || x.bow !== undefined));
+    if (next && next.time - a.time > 2 * SWINGS_S) actions.push({ time: a.time + SWINGS_S, speed: a.speed, force });
+  });
+  actions.sort((a, b) => a.time - b.time);
+}
+
 /** The most gently that a string lets itself be brought in. */
 export const mostGentle = (instrument: InstrumentName, string: number, stop: number): number => (instrument === "cello" && string === 0 && stop === 0 ? OPEN_C : 1);
 

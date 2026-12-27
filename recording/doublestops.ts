@@ -23,11 +23,12 @@
  *   leans on it. Elsewhere the note above keeps its own place.
  */
 import { WHOLE, midi, pitchName } from "./score";
+import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
-import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import { BRIDGE_SHARE, COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -660,14 +661,18 @@ export function planVoices(
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+  firmlyInto(actions, bow, evenly, on.instrument);
   if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
-  placeContact(actions, times, reachSteps(distances, !!style.shape), at);
+  placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 
+/** A cello note with its own bow that is shorter than this (seconds) has no time to recover from a start an octave high, so however soft it is, the bow stays as near the bridge as BRIDGE_SHARE says. */
+const RECOVERS_S = 0.25;
+
 /** Adds the contact point to the actions, where it changes: what the notes held at a time want, and
  * how loud they are. `times` are the notes' starts and ends, and `reach` how far out the bow is. */
-function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[]): void {
+function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[], instrument: InstrumentName): void {
   let before: number | undefined;
   let next = 0;
   let distance = 1;
@@ -675,7 +680,8 @@ function placeContact(actions: Action[], times: number[], reach: BowDistance[], 
     while (reach[next]?.time <= time + 1e-6) distance = reach[next++].distance;
     const held = at(time);
     if (!held.length) continue; // off the string
-    const contact = contactFor(held, distance);
+    const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
+    const contact = Math.max(safe, contactFor(held, distance));
     if (contact === before) continue;
     before = contact;
     const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
