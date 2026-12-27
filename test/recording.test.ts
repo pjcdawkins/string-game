@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
-import { LOUDNESS, shareBow } from "../recording/bowing";
+import { LOUDNESS, shapeAt, shareBow } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
 import { formatScore, midi, parseScore, pitchName, validateScore } from "../recording/score";
@@ -322,6 +322,48 @@ describe("turns, fermatas and marked bows", () => {
     expect(() => starts(-1)).toThrow(/phrasing/);
   });
 
+  it("opens a long bow out, fades it going down and grows it going up, and leaves short ones even", () => {
+    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain" });
+    const under = (from: number, to: number): number[] => actions.filter((a) => a.force && a.time > from - 1e-6 && a.time < to - 1e-6).map((a) => a.force!);
+    const [down, up] = [under(0, 2), under(2, 4)];
+    for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));
+    expect(down[down.length - 1]).toBeLessThan(down[0]);
+    expect(up[up.length - 1]).toBeGreaterThan(up[0]);
+    expect(under(4, 6)).toHaveLength(4);
+    // no step just after a finger lands
+    expect(actions.filter((a) => notes.some((n) => a.time > n.start + 1e-6 && a.time < n.start + 0.04))).toEqual([]);
+  });
+
+  it("shapes long bows unless told not to", () => {
+    const score = tiny("1 | D4/2 E4/2\n2 | D4/1");
+    expect(planPerformance(score).actions).toEqual(planPerformance(score, { shape: 1 }).actions);
+    expect(planPerformance({ ...score, meta: { ...score.meta, shape: "0" } }).actions).toEqual(planPerformance(score, { shape: 0 }).actions);
+    expect(planPerformance(score, { shape: 0 }).actions.length).toBeLessThan(planPerformance(score).actions.length);
+  });
+
+  it("shapes a long bow in one curve, on into a lighter beat", () => {
+    const { actions } = planPerformance(parseScore("time: 3/4\ntempo: 60\nbeats: strong strong weak\nstress: light\nsection A\n1 | D4/2.\n2 | E4/2.\n3 | D4/2.\n"), { shape: 1 });
+    const forces = actions.filter((a) => a.force && a.time < 3 - 1e-6).map((a) => a.force!);
+    const fullest = forces.indexOf(Math.max(...forces));
+    expect(fullest).toBeGreaterThan(5);
+    for (let i = 1; i < forces.length; i++) {
+      expect(Math.sign(forces[i] - forces[i - 1]) * (i <= fullest ? 1 : -1)).toBeGreaterThan(i > 5 ? 0 : -1.1); // up, then down
+      expect(Math.abs(Math.log2(forces[i] / forces[i - 1]))).toBeLessThan(0.12);
+    }
+  });
+
+  it("shapes no two long bows alike: by their length, and where the line goes", () => {
+    const levels = (seconds: number, leads?: number, notes = 1): number[] => Array.from({ length: 101 }, (_, i) => shapeAt(i / 100, { dir: 1, leads, notes: Array(notes).fill(0) }, seconds, 1));
+    const fullest = (l: number[]): number => l.indexOf(Math.max(...l));
+    const depth = (l: number[]): number => Math.max(...l) / l[0];
+    expect(depth(levels(2, 0))).toBeGreaterThan(depth(levels(1.2, 0)));
+    expect(depth(levels(2, 0))).toBeGreaterThan(depth(levels(2, 0, 5)));
+    expect(fullest(levels(2, 5))).toBeGreaterThan(fullest(levels(2, 1)));
+    expect(fullest(levels(2, -5))).toBeLessThan(fullest(levels(2, -1)));
+    expect(fullest(levels(2))).toBeLessThanOrEqual(fullest(levels(2, -5)));
+    expect(new Set(levels(0.5, 0))).toEqual(new Set([1]));
+  });
+
   it("broadens each cadence by its own beat", () => {
     const score = parseScore("time: 6/8\ntempo: 60\nsection A\ntempo: 60\n1 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\n2 | D5/8 D5/8 D5/8 D5/8 D5/8 D5/8\nsection B\ntime: 1/4\ntempo: 61\n3 | D5/4\n4 | D5/4\n5 | D5/4\n6 | D5/4\n7 | D5/4");
     const starts = planPerformance(score, { rubato: 1 }).notes.map((n) => n.start);
@@ -436,7 +478,7 @@ describe("planning", () => {
 
   it("leans lightly on the beats unless told otherwise", () => {
     const force = (header: string): number[] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`)).actions.filter((a) => a.bow).map((a) => a.force!);
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`), { shape: 0 }).actions.filter((a) => a.bow).map((a) => a.force!);
     expect(force("")).toEqual(force("stress: light\n"));
     expect(force("")[0]).toBeGreaterThan(force("")[1]);
     expect(new Set(force("stress: plain\n")).size).toBe(1);
@@ -498,7 +540,7 @@ describe("planning", () => {
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."));
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0 });
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", 1, false], ["A4", 2.5, false], ["D5", 0.5, true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
@@ -537,7 +579,7 @@ describe("planning", () => {
   });
 
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
-    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`));
+    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`), { shape: 0 });
     const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
     const [first, second, third] = soft.actions.filter((a) => a.speed);
     const p = bowFor(0.5, 2);
@@ -555,7 +597,7 @@ describe("planning", () => {
 
   it("plays soft and loud with speed and pressure alike where there is no time, or a soft slur crosses strings", () => {
     const bows = (music: string): number[][] => {
-      const { actions } = planPerformance(tiny(music), { stress: "plain" });
+      const { actions } = planPerformance(tiny(music), { stress: "plain", shape: 0 });
       const [usual, marked] = [actions.find((a) => a.bow)!, actions.filter((a) => a.bow)[4]];
       return [[marked.speed! / usual.speed!, marked.force! / usual.force!], actions.flatMap((a) => a.contact ?? [])];
     };

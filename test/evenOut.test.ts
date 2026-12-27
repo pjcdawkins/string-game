@@ -8,7 +8,7 @@ import { parseScore } from "../recording/score";
 import { STRINGS_OF } from "../src/instrument";
 import sarabanda from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 
-const planned = (bars: string, more = "stress: plain\n", tempo = 46): Plan => planPerformance(parseScore(`time: 3/4\ntempo: ${tempo}\n${more}section A\n${bars}`));
+const planned = (bars: string, more = "stress: plain\n", tempo = 46): Plan => planPerformance(parseScore(`time: 3/4\ntempo: ${tempo}\n${more}section A\n${bars}`), { shape: 0 });
 /** The bow's speed as each note starts. */
 const speeds = ({ notes, actions }: Plan): number[] =>
   notes.map((n) => actions.filter((a) => a.speed !== undefined && a.time <= n.start + 1e-6).pop()!.speed!);

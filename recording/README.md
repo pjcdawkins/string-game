@@ -541,6 +541,12 @@ other pieces do without, and are planned as they were. What the body can do is k
   through the middle, some 6% faster, and settles to 15% slower at its end. It takes as long as in strict time. A comma in the
   score is where one starts. Only the carol has it so far; the figures are a first guess, not measured from a player. It knows
   nothing of harmony or contour.
+- *Shape* (`shapeAt` in `bowing.ts`), the player's arm and ear, in every piece (`--shape 0` for none): a long bow, one note or a slur, is not even. The user, a violinist: it is "like
+  a sung note, some development in the middle", and a down bow fades and an up bow grows a little, "which modern violinists work to avoid but it's natural". The
+  first version gave every bow of a second or more the same swell; before hearing it the user warned that this "would be too regular and can feel seasick". So now it grows with
+  the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
+  It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
+  "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
 - *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
