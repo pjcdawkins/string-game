@@ -99,7 +99,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   let outOfBow = 0;
   const turns: Turn[] = [];
   const rolls: Roll[] = []; // onto another string in mid-stroke
-  const settled: Curve = []; // the bow's force without any bite
+  const settled: Curve = []; // the bow's force without any bite, on all the strings under it
   const aim: Curve = []; // the speed the bow is heading for
   let sinceTurn = false; // the stroke now being drawn started with one
 
@@ -129,11 +129,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     // with a new stroke, or alone for a p or f under a slur
     if (a.speed !== undefined) state.autoBowSpeed = a.speed;
     if (a.force !== undefined) state.bowForce = a.force;
-    settled.push({ time: a.time, value: state.bowForce });
     if (a.hold) {
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
+    settled.push({ time: a.time, value: state.bowForce * bowed().length });
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
     const starts = newStroke !== undefined && same(a.time, newStroke);

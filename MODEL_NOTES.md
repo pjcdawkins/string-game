@@ -1463,22 +1463,22 @@ it. That is a bow too fast for its weight, so near the bridge, on a string that 
 
 **What the player does now** (`src/player/wrist.ts`)
 
-- *The bow rolls over to two strings as well*, slowing more and for longer than to one, with three times the weight at first (`ROLL_ONTO_TWO`). That is about the weight it had: it
-  is the speed that gives. With the slowing for one string, and no extra weight, it was worse than nothing (time in one slip a period on such notes, bars 118-130, 8 seeds: 77% before, 38 so,
-  83 with twice the weight on top, 90 with two and a half times, but that has more accent). Not in a rolled chord, whose bow is still setting off (`CHORD_S`): slowed there as well,
+- *The bow rolls over to two strings as well*, slowing more and for longer than to one, with half as much weight again at first (`ROLL_ONTO_TWO`). That is about the weight it had: it
+  is the speed that gives. Time in one slip a period on such notes, bars 118-130, 8 seeds: 77% before, 84 now (80 with a quarter more, 87 with twice, but that has more accent). The weight it settles on is for both
+  strings. At first it was for one, which sank to half and doubled in one step after 0.3 s: no worse in wrong notes, but a bump. Not in a rolled chord, whose bow is still setting off (`CHORD_S`): slowed there as well,
   a cello's Sarabande had its new bows on a new string clean 67% of the time, not 71 (40 seeds).
 - *A long stroke onto a new string gathers speed more slowly near the bridge*: up to twice as slowly, by (0.2 / share of the string)^2 (`nearness`). In 24 to 32 runs of bar 207, in one slip a period 0.2 to 0.3 s in:
   9% before, 59% with 0.16 for the 0.2, 69 with 0.18, 78 with 0.2, 63 with 0.25. More weight instead: 22 to 47%. Only on the violin: a cello's bow is twice as heavy
   for its speed, and slower it chokes the string (such notes 70 to 66% clean in the Sarabande, 61 to 53 in the Allemande).
 
-Wrong in 108 runs of each passage, before and after: the G5 38 and 0, the D 18 and 3, all notes of bars 124-127 and 205-208 101 and 14.
+Wrong in 108 runs of each passage, before and after: the G5 38 and 1, the D 18 and 3, all notes of bars 124-127 and 205-208 101 and 17.
 
 Wrong notes a run, and % of the time in one slip a period, on the whole and by how a note is reached:
 
 | | seeds | wrong | new string, new bow | new string, slur |
 |---|---|---|---|---|
-| La Folia 113-216 | 16 | 3.6 +- 0.3, 2.8 +- 0.4 | 72.5, 74.6 | 80.3, 83.6 |
-| La Folia 1-112 | 8 | 3.9 +- 0.7, 3.3 +- 0.6 | 83.6, 84.7 | |
+| La Folia 113-216 | 16 | 3.6 +- 0.3, 2.6 +- 0.4 | 72.5, 74.5 | 80.3, 83.7 |
+| La Folia 1-112 | 8 | 3.9 +- 0.7, 3.1 +- 0.6 | 83.6, 84.7 | |
 | Caprice | 6 | 9.5 +- 1.7, 6.2 +- 1.5 | 69.9, 70.1 | |
 | Sarabanda | 12 | 1.3 +- 0.3, 0.7 +- 0.3 | 84.3, 87.7 | 87.0, 86.9 |
 | Allemanda | 8 | 1.5 +- 0.3, 0.9 +- 0.2 | 72.1, 72.7 | |

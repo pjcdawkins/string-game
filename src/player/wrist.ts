@@ -50,7 +50,7 @@ const NEAR_MOST = 2;
 const ROLL = { speed: 0.5, speedUpS: 0.1, lean: 0 };
 /** Onto two strings each has half the weight, and one is nearer the bridge for its length than suits it. So
  * the bow slows more and for longer, with `lean` times the weight on top at first, gone when it is back at speed. */
-const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 2 };
+const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 0.5 };
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;

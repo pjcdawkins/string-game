@@ -164,13 +164,21 @@ describe("an elastic wrist", () => {
     expect(at(one.velocity, 1.12)).toBeCloseTo(0.3, 6);
     expect(at(two.velocity, 1.12)).toBeLessThan(0.27);
     expect(at(two.velocity, 1.26)).toBeCloseTo(0.3, 6);
-    expect(at(two.force, 1)).toBeCloseTo(3 * at(one.force, 1), 6);
+    expect(at(two.force, 1)).toBeCloseTo(1.5 * at(one.force, 1), 6);
     expect(at(two.force, 1.3)).toBeCloseTo(0.4, 6);
   });
 
   it("rolls over to a double stop as to any new string, but not where only a finger moves", () => {
     const { actions } = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | D4/4( [A4 F5]/4) [A4 F5]/4( [B4 G5]/4)"));
     expect(actions.filter((a) => a.give && a.bow === undefined)).toHaveLength(1);
+  });
+
+  it("settles on the weight for both strings of a double stop, without a step", () => {
+    const [stiff, elastic] = (["stiff", "elastic"] as const).map((wrist) => curve(played("1 | D4/4( [A4 F5]/2.)", wrist), "bowForce"));
+    const joined = 1; // well into the bar, by the plan's own time
+    const after = (c: Curve, since: number): number => at(c, joined + since);
+    for (const since of [0.35, 0.5, 1]) expect(after(elastic, since)).toBeCloseTo(after(stiff, since), 6);
+    for (let since = 0.1; since < 0.5; since += 0.0025) expect(after(elastic, since + 0.0025) / after(elastic, since)).toBeLessThan(1.05);
   });
 
   it("does not slow in the middle of a rolled chord", () => {
