@@ -25,7 +25,7 @@ const REVERB_WET = 0.11;
 const OUTPUT_LEVEL = 0.56;
 /** A piece is played with more bow than the keys give, and is some 3.5 dB louder: this much of the level then, or the limiter would
  * be at work all the time and flatten the swells. */
-const PIECE_LEVEL = 0.67;
+const PIECE_LEVEL = 0.3;
 /** ...reached in about this time (seconds). */
 const LEVEL_S = 0.03;
 const LIMIT_DB = -2;

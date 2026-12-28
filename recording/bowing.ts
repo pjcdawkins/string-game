@@ -678,6 +678,7 @@ const REST_S = 0.15;
 const SPEEDS = [0, 0.02, 0.04, 0.07, 0.1, 0.14, 0.18, 0.23].flatMap((x) => (x ? [x, -x] : [x])).concat([-0.3, -0.4, -0.55, -0.7]);
 /** ...and in a baroque score, a free up bow between strong beats, to get back up the hair. */
 const FREE_UP = [0.3, 0.4, 0.5];
+const POWERS = [...SPEEDS, ...FREE_UP, 0.7, 0.9, -0.9, -1.2, -1.5];
 const unevenness = (power: number, faster = PLANNING.faster): number => {
   const u = (power / (power > 0 ? faster : PLANNING.slower)) ** 2;
   return u + u ** 2;
@@ -760,12 +761,16 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     const holds = PLACES.holds + (PLACES.travels - PLACES.holds) * room;
     const best = -DRAW.place * BOW_LIMIT * Math.log2(Math.max(0.35, first.event.loud * strokeWeight(stroke, style.stress)));
     const misplaced = (from: number, to: number): number => LAB.places ? draw * (holds * (((from + to) / 2 - spot) / BOW_LIMIT) ** 2 + 200 * Math.max(0, Math.abs(to) / BOW_LIMIT - 0.7) ** 2) : draw * DRAW.placed * ((from + to) / 2 / BOW_LIMIT - best / BOW_LIMIT) ** 2;
+    const quickest = LAB.places && !free && !wins ? Math.max(faster, PLANNING.faster + 0.4 * room) : faster;
+    // the extra bow is given up for little, where there is not enough
+    const clings = (LAB.keep ?? 1) * (first.event.beat === 1 ? 2 : 1); // on a downbeat less gladly
+    const strain = (power: number): number => (power < 0 && wide > 0 ? (power > -wide ? clings * (power / wide) ** 2 : clings + unevenness(power + wide, quickest)) : unevenness(power, quickest));
     const next = new Map<number, Way>();
     for (const s of starts.values()) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const power of free || wins || LAB.places ? [...SPEEDS, ...FREE_UP, ...(wins || LAB.places ? [0.7, 0.9] : [])] : SPEEDS) {
+      for (const power of LAB.places ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS) {
         const to = s.from + dir * travel * Math.exp(power + wide);
-        if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + unevenness(power, LAB.places && !free && !wins ? Math.max(faster, PLANNING.faster + 0.4 * room) : faster) + misplaced(s.from, to) });
+        if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + strain(power) + misplaced(s.from, to) });
       }
       // or all that is left of the hair, if that is too little even so
       const left = dir * (dir * BOW_LIMIT - s.from);
@@ -827,7 +832,7 @@ export function drawBow(
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
     const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
-    const followed = instrument === "cello" ? gained : gained < 1 || stroke.wins ? 1 : LAB.places ? gained ** (LAB.firm ?? 0.6) : gained ** LIGHTEST;
+    const followed = instrument === "cello" ? gained : LAB.places ? Math.max(1, gained) ** (LAB.firm ?? 0.6) : gained < 1 || stroke.wins ? 1 : gained ** LIGHTEST;
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));
