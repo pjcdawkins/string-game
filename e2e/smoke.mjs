@@ -1123,7 +1123,13 @@ await chooseInstrument("violin");
     localStorage.setItem("stringGame.helpSeen", "1");
     window.__held = []; // plans held back until they are let go
     window.__hold = true;
+    window.__asked = []; // the titles sent to be planned
+    Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
     window.Worker = class extends Worker {
+      postMessage(score) {
+        window.__asked.push(score.meta.title);
+        super.postMessage(score);
+      }
       set onmessage(f) {
         super.onmessage = (e) => (window.__hold ? window.__held.push(() => f(e)) : f(e));
       }
@@ -1154,10 +1160,15 @@ await chooseInstrument("violin");
   };
   await slow.click(".piece >> text=Corrente");
   await is("a piece that is not ready says so when chosen", "Corrente");
+  const asked = await slow.evaluate(() => window.__asked.filter((title) => title.endsWith("Corrente")).length);
+  if (asked !== 1) fail(`a piece already being planned was started ${asked} times when chosen`);
+  else ok("one already being planned is not started again");
   await slow.click(".piece >> text=Caprice");
   await is("choosing another takes its place", "Caprice No. 24 in A minor, Op. 1 No. 24");
   if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/list-end.png` });
   await slow.click("#closePieces");
+  // the close event comes a little later
+  await slow.waitForFunction(() => !document.querySelector(".preparing"), null, { timeout: 2000 }).catch(() => {});
   await is("closing the list gives it up", "");
   await slow.click("#listenBtn");
   await slow.click(".piece >> text=Giga");
@@ -1176,6 +1187,19 @@ await chooseInstrument("violin");
   const plays = await slow.waitForFunction(() => window.__debug.pieces.elapsed > 0.2, null, { timeout: 15000 }).then(() => true, () => false);
   if (label.trim() !== "Preparing…" || !plays) fail(`Play on a link: "${label}", ${plays ? "played" : "did not play"}`);
   else ok("Play on a link does the same");
+  // the plan may come between closing the card and the event that says it was closed
+  await slow.goto(url + "cello/bwv1007-1-prelude");
+  await slow.waitForSelector("#invite[open]");
+  await slow.click("#invitePlay");
+  await slow.waitForFunction(() => window.__held.length > 0, null, { timeout: 15000 });
+  await slow.waitForTimeout(100);
+  await slow.evaluate(() => {
+    document.querySelector("#closeInvite").click();
+    window.__letGo();
+  });
+  await slow.waitForTimeout(500);
+  if (await slow.evaluate(() => window.__debug.pieces.active)) fail("a piece given up plays all the same");
+  else ok("a piece given up just as it is ready does not play");
   await slow.close();
 }
 

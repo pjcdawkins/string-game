@@ -298,19 +298,22 @@ export class Listen {
     const button = e.currentTarget as HTMLElement;
     this.unlockAudio(); // while the tap still counts
     if (this.waiting === button) return;
+    const dialog = button.closest("dialog")!;
+    const planned = catalog.planAhead(piece, true); // before waitAt() has all but one stop
     this.waitAt(button, piece);
     let prepared: PreparedPiece;
     try {
       // preparing it holds the page up for a moment, too
-      await Promise.all([painted(), catalog.planAhead(piece, true)]);
-      if (this.waiting !== button) return;
+      await Promise.all([painted(), planned]);
+      // its close event comes a little after a dialog has closed
+      if (this.waiting !== button || !dialog.open) return;
       prepared = catalog.preparePiece(piece);
     } catch (err) {
       if (this.waiting === button) this.waitAt(null);
       throw err;
     }
     starting?.();
-    button.closest("dialog")!.close();
+    dialog.close();
     this.start(prepared, piece, e.detail === 0);
     this.waitAt(null);
   }
