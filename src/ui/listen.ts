@@ -5,6 +5,7 @@
  * away to a line that shows the progress, until the line or the violin is tapped.
  */
 import type { Piece } from "../pieces/catalog";
+import type { PreparedPiece } from "../pieces/perform";
 import type { PiecePlayer, Status } from "../pieces/piecePlayer";
 import { isPlayingKey } from "../input/keyboard";
 import type { InstrumentName } from "../instrument";
@@ -15,6 +16,14 @@ const PAUSE = icon("M4 2.5h3v11H4zM9 2.5h3v11H9z");
 const STOP = icon("M3.5 3.5h9v9h-9z");
 
 const FOLD_AFTER = 3000; // ms the bar stays when left alone
+
+/** Shown in a button while its piece is not ready to play. */
+const WAIT = `<span class="piece-wait"><span class="spinner" aria-hidden="true"></span>Preparing…</span>`;
+/** Tells a screen reader so. A dialog needs its own, as the rest of the page is out of reach. */
+const WAIT_STATUS = `<div class="visually-hidden wait-status" role="status"></div>`;
+
+/** When what has just changed on the page can be seen. */
+const painted = (): Promise<void> => new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 type Catalog = typeof import("../pieces/catalog");
 
@@ -42,6 +51,8 @@ export class Listen {
   private statusEl: HTMLElement;
   private shown = "";
   private piece: Piece | null = null;
+  private catalog: Catalog | null = null; // once it is loaded
+  private waiting: HTMLElement | null = null; // the button of the piece that is to play once it is ready
   private cards: HTMLDialogElement[]; // of an invitation
   private invited: Invitation | null = null; // from Play until the piece is over
   private down = new Set<string | number>(); // the keys and pointers held down
@@ -68,6 +79,7 @@ export class Listen {
         <div class="card-body">
           <p>The violin and the cello play these by themselves, a little differently each time.</p>
           <div id="pieceList"></div>
+          ${WAIT_STATUS}
         </div>
       </div>
     </dialog>
@@ -82,8 +94,9 @@ export class Listen {
         </div>
         <div class="card-body">
           <p id="inviteText"></p>
-          <button class="seg accent invite-play" id="invitePlay">${PLAY}<span>Play</span></button>
+          <button class="seg accent invite-play" id="invitePlay">${PLAY}<span>Play</span>${WAIT}</button>
           <div id="inviteCredit"></div>
+          ${WAIT_STATUS}
         </div>
       </div>
     </dialog>
@@ -100,10 +113,11 @@ export class Listen {
           <p><b>Bow</b> by dragging sideways below the fingerboard. Reverse at each end.</p>
           <p><b>Change pitch.</b> Tap the fingerboard, then bow again.</p>
           <p><b>Hear more.</b> Tap <b>Listen</b> at the top for other pieces.</p>
+          ${WAIT_STATUS}
         </div>
         <div class="card-foot">
           <button class="seg" id="yourTurnHelp">More tips</button>
-          <button class="seg" id="yourTurnAgain">Hear it again</button>
+          <button class="seg" id="yourTurnAgain"><span>Hear it again</span>${WAIT}</button>
           <button class="seg accent" id="yourTurnStart">Start playing</button>
         </div>
       </div>
@@ -154,7 +168,10 @@ export class Listen {
     for (const type of ["pointerdown", "pointerup", "keydown"]) this.bar.addEventListener(type, () => this.fold(false));
 
     // keys meant for these buttons are not for the violin
-    for (const d of root.querySelectorAll("dialog")) d.addEventListener("keydown", (e) => e.stopPropagation());
+    for (const d of root.querySelectorAll("dialog")) {
+      d.addEventListener("keydown", (e) => e.stopPropagation());
+      d.addEventListener("close", () => this.waitAt(null)); // they have changed their mind
+    }
     for (const el of [this.button, this.bar, this.line]) {
       el.addEventListener("keydown", (e) => {
         if (e.key === " " || e.key === "Enter") e.stopPropagation();
@@ -226,10 +243,10 @@ export class Listen {
   /** Offer to play a piece, for someone who followed a link to it: a browser makes no sound
    * before a tap. When it is over, say how to play. */
   async invite(id: string, instrument: InstrumentName, invitation: Invitation): Promise<void> {
-    let catalog: Catalog;
+    let catalog!: Catalog;
     let piece: Piece | undefined;
     try {
-      catalog = await this.load();
+      catalog = this.catalog = await this.load();
       piece = catalog.pieces.find((p) => p.id === id && (p.score.meta.instrument ?? "violin") === instrument);
     } catch {
       // as if it did not exist
@@ -243,16 +260,12 @@ export class Listen {
     $("#inviteText").textContent = `A ${instrument} plays this by itself, in slow motion you can see. Your device makes the sound as you listen, so it is a little different each time.`;
     $("#inviteCredit").replaceChildren(credit(found));
     $("#yourTurnText").textContent = `That was a simulated ${instrument}, not a recording.`;
-    const play = (e: MouseEvent): void => {
-      this.invited = null; // for "Hear it again"; the first time it is set below
-      this.start(catalog, found, e.detail === 0);
-    };
     let accepted = false;
     $("#invitePlay").addEventListener("click", (e) => {
-      accepted = true;
-      dialog.close();
-      play(e);
-      this.invited = invitation;
+      void this.choose(catalog, found, e, () => {
+        accepted = true;
+        this.invited = invitation;
+      });
     });
     $("#closeInvite").addEventListener("click", () => dialog.close());
     dialog.addEventListener("close", () => accepted || invitation.declined());
@@ -262,14 +275,10 @@ export class Listen {
       after.close();
       invitation.help();
     });
-    $("#yourTurnAgain").addEventListener("click", (e) => {
-      after.close();
-      play(e);
-    });
+    $("#yourTurnAgain").addEventListener("click", (e) => void this.choose(catalog, found, e));
     dialog.showModal();
     $("#invitePlay").focus();
-    // plan it once the card is up, so that Play answers at once
-    setTimeout(() => catalog.pieceLength(found), 100);
+    void catalog.planAhead(found, true).catch(() => {}); // so that Play need not wait, or not for long
   }
 
   /** If the piece of an invitation is over, say how to play: once nothing is held down, and no
@@ -283,11 +292,52 @@ export class Listen {
     (document.querySelector("#yourTurnStart") as HTMLElement).focus();
   }
 
-  /** Call it from a click. */
-  private start({ preparePiece }: Catalog, piece: Piece, byKey: boolean): void {
+  /** Play the piece of the button clicked, as soon as it is ready. Until then the button says so, and its
+   * dialog stays open: to close it, or to choose another piece, is to do without this one. */
+  private async choose(catalog: Catalog, piece: Piece, e: MouseEvent, starting?: () => void): Promise<void> {
+    const button = e.currentTarget as HTMLElement;
     this.unlockAudio(); // while the tap still counts
+    if (this.waiting === button) return;
+    const dialog = button.closest("dialog")!;
+    const planned = catalog.planAhead(piece, true); // before waitAt() has all but one stop
+    this.waitAt(button, piece);
+    let prepared: PreparedPiece;
+    try {
+      // preparing it holds the page up for a moment, too
+      await Promise.all([painted(), planned]);
+      // its close event comes a little after a dialog has closed
+      if (this.waiting !== button || !dialog.open) return;
+      prepared = catalog.preparePiece(piece);
+    } catch (err) {
+      if (this.waiting === button) this.waitAt(null);
+      throw err;
+    }
+    starting?.();
+    dialog.close();
+    this.start(prepared, piece, e.detail === 0);
+    this.waitAt(null);
+  }
+
+  /** Show that the piece of this button is on its way, and of no other. */
+  private waitAt(button: HTMLElement | null, piece?: Piece): void {
+    const mark = (el: HTMLElement, text: string): void => {
+      el.classList.toggle("preparing", !!text);
+      el.closest("dialog")!.querySelector(".wait-status")!.textContent = text;
+    };
+    if (this.waiting) mark(this.waiting, "");
+    this.waiting = button;
+    if (button) mark(button, `Preparing: ${piece!.title}`);
+    this.setPace();
+  }
+
+  /** The other pieces are planned slowly while one plays or somebody waits for it. */
+  private setPace(): void {
+    this.catalog?.planGently(!!this.waiting || this.player.active);
+  }
+
+  private start(prepared: PreparedPiece, piece: Piece, byKey: boolean): void {
     this.piece = piece;
-    this.player.play(preparePiece(piece), { title: piece.title, artist: piece.composer, album: piece.work }).then(
+    this.player.play(prepared, { title: piece.title, artist: piece.composer, album: piece.work }).then(
       () => byKey && this.toggle.focus(),
       () => (this.statusEl.textContent = "The sound could not be started.")
     );
@@ -353,9 +403,10 @@ export class Listen {
   private async open(): Promise<void> {
     this.dialog.showModal();
     if (this.list.childElementCount) return;
-    this.list.textContent = "Loading…";
+    this.list.innerHTML = `<p class="pieces-loading"><span class="spinner" aria-hidden="true"></span>Loading…</p>`;
     try {
-      const catalog = await this.load();
+      const catalog = (this.catalog = await this.load());
+      this.setPace();
       const lengths = this.fill(catalog);
       // these take a moment, so the list comes first
       await catalog.planAll((piece) => (lengths.get(piece)!.textContent = clock(catalog.pieceLength(piece))));
@@ -389,13 +440,13 @@ export class Listen {
       const title = document.createElement("span");
       title.textContent = piece.title;
       const length = document.createElement("span");
-      length.className = "piece-length";
+      length.className = "piece-length"; // while it is empty, a spinner (style.css)
       lengths.set(piece, length);
       button.append(title, length);
+      button.insertAdjacentHTML("beforeend", WAIT);
       button.addEventListener("click", (e) => {
         this.invited = null; // they have found their way
-        this.dialog.close();
-        this.start(catalog, piece, e.detail === 0);
+        void this.choose(catalog, piece, e);
       });
       const item = document.createElement("li");
       item.append(button);
@@ -421,6 +472,7 @@ export class Listen {
     this.fold(false);
     this.statusEl.textContent = `${{ playing: "Playing", paused: "Paused", stopped: "Stopped" }[status]}: ${title}`;
     this.update();
+    this.setPace();
     if (!on) this.explain();
   }
 

@@ -8,6 +8,7 @@ import { parseScore } from "../../recording/score";
 import type { Score } from "../../recording/score";
 import { LEAD_S, TAIL_S, perform, prepare } from "./perform";
 import type { PreparedPiece } from "./perform";
+import { Planners, planHere, workersFor } from "./planners";
 
 export { perform };
 
@@ -51,38 +52,26 @@ function planOf(piece: Piece): Plan {
   return plan;
 }
 
-/** Plan every piece in a worker, as one can take a slow phone over a second. `planned` is told
- * of each as it is ready. A piece wanted sooner is planned where it is asked for. */
-export async function planAll(planned: (piece: Piece) => void): Promise<void> {
-  try {
-    await planInWorker(planned);
-  } catch {
-    // no worker to be had: here, then, with a pause for the page between pieces
-    for (const piece of pieces) {
-      await new Promise((resolve) => setTimeout(resolve));
-      planOf(piece);
-      planned(piece);
-    }
-  }
+const WORKERS = workersFor(globalThis.navigator?.hardwareConcurrency);
+const planners = new Planners(
+  () => new Worker(new URL("./planner.worker.ts", import.meta.url), { type: "module" }),
+  () => planHere(planPerformance),
+  WORKERS
+);
+/** Plan one piece at a time, to leave the device to one that plays or is about to. */
+export const planGently = (gently: boolean): void => planners.limit(gently ? 1 : WORKERS);
+
+/** Plan a piece in a worker, as one can take a slow phone over a second: afterwards its length is known, and it
+ * is soon prepared. If somebody is waiting for it, it is `urgent`, and the others wait. */
+export async function planAhead(piece: Piece, urgent = false): Promise<void> {
+  if (plans.has(piece)) return;
+  const plan = await planners.plan(piece.score, urgent);
+  if (!plans.has(piece)) plans.set(piece, plan); // it may have been wanted meanwhile
 }
 
-async function planInWorker(planned: (piece: Piece) => void): Promise<void> {
-  const worker = new Worker(new URL("./planner.worker.ts", import.meta.url), { type: "module" });
-  try {
-    for (const piece of pieces) {
-      if (!plans.has(piece)) {
-        const plan = await new Promise<Plan>((resolve, reject) => {
-          worker.onmessage = (e: MessageEvent<Plan>) => resolve(e.data);
-          worker.onerror = reject;
-          worker.postMessage(piece.score);
-        });
-        if (!plans.has(piece)) plans.set(piece, plan); // it may have been wanted meanwhile
-      }
-      planned(piece);
-    }
-  } finally {
-    worker.terminate();
-  }
+/** Plan every piece, several at once. `planned` is told of each as it is ready. */
+export async function planAll(planned: (piece: Piece) => void): Promise<void> {
+  await Promise.all(pieces.map((piece) => planAhead(piece).then(() => planned(piece))));
 }
 
 /** In seconds, to the end of the last note. */

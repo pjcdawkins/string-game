@@ -64,7 +64,7 @@ export class PiecePlayer {
     });
   }
 
-  /** Play from the start. Call it from a tap or key press, which may have to unlock the audio. */
+  /** Play from the start. A tap or key press may have to unlock the audio first (`unlockAudio` in main.ts). */
   async play(piece: PreparedPiece, titles: Titles = { title: "" }): Promise<void> {
     this.stop();
     this.titles = titles;

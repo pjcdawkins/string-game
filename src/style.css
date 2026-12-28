@@ -840,6 +840,70 @@ dialog.overlay::backdrop {
   font-variant-numeric: tabular-nums;
 }
 
+/* turning, while a piece is planned: its length is not known yet */
+.spinner,
+.piece-length:empty::before {
+  content: "";
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: spin 0.9s linear infinite;
+}
+
+.piece-length:empty {
+  opacity: 0.45;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner,
+  .piece-length:empty::before {
+    animation-duration: 4s;
+  }
+}
+
+/* chosen, and to play as soon as it is ready */
+.seg.preparing {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+  color: var(--fg-strong);
+}
+
+.piece-wait {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.piece .piece-wait {
+  font-size: 12px;
+}
+
+.preparing .piece-wait {
+  display: inline-flex;
+}
+
+.preparing .piece-length,
+.preparing:not(.piece) > :not(.piece-wait) {
+  display: none;
+}
+
+.pieces-loading .spinner {
+  margin-right: 8px;
+}
+
 .card .piece-credit {
   margin: 6px 0 0;
   font-size: 11px;
