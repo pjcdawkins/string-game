@@ -28,6 +28,8 @@ const NEAR_S = 1.5;
 const FAR_S = 5;
 /** How far above that is high, as a share of how widely the piece itself ranges (a standard deviation). */
 const HIGH = 1.2;
+/** A line with less range than this, in semitones, stays on one note: what is left is rounding. */
+const LEVEL = 1e-6;
 /** Seconds: a harmony is not felt all at once. */
 const FELT_S = 1;
 /** How much two notes of a chord grate, by the semitones between them, or from one to the other's octave... */
@@ -89,7 +91,7 @@ export function tensionOf(events: Placed[], chords: Chord[], phrases: Pick<Phras
   const range = Math.sqrt(mean((n) => (n.value - middle) ** 2));
   const [here, late] = [near(line, NEAR_S), near(line, FAR_S)];
   const harmony = near(chords.map((c) => ({ ...during(c.tick, c.ticks), value: tenseness(chordTones(c.name), c.home) })), FELT_S);
-  const curve = here.map((h, i) => SAYS.line * (range > 0 ? Math.tanh((h - late[i]) / (HIGH * range)) : 0) + harmonic * SAYS.harmony * harmony[i]);
+  const curve = here.map((h, i) => SAYS.line * (range > LEVEL ? Math.tanh((h - late[i]) / (HIGH * range)) : 0) + harmonic * SAYS.harmony * harmony[i]);
 
   phrases.forEach(({ from }, k) => {
     const start = at(from);

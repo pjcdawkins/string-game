@@ -90,6 +90,21 @@ describe("tension", () => {
     expect(Math.max(...ratio.slice(1).map((x, i) => Math.abs(Math.log2(x / ratio[i]))))).toBeLessThan(0.2);
   });
 
+  it("does not hear a line in one note repeated, whatever the lengths", () => {
+    const events = Array.from({ length: 24 }, (_, i) => (i % 3 ? "8" : "4")).map((length) => parseScore(`time: 4/4\nsection A\n1 | G#4/${length}`).sections[0].bars[0].items[0]);
+    const swell = (sounds: boolean, seconds: number): number[] => {
+      let tick = 0;
+      const line = events.map((item) => {
+        const event = { tick, item: sounds ? item : { ...item, pitches: [] } };
+        tick += item.length;
+        return event;
+      });
+      const tension = tensionOf(line, [], [{ from: 0 }], tick, (t) => (t / BEAT) * seconds, 0);
+      return line.map((e) => tension(e.tick));
+    };
+    for (const seconds of [0.3, 0.37, 0.6, 0.61]) expect(swell(true, seconds)).toEqual(swell(false, seconds));
+  });
+
   it("goes on with the chord from before, where an excerpt starts under it", () => {
     const bar = "D5/4 E5/4 F5/4 E5/4";
     const score = (second: string): ReturnType<typeof parseScore> => parseScore(`key: D minor\ntime: 4/4\ntempo: 60\nswell: 1\nharmony: 2\nsection A\n1 | ${bar}\n= | Dm . E7 .\n2 | ${bar}\n= | ${second}\n3 | ${bar}\n= | Dm . . .`);
