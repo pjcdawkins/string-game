@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STRINGS_ONLY, bodyImpulse } from "../src/audio/dsp/body";
 import { BODY_OF } from "../src/audio/dsp/bodyModes";
+import { ModalBank } from "../src/audio/dsp/ModalBank";
 import { BodyOutput } from "../src/audio/dsp/StringSim";
 
 const FS = 48000;
@@ -24,6 +25,19 @@ describe.each(["violin", "cello"] as const)("the wooden body of a %s", (instrume
       all += want[i] ** 2;
     }
     expect(10 * Math.log10(error / all)).toBeLessThan(-40);
+  });
+
+  it.each([16000, 44100, 48000, 96000])("rings out as its resonances do at %i Hz", (rate) => {
+    const [l, r] = bodyImpulse(instrument, rate);
+    const { modes, gain } = BODY_OF[instrument];
+    const bank = new ModalBank(modes, rate, gain / STRINGS_ONLY.dry);
+    let [error, all] = [0, 0];
+    l.forEach((x, i) => {
+      const want = bank.process(i ? 0 : 1);
+      error += ((x + r[i]) / 2 - want) ** 2;
+      all += want ** 2;
+    });
+    expect(10 * Math.log10(error / all)).toBeLessThan(-85);
   });
 
   it("is over when the recorded answer ends, at the rates browsers use", () => {

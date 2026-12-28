@@ -35,7 +35,8 @@ export function bodyImpulse(instrument: InstrumentName, sampleRate: number): [Fl
     const b = ((gain / TURNED_DOWN) * alpha) / (1 + alpha);
     const a1 = (-2 * Math.cos(w)) / (1 + alpha);
     const a2 = (1 - alpha) / (1 + alpha);
-    const until = Math.min(length, Math.ceil((OVER * 2 * q) / w));
+    // it falls by the square root of a2 with each sample
+    const until = Math.min(length, Math.ceil((2 * OVER) / -Math.log(a2)));
     let y1 = 0;
     let y2 = 0;
     for (let i = 0; i < until; i++) {
