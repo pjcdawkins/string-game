@@ -104,13 +104,16 @@ function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: numb
     const usual = brisk + (broad - brisk) * drawn;
     return usual + (soft - usual) * gentle;
   };
+  // near the bridge or gently, the bow takes up to twice as long, but not twice over: it has to be at speed within ATTACK_S
+  const usual = (SPEED_UP_S + (DRAWN.speedUpS - SPEED_UP_S) * drawn) * (1 + (nearness(turn) - 1) * drawn);
   return {
-    speedUpS: between(SPEED_UP_S, DRAWN.speedUpS, GENTLE.speedUpS) * (1 + (nearness(turn) - 1) * drawn),
+    speedUpS: usual + (GENTLE.speedUpS - usual) * gentle,
     bite: between(turn.crossing ? BITE : SAME_BITE, DRAWN.bite, GENTLE.bite),
     crossWeight: between(CROSS_WEIGHT, DRAWN.crossWeight, GENTLE.crossWeight),
     leanS: LEAN_S + LEAN_PERIODS * turn.period + GENTLE.leanS * gentle,
   };
 }
+
 /** How many times as long a turn onto another string takes to get up to speed for being near the bridge. */
 const nearness = ({ crossing, share }: Turn): number => (crossing ? Math.min(NEAR_MOST, Math.max(1, (NEAR_SHARE / share) ** 2)) : 1);
 

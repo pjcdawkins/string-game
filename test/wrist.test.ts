@@ -169,6 +169,13 @@ describe("an elastic wrist", () => {
     expect(speedAt(0.12, true, 1.3)).toBeCloseTo(speedAt(0.2, true, 1.3), 6); // no time for it
   });
 
+  it("is at speed without a jump, also when it is let in gently near the bridge", () => {
+    const speed = [{ time: 0, value: -0.3 }, { time: 1, value: 0.3 }];
+    const { velocity } = giveAtTurns(speed, [{ time: 0, value: 0.4 }], speed, [{ time: 1, end: 1.6, crossing: true, period: 1 / 440, share: 0.135, give: 1, gentle: 1 }]);
+    for (let since = 0.05; since < 0.5; since += 0.0025) expect(at(velocity, 1 + since + 0.0025) - at(velocity, 1 + since)).toBeLessThan(0.02);
+    expect(at(velocity, 1.18)).toBeCloseTo(0.3, 6);
+  });
+
   it("does that on the violin and not on the cello, whose bow is heavier", () => {
     const early = (instrument: "violin" | "cello", bars: string, contact?: number): number => {
       const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0 });

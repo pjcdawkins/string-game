@@ -67,7 +67,7 @@ function optionsOf(text) {
     text.split(",").filter(Boolean).map((pair) => {
       const [key, value] = pair.split("=");
       if (value === undefined) throw new Error(`--line needs option=value, not "${pair}"`);
-      return [key, Number.isNaN(Number(value)) ? value : Number(value)];
+      return [key, value === "true" ? true : value === "false" ? false : Number.isNaN(Number(value)) ? value : Number(value)];
     })
   );
 }

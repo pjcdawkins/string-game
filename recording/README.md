@@ -786,7 +786,7 @@ One set of numbers for all, chosen to stay close to what the user had approved i
 What each source says (`SAYS`) and the 5 dB of a swell are taste, and stay as they were.
 
 *Wrong notes a run*, as everything now plays, with all pieces phrased and the drifting bow of MODEL_NOTES (5 to 16 seeds):
-Allemanda 0.6 ± 0.2, Corrente 1.0 ± 0.3, Sarabanda 0.4 ± 0.2, Giga 2.1 ± 0.4, Allegro assai 4.8 ± 0.8, La Folia 5.6 ± 0.4, Caprice 4.0 ± 0.9, God Rest You Merry 0.1 ± 0.1;
+Allemanda 0.6 ± 0.2, Corrente 1.0 ± 0.3, Sarabanda 0.4 ± 0.2, Giga 2.1 ± 0.4, Allegro assai 4.8 ± 0.8, La Folia 5.6 ± 0.4, Caprice some 5 (4.0, 5.1 and 5.9, ± 1 each, in three counts), God Rest You Merry 0.1 ± 0.1;
 cello Prélude 1.1 ± 0.3, Allemande 0.8 ± 0.3, Courante 1.0 ± 0.3, Sarabande 0.3 ± 0.2, Menuets 0.5 ± 0.3, Gigue 0.3 ± 0.1. Before the bow drifted the Giga had 1.2 ± 0.3 and the
 Allegro assai 2.9 ± 0.4. The Caprice had 11.5 ± 1.0 until the bow leaned in more (MODEL_NOTES "Leaning in more").
 

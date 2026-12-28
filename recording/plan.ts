@@ -242,6 +242,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   const ends: End[] = [];
   const phrases: Phrase[] = [];
   const chords: Chord[] = [];
+  let skipping = false; // bars left out
   let sounding: Chord | undefined; // the last chord written, also in bars left out
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
@@ -286,6 +287,13 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         if (n < from || n > to) {
           const name = b.chords?.filter((c) => c !== ".").pop();
           if (name) sounding = { tick, ticks: 0, name, home };
+          if (!skipping && tick) {
+            // the excerpt stops here: its last phrase closes as it does in the whole piece, if this is where it ends
+            const next = b.items[0]?.phrase ?? (b === s.bars[0] && s.meta?.joined !== "yes" ? 3 : 0);
+            if (phrases.length) last(phrases)!.close = next;
+            if (b === s.bars[0] && s.meta?.joined === "yes" && last(ends)?.tick === tick) ends.pop(); // the music would have run on
+          }
+          skipping = true;
           for (const item of b.items) {
             passed(item);
             if (item.dynamic) loud = loudness[item.dynamic];
@@ -293,6 +301,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           }
           continue;
         }
+        skipping = false;
         if (last(passages)?.name !== name) passages.push({ from: tick, name });
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;

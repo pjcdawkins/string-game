@@ -50,8 +50,9 @@ const pairsOf = (text) =>
     if (!value) throw new Error(`expected option=value, not "${pair}"`);
     return [key, value];
   });
-const planOf = (pairs) => planPerformance(score, Object.fromEntries(pairs.map(([key, value]) => [key, Number.isNaN(Number(value)) ? value : Number(value)])));
-/** Options that are on or off are flags of the recorder, and mean what they do to the plan: 0 is off. */
+const read = (value) => (value === "true" ? true : value === "false" ? false : Number.isNaN(Number(value)) ? value : Number(value));
+const planOf = (pairs) => planPerformance(score, Object.fromEntries(pairs.map(([key, value]) => [key, read(value)])));
+/** Options that are on or off are flags of the recorder, and mean what they do to the plan: 0 and false are off. */
 const FLAGS = ["repeats"];
 const versions = [pairsOf(args.before), pairsOf(args.after)];
 
@@ -81,7 +82,7 @@ execFileSync("npx", ["vite", "build"], { cwd: root, stdio: "ignore" });
 const files = ["before", "after"].map((name) => path.join(args.out, `${args.score}-${name}.wav`));
 /** Records one version, and returns what the report says is wrong with it. */
 const record = async (pairs, seed, out) => {
-  const options = pairs.flatMap(([key, value]) => (FLAGS.includes(key) ? [Number(value) === 0 ? `--no-${key}` : `--${key}`] : [`--${key}`, value]));
+  const options = pairs.flatMap(([key, value]) => (FLAGS.includes(key) ? [!read(value) ? `--no-${key}` : `--${key}`] : [`--${key}`, value]));
   // a faulty recording is still one, but ends with an error
   const { stdout } = await run("node", ["e2e/recording.mjs", "--score", args.score, "--seed", String(seed), "--out", out, ...options], { cwd: root, maxBuffer: 2 ** 26 }).catch((error) => {
     if (!error.stdout?.includes("Settled notes")) throw error;

@@ -404,6 +404,19 @@ describe("turns, fermatas and marked bows", () => {
     expect(lasts(15)).toBeGreaterThan(lasts(7) + 0.01); // into the repeat, but not into B
   });
 
+  it("closes an excerpt as the whole piece does there, if a phrase ends with it", () => {
+    const bar = (n: number): string => `${n} | D5/4 E5/4 F5/4 G5/4`;
+    const last = (joined: string, bars: [number, number]): number => {
+      const text = `time: 4/4\ntempo: 60\nstyle: baroque\nsection A\n${bar(1)}\n${bar(2)}\n${bar(3)}\nsection B\n${joined}${bar(4)}\n${bar(5)}`;
+      const { notes } = planPerformance(parseScore(text), { phrasing: 1, shape: 0, bars });
+      const n = notes[notes.length - 1];
+      return n.end - n.start;
+    };
+    expect(last("", [1, 3])).toBeGreaterThan(1.6);
+    expect(last("joined: yes\n", [1, 3])).toBeLessThan(1.05);
+    expect(last("", [1, 2])).toBeLessThan(1.05);
+  });
+
   it("holds the last note of a section, and not the grace notes that open the next", () => {
     const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/2 A4/2\n2 | ,, D5/1\nsection B\n3 | {D4 F5}D5/1";
     const [strict, phrased] = [0, 1].map((phrasing) => planPerformance(parseScore(text), { phrasing, shape: 0 }).notes);
