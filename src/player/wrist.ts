@@ -52,6 +52,9 @@ const NEAR_MOST = 2;
 /** Onto another string under a slur: the bow slows to this share of its speed over the last
  * SLOW_S, and is back after `speedUpS`, with no more bite than any new note. */
 const ROLL = { speed: 0.5, speedUpS: 0.1, lean: 0 };
+/** A quick note has no time to be drawn out, and a silent string caught lightly often starts an octave high. So up to `brisk`
+ * seconds it gets `lean` times the weight on top at first, and from `broad` on none. */
+const QUICK_ROLL = { lean: 0.5, brisk: 0.16, broad: 0.2 };
 /** Onto two strings each has half the weight, and one is nearer the bridge for its length than suits it. So
  * the bow slows more and for longer, with `lean` times the weight on top at first, gone when it is back at speed. */
 const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 0.5 };
@@ -177,6 +180,9 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
   return bowed;
 }
 
+/** How quick the note that the bow rolls over to is, 0 to 1. */
+const quickness = ({ time, end }: Roll): number => Math.min(1, Math.max(0, (QUICK_ROLL.broad - (end - time)) / (QUICK_ROLL.broad - QUICK_ROLL.brisk)));
+
 /** The bow's speed and force, drawing out each string that it rolls over to under a slur.
  * `settled` is the force without any bite. */
 export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls: Roll[]): { velocity: Curve; force: Curve } {
@@ -203,7 +209,8 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     const roll = rolls[next - 1];
     if (roll && time < roll.end - 1e-9) {
       const since = time - roll.time;
-      const { speedUpS, lean } = roll.pair ? ROLL_ONTO_TWO : ROLL;
+      const { speedUpS } = roll.pair ? ROLL_ONTO_TWO : ROLL;
+      const lean = roll.pair ? ROLL_ONTO_TWO.lean : ROLL.lean + (QUICK_ROLL.lean - ROLL.lean) * quickness(roll);
       const back = Math.min(speedUpS, roll.end - roll.time); // before the hands do anything else
       v = loosen(v, v * slowed(since / back, roll), roll);
       // the player's own bite, which this replaces, may last a frame longer
