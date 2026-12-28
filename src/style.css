@@ -941,14 +941,57 @@ dialog.overlay::backdrop {
   touch-action: none;
 }
 
-/* a phone on its side: beside the neck, as the bow needs the bottom */
-@media (max-height: 500px) {
+.piece-line {
+  display: none;
+}
+
+/* On a phone the bar would cover the bow, so it folds away to this line. */
+@media (max-width: 600px), (max-height: 500px) {
   .panel.piece-bar {
-    top: 12px;
-    bottom: auto;
-    left: max(12px, env(safe-area-inset-left));
-    transform: none;
-    width: min(300px, calc(50vw - 60px));
+    transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+  }
+  .panel.piece-bar.folded {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+    visibility: hidden;
+  }
+
+  /* taller than it looks, for a thumb */
+  .piece-line:not(.hidden) {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 4;
+  }
+  .piece-line::before,
+  .piece-line::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: var(--panel-bg);
+  }
+  .piece-line::after {
+    background: var(--range-accent);
+    transform: scaleX(var(--played, 0));
+    transform-origin: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.piece-bar {
+    transition: none;
   }
 }
 
@@ -1045,37 +1088,6 @@ dialog.overlay::backdrop {
   }
   .note-icon {
     display: none;
-  }
-  /* the piece being played: in the left gutter, where the user's own controls
-     were, clear of the bow at the bottom and of the fingers on the lowest string.
-     The violin is as tall as the screen, so its neck widens with vh. */
-  .panel.piece-bar {
-    top: 8px;
-    bottom: auto;
-    left: 6px;
-    transform: none;
-    width: calc(50vw - 6.2vh - 14px);
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .piece-bar .piece-info {
-    order: -1;
-    flex: 0 0 100%;
-  }
-  .piece-bar .piece-head {
-    display: block;
-  }
-  .piece-bar .piece-title {
-    display: block;
-    font-size: 16px;
-    white-space: normal;
-  }
-  .piece-bar .piece-time {
-    font-size: 12px;
-  }
-  .piece-bar .seg {
-    flex: 1;
-    min-width: 0;
   }
   .pos-note {
     font-size: 10px;
