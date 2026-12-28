@@ -213,7 +213,6 @@ const PIECES = [
       stress: "light",
       beats: "strong strong weak",
       style: "baroque",
-      ease: "1",
       phrasing: "0.5",
       swell: "1", harmony: "2",
     },
@@ -468,7 +467,7 @@ const PIECES = [
     ],
   }),
   // the source's 30 is very slow
-  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "42", beats: "strong strong weak", ease: "1", phrasing: "0.5", swell: "1", harmony: "2" }, {
+  suite(4, "Sarabande", 120, 16, { stress: "light", time: "3/4", tempo: "42", beats: "strong strong weak", phrasing: "0.5", swell: "1", harmony: "2" }, {
     // a reading: see README, "The cello's Sarabande"
     chords: {
       1: "G C .",
@@ -660,7 +659,6 @@ const PIECES = [
       stress: "light",
       soft: "0.7",
       repeats: "yes",
-      ease: "1",
       phrasing: "0.3",
       swell: "1",
       harmony: "2",

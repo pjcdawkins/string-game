@@ -20,7 +20,7 @@ const { values: args } = parseArgs({
   options: {
     score: { type: "string", default: "bwv1004-1-allemanda" },
     bars: { type: "string" },
-    line: { type: "string", multiple: true }, // options of the plan, as phrasing=0,ease=1; one for each line
+    line: { type: "string", multiple: true }, // options of the plan, as phrasing=0,swell=0; one for each line
     name: { type: "string", multiple: true }, // for each of those
     save: { type: "string" },
     with: { type: "string" }, // drawn first

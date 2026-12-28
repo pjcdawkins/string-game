@@ -14,7 +14,6 @@ npm run recording -- --score bwv1004-4-giga --articulation lifted
 npm run recording -- --score bwv1004-3-sarabanda   # double stops and chords
 npm run recording -- --score double-stops          # the same, in plain intervals
 npm run recording -- --score paganini-op1-24       # Caprice No. 24, 3.4 minutes
-npm run recording -- --score paganini-op1-24 --ease 1   # by a player with a body
 npm run recording -- --help            # every option, and the tunings
 ```
 
@@ -467,8 +466,7 @@ the time each audio block has, no more at the end than at the start. The heap of
 the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
 whole renderer process levelled off too, over 60 plays.
 
-Not done: accents only count at the start of a bow, and there is no portamento or vibrato. Without
-`ease` (below) the fingering looks at each note and not at where the hand is.
+Not done: accents only count at the start of a bow, and there is no vibrato.
 
 ## La Folia
 
@@ -509,7 +507,7 @@ planned. In bar 79 the first D6 is let go after a thirty-second, as the hand mov
 (`strings.ts`). A cellist's hand spans less, in semitones, than a violinist's, so the planner changes string
 or position sooner.
 
-With `ease` it is a cellist's (`HANDS` in `body.ts`): neighbouring fingers a semitone apart, so a minor third from
+It is a cellist's (`HANDS` in `body.ts`): neighbouring fingers a semitone apart, so a minor third from
 first to fourth, or a major one with the hand extended (a tone from first to second is then some 67 mm; one teacher says
 about 7 cm). A shift costs as much for the same interval as on the violin, though it is twice as far. No measured shift
 times were found, so the times are the violinist's. The thumb stays behind the neck: no first finger above the octave.
@@ -652,7 +650,7 @@ after the double bar. The swells are up to 2.6 dB each way by the half bar. It l
 The same again for the violin's Sarabanda, whose harmony and phrases are our own reading. Full closes: bar 8 (A, the half), bar 16 (G minor) and the first beat of bar 24, where the coda starts. Light ones: bars 5, 13 and 21.
 Its sections at bars 10 and 24 are there only for the repeat, so they say `joined: yes`: no phrase ends there.
 
-It had time of its own already, from `ease` and `rubato`. The breaths of the bow stay. `rubato` is 0.5, and with `phrasing` it broadens only the end of the piece; the phrases see to the rest. At first the tempo was
+It had time of its own already, from the breaths of the bow, which stay, and from `rubato`, since retired. At first the tempo was
 45.5, not 46 (see "The tempos" below). The third beat is still light, 3.8 dB below the others (4.1 before). It lasts 113 s, not 112. Failed notes, 20
 seeds: 0.1 +- 0.1 of 301. Two violinists hold the end of the first half less than we do: one by 0.6 s once and not at all the other time, one hardly.
 
@@ -792,13 +790,22 @@ Failed notes, 20 seeds: 0.6 +- 0.1 of 545 a run, as without it.
 
 ## A player with a body
 
-The planner's left hand can be anywhere at once, and its time is as strict as a machine's. Two options change
-that, each also a line in a score (`ease: 1`, `rubato: 1`). The user has them on for the Sarabanda and the Caprice; the
-other pieces do without, and are planned as they were. What the body can do is kept apart from what the player makes of it:
+Every piece is played by one. At first the planner's left hand could be anywhere at once, and its time was as strict as a machine's; a player
+with a body was an option, `ease`, that only the Caprice and both sarabandes had. It is always there now, and the option is gone:
+
+- The bow is taken back less in the pieces that did without: in the Allemanda once, not 16 times, and in the Prélude not at all, instead of 13 times.
+- To manage that, short up bows go quicker, to get back up the hair. They had more pressure for it as well, which made the weak
+  notes the loud ones: 28 steps of over 5 dB in the Prélude, where there had been 12. With little more pressure there are 12 to 19, and in the Allemanda 34 to 44,
+  where there had been 50. With none more they were too light, and began an octave high: 2.2 +- 0.4 notes a run failed in the Giga, and with `LIGHTEST` 0.9 to 1.6.
+- A few grace notes between held ones no longer set the tempo of a passage. They had slowed La Folia's Finale by 60%.
+- A player starts in first position (`startAt` in `fingering.ts`), and outside baroque music is drawn back to it a little too (`HOMELY`), or the
+  Christmas carol went up the neck to spare one crossing. In the Caprice that moved 16 of 1711 notes.
+
+What the body can do is kept apart from what the player makes of it:
 
 - *The body* (`body.ts`): four fingers, what each can reach from where the hand is, and the least time both
   hands need from one note to the next: for a finger to fall, two to land together in tune, the hand to travel,
-  the bow to turn, cross or roll. It knows no music, and the violin model knows nothing of it. `ease` scales its times.
+  the bow to turn, cross or roll. It knows no music, and the violin model knows nothing of it.
 - *Fingering* (`fingering.ts`), a skill: sparing the hand. The search in `doublestops.ts` goes over strings,
   fingers and hand positions together. In a baroque score the player also likes the open sound of long strings: each
   note above first position costs a little (`HOME`), so the hand comes home soon. Without that it settled higher up: 553 of the
@@ -836,7 +843,7 @@ other pieces do without, and are planned as they were. What the body can do is k
   the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
   It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
   "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
-- *Rubato* (`broadenEnds` there), interpretation: each section broadens at its end. It has nothing to do with `ease`.
+- *Broadening* (`broadenEnds` in `timing.ts`), interpretation: a piece or variation broadens at its end, as part of `phrasing`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":
 a violinist has practised a tempo at which the passage flows. And as only shifts took time, runs of thirds and tenths
@@ -850,34 +857,34 @@ The figures were set against one violinist's bar-by-bar tempo: Elizaveta Lutsenk
 domain. It was aligned with the strict recording made here (dynamic time warping on semitone bands). Repeats agree
 within some 6%. Quarters a minute, the median over the bars:
 
-| | written | violinist | `--ease 1` |
+| | written | violinist | here |
 |---|---|---|---|
 | Theme | 130 | 131-141 | 130 |
 | Var. 1, 2 | 130 | 119-128 | 130 |
 | Var. 3 | 100 | 62-71 | 100 |
 | Var. 4 | 140 | 133-158 | 140 |
 | Var. 5 | 140 | 108-125 | 140 |
-| Var. 6 | 130 | 66-82 | 115, and about 79 to 115 in the runs |
-| Var. 7 | 130 | 96-108 | 126 |
-| Var. 8 | 130 | 127-135 | 122 |
+| Var. 6 | 130 | 66-82 | 117, and less in the runs |
+| Var. 7 | 130 | 96-108 | 127 |
+| Var. 8 | 130 | 127-135 | 124 |
 | Var. 9 | 130 | 115-130 | 130 |
 | Var. 10 | 100 | 64-67 | 100 |
 | Var. 11 | 110 | 65-73 | 83 |
-| Finale | 110 | 106 | 85, but 99 in its easy bars |
+| Finale | 110 | 106 | 88, but more in its easy bars |
 
 It is one player, and the figures were fitted by hand to these few tempos, so they are no more than plausible. Var. 3
 and 10 are slow by choice, not because the hands need it: that would be a `tempo:` in the score. The leaps of Var. 5 are still
 too easy. In the violinist's rubato the last beat of a first half takes 1.13 times its length, and the last four of a
 variation 1.05, 1.17, 1.4 and 1.66, with the breath before the next. Nothing like it happens at shifts.
 
-With both, and the repeats, the Caprice lasts 221 s, not 202 (the violinist 270, Perlman's 1972 recording 266). In the
-Bach pieces `ease` 1 changes the time only for breaths.
+With the repeats, the Caprice lasts 222 s, and not 202 as in strict time (the violinist 270, Perlman's 1972 recording 266). In the
+Bach pieces the body changes the time only for breaths.
 
-By the report's count more notes go wrong, 14.2 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds; 15.4 +- 1.1 since the bow is planned as now): slurred ones (9.3, from 5.0), where the new
+By the report's count more notes went wrong with it at first, 14.2 +- 0.8 of 1605 a run and not 9.4 +- 0.6 (20 seeds; 15.4 +- 1.1 since the bow is planned as now): slurred ones (9.3, from 5.0), where the new
 fingering crosses strings, such as the A4 at bar 82 beat 2.75 and the E5 at bar 135 beat 1.25.
 A slurred
 crossing to a string that last played an octave away is counted as wrong 18% of the time, others 1 to 3%: the string rings on
 from before. A rule to avoid that was tried and taken out. The user finds the ringing "a nice touch a lot of the time", so
 those counts are not all faults.
 
-With `ease`, planning the Caprice takes some 2 s on a desktop, and without 0.3 s. The app does it in a worker.
+Planning the Caprice takes some 2 s on a desktop, and without a body took 0.3 s. The app does it in a worker.

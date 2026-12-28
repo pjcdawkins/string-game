@@ -10,15 +10,15 @@ import { PLAYER_DEFAULTS } from "../src/state";
 import { Player } from "../src/player/player";
 import { controlSetters } from "../src/audio/track";
 
-const plan = (bars: string, opts = {}, head = "time: 4/4\ntempo: 60\n"): Plan => planPerformance(parseScore(`${head}section A\n${bars}`), { ease: 1, ...opts });
+const plan = (bars: string, opts = {}, head = "time: 4/4\ntempo: 60\n"): Plan => planPerformance(parseScore(`${head}section A\n${bars}`), opts);
 const rises = (at: (tick: number) => number, from: number, to: number): boolean => {
   for (let t = from; t < to; t++) if (at(t + 1) <= at(t)) return false;
   return true;
 };
 
 describe("a player with a body, in scores unlike the pieces", () => {
-  it("refuses endless ease, phrasing and slides", () => {
-    for (const name of ["ease", "phrasing", "slides"]) expect(() => plan("1 | A4/1", { [name]: Infinity })).toThrow(name);
+  it("refuses endless swells, phrasing and slides", () => {
+    for (const name of ["swell", "phrasing", "slides"]) expect(() => plan("1 | A4/1", { [name]: Infinity })).toThrow(name);
   });
 
   it("keeps notes in order after a breath, where the tempo leaps or breaths crowd", () => {
@@ -68,7 +68,7 @@ describe("a player with a body, in scores unlike the pieces", () => {
   });
 
   it("lands on the beat only if the finger is not there already", () => {
-    const { actions, notes } = planPerformance(parseScore(sarabandaText.replace("style: baroque\n", "")), { ease: 1, phrasing: 0, swell: 0, tempo: 46 }); // a time in which it has both
+    const { actions, notes } = planPerformance(parseScore(sarabandaText.replace("style: baroque\n", "")), { phrasing: 0, swell: 0, tempo: 46 }); // a time in which it has both
     const seen = { there: 0, lands: 0 };
     notes.forEach((from) => {
       const to = notes.filter((n) => Math.abs(n.start - from.end) < 1e-6);

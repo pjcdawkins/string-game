@@ -149,7 +149,7 @@ describe("left-hand pizzicato", () => {
       preparePiece(readPiece(`title: Tune\ntime: 2/4\ntempo: 60\nsection A\n1 | ${bar}`)).whole.track.plucks[0].at!;
     const place = (semitones: number): number => 1 - 2 ** (-semitones / 12);
     expect(at("C5/4 B4/4+")).toBeCloseTo(place(3), 2); // C5 is 3 above the open A
-    expect(at("G4/4 A4/4+")).toBeCloseTo(place(3), 2); // nothing above it: the next finger
+    expect(at("A4/4+ C5/4")).toBeCloseTo(place(3), 2); // nothing before it: the next finger
   });
 
   it("reads past plucks that nobody listens for", () => {

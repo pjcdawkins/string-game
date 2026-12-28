@@ -28,7 +28,7 @@
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
  *   of steps. Trills start from the note above if the line comes down to them.
- * - Body: with `ease`, the left hand is a hand, with four fingers and a place on the neck,
+ * - Body: the left hand is a hand, with four fingers and a place on the neck,
  *   and each passage goes no faster than both hands can play it fluently.
  *   See body.ts (what it can do), fingering.ts and timing.ts (what the player makes of it).
  * - Two notes at once are a double stop, and bigger chords are rolled: see doublestops.ts,
@@ -62,10 +62,7 @@ export interface PlanOptions {
   stress?: Stress; // default from the score, or light
   wrist?: Wrist; // the same at every turn; by default it follows the music
   together?: Together; // default pure
-  /** How long the hands take over everything, as a share of what body.ts reckons; 0, the default
-   * unless the score has an `ease:`, for hands that are anywhere at once. */
-  ease?: number;
-  /** With `ease`: how much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
+  /** How much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
   slides?: number;
   /** How far each phrase flows on and settles, and the music broadens at the end of a piece or variation; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
@@ -101,7 +98,7 @@ export interface PlannedNote {
   rolled: boolean; // a lower chord note, only touched in passing
   grace?: boolean; // likewise
   plucked?: boolean; // by the left hand
-  /** With `ease`: the finger that stops it (0 = open), and where the hand is (semitones
+  /** The finger that stops it (0 = open), and where the hand is (semitones
    * from the nut to the first finger, 2 in first position). */
   finger?: number;
   hand?: number;
@@ -142,9 +139,9 @@ export interface Plan {
   tempo: number; // where a section has none of its own
   tempos: number[]; // all that are played, slowest first
   compromises: string[];
-  shifts: number; // of the left hand, with `ease`
+  shifts: number; // of the left hand
   slides: ShiftKind[]; // the shifts that are heard
-  /** With `ease`: how much slower than written each passage goes, to suit the body. */
+  /** How much slower than written each passage goes, to suit the body. */
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
@@ -188,9 +185,6 @@ const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
 /** Fingering costs; the total over the piece is minimised. */
 export const COST = {
-  fourthFinger: 1, // a fifth above the open string (on a cello a tritone: see `home` in strings.ts)
-  shift: 4, // anything higher leaves first position...
-  shiftStep: 1, // ...more so per semitone
   crossing: 0.5, // per string moved at a bow change
   slurredCrossing: 3, // per string moved inside a slur
   openOctave: 10, // an open string slurred from its own octave, which would ring on
@@ -513,12 +507,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat, beats } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("ease"), share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
+  const [phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
   // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
   const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
   const settles = (baroque || closes) && phrasing > 0;
@@ -575,7 +569,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     baroque,
   };
   const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
-    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
+    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, passages, slides);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));

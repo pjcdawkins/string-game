@@ -98,7 +98,7 @@ describe("an elastic wrist", () => {
   it("catches the violin's open A firmly in a slur, then draws it out, and no other string", () => {
     const caught = (bars: string, instrument = "violin"): number =>
       planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n${bars}`)).actions.filter((a) => a.catches).length;
-    expect(caught("1 | F4/4( G4/4 A4/4 B4/4)")).toBe(1);
+    expect(caught("1 | G4/4( A4/4 B4/4 C5/4)")).toBe(1);
     expect(caught("1 | A3/4( B3/4 D4/4 E4/4)")).toBe(0);
     expect(caught("1 | F3/4( G3/4 A3/4 B3/4)", "cello")).toBe(0);
     const steady: Curve = [{ time: 0, value: 0.2 }];

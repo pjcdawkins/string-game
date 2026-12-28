@@ -178,13 +178,13 @@ describe("holding two strings", () => {
   });
 
   it("slurs bar 3 of the Sarabanda in pairs over held notes, and leaves its last note alone", () => {
-    const plan = planPerformance(sarabanda, { bars: [3, 3], ease: 0 });
+    const plan = planPerformance(sarabanda, { bars: [3, 3] });
     const beat = 60 / plan.tempo;
     const at = (beats: number): string[] => sounding(plan, beats * beat);
     expect([0.4, 0.75, 1.4, 1.75, 2.4].map(at)).toEqual([["F4", "A4"], ["F4", "Bb4"], ["E4", "Bb4"], ["E4", "A4"], ["D4", "A4"]]);
     const top = plan.notes.filter((n) => n.beat % 1 === 0.5);
     expect(top.map((n) => [n.name, n.slurred])).toEqual([["Bb4", true], ["A4", true], ["D5", false]]);
-    expect(at(2.51)).toEqual(["D5"]);
+    expect(at(2.75)).toEqual(["D5"]);
   });
 
   it("counts both notes of a trill in the reach of the hand", () => {
@@ -221,7 +221,7 @@ describe("the bow on two strings", () => {
     const line = "1 | D4/4 E4/4( F4/4) A4/4\n2 | D4/4 E4/4 A4/4 G4/4\n3 | D4/4 E4/4 A4/4 G4/4";
     for (const header of ["", "articulation: lifted\n", "style: baroque\narticulation: lifted\n"]) {
       const alone = strokes(play(header, line));
-      expect(alone.filter(([, bow]) => bow).map(([, bow]) => bow)).toEqual([1, -1, -1, 1, -1, 1, -1, 1, -1, 1, -1]);
+      expect(alone.filter(([, bow]) => bow).map(([, bow]) => bow)).toEqual([1, header.includes("baroque") ? 1 : -1, -1, 1, -1, 1, -1, 1, -1, 1, -1]); // a baroque bow is taken back instead
       expect(alone.filter(([, bow]) => !bow).length > 1).toBe(header !== "");
       expect(strokes(play(header, line.replaceAll("D4", "[G3 D4]").replaceAll("A4", "[D4 A4]")))).toEqual(alone);
     }
@@ -263,7 +263,7 @@ describe("the bow on two strings", () => {
       return [p, p.actions.find((a) => a.bow === 0)!.time];
     };
     // a long F4 ends in a second, short stroke; and a long D5 just after a late note below it
-    const [short, lift] = lifts("1 | D5/4 B4/32 r/32 r/16 r/8 G5/2\n+ | F4/4~ F4/16 r/16 r/8 r/2");
+    const [short, lift] = lifts("1 | D5/4 B4/32 r/32 r/16 r/8 G5/2\n+ | F4/4~ F4/8 r/8 r/2");
     expect(short.actions.filter((a) => a.bow)[1].time).toBeCloseTo(0.5, 9);
     expect(lift).toBeGreaterThan(0.5625); // the B4 has ended
     const [, late] = lifts("1 | D5/2 G5/2\n+ | r/4. F4/16 r/16 r/2");

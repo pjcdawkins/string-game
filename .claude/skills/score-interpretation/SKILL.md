@@ -39,7 +39,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 
 | Line | Use it for |
 |---|---|
-| `tempo:` (also per section) | the character. A variation that is slow by choice gets it here, not from `ease` |
+| `tempo:` (also per section) | the character. A variation that is slow by choice gets it here. What the hands need is added to it, so do not allow for that |
 | `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
@@ -47,7 +47,6 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `p`, `mp`, `mf`, `f`, `ff` before a note | how loud from there on; f is the usual, as without a mark. Long notes also change colour |
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |
 | `strings: G D` (per section) | a colour the source asks for |
-| `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
 | `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, and a piece or variation broadens at its end. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
 | `phrasing:` in a baroque score | also holds the last note of each section, and breathes before the next |
 | `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
@@ -59,8 +58,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
-`ease` defaults to 0. The Sarabanda and the Caprice set it. Try it with `--ease 1`, and
-only write them into a score when the user asks, as that changes what the app plays.
+Try a line as an option first (`--phrasing 0.5`), and only write it into a score when the user agrees, as that changes what the app plays.
 
 ### Phrasing a baroque dance
 
@@ -138,8 +136,8 @@ If the user approves a passage, keep it: check afterwards that its timing and fi
 To see the shape of a line or a bow, draw it: the `loudness-chart` skill, and for the tempo `speed-chart`.
 
 ```bash
-npm run recording -- --score NAME --bars 1-8 --ease 1            # quick
-npm run recording -- --score NAME --ease 1 --seeds 20            # wrong notes, a few minutes
+npm run recording -- --score NAME --bars 1-8            # quick
+npm run recording -- --score NAME --seeds 20            # wrong notes, a few minutes
 ```
 
 - Judge wrong notes over 20 seeds, with their error; one run says little. **Player faults** must be none, or explained.
@@ -153,8 +151,8 @@ npm run recording -- --score NAME --ease 1 --seeds 20            # wrong notes, 
 
 `node e2e/recording.mjs` plays the last *build*: use `npm run recording`, or build first, or a change in `src/` is not heard.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --phrasing 0 --weight 0 --swell 0` every plan has to stay
-exactly as it was, unless changing it is the point.
+Before committing: `npm run lint`, `npm run build`, `npm test`. Every plan that the change is not about has to stay
+exactly as it was.
 
 ## Not done yet
 
@@ -162,6 +160,6 @@ exactly as it was, unless changing it is the point.
 concerns, and music without a key has to work too: keep its sources separate, each of them optional.
 
 *Phrasing* knows only where phrases start (README, "The Allemanda's phrases"), not where their high points are. It comes from reading the music, not
-from the body, so it is not part of `ease`. Where a phrase settles, ease in from the beat before and out over longer: a tempo that comes
+from the body. Where a phrase settles, ease in from the beat before and out over longer: a tempo that comes
 back at once is heard as abrupt. Closes that all have one shape, with strict time between them, are too: draw the `speed-chart`. Players run through many light arrivals, but take time at high points.
 Keep a broad pulse: the big chord changes are pillars that fall in time, and what lies between them is largely ornament, which may bend and is paid back around them.

@@ -174,29 +174,6 @@ const strokeTravel = (seconds: number, speed: number, landing = 0): number => {
   return (speed / SPEED) * 0.32 * 2.1 * (seconds < rampS ? seconds ** 2 / (2 * rampS) : seconds - rampS / 2);
 };
 
-/**
- * Share out the bow. A stroke heading for the end of the hair is slowed a
- * little and one heading back is sped up a little. If it would still run out,
- * the bow is set down again further back, as a player's retake, and slowed
- * for a slur too long for the whole bow.
- */
-export function shareBow(
-  bowX: number,
-  dir: number,
-  seconds: number,
-  planned: number
-): { speed: number; from: number; to: number } {
-  const outward = Math.max(-1, Math.min(1, bowX * dir));
-  const speed = planned * (1 - 0.12 * outward);
-  const to = bowX + dir * strokeTravel(seconds, speed);
-  if (Math.abs(to) <= BOW_LIMIT) return { speed, from: bowX, to };
-  // a slur longer than the whole bow has to be played with a slower one
-  const slower = Math.min(1, (2 * BOW_LIMIT) / strokeTravel(seconds, planned));
-  const travel = strokeTravel(seconds, planned * slower);
-  const from = (-dir * travel) / 2;
-  return { speed: planned * slower, from, to: from + dir * travel };
-}
-
 export interface Stroke {
   strength: number; // of the beat it starts on, 0 between beats
   chord: boolean;
@@ -248,9 +225,8 @@ const STRONGEST = 1.08;
 export interface BowStyle {
   stress: Stress;
   articulation: Articulation;
+  /** The strong beats are then sung out on down bows, and the bow is taken back for them. */
   baroque: boolean;
-  /** A baroque player with a body: the strong beats are sung out on down bows, and the bow is taken back for them. */
-  breathes?: boolean;
   seconds: (tick: number) => number;
   /** Every mark and how loud it is (see LOUDNESS), whether or not a note starts there. */
   dynamics: { tick: number; loud: number }[];
@@ -292,7 +268,7 @@ export interface BowStroke {
 }
 
 /** The strokes of a line, and which way they go. */
-export function lineStrokes(line: LineNote[], { baroque, breathes }: BowStyle): BowStroke[] {
+export function lineStrokes(line: LineNote[], { baroque }: BowStyle): BowStroke[] {
   const strength = ({ beat: b, beats }: Event): number =>
     b === 1 ? BOWING.downbeat : b === 1 + beats / 2 ? BOWING.halfBar : Number.isInteger(b) ? BOWING.beat : 0;
   const first = line.flatMap((n, i) => (n.slurred ? [] : [i]));
@@ -306,7 +282,7 @@ export function lineStrokes(line: LineNote[], { baroque, breathes }: BowStyle): 
       marked: line[i].event.item.bow,
       again: line[i].again,
     })),
-    breathes
+    baroque
   );
   return first.map((i, k) => {
     const next = first[k + 1] ?? line.length;
@@ -653,9 +629,9 @@ const HAIR = { compare: 0.02, set: 0.1 };
  * the note before, so that the beat stays where it is. In a baroque score
  * one is welcome where a chord or a strong beat goes down again after a long enough note: it is
  * a breath (see takeBreaths in timing.ts), and anywhere else a mistake. `joins` says what is between
- * each stroke and the next. `ease` scales the time a retake needs. Returns the new ends too.
+ * each stroke and the next. Returns the new ends too.
  */
-export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle, ease: number): { places: BowPlace[]; ends: number[] } {
+export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle): { places: BowPlace[]; ends: number[] } {
   interface Way {
     cost: number;
     from: number;
@@ -679,30 +655,30 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     // where it can start: where the bow is, or where it is set down
     const starts = new Map<number, Way>();
     const twice = k > 0 && dir === 1 && strokes[k - 1].dir === 1 && !first.again;
-    const carriedOn = twice && style.breathes ? PLANNING.stopped : 0;
+    const carriedOn = twice && style.baroque ? PLANNING.stopped : 0;
     for (const w of ways) keep(starts, w.to, { ...w, cost: w.cost + carriedOn, from: w.to, retake: false, before: w });
     if (!k) for (const x of spots) keep(starts, x, { cost: 0, from: x, to: x, retake: true, before: null });
     else if (!joins[k - 1].tied) {
       const { gap, last: sounds } = joins[k - 1];
       const beat = first.event.beat;
-      const strong = style.breathes ? PLANNING.pointless : dir === 1 && first.chord ? PLANNING.strong : PLANNING.retake;
-      const breathes = !!style.breathes && !first.again && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
+      const strong = style.baroque ? PLANNING.pointless : dir === 1 && first.chord ? PLANNING.strong : PLANNING.retake;
+      const breathes = style.baroque && !first.again && dir === 1 && Number.isInteger(beat) && sounds >= BREATHES_S && (twice || first.chord);
       const leads = first.chord || beat === 1 || beat === 1 + first.event.beats / 2;
       const breath = !strokes[k - 1].apart ? PLANNING.retake : leads ? PLANNING.breath : PLANNING.smallBreath;
       const most = Math.max(0, Math.min(GIVEN_UP * sounds, sounds - LEFT_S));
       for (const w of ways) {
         for (const x of spots) {
-          const takes = ease * retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
+          const takes = retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
           const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
           if (missing > (first.again ? 0 : most)) continue;
-          const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.breathes && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
+          const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.baroque && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
           const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0) + (breathes ? PLANNING.air * Math.max(0, takes - gap) : 0);
           keep(starts, x, { cost, from: x, to: x, retake: true, before: w });
         }
       }
     }
 
-    const free = style.breathes && dir === -1 && first.end - first.start < BREATHES_S;
+    const free = style.baroque && dir === -1 && first.end - first.start < BREATHES_S;
     const next = new Map<number, Way>();
     for (const s of starts.values()) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
@@ -719,7 +695,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     if (!ways.length) throw new Error(`bar ${first.event.bar}, beat ${+first.event.beat.toFixed(2)}: no bow left`);
   });
   const places: BowPlace[] = [];
-  for (let w: Way | null = ways.length ? ways.reduce((a, b) => (b.cost < a.cost ? b : a)) : null; w; w = w.before) places.unshift({ from: w.from, to: w.to, retake: w.retake, takes: w.before && w.retake ? ease * retakeTime(Math.abs(w.from - w.before.to) / (2 * BOW_LIMIT)) : 0 });
+  for (let w: Way | null = ways.length ? ways.reduce((a, b) => (b.cost < a.cost ? b : a)) : null; w; w = w.before) places.unshift({ from: w.from, to: w.to, retake: w.retake, takes: w.before && w.retake ? retakeTime(Math.abs(w.from - w.before.to) / (2 * BOW_LIMIT)) : 0 });
 
   const lifted = ends.map((end, k) => (places[k + 1]?.retake ? Math.min(end, end + joins[k].gap - places[k + 1].takes) : end));
   // a stroke cut short is not played faster for it
@@ -734,10 +710,14 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
   return { places, ends: lifted };
 }
 
+/** A stroke that is quicker than it should be keeps at least this share of its weight for its speed: with much less it breaks into the octave. */
+const LIGHTEST = 0.85;
+
 /**
  * Draws the strokes, each to its time in `ends`, and adds that to the hands' `actions`.
  * `lighter` says when the bow eases off and comes back, as a share of its speed and
- * pressure. `places` is the plan for the bow; without one it is shared out as it goes.
+ * pressure. `places` is the plan for the bow: a stroke that it makes quicker, to get back up the hair, has little more
+ * pressure for it (LIGHTEST), or a light up bow would sound heavier than the beat before it.
  * Returns the number of retakes, and how far from the bridge the bow is meant to be from each time on.
  */
 export function drawBow(
@@ -745,10 +725,9 @@ export function drawBow(
   strokes: BowStroke[],
   ends: number[],
   style: BowStyle,
-  lighter: { time: number; light: number }[] = [],
-  places?: BowPlace[]
+  lighter: { time: number; light: number }[],
+  places: BowPlace[]
 ): { retakes: number; distances: BowDistance[] } {
-  let bowX = 0;
   let retakes = 0;
   const distances: BowDistance[] = [];
   const move = (time: number, bow: Omit<Action, "time">): void => {
@@ -759,17 +738,15 @@ export function drawBow(
   strokes.forEach((stroke, k) => {
     const { dir, notes: [first] } = stroke;
     const { speed: opens, force, distance, taken, changes } = strokeShape(stroke, ends[k], style, lighter);
-    const place = places?.[k];
-    const speedFrom = ({ from, to }: BowPlace, landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
-    const landing = place?.retake && k && speedFrom(place, 0) >= LANDING.least ? LANDING.share : 0;
-    const share = place ? { from: place.from, to: place.to, speed: speedFrom(place, landing) } : shareBow(bowX, dir, taken, opens);
-    const retake = place ? place.retake : share.from !== bowX;
-    if (retake && !(place && !k)) retakes++; // a planned bow is set down somewhere to begin with
-    const firmer = place ? share.speed / opens : 1; // pressure follows speed
-    move(first.start, { bow: dir, retake, speed: share.speed, force: force * firmer, bowX: share.from, ...(landing && { landing }) });
-    for (const c of changes) move(c.time, { speed: share.speed * c.speed, force: c.force * firmer });
+    const { from, to, retake } = places[k];
+    const speedFor = (landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
+    const landing = retake && k && speedFor(0) >= LANDING.least ? LANDING.share : 0;
+    const speed = speedFor(landing);
+    const firmer = Math.max(1, (LIGHTEST * speed) / opens);
+    if (retake && k) retakes++; // it is set down somewhere to begin with
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }) });
+    for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
     for (const r of [{ time: first.start, distance }, ...changes]) if (last(distances)?.distance !== r.distance) distances.push({ time: r.time, distance: r.distance });
-    bowX = share.to;
   });
   actions.sort((a, b) => a.time - b.time);
   return { retakes, distances };

@@ -56,7 +56,7 @@ describe("evening out", () => {
       const all = speeds(planned(bars, undefined, tempo));
       for (const s of all) expect(s).toBeCloseTo(all[0], 6);
     };
-    steady("1 | C#4/4( D4/4 E4/4)");
+    steady("1 | C#4/2( D4/4)");
     steady("1 | A3/4( Bb3/4 A3/4)");
     steady("1 | E4/32( D4/32 C#4/32 D4/32)", 80);
   });
@@ -87,11 +87,11 @@ describe("evening out", () => {
   });
 
   it("leaves the accent on the note itself, where its grace note was on another string", () => {
-    for (const note of ["{E4}C#4/4>", "{F5}A4/4>"]) {
+    for (const note of ["{E4}C#4/4>", "{G5}A4/4>"]) {
       const [grace, main] = speeds(planned(`1 | ${note} E4/4 E4/4`));
       expect(main).toBeCloseTo(grace, 6);
     }
-    const [grace, main] = speeds(planned("1 | {F5}A4/4 E4/4 E4/4"));
+    const [grace, main] = speeds(planned("1 | {G5}A4/4 E4/4 E4/4"));
     expect(main).toBeLessThan(0.9 * grace);
   });
 

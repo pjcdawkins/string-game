@@ -42,7 +42,6 @@ const { values: args } = parseArgs({
     wrist: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
-    ease: { type: "string" },
     phrasing: { type: "string" },
     weight: { type: "string" },
     swell: { type: "string" },
@@ -78,9 +77,7 @@ ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
-  --ease 1            how long the hands take over everything, as a share of what
-                      recording/body.ts reckons (default: the score's, or 0: no time)
-  --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
+  --slides 0          how much is heard of the hand as it shifts (default: 1)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
@@ -137,7 +134,6 @@ const plan = planPerformance(score, {
   wrist: args.wrist,
   together: args.together,
   stress: args.stress,
-  ease: args.ease === undefined ? undefined : Number(args.ease),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
   weight: args.weight === undefined ? undefined : Number(args.weight),
   swell: args.swell === undefined ? undefined : Number(args.swell),
@@ -351,7 +347,6 @@ const name = [
   args.wrist,
   args.together,
   args.stress,
-  args.ease && `ease${args.ease}`,
   args.phrasing && `phrasing${args.phrasing}`,
   args.weight && `weight${args.weight}`,
   args.swell && `swell${args.swell}`,

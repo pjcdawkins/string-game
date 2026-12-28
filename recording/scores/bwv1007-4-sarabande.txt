@@ -10,7 +10,6 @@ stress: light
 time: 3/4
 tempo: 42
 beats: strong strong weak
-ease: 1
 phrasing: 0.5
 swell: 1
 harmony: 2

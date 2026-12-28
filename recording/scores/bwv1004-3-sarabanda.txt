@@ -9,7 +9,6 @@ tempo: 46
 stress: light
 beats: strong strong weak
 style: baroque
-ease: 1
 phrasing: 0.5
 swell: 1
 harmony: 2

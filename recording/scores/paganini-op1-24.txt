@@ -7,7 +7,6 @@ key: A minor
 stress: light
 soft: 0.7
 repeats: yes
-ease: 1
 phrasing: 0.3
 swell: 1
 harmony: 2
