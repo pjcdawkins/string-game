@@ -71,8 +71,13 @@ const pieceChanged = (status: Status): void => {
   }
   pieceWas = status;
 };
-const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), new NowPlaying());
-const listen = new Listen(uiRoot, canvas, pieces, loadPieces, () => void engine.ensureStarted().catch(() => {}));
+const nowPlaying = new NowPlaying();
+const unlockAudio = (): void => {
+  void engine.ensureStarted().catch(() => {});
+  nowPlaying.unlock();
+};
+const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), nowPlaying);
+const listen = new Listen(uiRoot, canvas, pieces, loadPieces, unlockAudio);
 
 // a link to a piece offers to play it, and explains the app afterwards; else that comes first
 const linked = pieceAt(location.pathname);

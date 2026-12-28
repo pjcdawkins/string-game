@@ -213,7 +213,7 @@ describe("holding two strings", () => {
 
 describe("the bow on two strings", () => {
   const play = (header: string, bars: string): Plan =>
-    planPerformance(parseScore(`time: 4/4\ntempo: 120\nkey: D minor\n${header}section A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], shape: 0 });
+    planPerformance(parseScore(`time: 4/4\ntempo: 120\nkey: D minor\n${header}section A\n${bars}\nsection End\n9 | D4/1`), { bars: [1, 8], shape: 0, draw: 0 });
   const strokes = (p: Plan): [number, number | undefined][] => p.actions.filter((a) => a.bow !== undefined).map((a) => [+a.time.toFixed(6), a.bow]);
 
   it("goes the same way, and lifts at the same places, as on one", () => {
@@ -280,7 +280,7 @@ describe("the bow on two strings", () => {
 
 describe("a bar with its own beats", () => {
   const plan = (bars: string, beats = "\nbeats: strong strong weak"): Plan =>
-    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8], shape: 0 });
+    planPerformance(parseScore(`time: 3/4\ntempo: 60\nkey: D minor${beats}\nsection A\n${bars}\nsection End\n9 | D4/2.`), { bars: [1, 8], shape: 0, draw: 0 });
   const speeds = (p: Plan): number[] => p.actions.filter((a) => a.bow).map((a) => a.speed!);
 
   it("is light on the third beat, in bow and pressure alike", () => {

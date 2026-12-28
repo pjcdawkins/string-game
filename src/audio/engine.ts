@@ -23,6 +23,11 @@ const REVERB_WET = 0.11;
  * are held. Higher flattens the dynamics, lower is quieter: see MODEL_NOTES.md,
  * "The limiter was flattening the dynamics". */
 const OUTPUT_LEVEL = 0.56;
+/** A piece is played with more bow than the keys give, and is some 3.5 dB louder: this much of the level then, or the limiter would
+ * be at work all the time and flatten the swells. */
+const PIECE_LEVEL = 0.67;
+/** ...reached in about this time (seconds). */
+const LEVEL_S = 0.03;
 const LIMIT_DB = -2;
 const LIMIT_RATIO = 20;
 /** Gain every browser's DynamicsCompressor adds by itself (Web Audio spec, for a
@@ -303,6 +308,7 @@ export class Engine {
         this.clockLead = Infinity;
       };
       this.node = node;
+      this.level = level.gain;
       this.analyser = analyser;
       // Retry the resume once the early attempt settles, in case the gesture
       // had expired by the time addModule resolved. Deliberately not awaited:
@@ -317,6 +323,7 @@ export class Engine {
       // is cleared below.
       void ctx.close().catch(() => {});
       this.ctx = null;
+      this.level = null;
       this.node = null;
       this.analyser = null;
       this.starting = null;
@@ -396,6 +403,10 @@ export class Engine {
 
   private pieceId = 0;
   private pieceMoving = false;
+  private level: AudioParam | null = null; // into the limiter
+  private setLevel(value: number): void {
+    this.level?.setTargetAtTime(value, this.ctx!.currentTime, LEVEL_S);
+  }
   private piece: { from: number; end: number; startedAt: number | null; stalledAt?: number } | null = null;
 
   /** Told when a track is over (its last sound may still be on its way out), or has
@@ -407,6 +418,7 @@ export class Engine {
   playTrack(track: Track, from: number, jump = false): void {
     if (!this.node) return;
     const packed = packTrack(track);
+    this.setLevel(OUTPUT_LEVEL * PIECE_LEVEL);
     this.pieceMoving = true;
     this.piece = { from, end: track.end, startedAt: null };
     this.node.port.postMessage({ type: "play", id: ++this.pieceId, track: packed, from, jump }, [
@@ -427,6 +439,7 @@ export class Engine {
    * `second` too if the user holds a double stop. */
   releaseTrack(index: number, second?: number): void {
     this.piece = null;
+    this.setLevel(OUTPUT_LEVEL);
     this.node?.port.postMessage({ type: "release" });
     this.pieceMoving = false;
     if (!globalThis.document?.hidden && this.behind) this.dropBacklog();

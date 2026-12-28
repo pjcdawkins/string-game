@@ -81,6 +81,8 @@ export interface PlanOptions {
   shape?: number;
   /** Which fingers stay down when the bow leaves their string: see ringing.ts. "chord" by default. */
   ring?: Ring;
+  /** How freely the bow is drawn: quick strokes broader, recoveries light, and legato turns, emphasis that leans in. 1 by default, unless the score has a `draw:`; 0 for not at all. See DRAW in bowing.ts. */
+  draw?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
 export type Together = "fixed" | "pure";
@@ -124,6 +126,8 @@ export interface Action {
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
+  rings?: number; // how much the stroke lets go once it speaks
+  leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */
   early?: { string: number; stop: number; ahead: number; leaves: number[] }[];
@@ -527,7 +531,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides" | "draw", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
@@ -577,7 +581,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (!isRing(ring)) throw new Error(`unknown ring "${ring}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
   const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
-  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
+  const draw = share("draw", 1);
+  const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {

@@ -1,4 +1,4 @@
-/** Plans the scores it is sent, in turn, away from the thread that draws. See planAll in catalog.ts. */
+/** Plans the scores it is sent, in turn, away from the thread that draws. See planners.ts. */
 import { planPerformance } from "../../recording/plan";
 import type { Score } from "../../recording/score";
 

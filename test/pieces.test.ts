@@ -88,7 +88,7 @@ describe("the performer", () => {
       }
       goTo(track.end - 1);
       expect(controls.bowOn[0]).toBe(0);
-      expect(maxDrift).toBeLessThan(0.04); // under a bow whose speed keeps changing, a frame or so of each change
+      expect(maxDrift).toBeLessThan(0.05); // under a bow whose speed keeps changing, a frame or so of each change
       expect(outOfBow).toBe(0);
     }
   });

@@ -18,18 +18,20 @@ import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
-const SLOW_S = 0.02;
-const SPEED_UP_S = 0.04;
+const SLOW_S = 0.008;
+const SPEED_UP_S = 0.05;
+/** Under a slur, where the bow only rolls over to another string, it slows for this long before. */
+const ROLL_SLOW_S = 0.02;
 /** On the same string the weight comes off in this time. */
 const LIGHTEN_S = 0.02;
 const LIGHTENED = 0.97; // of the weight
 /** On a new string it stays on, with this share more at first, gone after CROSS_S. */
-const CROSS_WEIGHT = 0.5;
+const CROSS_WEIGHT = 0.2;
 const CROSS_S = 0.06;
 /** Getting up to speed so soon takes more bite than the usual attack (see KEY_ATTACK). */
-const BITE = 2;
+const BITE = 1.5;
 /** On the same string, a little less will do... */
-const SAME_BITE = 1.5;
+const SAME_BITE = 1.3;
 /** ...and the weight is back after LEAN_S and this many periods of the note: the bow turns the string's
  * motion round over several trips of the wave. Back sooner, the string slips twice a period. */
 const LEAN_S = 0.015;
@@ -37,11 +39,11 @@ const LEAN_PERIODS = 4;
 /** Into a long stroke there is time to draw the note out instead: the bow gathers speed more
  * slowly, and so needs less bite, and less weight on a new string. Strokes up to BRISK_S
  * (seconds) turn as above, and from BROAD_S on wholly like this. */
-const DRAWN = { speedUpS: 0.08, bite: 1.2, crossWeight: 0.25 };
+const DRAWN = { speedUpS: 0.06, bite: 1.2, crossWeight: 0.1 };
 /** A note that comes out loud can be let in more gently still, in any stroke that has the time: not at all in `from`
  * seconds, all the way from `to` on. In quick separate strokes the arm is hardly ever at a steady speed, so the bow slows down
  * for longer before the turn too (`slowS`), and has 90% of its speed after 0.11 s. The weight takes `leanS` longer to come back. */
-const GENTLE = { speedUpS: 0.16, bite: 1.2, crossWeight: 0.1, slowS: 0.04, leanS: 0.03, from: 0.15, to: 0.25 };
+const GENTLE = { speedUpS: 0.06, bite: 0.8, crossWeight: 0.1, slowS: 0.008, leanS: 0, from: 0.15, to: 0.25 };
 const BRISK_S = 0.3;
 const BROAD_S = 0.5;
 /** On a new string, a long stroke gathers speed more slowly still where the bow is nearer the bridge than
@@ -85,6 +87,93 @@ export interface Roll {
   end: number; // when the hands next do something
   pair: boolean; // onto two strings, one or both of them new
   give: number;
+}
+
+/** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
+ * then lifted, it draws on while its weight comes off over the last `offS`, no longer or the note slips to its octave (no more than `offShare` of what comes after `heldS`, in which a note speaks), so that the string rings on. A bow that stops on the string chokes it. */
+const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, speed: 0.5, offS: 0.02, offShare: 0.5, heldS: 0.06, left: 0.15, stepS: 0.005 };
+export interface Ringing {
+  time: number;
+  end: number;
+  rings: number; // how much faster at first, and slower at last, as a share; below 0 the other way round: it gathers
+  lifts?: boolean; // the bow leaves the string at the end
+}
+
+/** Reshapes the speed or, by a little less, the force of each such stroke. */
+export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): Curve {
+  if (!curve.length || !strokes.length) return curve;
+  const at = reader(curve);
+  const out: Curve = [];
+  let from = 0;
+  for (const { time, end, rings, lifts } of strokes) {
+    const lasts = end - time;
+    const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
+    if (!deep && !lifts) continue;
+    const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
+    for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
+    const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
+    // besides the curve's own times: the string and the finger keep theirs
+    const times = Array.from({ length: steps }, (_, i) => time + (lasts * i) / steps);
+    while (curve[from]?.time < end - 1e-9) times.push(curve[from++].time);
+    times.sort((a, b) => a - b);
+    for (const [i, t] of times.entries()) {
+      if (i && t - times[i - 1] < 1e-9) continue;
+      const since = Math.max(0, t - time);
+      const u = Math.max(0, since - LETS_GO.speaksS) / Math.max(1e-6, lasts - LETS_GO.speaksS);
+      // as it was at the start, for the string to speak
+      const speaks = Math.min(1, since / LETS_GO.speaksS);
+      const g = 1 + deep * speaks * Math.cos(Math.PI * u);
+      const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
+      out.push({ time: t, value: at(t).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
+    }
+    if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
+  }
+  for (; from < curve.length; from++) out.push(curve[from]);
+  return out;
+}
+
+/** Emphasis in a joined line: a stroke that is to be firmer or faster than the one before does not start so, which is an accent, but goes on from it and leans into
+ * its own weight and speed over `overS` (at most `most` of the stroke). */
+const LEANS_IN = { overS: 0.18, most: 0.7 };
+/** A stroke that leans in, and how much, 0 to 1. */
+export interface Leaning {
+  time: number;
+  end: number;
+  leans: number;
+  crossing?: boolean; // onto a string that is still
+}
+/** `speed`: for the weight, the speed; it leans in only with that where the string needs all its weight at once: `always`, on a cello, and on a string that is still. */
+export function leanInto(curve: Curve, strokes: Leaning[], speed = curve, always = false): Curve {
+  if (!curve.length || !strokes.length) return curve;
+  /** What each stroke starts from, as a share of what it comes to. */
+  const stepsIn = (c: Curve): number[] => {
+    const [before, own] = [reader(c), reader(c)];
+    return strokes.map(({ time, end }) => {
+      const was = Math.abs(before(Math.max(c[0].time, time - 0.03)).value);
+      let most = 0;
+      for (let t = time; t < Math.min(end, time + LEANS_IN.overS); t += STEP_S) most = Math.max(most, Math.abs(own(t).value));
+      return most > 0 ? Math.min(1, was / most) : 1;
+    });
+  };
+  const [ownSteps, withSpeed] = [stepsIn(curve), stepsIn(speed)];
+  const steps = strokes.map(({ crossing }, i) => (always || crossing ? withSpeed[i] : ownSteps[i]));
+  const times = curve.map((e) => e.time);
+  const over = strokes.map(({ time, end }) => Math.min(LEANS_IN.overS, LEANS_IN.most * (end - time)));
+  strokes.forEach(({ time }, i) => {
+    for (let t = time; t < time + over[i]; t += 2 * STEP_S) times.push(t);
+  });
+  times.sort((a, b) => a - b);
+  const read = reader(curve);
+  const out: Curve = [];
+  let k = -1;
+  for (const time of times) {
+    while (strokes[k + 1]?.time <= time + 1e-9) k++;
+    const { value } = read(time);
+    const step = k >= 0 ? steps[k] : 1;
+    const left = k >= 0 ? passing((time - strokes[k].time) / over[k]) : 0;
+    add(out, time, value * Math.max(0.3, step) ** ((strokes[k]?.leans ?? 0) * left));
+  }
+  return out;
 }
 
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
@@ -189,7 +278,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
   if (!rolls.length || !velocity.length || !force.length) return { velocity, force };
   const times = [...velocity, ...force].map((e) => e.time);
   for (const { time, end } of rolls) {
-    for (let t = time - SLOW_S; t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
+    for (let t = time - ROLL_SLOW_S; t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
     times.push(time);
     if (end < Infinity) times.push(end);
   }
@@ -217,7 +306,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
       if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since) * (1 + lean * passing(since / back)), roll);
     }
     const coming = rolls[next];
-    if (coming && coming.time - time < SLOW_S) v = loosen(v, v * slowed((coming.time - time) / SLOW_S, coming), coming);
+    if (coming && coming.time - time < ROLL_SLOW_S) v = loosen(v, v * slowed((coming.time - time) / ROLL_SLOW_S, coming), coming);
     add(bowed.velocity, time, v);
     add(bowed.force, time, f);
   }

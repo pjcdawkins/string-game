@@ -461,8 +461,8 @@ every time, so the planner no longer does that.
 
 It is also the piece for `npm run performance`. In a 4-core cloud container the violin model takes 3 to 4% of
 the time each audio block has, no more at the end than at the start. The heap of the page is the same after
-90 plays as after 45, and steady through the whole piece. The pieces are planned in a worker when
-the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
+90 plays as after 45, and steady through the whole piece. The pieces are planned in up to 4 workers when
+the list first opens, so the page does not wait for them, and one that is chosen goes first, alone. It does not read the audio thread's own heap, but the memory of the
 whole renderer process levelled off too, over 60 plays.
 
 Not done: accents only count at the start of a bow, and there is no vibrato.
@@ -852,6 +852,8 @@ What the body can do is kept apart from what the player makes of it:
   the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
   It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
   "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
+- *Drawing the bow* (`DRAW` and `leverAt` in `bowing.ts`), the arm's skill, in every piece (`--draw 0` for none): quick strokes get more bow, a single note wins back a slur's hair,
+  the bow is held at one end, and joined strokes lean into the beat. See MODEL_NOTES "How the bow is drawn".
 - *Broadening* (`broadenEnds` in `timing.ts`), interpretation: a piece or variation broadens at its end, as part of `phrasing`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

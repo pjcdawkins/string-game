@@ -446,7 +446,7 @@ describe("turns, fermatas and marked bows", () => {
 
   it("lets loud notes in gently, but not an accent, nor one that is over at once", () => {
     const starts = (note: string, gentle?: number): number[] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 ${note} B4/4 B4/4\n2 | B4/1`), { gentle, even: 0, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.gentle ?? 0);
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 ${note} B4/4 B4/4\n2 | B4/1`), { gentle, even: 0, shape: 0, draw: 0 }).actions.filter((a) => a.bow).map((a) => a.gentle ?? 0);
     expect(starts("A4/4", 0)).toEqual([0, 0, 0, 0, 0]);
     starts("A4/4").forEach((gentle, i) => expect(Math.abs(gentle - (i === 1 ? 1 : 0))).toBeLessThan(0.05)); // A4 is one of the violin's loudest
     expect(starts("A4/4", 0.5)[1]).toBe(0.5);
@@ -664,7 +664,7 @@ describe("planning", () => {
 
   it("leans lightly on the beats unless told otherwise", () => {
     const force = (header: string): number[] =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`), { shape: 0, even: 0 }).actions.filter((a) => a.bow).map((a) => a.force!);
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\n${header}section A\n1 | D4/4 E4/4 F4/4 G4/4`), { shape: 0, even: 0, draw: 0 }).actions.filter((a) => a.bow).map((a) => a.force!);
     expect(force("")).toEqual(force("stress: light\n"));
     expect(force("")[0]).toBeGreaterThan(force("")[1]);
     expect(new Set(force("stress: plain\n")).size).toBe(1);
@@ -726,7 +726,7 @@ describe("planning", () => {
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0, even: 0 });
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0, even: 0, draw: 0 });
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", expect.closeTo(1, 0), false], ["A4", expect.closeTo(2.5, 0), false], ["D5", expect.closeTo(0.5, 1), true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
@@ -765,7 +765,7 @@ describe("planning", () => {
   });
 
   it("changes loudness under a slur without a new bow, and allows for the bow it takes", () => {
-    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`), { shape: 0, even: 0 });
+    const plan = (marks: string[]): ReturnType<typeof planPerformance> => planPerformance(tiny(`1 | D4/2( ${marks[0]} E4/2)\n2 | ${marks[1]} F4/2 G4/2\n3 | A4/1`), { shape: 0, even: 0, draw: 0 });
     const [soft, loud] = [plan(["p", "f"]), plan(["", ""])];
     const [first, second, third] = soft.actions.filter((a) => a.speed);
     const p = bowFor(0.5, 2);
@@ -783,7 +783,7 @@ describe("planning", () => {
 
   it("plays soft and loud with speed and pressure alike where there is no time, or a soft slur crosses strings", () => {
     const bows = (music: string): number[][] => {
-      const { actions } = planPerformance(tiny(music), { stress: "plain", shape: 0 });
+      const { actions } = planPerformance(tiny(music), { stress: "plain", shape: 0, draw: 0 });
       const [usual, marked] = [actions.find((a) => a.bow)!, actions.filter((a) => a.bow)[4]];
       return [[marked.speed! / usual.speed!, marked.force! / usual.force!], actions.flatMap((a) => a.contact ?? [])];
     };
@@ -800,7 +800,7 @@ describe("planning", () => {
 
   it("goes by how long a staccato note sounds, not how long it is written", () => {
     for (const dot of ["", "'"]) {
-      const { actions, notes } = planPerformance(tiny(`1 | D4/4 E4/4 F4/4 G4/4\n2 | ff D4/8${dot} E4/8${dot} F4/4 G4/2\n3 | A4/1`), { stress: "plain", tempo: 120 });
+      const { actions, notes } = planPerformance(tiny(`1 | D4/4 E4/4 F4/4 G4/4\n2 | ff D4/8${dot} E4/8${dot} F4/4 G4/2\n3 | A4/1`), { stress: "plain", tempo: 120, draw: 0 });
       const bows = actions.filter((a) => a.bow);
       const sounds = notes[4].end - notes[4].start;
       expect(sounds).toBeCloseTo(dot ? 0.125 : 0.25, 6);
