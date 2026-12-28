@@ -4,6 +4,7 @@
  * imperative API used by the input layer and HUD.
  */
 import workletUrl from "./processor.worklet.ts?worker&url";
+import { bodyImpulse, OUTPUTS } from "./dsp/body";
 import { roomImpulse } from "./reverb";
 import { STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
@@ -27,6 +28,21 @@ const LIMIT_RATIO = 20;
 /** Gain every browser's DynamicsCompressor adds by itself (Web Audio spec, for a
  * hard knee). It is taken out again, so quiet notes are not turned up. */
 const LIMITER_MAKEUP = 10 ** ((0.6 * -LIMIT_DB * (1 - 1 / LIMIT_RATIO)) / 20);
+
+/** The strings come turned down (see STRINGS_ONLY in body.ts). This turns them up again for the tuner and the meter, to about the level of the
+ * whole instrument. */
+const STRINGS_LEVEL = 25;
+
+/** An instrument's body. */
+function makeBody(ctx: AudioContext, instrument: InstrumentName): ConvolverNode {
+  const channels = bodyImpulse(instrument, ctx.sampleRate);
+  const buffer = ctx.createBuffer(2, channels[0].length, ctx.sampleRate);
+  channels.forEach((data, ch) => buffer.copyToChannel(data, ch));
+  const body = ctx.createConvolver();
+  body.normalize = false; // only counts if it comes before the buffer
+  body.buffer = buffer;
+  return body;
+}
 
 /** The room's response, with independent noise per channel for stereo width. */
 function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
@@ -219,8 +235,8 @@ export class Engine {
       await ctx.audioWorklet.addModule(workletUrl);
       const node = new AudioWorkletNode(ctx, "bowed-string", {
         numberOfInputs: 0,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
+        numberOfOutputs: OUTPUTS.length,
+        outputChannelCount: OUTPUTS.map(() => 1),
         processorOptions: { instrument: this.instrument },
       });
       const analyser = ctx.createAnalyser();
@@ -231,8 +247,18 @@ export class Engine {
       limiter.ratio.value = LIMIT_RATIO;
       limiter.attack.value = 0.002;
       limiter.release.value = 0.1;
-      // Light room reverb, mixed in parallel with the dry signal. The
-      // analyser taps the dry path only so pitch detection is unaffected.
+      // The tuner listens to the strings, where a pitch is plainest.
+      const strings = ctx.createGain();
+      strings.gain.value = STRINGS_LEVEL;
+      strings.connect(analyser);
+      const heard = ctx.createGain();
+      OUTPUTS.forEach((instrument, i) => {
+        const body = makeBody(ctx, instrument);
+        node.connect(strings, i);
+        node.connect(body, i);
+        body.connect(heard);
+      });
+      // Light room reverb, mixed in parallel with the instrument.
       const convolver = ctx.createConvolver();
       convolver.buffer = makeImpulseResponse(ctx);
       const wetGain = ctx.createGain();
@@ -240,9 +266,8 @@ export class Engine {
       const level = ctx.createGain();
       level.gain.value = OUTPUT_LEVEL;
       level.connect(limiter);
-      node.connect(analyser);
-      analyser.connect(level);
-      analyser.connect(convolver);
+      heard.connect(level);
+      heard.connect(convolver);
       convolver.connect(wetGain);
       wetGain.connect(level);
       // Overshoots the limiter is too slow for: see peakCatcher.ts.
@@ -266,7 +291,7 @@ export class Engine {
         } else if (e.data?.type === "state") {
           this.compareClocks();
           this.meter = {
-            rms: e.data.rms,
+            rms: e.data.rms * STRINGS_LEVEL,
             slipRatio: e.data.slipRatio,
             freq: e.data.freq,
             bowing: e.data.bowing,

@@ -5,6 +5,7 @@
  * sympathetically).
  * Continuous controls arrive as k-rate AudioParams (smoothed further inside
  * the sim); discrete events (plucks, string selection) arrive via the port.
+ * What comes out is the force on the bridge, at an output for each instrument: its body follows in the graph (dsp/body.ts).
  * A piece arrives whole, as a track, and is then played from here in place of the
  * live controls until it is released (see track.ts). It says which instrument it is for, and
  * is played on that one whichever the user has.
@@ -14,7 +15,7 @@
 import { ViolinSim } from "./dsp/ViolinSim";
 import { CONTROLS, TrackReader, controlDefaults } from "./track";
 import type { ControlValues, Pluck } from "./track";
-import { BODY_OF } from "./dsp/bodyModes";
+import { OUTPUTS, STRINGS_ONLY } from "./dsp/body";
 import { STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 
@@ -42,10 +43,10 @@ class StringProcessor extends AudioWorkletProcessor {
   // (main.ts sends a selectString on startup regardless)
   private made: Partial<Record<InstrumentName, ViolinSim>> = {};
   private instrument: InstrumentName; // the user's own
+  private playing: InstrumentName;
   private sim: ViolinSim; // the one being played
   /** The instrument just put down, fading out over FADE blocks. */
-  private leaving: { sim: ViolinSim; age: number } | null = null;
-  private leavingOut = new Float32Array(128);
+  private leaving: { name: InstrumentName; age: number } | null = null;
   private framesSinceState = 0;
   private piece: TrackReader | null = null;
   private live = controlDefaults(); // the live controls as they last were, during a piece too
@@ -62,7 +63,8 @@ class StringProcessor extends AudioWorkletProcessor {
     super();
     const given = options as { processorOptions?: { instrument?: InstrumentName } } | undefined;
     this.instrument = given?.processorOptions?.instrument ?? "violin";
-    this.sim = this.simOf(this.instrument);
+    this.playing = this.instrument;
+    this.sim = this.simOf(this.playing);
     this.port.onmessage = (e: MessageEvent) => {
       const m = e.data;
       switch (m.type) {
@@ -118,30 +120,30 @@ class StringProcessor extends AudioWorkletProcessor {
   }
 
   private simOf(name: InstrumentName): ViolinSim {
-    return (this.made[name] ??= new ViolinSim(sampleRate, STRINGS_OF[name].map((s) => s.spec), 2, BODY_OF[name]));
+    return (this.made[name] ??= new ViolinSim(sampleRate, STRINGS_OF[name].map((s) => s.spec), 2, STRINGS_ONLY));
   }
 
   /** Play this instrument from now on. False if it is in hand already. */
   private take(name: InstrumentName): boolean {
     const next = this.simOf(name);
     if (next === this.sim) return false;
-    if (this.leaving?.sim === next) next.reset(); // taken up again at once
+    if (this.leaving?.name === name) next.reset(); // taken up again at once
     // for a jump it may be fading out already, or have done so
     const age = this.jump?.age ?? 0;
     if (age >= FADE) this.sim.reset();
-    this.leaving = age < FADE ? { sim: this.sim, age } : null;
+    this.leaving = age < FADE ? { name: this.playing, age } : null;
+    this.playing = name;
     this.sim = next;
     return true;
   }
 
-  /** Add what is left of the instrument just put down. */
-  private fadeLeaving(out: Float32Array): void {
+  /** What is left of the instrument just put down. */
+  private fadeLeaving(outputs: Float32Array[][]): void {
     if (!this.leaving) return;
-    const { sim } = this.leaving;
-    if (this.leavingOut.length !== out.length) this.leavingOut = new Float32Array(out.length);
-    const old = this.leavingOut;
-    sim.process(old);
-    for (let i = 0; i < out.length; i++) out[i] += old[i] * (1 - (this.leaving.age + (i + 1) / out.length) / FADE);
+    const sim = this.simOf(this.leaving.name);
+    const out = outputs[OUTPUTS.indexOf(this.leaving.name)][0];
+    sim.process(out);
+    for (let i = 0; i < out.length; i++) out[i] *= (1 - (this.leaving.age + (i + 1) / out.length) / FADE);
     if (++this.leaving.age < FADE) return;
     sim.reset();
     this.leaving = null;
@@ -230,14 +232,14 @@ class StringProcessor extends AudioWorkletProcessor {
     outputs: Float32Array[][],
     live: ControlValues
   ): boolean {
-    const out = outputs[0][0];
+    const quiet = outputs[0][0];
     if (this.piece && this.pieceMoving && !this.jump && this.hasStalled()) {
       this.stalled = true;
       this.pieceMoving = false;
       this.port.postMessage({ type: "stalled", id: this.pieceId, time: currentTime });
     }
     if (this.stalled) {
-      out.fill(0); // and no more work, to be through the missed blocks soon
+      quiet.fill(0); // and no more work, to be through the missed blocks soon
       return true;
     }
     const fading = this.jump && this.jump.age < FADE ? this.jump.age : -1;
@@ -252,12 +254,13 @@ class StringProcessor extends AudioWorkletProcessor {
     const handingBack = this.jump && !this.jump.to;
     if (!handingBack) this.apply(this.piece?.controls ?? live);
     if (settling || handingBack) sim.bowOn = false;
+    const out = outputs[OUTPUTS.indexOf(this.playing)][0];
     sim.process(out);
     if (settling) out.fill(0);
     if (fading >= 0) {
       for (let i = 0; i < out.length; i++) out[i] *= 1 - (fading + (i + 1) / out.length) / FADE;
     }
-    this.fadeLeaving(out);
+    this.fadeLeaving(outputs);
 
     this.framesSinceState += out.length;
     if (this.framesSinceState >= 512) {

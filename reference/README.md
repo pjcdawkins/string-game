@@ -18,6 +18,9 @@ sample. So:
   because of these numbers has to pass the attack maps, slurs, crossings and scores (`npm run
   attack-maps`, `npm run recording`, MODEL_NOTES.md) as well.
 
+**The bodies follow it since.** Their balance is fitted to the mf notes here (`scripts/body/wood.py`), so the average spectrum no longer tests the model, and the first table and paragraph of the findings are of the body before
+(MODEL_NOTES "A wooden body"). The comparisons of an instrument with itself still do.
+
 ## The recordings
 
 | | room | microphone |

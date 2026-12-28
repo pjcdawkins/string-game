@@ -178,7 +178,7 @@ describe("an elastic wrist", () => {
 
   it("does that on the violin and not on the cello, whose bow is heavier", () => {
     const early = (instrument: "violin" | "cello", bars: string, contact?: number): number => {
-      const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0 });
+      const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0, gentle: 0 });
       const p = perform(plan.actions.map((a) => (a.contact === undefined || contact === undefined ? a : { ...a, contact })), plan.duration, instrument);
       const v = curve(p, "bowVelocity");
       return at(v, p.strokes[1] + 0.04) / at(v, p.strokes[1] + 0.3);

@@ -25,9 +25,9 @@ export interface Recording {
   log: ControlLog;
   player: { maxDrift: number; outOfBow: number };
   mismatch: number; // largest browser-to-Node sample difference
+  bodyMismatchDb: number; // and after the body, both ears together, re the sound
   mix: Float32Array[]; // what is heard
   dry: Float32Array; // the instrument before limiter and reverb
-  ceiling: number; // the highest level its output saturator lets through
   bowed: Float32Array; // the string under the bow alone, from the Node replay
   ringing: Float32Array; // all the other strings
   strings: Float32Array[]; // each string alone
@@ -46,9 +46,8 @@ export interface Fault {
  * plainly wrong; recording/README.md gives the levels measured around them.
  */
 const LIMITS = {
-  /** Heavy saturation: within a tenth of the output saturator's ceiling. */
-  saturation: 0.9,
-  saturatedShare: 0.001,
+  /** The body in the browser against the one in Node (dB re the sound): rounding, and what is left out of its answer. */
+  bodyMismatchDb: -50,
   /** The usual -1 dB of headroom left below full scale in what is heard. */
   heardPeak: 10 ** (-1 / 20),
   /** Below the piece's median note level, a note is as good as missing. */
@@ -155,14 +154,13 @@ function percentile(values: number[], q: number): number {
 export interface Run {
   failed: { note: number; verdict: Verdict }[]; // indexes into plan.notes
   stray: number; // stopped strings that sound their open pitch when left
-  saturated: number; // share of samples
   cents: number[]; // tuning error of every plan.notes, NaN where it never settled in tune
   ringing: number[]; // dB, the other strings against the bowed one, likewise
 }
 
 /** The part of the report that varies with the bow noise and needs no browser. */
 export function judgeRun(
-  rec: Pick<Recording, "plan" | "dry" | "bowed" | "ringing" | "strings" | "ceiling" | "rate">
+  rec: Pick<Recording, "plan" | "dry" | "bowed" | "ringing" | "strings" | "rate">
 ): Run {
   const { notes } = rec.plan;
   const at = new Map(notes.map((n, i) => [n, i]));
@@ -173,7 +171,6 @@ export function judgeRun(
       verdict: r.verdict === "ok" ? "silent" : r.verdict, // in tune but failed: too quiet
     })),
     stray: countStray(leftStrings(rec.strings, rec.bowed, rec.rate, notes, STRUNG[rec.plan.instrument].freq)),
-    saturated: checkSignal([rec.dry], LIMITS.saturation * rec.ceiling).saturated,
     cents: results.map((r) => Number(r.cents.toFixed(2))),
     ringing: results.map((r) => Number(r.ringing.toFixed(2))),
   };
@@ -200,7 +197,6 @@ export function reportSeeds(plan: Plan, runs: (Run & { seed: number })[]): strin
     `    on a new bow, of ${judged.filter((n) => !n.slurred).length}: ${spreadOf(runs.map((r) => slurred(r, false)))}`,
     `    slurred, of ${judged.filter((n) => n.slurred).length}: ${spreadOf(runs.map((r) => slurred(r, true)))}`,
     `  strings left sounding their open pitch: ${spreadOf(runs.map((r) => r.stray))}`,
-    `  heavily saturated samples: ${spreadOf(runs.map((r) => r.saturated * 100), 2)} %`,
   ];
   const byNote = new Map<number, Verdict[]>();
   for (const run of runs) for (const f of run.failed) byNote.set(f.note, [...(byNote.get(f.note) ?? []), f.verdict]);
@@ -224,12 +220,12 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   if (!(rec.mismatch <= LIMITS.mismatch)) {
     faults.push({ whose: "player", text: `the browser and Node renders differ by ${rec.mismatch}: control timing is not trustworthy` });
   }
-  const dry = checkSignal([rec.dry], LIMITS.saturation * rec.ceiling);
+  const dry = checkSignal([rec.dry]);
   const mix = checkSignal(rec.mix);
   if (dry.nonFinite + mix.nonFinite) violin(`${dry.nonFinite + mix.nonFinite} samples are not finite`);
   if (mix.clipped) violin(`${mix.clipped} samples clip`);
   else if (mix.peak > LIMITS.heardPeak) violin(`the heard peak is ${mix.peak.toFixed(2)}, less than 1 dB below clipping`);
-  if (dry.saturated > LIMITS.saturatedShare) violin(`${fixed(dry.saturated * 100, 2)}% of samples are heavily saturated`);
+  if (!(rec.bodyMismatchDb <= LIMITS.bodyMismatchDb)) violin(`the body in the browser is ${fixed(rec.bodyMismatchDb, 1)} dB from the one in Node`);
 
   const rests = plan.notes.filter(
     (n, i) => !plan.notes.some((o, k) => k !== i && o.start < n.end + RING_S && (o.end > n.end || (o.end === n.end && k > i)))
@@ -259,8 +255,8 @@ export function report(rec: Recording): { text: string; faults: Fault[]; results
   say(`${rec.title}`);
   say(`${rec.revision}; quarter = ${plan.tempos.length > 1 ? `${fixed(plan.tempos[0])} to ${fixed(Math.max(...plan.tempos))}, by section` : plan.tempos[0]}, ${plan.tuning} tuning from A440`);
   say(`${plan.notes.length} notes, ${fixed(rec.dry.length / rec.rate, 1)} s of sound, rendered in ${fixed(rec.renderMs / 1000, 1)} s (${fixed(rec.dry.length / rec.rate / (rec.renderMs / 1000), 1)}x real time), analysed in ${fixed((performance.now() - started) / 1000, 1)} s`);
-  say(`Browser against Node replay: largest difference ${rec.mismatch.toExponential(1)}`);
-  say(`Level: heard ${fixed(mix.rmsDb, 1)} dB RMS, peak ${mix.peak.toFixed(2)}; dry ${fixed(dry.rmsDb, 1)} dB RMS, peak ${dry.peak.toFixed(2)} of ${rec.ceiling.toFixed(2)}`);
+  say(`Browser against Node replay: largest difference ${rec.mismatch.toExponential(1)}; after the body ${fixed(rec.bodyMismatchDb, 1)} dB re the sound`);
+  say(`Level: heard ${fixed(mix.rmsDb, 1)} dB RMS, peak ${mix.peak.toFixed(2)}; dry ${fixed(dry.rmsDb, 1)} dB RMS, peak ${dry.peak.toFixed(2)}`);
   say();
   say(`Tuning (settled part, in-tune frames): median ${fixed(median(tuned.map((r) => r.cents)), 1)} cents, typical error ${fixed(median(abs), 1)}, 95% within ${fixed(percentile(abs, 0.95), 1)}`);
   names.forEach((name, s) => {

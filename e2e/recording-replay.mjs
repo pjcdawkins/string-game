@@ -46,20 +46,29 @@ export async function replay(log, seed, frames, instrument) {
       },
     })),
   ].sort((a, b) => a.block - b.block);
+  // what the worklet sends the browser, which then adds the body
+  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
+  const { STRINGS_ONLY } = await load("src/audio/dsp/body.ts");
+  const plain = new BodyOutput(RATE, STRINGS_ONLY);
+  const force = new Float32Array(frames);
   const out = new Float32Array(frames);
   const bowed = new Float32Array(frames);
   const ringing = new Float32Array(frames);
   const strings = sim.strings.map(() => new Float32Array(frames));
+  // in the browser nothing bends the sound after the body, so here it stays far below the output stage's limit
+  const quiet = 1e-3;
+  sim.masterGain *= quiet;
   const body = sim.output;
   const process = body.process.bind(body);
   let at = 0;
-  body.process = (force) => {
+  body.process = (f) => {
     strings.forEach((s, k) => (s[at] = sim.strings[k].bridgeForce));
     bowed[at] = strings[sim.playedIndex][at];
     if (sim.secondIndex >= 0) bowed[at] += strings[sim.secondIndex][at];
-    ringing[at] = force - bowed[at];
+    ringing[at] = f - bowed[at];
+    force[at] = plain.process(f);
     at++;
-    return process(force);
+    return process(f);
   };
   const original = Math.random;
   Math.random = seededRandom(seed);
@@ -70,25 +79,15 @@ export async function replay(log, seed, frames, instrument) {
   }
   Math.random = original;
   if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
-  return { out, bowed, ringing, strings };
-}
-
-/** The output saturator's ceiling, found by overdriving it: the value differs
- * between branches and is not exported. */
-export async function outputCeiling() {
-  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
-  const output = new BodyOutput(RATE);
-  let top = 0;
-  for (let i = 0; i < 64; i++) top = Math.max(top, Math.abs(output.process(i % 2 ? 1e9 : -1e9)));
-  return top;
+  for (let i = 0; i < frames; i++) out[i] /= quiet;
+  return { out, force, bowed, ringing, strings };
 }
 
 if (!isMainThread && workerData?.recordingSeeds) {
   const { log, plan, frames } = workerData;
   const { judgeRun } = await load("recording/report.ts");
-  const ceiling = await outputCeiling();
   parentPort.on("message", async (seed) => {
     const { out, ...taps } = await replay(log, seed, frames, plan.instrument);
-    parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, ceiling, rate: RATE, ...taps }) });
+    parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, rate: RATE, ...taps }) });
   });
 }

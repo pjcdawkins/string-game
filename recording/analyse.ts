@@ -230,15 +230,13 @@ export interface SignalCheck {
   nonFinite: number;
   peak: number;
   clipped: number; // samples at or beyond full scale
-  saturated: number; // share of samples at or above `ceiling`
   rmsDb: number;
 }
 
-export function checkSignal(channels: Float32Array[], ceiling = Infinity): SignalCheck {
+export function checkSignal(channels: Float32Array[]): SignalCheck {
   let nonFinite = 0;
   let peak = 0;
   let clipped = 0;
-  let hot = 0;
   let sum = 0;
   let n = 0;
   for (const c of channels) {
@@ -251,11 +249,10 @@ export function checkSignal(channels: Float32Array[], ceiling = Infinity): Signa
       const a = Math.abs(v);
       if (a > peak) peak = a;
       if (a >= 1) clipped++;
-      if (a >= ceiling) hot++;
       sum += v * v;
     }
   }
-  return { nonFinite, peak, clipped, saturated: hot / n, rmsDb: db(Math.sqrt(sum / n)) };
+  return { nonFinite, peak, clipped, rmsDb: db(Math.sqrt(sum / n)) };
 }
 
 /**

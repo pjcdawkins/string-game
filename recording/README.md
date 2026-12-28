@@ -75,8 +75,6 @@ On main at 7538f78, quarter = 60, 541 judged notes a run, noise seeds 1 to 20
   an octave or a higher partial. 3.6 of them are under slurs, where the finger or
   string changes in mid-bow. Before #85 it was 9.1. The Bb4 at bar 30 beat 1.5
   fails most often, 13 times in 20.
-- About 2.1% of samples are within a tenth of the safety saturator's ceiling
-  at the app's default bow speed and pressure.
 - No stopped string sounds its open pitch when the bow leaves it. Before #83 about
   40 of 142 did.
 - Tuning (seed 1): typical error 2 cents, 95% of notes within about 6.
@@ -89,10 +87,9 @@ tunings are defined in `src/intonation.ts` and compared in `MODEL_NOTES.md`,
 
 The limits in `report.ts` only catch what is plainly wrong: a pitch more than a
 quarter tone out for most of a note, a note 25 dB below the typical one,
-over 0.1% of samples heavily saturated, a heard peak within 1 dB of clipping, or
+a body in the browser that differs from the one in Node, a heard peak within 1 dB of clipping, or
 a left string sounding its open pitch above -20 dB against the bowed one.
-They are not set to make main pass. The saturator's ceiling is measured on each
-branch by overdriving the output stage.
+They are not set to make main pass.
 
 Two choices of the player affected the count when they were tried, on two seeds
 each before #83 and #85. Moving the bow nearer the bridge on higher notes doubled
