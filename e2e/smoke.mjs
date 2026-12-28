@@ -859,6 +859,12 @@ else ok("another tap folds it");
 await page.click("#pieceLine");
 if (!(await barIs("visible"))) fail("a tap on the line does not show the bar");
 else ok("a tap on the line shows it");
+await page.click("#pieceToggle");
+await page.click("#pieceToggle"); // playing again, with the focus on this button
+await barIs("hidden");
+await page.keyboard.press("Space");
+if (!(await barIs("visible")) || (await piece()).status !== "playing") fail("Space after the bar has folded does not show it");
+else ok("Space shows the bar again after it has folded from under the focus");
 await page.setViewportSize({ width: 1280, height: 800 });
 await page.waitForTimeout(3500);
 if (!(await bar()).shown) fail("the bar folds on a large screen");
@@ -901,6 +907,35 @@ const stepped = { ...(await piece()), text: await page.getAttribute("#pieceSeek"
 if (stepped.status !== "playing" || stepped.elapsed < jumped.elapsed + 0.5 || stepped.bowDir !== 0 || !/^1:\d\d of 2:08$/.test(stepped.text))
   fail(`arrow key on the slider: ${JSON.stringify(stepped)}`);
 else ok("arrow keys move the slider, not the bow");
+// on a phone the bar stays while it is in use, for longer than it otherwise would, and folds after
+const staysThenFolds = async (what, release) => {
+  await page.waitForTimeout(3500);
+  const stayed = (await bar()).shown;
+  await release();
+  const folded = await barIs("hidden");
+  if (!stayed || !folded) fail(`on a phone, ${what}: the bar ${stayed ? "does not fold afterwards" : "folds too soon"}`);
+  else ok(`on a phone the bar stays while ${what}, then folds`);
+};
+await page.setViewportSize({ width: 390, height: 664 });
+await page.waitForTimeout(300);
+await page.focus("#pieceToggle");
+await page.keyboard.press("Tab");
+await staysThenFolds("the keyboard is in it", async () => {
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab"); // past Stop, to the line
+});
+await page.click("#pieceLine");
+await page.click("#pieceToggle");
+await staysThenFolds("the piece is paused", () => page.click("#pieceToggle"));
+await page.click("#pieceLine");
+await page.waitForTimeout(300); // until it has slid into place
+const thumb = await page.locator("#pieceSeek").boundingBox();
+await page.mouse.move(thumb.x + thumb.width * 0.3, thumb.y + thumb.height / 2);
+await page.mouse.down();
+await page.mouse.move(thumb.x + thumb.width * 0.4, thumb.y + thumb.height / 2, { steps: 3 });
+await staysThenFolds("the slider is dragged", () => page.mouse.up());
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(300);
 await page.keyboard.press("Escape");
 if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
 else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);

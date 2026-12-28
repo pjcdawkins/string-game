@@ -301,6 +301,8 @@ export class Listen {
    * looks different on a phone (style.css). */
   private fold(folded: boolean): void {
     clearTimeout(this.folding);
+    // keep the focus, or Space would next stop the piece (does nothing where the line is not shown)
+    if (folded && this.bar.contains(document.activeElement)) this.line.focus();
     this.bar.classList.toggle("folded", folded);
     this.line.setAttribute("aria-expanded", String(!folded));
     if (folded || this.player.status !== "playing") return; // paused, it waits for the user
