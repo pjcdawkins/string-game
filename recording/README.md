@@ -775,6 +775,11 @@ kept its swells to two bars or more. It now goes by what a listener has: seconds
 One set of numbers for all, chosen to stay close to what the user had approved in eleven pieces: the new curves have a correlation of 0.94 to 0.98 with the old, and half of all moments are within 0.2 to 0.5 dB of what they were (95% within 0.6 to 1.3).
 What each source says (`SAYS`) and the 5 dB of a swell are taste, and stay as they were.
 
+*Wrong notes a run*, after `rubato`, `ease`, `weight` and `span` went, and then with the drifting bow of `main` merged in (6 to 16 seeds):
+Allemanda 0.3 ± 0.1, then 1.8 ± 0.5; Sarabanda 0.2 ± 0.1, 0.9 ± 0.3; Giga 1.2 ± 0.3, 1.9 ± 0.3; cello Prelude 0.7 ± 0.3, 0.8 ± 0.4; Allemande
+0.8 ± 0.4, 1.2 ± 0.4; Sarabande 0.3 ± 0.1, 0.2 ± 0.1; La Folia 4.9 ± 0.7, 6.2 ± 0.6; Caprice 4.5 ± 0.8, 11.5 ± 1.0. `main` alone, without this
+phrasing, has 0.9 ± 0.4 in the Allemanda and 8.6 ± 0.8 in the Caprice, so most of the Caprice's rise is the drifting bow's.
+
 ### Pillars and ornament
 
 A `weight:` once made chord changes stand out from the ornament between them, by 1 to 2 dB up and 1.5 down. The user found the differences too much, no score used it, and it is gone. What the harmony says is in the swells.
