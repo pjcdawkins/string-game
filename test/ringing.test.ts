@@ -3,6 +3,7 @@ import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { STRINGS_OF } from "../src/instrument";
 import { Player } from "../src/player/player";
 import { PLAYER_DEFAULTS } from "../src/state";
+import { perform } from "../src/pieces/perform";
 import { simViolin } from "./simViolin";
 import { keepDown, landEarly } from "../recording/ringing";
 import type { PlannedNote } from "../recording/plan";
@@ -30,6 +31,18 @@ describe("fingers left down", () => {
     expect(keepDown(long([0, 57, 1], [1, 62, 0], [2, 69, 0], [1, 62, 0], [2, 69, 0]), "all")[0].until).toBeCloseTo(1.26, 2);
     expect(keepDown(long([3, 79, 2], [2, 69, 0], [1, 62, 0], [2, 69, 0]), "all")[0].until).toBeCloseTo(0.78, 2);
     expect(keepDown(long([3, 79, 2], [2, 69, 0], [1, 62, 0], [3, 79, 2]), "all")[0].until).toBe(1.5);
+  });
+
+  it("lets one voice of a double stop ring on under the other", () => {
+    const [low, high] = line([0, 62, 4], [1, 66, 2]);
+    const kept = keepDown([{ ...low, end: 0.25 }, { ...high, start: 0, end: 0.75 }], "chord");
+    expect(kept.map((k) => [k.note.name, k.from])).toEqual([["62", 0.25]]);
+  });
+
+  it("lifts when the harmony changes under a held note", () => {
+    const [g, c] = line([1, 67, 3], [2, 72, 2]);
+    const chordAt = (t: number): string => (t < 0.5 ? "C" : "F");
+    expect(keepDown([g, { ...c, end: 2 }], "chord", undefined, chordAt, [0, 0.5]).map((k) => k.until)).toEqual([0.5]);
   });
 
   it("lays one finger across a fifth", () => {
@@ -66,11 +79,23 @@ describe("fingers down early", () => {
     expect(early(line([1, 65, 2], [2, 76, 1, 7]))).toEqual([]);
   });
 
+  it("remembers a finger that holds a note under many short ones", () => {
+    const short = line(...Array.from({ length: 40 }, (_, i): [number, number, number] => (i % 2 ? [2, 71, 1] : [2, 69, 0])), [3, 81, 4]);
+    const held = { ...line([1, 65, 4])[0], end: 11 };
+    expect(landEarly([held, ...short], []).filter((e) => e.note.finger === 4)).toEqual([]);
+  });
+
   it("takes a finger that was left down away in time", () => {
     // D4 (4 on the G) rings on under the open E, until 4 has to go to D5 on the A
     const notes = line([0, 62, 4], [3, 76, 0], [2, 74, 4]);
     expect(early(notes, keepDown(notes, "all"))).toEqual([["74", 0.4, 0]]);
   });
+});
+
+it("plays no further than it is asked to", () => {
+  const { frames } = perform([{ time: 0, string: 1, stop: 0.2, bow: 1, bowX: 0, speed: 0.2, force: 0.4 }, { time: 0.5, bow: 0 }, { time: 0.7, keep: [] }], 0.5);
+  expect(frames[frames.length - 1].time).toBe(0.5);
+  expect(frames.every((f, i) => !i || f.time >= frames[i - 1].time)).toBe(true);
 });
 
 it("a string rings on under a finger that is kept down, and dies when it is let go", () => {

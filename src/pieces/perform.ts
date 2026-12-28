@@ -192,7 +192,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   };
 
   let t = 0;
-  for (const a of [...actions, { time: end }]) {
+  // a finger can be left down for longer than that
+  for (const a of [...actions.filter((x) => x.time <= end + 1e-6), { time: end }]) {
     const gap = a.time - t;
     const steps = Math.max(1, Math.ceil(gap * FPS - 1e-6));
     for (let i = 1; i <= steps; i++) {

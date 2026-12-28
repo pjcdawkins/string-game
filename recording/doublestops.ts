@@ -638,7 +638,7 @@ export function planVoices(
   });
   // --- the fingers that stay down where the bow has left
   const harmony = chords.map((c) => ({ from: seconds(c.tick), until: seconds(c.tick + c.ticks), name: c.name }));
-  const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name);
+  const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name, harmony.map((c) => c.from));
   for (const { note, from, leaves } of landEarly(planned, kept, on.hand)) {
     const a = actions.find((x) => atOnce(x.time, note.start));
     if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });

@@ -54,10 +54,12 @@ function strainOf(notes: PlannedNote[], hand: Hand): number {
   return Math.min(...ways.map((g) => g.strain));
 }
 
-/** The fingers left down in these notes, sorted by start. `chordAt` names the harmony, if the score does. */
-export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.violin, chordAt: (time: number) => string | undefined = () => undefined): Kept[] {
+/** The fingers left down in these notes, sorted by start. `chordAt` names the harmony, if the score does, and it `changes` at these times. */
+export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.violin, chordAt: (time: number) => string | undefined = () => undefined, changes: number[] = []): Kept[] {
   if (ring === "off") return [];
-  const starts = [...new Set(notes.map((n) => n.start))].sort((a, b) => a - b);
+  // whenever something changes: a note starts, one ends under another, or the harmony moves on
+  const ends = notes.map((n) => n.end).filter((t) => notes.some((n) => n.start < t - 1e-6 && n.end > t + 1e-6));
+  const times = [...notes.map((n) => n.start), ...ends, ...changes].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 1e-6);
   const coming = [...notes].sort((a, b) => a.start - b.start);
   let next = 0;
   let sounding: PlannedNote[] = [];
@@ -86,7 +88,7 @@ export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.vi
     return faint;
   };
 
-  for (const t of starts) {
+  for (const t of times) {
     // the notes whose string the bow is just leaving
     const left = sounding.filter((n) => n.end <= t + 1e-6);
     while (coming[next]?.start <= t + 1e-6) sounding.push(coming[next++]);
@@ -135,12 +137,14 @@ export function landEarly(notes: PlannedNote[], kept: Kept[], hand: Hand = HANDS
   const sorted = [...notes].sort((a, b) => a.start - b.start);
   let previous = -Infinity; // the start before this one
   let latest = -Infinity;
-  return sorted.flatMap((n, i) => {
+  let around: PlannedNote[] = []; // the notes before this one that may not be over
+  return sorted.flatMap((n) => {
     if (n.start > latest + 1e-6) [previous, latest] = [latest, n.start];
+    const before = (around = around.filter((o) => o.end > n.start - EARLY.most));
+    around = [...before, n];
     if (!n.stop || !n.finger || n.plucked || n.hand === undefined || previous === -Infinity) return [];
     const from = n.start - Math.min(EARLY.most, EARLY.share * (n.start - previous));
-    // no more than two strings sound at once, but a held note can go back far
-    const recent = sorted.slice(Math.max(0, i - 24), i).filter((o) => o.start < n.start - 1e-6 && o.end > from + 1e-6);
+    const recent = before.filter((o) => o.start < n.start - 1e-6 && o.end > from + 1e-6);
     const elsewhere = (o: PlannedNote): boolean => o.finger === n.finger && o.stop > 0 && semisOf(o) !== semisOf(n);
     if (recent.some((o) => elsewhere(o) || (o.string === n.string && o.stop <= n.stop)) || strainOf([n, ...recent], hand) === Infinity) return [];
     const down = kept.filter((k) => k.from <= from + 1e-6 && k.until >= n.start - 1e-6);
