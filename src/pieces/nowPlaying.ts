@@ -54,12 +54,17 @@ export class NowPlaying {
     this.controls = controls;
   }
 
-  /** Call it from a tap or key press: the browser may refuse it otherwise. */
+  /** Call it from a tap or key press, if start() can only follow later: Safari lets an element play
+   * by itself once it was loaded in a tap. */
+  unlock(): void {
+    if (!this.audio?.src) this.loaded().load();
+  }
+
+  /** Call it from a tap or key press, or after unlock(): the browser may refuse it otherwise. */
   start(titles: Titles): void {
     this.wanted = true;
     this.interrupted = false;
-    const audio = (this.audio ??= this.makeAudio());
-    if (!audio.src) audio.src = this.url ||= URL.createObjectURL(new Blob([quietWav()], { type: "audio/wav" }));
+    const audio = this.loaded();
     audio.play().catch(() => {}); // the piece plays on without it
     const session = navigator.mediaSession;
     if (!session) return;
@@ -100,6 +105,12 @@ export class NowPlaying {
     } catch {
       // only for show
     }
+  }
+
+  private loaded(): HTMLAudioElement {
+    const audio = (this.audio ??= this.makeAudio());
+    if (!audio.src) audio.src = this.url ||= URL.createObjectURL(new Blob([quietWav()], { type: "audio/wav" }));
+    return audio;
   }
 
   private makeAudio(): HTMLAudioElement {

@@ -1070,7 +1070,8 @@ await isShown("/cello cello cello", "which is not taken for a choice");
 const playPiece = async (title) => {
   await page.click("#listenBtn");
   await page.click(`.piece >> text=${title}`);
-  await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.2, null, { timeout: 8000 });
+  // the list closes when it starts: until then the piece before plays on
+  await page.waitForFunction(() => !document.querySelector("#pieces").open && window.__debug.pieces.elapsed > 0.2, null, { timeout: 8000 });
 };
 await playPiece("Giga");
 await isShown("/violin violin violin", "a violin piece shows the violin's address");
@@ -1112,6 +1113,71 @@ res = await keyboardBowUntil(65.2);
 if ((await labels()) !== "C2 G2 D3 A3" || Math.abs(res.freq - 65.2) > 65.2 * 0.04) fail(`/cello has ${await labels()} and its open C is at ${res.freq.toFixed(1)} Hz`);
 else ok("and it sounds like one from the start");
 await chooseInstrument("violin");
+
+// while the pieces are being planned (here on a slow device): the list says so, several are planned
+// at once, the one chosen goes first and says what it waits for, and can be given up
+{
+  const slow = await browser.newPage({ viewport: { width: 390, height: 664 } });
+  slow.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  await slow.addInitScript(() => {
+    localStorage.setItem("stringGame.helpSeen", "1");
+    window.__held = []; // plans held back until they are let go
+    window.__hold = true;
+    window.Worker = class extends Worker {
+      set onmessage(f) {
+        super.onmessage = (e) => (window.__hold ? window.__held.push(() => f(e)) : f(e));
+      }
+    };
+    window.__letGo = () => {
+      window.__hold = false;
+      for (const f of window.__held.splice(0)) f();
+    };
+  });
+  await slow.goto(url + "violin");
+  await slow.waitForFunction(() => window.__debug !== undefined);
+  await slow.click("#listenBtn");
+  await slow.waitForSelector(".piece");
+  const rows = () => slow.evaluate(() => ({
+    pending: [...document.querySelectorAll(".piece-length:empty")].filter((el) => getComputedStyle(el, "::before").animationName === "spin").length,
+    preparing: [...document.querySelectorAll(".piece.preparing")].map((el) => el.innerText.replace(/\s+/g, " ").trim()),
+    said: document.querySelector("#pieces .wait-status").textContent,
+    open: document.querySelector("#pieces").open,
+    playing: window.__debug.pieces.active,
+  }));
+  const pieceCount = await slow.locator(".piece").count();
+  if ((await rows()).pending !== pieceCount) fail(`not every piece shows that it is being planned (${JSON.stringify(await rows())})`);
+  else ok("the list shows that the pieces are being planned");
+  const is = async (what, title) => {
+    const r = await rows();
+    if (r.preparing.join() !== (title ? `${title} Preparing…` : "") || r.said !== (title ? `Preparing: ${title}` : "") || r.playing) fail(`${what}: ${JSON.stringify(r)}`);
+    else ok(what);
+  };
+  await slow.click(".piece >> text=Corrente");
+  await is("a piece that is not ready says so when chosen", "Corrente");
+  await slow.click(".piece >> text=Caprice");
+  await is("choosing another takes its place", "Caprice No. 24 in A minor, Op. 1 No. 24");
+  if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/list-end.png` });
+  await slow.click("#closePieces");
+  await is("closing the list gives it up", "");
+  await slow.click("#listenBtn");
+  await slow.click(".piece >> text=Giga");
+  if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/list.png` });
+  await slow.evaluate(() => window.__letGo());
+  await slow
+    .waitForFunction(() => window.__debug.pieces.elapsed > 0.2 && !document.querySelector("#pieces").open && !document.querySelector(".preparing"), null, { timeout: 15000 })
+    .then(() => slow.textContent("#pieceTitle"))
+    .then((title) => (title === "Giga" ? ok("the one last chosen plays when it is ready") : fail(`${title} plays`)), () => fail("the piece chosen never played"));
+  await slow.goto(url + "cello/bwv1007-1-prelude"); // held back again
+  await slow.waitForSelector("#invite[open]");
+  await slow.click("#invitePlay");
+  const label = await slow.innerText("#invitePlay");
+  if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/invite.png` });
+  await slow.evaluate(() => window.__letGo());
+  const plays = await slow.waitForFunction(() => window.__debug.pieces.elapsed > 0.2, null, { timeout: 15000 }).then(() => true, () => false);
+  if (label.trim() !== "Preparing…" || !plays) fail(`Play on a link: "${label}", ${plays ? "played" : "did not play"}`);
+  else ok("Play on a link does the same");
+  await slow.close();
+}
 
 // a link to a piece: it waits for a tap, without the help, and says how to play afterwards
 await page.evaluate(() => localStorage.removeItem("stringGame.helpSeen"));

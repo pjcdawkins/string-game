@@ -461,8 +461,8 @@ every time, so the planner no longer does that.
 
 It is also the piece for `npm run performance`. In a 4-core cloud container the violin model takes 3 to 4% of
 the time each audio block has, no more at the end than at the start. The heap of the page is the same after
-90 plays as after 45, and steady through the whole piece. The pieces are planned in a worker when
-the list first opens, so the page does not wait for them. It does not read the audio thread's own heap, but the memory of the
+90 plays as after 45, and steady through the whole piece. The pieces are planned in up to 4 workers when
+the list first opens, so the page does not wait for them, and one that is chosen goes first, alone. It does not read the audio thread's own heap, but the memory of the
 whole renderer process levelled off too, over 60 plays.
 
 Not done: accents only count at the start of a bow, and there is no vibrato.
