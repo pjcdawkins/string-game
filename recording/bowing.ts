@@ -756,7 +756,9 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     const lasts = ends[k] - first.start;
     const room = roomy(lasts);
     // more bow, in powers of e, but no more than there is
-    const wide = Math.min((LAB.broad ?? 0) * room + (LAB.brisk ?? 0) * (1 - room), Math.max(0, Math.log((1.4 * BOW_LIMIT) / travel)));
+const extra = (LAB.broad ?? 0) * room + (LAB.brisk ?? 0) * (1 - room);
+    const reaches = LAB.reaches ? Math.log(LAB.reaches / (planned / (2 * BOW_LIMIT) * 65 / lasts)) : Infinity; // up to so many cm/s of hair
+    const wide = Math.max(0, Math.min(extra, reaches, Math.log((1.4 * BOW_LIMIT) / travel)));
     const spot = onHair(bestPlace(stroke, lasts, style.stress));
     const holds = PLACES.holds + (PLACES.travels - PLACES.holds) * room;
     const best = -DRAW.place * BOW_LIMIT * Math.log2(Math.max(0.35, first.event.loud * strokeWeight(stroke, style.stress)));
@@ -832,7 +834,7 @@ export function drawBow(
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
     const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
-    const wide = Math.min(LAB.most ?? 1.8, Math.max(1, gained) ** (LAB.out ?? 0.6));
+    const wide = Math.min(LAB.most ?? 1.8, Math.max(1, gained) ** ((LAB.out ?? 0.6) * Math.max(0, 1 - (LAB.near ?? 0) * Math.log2(Math.max(1, first.event.loud * strokeWeight(stroke, style.stress))))));
     const followed = LAB.places ? (LAB.press ?? 1) * Math.max(1, gained) / wide ** 2 : instrument === "cello" ? gained :  gained < 1 || stroke.wins ? 1 : gained ** LIGHTEST;
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
