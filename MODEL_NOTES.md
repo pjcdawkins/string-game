@@ -2060,7 +2060,8 @@ and the elastic wrist (`wrist.ts`), which the user suggested as the one place fo
 | down bows | 8.8, 0.48 | | 4.4, 0.33 |
 | cello Allemande, both | 4.9, 0.37 | | 2.5 to 2.9, 0.24 to 0.34 |
 
-  So the bow slows for only 12 ms before it turns, is back at speed after 50 to 60, and bites less (`SAME_BITE` 1.3, `BITE` 1.5, `GENTLE` 0.8). A gentle start is still gentler in its bite, but no longer slow: it was the slowness that made the hole.
+  So the bow slows for only 8 ms before it turns, is back at speed after 50 to 60, and bites less (`SAME_BITE` 1.3, `BITE` 1.5, `GENTLE` 0.8). A gentle start is still gentler in its bite, but no longer slow: it was the slowness that made the hole.
+  (It was 12 ms when it was chosen by ear, but the shaping of strokes then read the speed only every 5 ms and hid most of it. Read exactly, 12 ms made the hole up to 0.5 dB deeper and the Allemanda 1.3 wrong notes a run for 0.4; 8 ms makes it 0.7 shallower, for 0.5.)
 - *A beat is leant into* (`leanInto`). Its emphasis was a step in weight of up to 5.5 dB at the turn. Now a joined stroke starts with the speed and weight of the last one and has its own after 0.18 s. An accent in the score, a chord or a lifted stroke does not. On
   a cello, and on a string that is still, the weight leans in only as far as the speed does: with less they did not speak (cello Allemande 7 wrong notes a run for 0.3, Allemanda 5 for 1.3).
 - *A lifted bow draws on while its weight comes off*, over 20 ms. The first try slowed the bow to let the note go; it stopped on the string and choked it ("too detached"). Over 70 ms the string slips to its octave (Giga 3.5 wrong notes a run for 1.5).

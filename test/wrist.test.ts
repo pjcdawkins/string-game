@@ -24,13 +24,13 @@ describe("an elastic wrist", () => {
   it("swings the bow through the turn, and takes the weight off for a moment", () => {
     const v = curve(elastic, "bowVelocity");
     const before = at(v, turn - 0.03);
-    expect(Math.abs(at(v, turn - 0.005))).toBeLessThan(0.65 * Math.abs(before));
+    expect(Math.abs(at(v, turn - 0.002))).toBeLessThan(0.65 * Math.abs(before));
     expect(at(v, turn)).toBeCloseTo(0, 6);
     expect(Math.abs(at(v, turn + 0.03))).toBeLessThan(0.8 * Math.abs(before)); // unhurried, but with no hole in the sound
     expect(at(v, turn + 0.085)).toBeCloseTo(-before, 1);
-    // no step: a stiff arm's is the whole speed of the bow
+    // in steps of about an audio block; a stiff arm's only one is the whole speed of the bow
     const jump = (c: Curve): number => Math.max(...c.filter((e) => Math.abs(e.time - turn) < 0.05).map((e, i, all) => (i ? Math.abs(e.value - all[i - 1].value) : 0)));
-    expect(jump(v)).toBeLessThan(0.35 * Math.abs(before));
+    expect(jump(v)).toBeLessThan(0.5 * Math.abs(before));
     expect(jump([{ time: turn - 0.01, value: at(curve(stiff, "bowVelocity"), turn - 0.01) }, ...curve(stiff, "bowVelocity")])).toBeGreaterThan(Math.abs(before));
 
     const f = curve(elastic, "bowForce");

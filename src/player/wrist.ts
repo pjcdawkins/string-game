@@ -18,7 +18,7 @@ import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
-const SLOW_S = 0.012;
+const SLOW_S = 0.008;
 const SPEED_UP_S = 0.05;
 /** Under a slur, where the bow only rolls over to another string, it slows for this long before. */
 const ROLL_SLOW_S = 0.02;
@@ -43,7 +43,7 @@ const DRAWN = { speedUpS: 0.06, bite: 1.2, crossWeight: 0.1 };
 /** A note that comes out loud can be let in more gently still, in any stroke that has the time: not at all in `from`
  * seconds, all the way from `to` on. In quick separate strokes the arm is hardly ever at a steady speed, so the bow slows down
  * for longer before the turn too (`slowS`), and has 90% of its speed after 0.11 s. The weight takes `leanS` longer to come back. */
-const GENTLE = { speedUpS: 0.06, bite: 0.8, crossWeight: 0.1, slowS: 0.012, leanS: 0, from: 0.15, to: 0.25 };
+const GENTLE = { speedUpS: 0.06, bite: 0.8, crossWeight: 0.1, slowS: 0.008, leanS: 0, from: 0.15, to: 0.25 };
 const BRISK_S = 0.3;
 const BROAD_S = 0.5;
 /** On a new string, a long stroke gathers speed more slowly still where the bow is nearer the bridge than
