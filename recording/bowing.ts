@@ -34,9 +34,12 @@ export type Wrist = keyof typeof WRISTS;
 export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnProperty.call(WRISTS, name);
 
 /** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
- * on it gives fully. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
+ * on it gives fully. 0.08 is about the limit of a player's separate bows. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
  * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?". */
-const GIVES = { same: { stiff: 0.1, loose: 0.12 }, crossing: { stiff: 0.16, loose: 0.2 } };
+const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 } };
+
+/** Reaching or leaving two strings this soon after a stroke starts (seconds) is part of its attack, as is a rolled chord, however long the roll. */
+const CHORD_S = 0.15;
 
 /** The one open string that is slow to swing when a slur brings it in, and each time another: the violin's A. It is caught
  * more firmly (see CATCH in wrist.ts). The others speak well as they are, and so do the cello's. */
@@ -49,7 +52,7 @@ export const handsMove = ({ bow, string, stop, hold }: Action): boolean =>
 /** Marks how far the wrist gives at each turn of the bow on the string, and where the bow rolls over
  * from one string to another under a slur. At a turn the quicker of the two strokes decides, and
  * under a slur the length of the new note. Where the bow is lifted, as between detached notes, or taken back, it does not turn. */
-export function loosenWrist(actions: Action[], end: number, wrist?: Wrist, instrument: InstrumentName = "violin"): void {
+export function loosenWrist(actions: Action[], end: number, wrist?: Wrist, instrument: InstrumentName = "violin", rolls: number[] = []): void {
   if (wrist === "stiff") return;
   const giveFor = (seconds: number, { stiff, loose }: { stiff: number; loose: number }): number => (wrist ? 1 : Math.min(1, (seconds - stiff) / (loose - stiff)));
   const strokes = actions.filter((a) => a.bow !== undefined);
@@ -67,18 +70,21 @@ export function loosenWrist(actions: Action[], end: number, wrist?: Wrist, instr
     const give = giveFor(quicker, crossings.has(a) ? GIVES.crossing : GIVES.same);
     if (give > 0) a.give = give;
   });
-  let under: number | undefined; // the string, if only one is under the bow
+  let under: number[] = []; // the strings, whether or not the bow moves
   let bowing = false;
+  let since = 0; // when this stroke started
   const moves = actions.filter(handsMove);
   moves.forEach((a, i) => {
     const from = under;
-    if (a.hold) under = undefined;
-    else if (a.string !== undefined) under = a.string;
-    if (a.bow !== undefined) bowing = a.bow !== 0;
-    else if (bowing && from !== undefined && under !== undefined && from !== under) {
+    if (a.hold) under = a.hold.map((h) => h.string);
+    else if (a.string !== undefined) under = [a.string];
+    if (a.bow !== undefined) [bowing, since] = [a.bow !== 0, a.time];
+    else if (bowing && from.length && under.some((s) => !from.includes(s))) {
+      // the bow rolls through a chord while it is still setting off
+      if (from.length + under.length > 2 && (a.time - since < CHORD_S || rolls.some((t) => Math.abs(t - a.time) < 1e-6))) return;
       const give = giveFor((moves[i + 1]?.time ?? end) - a.time, GIVES.crossing);
       if (give > 0) a.give = give;
-      if (a.stop === 0 && under === SLOW_TO_SWING[instrument]) a.catches = true;
+      if (a.stop === 0 && from.length === 1 && under.length === 1 && under[0] === SLOW_TO_SWING[instrument]) a.catches = true;
     }
   });
 }

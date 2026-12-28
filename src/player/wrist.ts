@@ -8,7 +8,7 @@
  * which has no motion of its own yet, the arm leans in instead, but unhurriedly: caught at
  * full speed a string needs so much weight that every change of string is an accent. For
  * the same reason the bow slows as it rolls over to another string under a slur, and draws
- * the new one out.
+ * the new one out. The nearer to the bridge it meets a silent string, the less speed the string can take.
  *
  * The hand gives way before the turn, so the player has to know that it is coming. In a
  * piece they do; a key press does not say. So this works on what the bow has been
@@ -44,9 +44,17 @@ const DRAWN = { speedUpS: 0.08, bite: 1.2, crossWeight: 0.25 };
 const GENTLE = { speedUpS: 0.16, bite: 1.2, crossWeight: 0.1, slowS: 0.04, leanS: 0.03, from: 0.15, to: 0.25 };
 const BRISK_S = 0.3;
 const BROAD_S = 0.5;
+/** On a new string, a long stroke gathers speed more slowly still where the bow is nearer the bridge than
+ * this share of the string: the least force that keeps one slip a period goes with speed / share squared.
+ * No more than NEAR_MOST times as slowly. */
+const NEAR_SHARE = 0.2;
+const NEAR_MOST = 2;
 /** Onto another string under a slur: the bow slows to this share of its speed over the last
  * SLOW_S, and is back after `speedUpS`, with no more bite than any new note. */
-const ROLL = { speed: 0.5, speedUpS: 0.1 };
+const ROLL = { speed: 0.5, speedUpS: 0.1, lean: 0 };
+/** Onto two strings each has half the weight, and one is nearer the bridge for its length than suits it. So
+ * the bow slows more and for longer, with `lean` times the weight on top at first, gone when it is back at speed. */
+const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 0.5 };
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;
@@ -63,6 +71,7 @@ export interface Turn {
   end: number; // of the stroke
   crossing: boolean; // onto another string
   period: number; // of the note it turns into (seconds); of two, the lower
+  share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
   gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
 }
@@ -71,6 +80,7 @@ export interface Turn {
 export interface Roll {
   time: number;
   end: number; // when the hands next do something
+  pair: boolean; // onto two strings, one or both of them new
   give: number;
 }
 
@@ -95,12 +105,14 @@ function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: numb
     return usual + (soft - usual) * gentle;
   };
   return {
-    speedUpS: between(SPEED_UP_S, DRAWN.speedUpS, GENTLE.speedUpS),
+    speedUpS: between(SPEED_UP_S, DRAWN.speedUpS, GENTLE.speedUpS) * (1 + (nearness(turn) - 1) * drawn),
     bite: between(turn.crossing ? BITE : SAME_BITE, DRAWN.bite, GENTLE.bite),
     crossWeight: between(CROSS_WEIGHT, DRAWN.crossWeight, GENTLE.crossWeight),
     leanS: LEAN_S + LEAN_PERIODS * turn.period + GENTLE.leanS * gentle,
   };
 }
+/** How many times as long a turn onto another string takes to get up to speed for being near the bridge. */
+const nearness = ({ crossing, share }: Turn): number => (crossing ? Math.min(NEAR_MOST, Math.max(1, (NEAR_SHARE / share) ** 2)) : 1);
 
 /** Reads a curve at times that only go forward. */
 function reader(curve: Curve): (time: number) => { time: number; value: number } {
@@ -178,7 +190,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
   const forceAt = reader(force);
   const settledAt = reader(settled);
   const bowed: { velocity: Curve; force: Curve } = { velocity: [], force: [] };
-  const slowed = (share: number): number => 1 - (1 - ROLL.speed) * passing(share);
+  const slowed = (share: number, { pair }: Roll): number => 1 - (1 - (pair ? ROLL_ONTO_TWO : ROLL).speed) * passing(share);
   let next = 0; // the first still to come
   for (const time of times) {
     while (rolls[next]?.time <= time + 1e-9) next++;
@@ -188,12 +200,14 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     const roll = rolls[next - 1];
     if (roll && time < roll.end - 1e-9) {
       const since = time - roll.time;
-      v = loosen(v, v * slowed(since / ROLL.speedUpS), roll);
+      const { speedUpS, lean } = roll.pair ? ROLL_ONTO_TWO : ROLL;
+      const back = Math.min(speedUpS, roll.end - roll.time); // before the hands do anything else
+      v = loosen(v, v * slowed(since / back, roll), roll);
       // the player's own bite, which this replaces, may last a frame longer
-      if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since), roll);
+      if (since < BITE_S + 0.04) f = loosen(f, unbitten * keyBite(since) * (1 + lean * passing(since / back)), roll);
     }
     const coming = rolls[next];
-    if (coming && coming.time - time < SLOW_S) v = loosen(v, v * slowed((coming.time - time) / SLOW_S), coming);
+    if (coming && coming.time - time < SLOW_S) v = loosen(v, v * slowed((coming.time - time) / SLOW_S, coming), coming);
     add(bowed.velocity, time, v);
     add(bowed.force, time, f);
   }

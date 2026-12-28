@@ -6,6 +6,7 @@
  * own settings. The result is a track for the audio worklet and, for the same
  * times, what the scene should draw.
  */
+import { HANDS } from "../../recording/body";
 import { handsMove } from "../../recording/bowing";
 import type { Action } from "../../recording/plan";
 import { controlSetters } from "../audio/track";
@@ -14,6 +15,7 @@ import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
+import { drift, leanIn } from "../player/contact";
 import { giveAtCatches, giveAtRolls, giveAtTurns } from "../player/wrist";
 import type { Curve, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
@@ -98,7 +100,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const turns: Turn[] = [];
   const rolls: Roll[] = []; // onto another string in mid-stroke
   const catches: { time: number; end: number }[] = []; // onto an open one
-  const settled: Curve = []; // the bow's force without any bite
+  const settled: Curve = []; // the bow's force without any bite, on all the strings under it
   const aim: Curve = []; // the speed the bow is heading for
   let sinceTurn = false; // the stroke now being drawn started with one
 
@@ -112,12 +114,15 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   /** The string, or two, under the bow. */
   const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
 
-  /** Of the lowest note under the bow (seconds). */
-  const period = (): number => {
+  /** Each string under the bow, and how much of it is left to sound. */
+  const sounding = (): { string: number; length: number }[] => {
     const { secondString: second } = player;
     const held = [{ string: state.stringIdx, ...state }, ...(second ? [second] : [])];
-    return Math.max(...held.map(({ string, fingerOn, fingerPos }) => (fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1) / STRINGS_OF[instrument][string].spec.f0));
+    return held.map(({ string, fingerOn, fingerPos }) => ({ string, length: fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1 }));
   };
+
+  /** Of the lowest note under the bow (seconds). */
+  const period = (): number => Math.max(...sounding().map(({ string, length }) => length / STRINGS_OF[instrument][string].spec.f0));
 
   const apply = (a: Action): void => {
     const from = bowed();
@@ -125,11 +130,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     // with a new stroke, or alone for a p or f under a slur
     if (a.speed !== undefined) state.autoBowSpeed = a.speed;
     if (a.force !== undefined) state.bowForce = a.force;
-    settled.push({ time: a.time, value: state.bowForce });
     if (a.hold) {
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
+    settled.push({ time: a.time, value: state.bowForce * bowed().length });
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
     const starts = newStroke !== undefined && same(a.time, newStroke);
@@ -138,7 +143,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const caught = catches[catches.length - 1];
     if (caught?.end === Infinity && (starts || handsMove(a))) caught.end = a.time;
     if (a.catches && !starts) catches.push({ time: a.time, end: Infinity });
-    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, give: a.give });
+    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
@@ -148,7 +153,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -165,8 +170,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
-    if (a.bow && sinceTurn) turns[turns.length - 1].period = period(); // with the finger in its new place
     if (a.contact !== undefined) player.bowPos = a.contact;
+    if (a.bow && sinceTurn) {
+      const turn = turns[turns.length - 1]; // with the finger and the bow in their new places
+      turn.period = period();
+      // a cello's bow is heavy enough for its speed there: a slower one only chokes the string
+      if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
+    }
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
   };
 
@@ -185,6 +195,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   }
   for (const c of catches) c.end = Math.min(c.end, end);
   if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
+  const place = drifting(track);
+  for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
@@ -199,6 +211,26 @@ function withGive(controls: Track["controls"], { aim, turns, settled, rolls, cat
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
     ...force.map((e) => ({ ...e, name: "bowForce" as const })),
   ].sort((a, b) => a.time - b.time);
+}
+
+/** Has the bow drift along the string in the track instead of jumping, and says where it then is
+ * at times that only go forward. */
+function drifting(track: Track): (time: number) => number | undefined {
+  const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
+  const wanted = curve("bowPosition");
+  const { stringMm } = HANDS[track.instrument ?? "violin"];
+  const pair = [{ time: 0, value: 0 }, ...track.strings.map(({ time, second }) => ({ time, value: second === undefined ? 0 : 1 }))];
+  const place = drift({ wanted, velocity: curve("bowVelocity"), on: curve("bowOn"), pair, end: track.end, stringMm });
+  track.controls = [
+    ...track.controls.filter(({ name }) => name !== "bowPosition" && name !== "bowForce"),
+    ...place.map((e) => ({ ...e, name: "bowPosition" as const })),
+    ...leanIn(curve("bowForce"), wanted, place).map((e) => ({ ...e, name: "bowForce" as const })),
+  ].sort((a, b) => a.time - b.time);
+  let i = 0;
+  return (time) => {
+    while (place[i + 1]?.time <= time + 1e-9) i++;
+    return place[i]?.value;
+  };
 }
 
 /** The hands as they are now. */
