@@ -91,7 +91,7 @@ export interface Roll {
 
 /** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
  * then lifted, it draws on while its weight floats off over the last `offS` (no more than `offShare` of the stroke), so that the string rings on. A bow that stops on the string chokes it. */
-const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, lighter: 0.7, offS: 0.07, offShare: 0.4, left: 0.15, stepS: 0.005 };
+const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, speed: 0.5, offS: 0.07, offShare: 0.4, left: 0.15, stepS: 0.005 };
 export interface Ringing {
   time: number;
   end: number;
@@ -119,7 +119,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
       const speaks = Math.min(1, since / LETS_GO.speaksS);
       const g = 1 + deep * speaks * Math.cos(Math.PI * u);
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
-      out.push({ time: time + since, value: at(time + since).value * (of === "speed" ? g : g ** LETS_GO.lighter * floats) });
+      out.push({ time: time + since, value: at(time + since).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
     }
     while (curve[from]?.time < end - 1e-9) from++;
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
