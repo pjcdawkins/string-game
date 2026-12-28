@@ -829,6 +829,26 @@ else ok(`a piece plays, rms=${heard.rms.toFixed(4)} at ${heard.elapsed.toFixed(1
 const aids = () => page.evaluate(() => [getComputedStyle(document.querySelector(".tuner")).visibility === "visible", window.__debug.view.guideLinesWhite.visible]);
 if ((await aids()).some(Boolean)) fail(`the tuner or the guides show during a piece (${await aids()})`);
 else ok("a piece hides the tuner and the guides");
+// on a phone, the bar leaves the bow and the fingers in sight
+for (const [width, height] of [[390, 664], [390, 844], [320, 568], [740, 340]]) {
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(100);
+  const covered = await page.evaluate(() => {
+    const bar = document.querySelector("#pieceBar").getBoundingClientRect();
+    const listen = document.querySelector("#listenBtn").getBoundingClientRect();
+    const { view } = window.__debug;
+    const nut = view.stringToScreen(0, 0);
+    const fingers = view.stringToScreen(0.2, -0.13); // left of the lowest string
+    const bow = view.stringToScreen(0.7, 0);
+    if (bar.bottom > bow.clientY) return "the bow";
+    if (bar.right > Math.min(fingers.clientX, nut.clientX)) return "the fingers";
+    return bar.right > listen.left ? "Listen" : null;
+  });
+  if (covered) fail(`at ${width}x${height} the piece's bar covers ${covered}`);
+  else ok(`at ${width}x${height} the piece's bar covers neither the bow nor the fingers`);
+}
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(100);
 await page.click("#pieceToggle");
 const paused = await piece();
 await page.waitForTimeout(1500);

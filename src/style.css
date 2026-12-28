@@ -941,6 +941,17 @@ dialog.overlay::backdrop {
   touch-action: none;
 }
 
+/* a phone on its side: beside the neck, as the bow needs the bottom */
+@media (max-height: 500px) {
+  .panel.piece-bar {
+    top: 12px;
+    bottom: auto;
+    left: max(12px, env(safe-area-inset-left));
+    transform: none;
+    width: min(300px, calc(50vw - 60px));
+  }
+}
+
 /* the user's own controls have no part in a piece, and the tuner cannot keep up */
 .performing :is(.top-left, .right-station, .wordmark, .tuner) {
   visibility: hidden;
@@ -1034,6 +1045,37 @@ dialog.overlay::backdrop {
   }
   .note-icon {
     display: none;
+  }
+  /* the piece being played: in the left gutter, where the user's own controls
+     were, clear of the bow at the bottom and of the fingers on the lowest string.
+     The violin is as tall as the screen, so its neck widens with vh. */
+  .panel.piece-bar {
+    top: 8px;
+    bottom: auto;
+    left: 6px;
+    transform: none;
+    width: calc(50vw - 6.2vh - 14px);
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .piece-bar .piece-info {
+    order: -1;
+    flex: 0 0 100%;
+  }
+  .piece-bar .piece-head {
+    display: block;
+  }
+  .piece-bar .piece-title {
+    display: block;
+    font-size: 16px;
+    white-space: normal;
+  }
+  .piece-bar .piece-time {
+    font-size: 12px;
+  }
+  .piece-bar .seg {
+    flex: 1;
+    min-width: 0;
   }
   .pos-note {
     font-size: 10px;

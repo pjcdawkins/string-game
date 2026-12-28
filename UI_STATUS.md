@@ -71,7 +71,8 @@ impossible until the bowing finger lifted.
 - **Listen** — beside ☰. Lists the pieces (`src/ui/listen.ts`), which load on first use.
   While one plays, a bar at the bottom has pause, stop, the time, and a slider to
   move to another place (on release, or with the arrow keys), and the
-  user's own controls are hidden. A touch on the violin or a playing key stops the piece and
+  user's own controls are hidden. On a phone the bar takes their place at the top left
+  instead, so as not to cover the bow. A touch on the violin or a playing key stops the piece and
   acts at once on the piece's instrument, with all the user's own settings; Esc only stops.
   After a pause or a move it goes on from the start of the note there, with a
   new bow stroke even if the note was under a slur. It plays on while the tab is
