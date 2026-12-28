@@ -861,7 +861,7 @@ if (!(await barIs("visible"))) fail("a tap on the line does not show the bar");
 else ok("a tap on the line shows it");
 await page.click("#pieceToggle");
 await page.click("#pieceToggle"); // playing again, with the focus on this button
-await barIs("hidden");
+if (!(await barIs("hidden"))) fail("the bar does not fold after a click on one of its buttons");
 await page.keyboard.press("Space");
 if (!(await barIs("visible")) || (await piece()).status !== "playing") fail("Space after the bar has folded does not show it");
 else ok("Space shows the bar again after it has folded from under the focus");
