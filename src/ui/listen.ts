@@ -1,7 +1,8 @@
 /**
  * The Listen button, the list of pieces it opens, and the bar shown while one plays.
  * The other controls are hidden then (body.performing), as they are the user's own
- * and have no part in the piece.
+ * and have no part in the piece. On a phone the bar would cover the bow, so it folds
+ * away to a line that shows the progress, until the line or the violin is tapped.
  */
 import type { Piece } from "../pieces/catalog";
 import type { PiecePlayer, Status } from "../pieces/piecePlayer";
@@ -12,6 +13,8 @@ const icon = (path: string): string => `<svg viewBox="0 0 16 16" width="16" heig
 const PLAY = icon("M4 2.5v11l9-5.5z");
 const PAUSE = icon("M4 2.5h3v11H4zM9 2.5h3v11H9z");
 const STOP = icon("M3.5 3.5h9v9h-9z");
+
+const FOLD_AFTER = 3000; // ms the bar stays when left alone
 
 type Catalog = typeof import("../pieces/catalog");
 
@@ -30,6 +33,8 @@ export class Listen {
   private dialog: HTMLDialogElement;
   private list: HTMLElement;
   private bar: HTMLElement;
+  private line: HTMLButtonElement;
+  private folding: ReturnType<typeof setTimeout> | undefined;
   private toggle: HTMLButtonElement;
   private timeEl: HTMLElement;
   private slider: HTMLInputElement;
@@ -61,7 +66,7 @@ export class Listen {
           <button class="seg close-x" id="closePieces" aria-label="Close">✕</button>
         </div>
         <div class="card-body">
-          <p>The violin and the cello play these by themselves, a little differently each time. Touch the strings to take over.</p>
+          <p>The violin and the cello play these by themselves, a little differently each time.</p>
           <div id="pieceList"></div>
         </div>
       </div>
@@ -114,6 +119,7 @@ export class Listen {
       </div>
       <button class="seg" id="pieceStop" aria-label="Stop">${STOP}</button>
     </div>
+    <button class="piece-line hidden" id="pieceLine" aria-label="Player controls" aria-controls="pieceBar"></button>
     <div class="visually-hidden" id="pieceStatus" role="status"></div>`;
     parent.appendChild(root);
     const $ = <T extends HTMLElement>(id: string): T => root.querySelector(`#${id}`) as T;
@@ -122,6 +128,7 @@ export class Listen {
     this.dialog = $("pieces");
     this.list = $("pieceList");
     this.bar = $("pieceBar");
+    this.line = $("pieceLine");
     this.toggle = $("pieceToggle");
     this.timeEl = $("pieceTime");
     this.slider = $("pieceSeek");
@@ -140,9 +147,15 @@ export class Listen {
 
     this.bindSlider();
 
+    this.line.addEventListener("click", (e) => {
+      this.fold(!this.folded);
+      if (!this.folded && e.detail === 0) this.toggle.focus();
+    });
+    for (const type of ["pointerdown", "pointerup", "keydown"]) this.bar.addEventListener(type, () => this.fold(false));
+
     // keys meant for these buttons are not for the violin
     for (const d of root.querySelectorAll("dialog")) d.addEventListener("keydown", (e) => e.stopPropagation());
-    for (const el of [this.button, this.bar]) {
+    for (const el of [this.button, this.bar, this.line]) {
       el.addEventListener("keydown", (e) => {
         if (e.key === " " || e.key === "Enter") e.stopPropagation();
       });
@@ -152,9 +165,19 @@ export class Listen {
     // the list may have been open when the piece ended
     this.dialog.addEventListener("close", () => this.explain());
 
-    // Touching the violin or a playing key takes it back. This runs before the touch
-    // or key is played, so it already acts on the user's own instrument.
-    window.addEventListener("pointerdown", (e) => e.target === canvas && player.stop(), true);
+    // During a piece a touch on the violin does not play it, but shows or folds the bar.
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.target !== canvas || !player.active) return;
+        e.stopPropagation();
+        if (player.status === "playing") this.unlockAudio(); // the system may have silenced it
+        if (e.isPrimary) this.fold(!this.folded);
+      },
+      true
+    );
+    // A playing key takes the violin back. This runs before the key is played, so it
+    // already acts on the user's own instrument.
     window.addEventListener(
       "keydown",
       (e) => {
@@ -166,7 +189,7 @@ export class Listen {
           player.stop();
           return;
         }
-        const onButton = this.bar.contains(e.target as Node) || e.target === this.button;
+        const onButton = this.bar.contains(e.target as Node) || e.target === this.button || e.target === this.line;
         const pressed = onButton && (e.key === " " || e.key === "Enter");
         if (!pressed && !e.repeat && isPlayingKey(e)) player.stop();
       },
@@ -270,6 +293,25 @@ export class Listen {
     );
   }
 
+  private get folded(): boolean {
+    return this.bar.classList.contains("folded");
+  }
+
+  /** Fold the bar away, or show it until it has been left alone for a while. It only
+   * looks different on a phone (style.css). */
+  private fold(folded: boolean): void {
+    clearTimeout(this.folding);
+    // keep the focus, or Space would next stop the piece (does nothing where the line is not shown)
+    if (folded && this.bar.contains(document.activeElement)) this.line.focus();
+    this.bar.classList.toggle("folded", folded);
+    this.line.setAttribute("aria-expanded", String(!folded));
+    if (folded || this.player.status !== "playing") return; // paused, it waits for the user
+    this.folding = setTimeout(() => {
+      // not under a thumb, nor from someone moving through it by keyboard
+      this.fold(!this.dragging && !this.bar.querySelector(":focus-visible"));
+    }, FOLD_AFTER);
+  }
+
   /** The jump comes on release; until then only the time shown follows the thumb. */
   private bindSlider(): void {
     const { slider } = this;
@@ -304,6 +346,7 @@ export class Listen {
   private showTime(elapsed: number): void {
     const { total } = this.player;
     this.timeEl.textContent = `${clock(elapsed)} / ${clock(total)}`;
+    this.line.style.setProperty("--played", String(total ? Math.min(1, elapsed / total) : 0));
     this.slider.setAttribute("aria-valuetext", `${clock(elapsed)} of ${clock(total)}`);
   }
 
@@ -365,15 +408,17 @@ export class Listen {
   sync(status: Status): void {
     const on = status !== "stopped";
     // the bar is about to go, with the focus in it
-    if (!on && this.bar.contains(document.activeElement)) this.button.focus();
+    if (!on && (this.bar.contains(document.activeElement) || document.activeElement === this.line)) this.button.focus();
     document.body.classList.toggle("performing", on);
     this.bar.classList.toggle("hidden", !on);
+    this.line.classList.toggle("hidden", !on);
     const title = this.piece?.title ?? "";
     this.bar.querySelector("#pieceTitle")!.textContent = title;
     this.slider.max = String(this.player.total);
     this.dragging = false;
     this.toggle.innerHTML = status === "playing" ? PAUSE : PLAY;
     this.toggle.setAttribute("aria-label", status === "playing" ? "Pause" : "Play");
+    this.fold(false);
     this.statusEl.textContent = `${{ playing: "Playing", paused: "Paused", stopped: "Stopped" }[status]}: ${title}`;
     this.update();
     if (!on) this.explain();

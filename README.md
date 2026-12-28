@@ -35,8 +35,9 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 ## Listen
 
 Tap **Listen** and choose a piece. The violin or the cello plays it live, with the
-bow and fingers moving on screen, a little differently each time. Touch it
+bow and fingers moving on screen, a little differently each time. Stop it
 or use a playing key to take over: you keep that instrument, with your settings as you left them.
+On a phone the controls fold away to a line at the bottom: tap the line or the violin to bring them back.
 
 To share a piece, link to its instrument and the name of its score:
 [`/violin/god-rest-you-merry`](https://string.ligetiquartet.com/violin/god-rest-you-merry).
