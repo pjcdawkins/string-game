@@ -78,6 +78,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
+  --ring chord        which fingers stay down when the bow leaves their string: chord, all, or off (default: chord)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
   --even 0.8          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0.8; 0 for not at all)

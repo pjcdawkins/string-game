@@ -24,7 +24,6 @@ export interface Kept {
 /** The most that a hand stretches further just to let a note ring (see Grip.strain). To stay as it is costs nothing. */
 const EASY = 0.25;
 
-const same = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
 const semisOf = (n: PlannedNote): number => Math.round(-12 * Math.log2(1 - n.stop));
 const pitchOf = (n: PlannedNote): number => Math.round(69 + 12 * Math.log2(n.freq / 440));
 
@@ -38,7 +37,9 @@ function rubs(a: number, b: number): boolean {
 export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.violin, chordAt: (time: number) => string | undefined = () => undefined): Kept[] {
   if (ring === "off") return [];
   const starts = [...new Set(notes.map((n) => n.start))].sort((a, b) => a - b);
-  const at = new Map(starts.map((t) => [t, notes.filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6)]));
+  const coming = [...notes].sort((a, b) => a.start - b.start);
+  let next = 0;
+  let sounding: PlannedNote[] = [];
   const out: Kept[] = [];
   const down: Kept[] = [];
   let stretched = 0; // the hand, as it was for the notes before
@@ -65,12 +66,12 @@ export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.vi
   };
 
   for (const t of starts) {
-    const now = at.get(t)!;
     // the notes whose string the bow is just leaving
-    for (const n of notes) {
-      if (n.start < t - 1e-6 && n.stop > 0 && n.finger && !n.plucked && n.hand !== undefined && (same(n.end, t) || (n.end < t && !starts.some((s) => s >= n.end - 1e-6 && s < t - 1e-6))) && !now.some((o) => o.string === n.string)) {
-        down.push({ note: n, from: n.end, until: Infinity });
-      }
+    const left = sounding.filter((n) => n.end <= t + 1e-6);
+    while (coming[next]?.start <= t + 1e-6) sounding.push(coming[next++]);
+    const now = (sounding = sounding.filter((n) => n.end > t + 1e-6));
+    for (const n of left) {
+      if (n.stop > 0 && n.finger && !n.plucked && n.hand !== undefined && !now.some((o) => o.string === n.string)) down.push({ note: n, from: n.end, until: Infinity });
     }
     // the bow is on that string again, or the note does not belong
     const lift = (k: Kept): void => {

@@ -2533,6 +2533,7 @@ and after. Two steps were left out because they would change it:
   technique too. Moving it means the violin taking a finger per string rather than
   one for the played string. It now eases in every audio block; the player can only
   match that exactly from inside the worklet, so it belongs after the finer clock.
+  Which fingers stay down at all is the player's by now ("Fingers left down").
 
 The HUD still sets the shared `state` directly, and its string buttons call the
 engine themselves.
@@ -2558,14 +2559,68 @@ gaps, to be filled when a piece needs them. None needs a new gesture in the app.
   stops, are untested. `doubleStop` could take a pressure with each `Stop`.
 - [ ] **Two fingers on one string, in the model.** Artificial harmonics need a firm stop and a
   light touch above it. `StringSim` has one finger junction.
-- [ ] **A finger on a string that is not bowed or plucked, in the model.** `ViolinSim` controls
-  only the strings under the bow; a finger left behind relaxes by itself (`FINGER_RELAX_*`). So a
-  player cannot keep one down to let the note ring on, or damp a ringing open string. See
-  "The finger left behind by a crossing" above.
+- [ ] **A finger on a string that is not bowed or plucked, in the model.** Half done: a finger the bow leaves behind
+  can stay down (`keptFingers`, see "Fingers left down"). One cannot yet land on a string without the bow, to
+  damp it or to be ready.
 - [ ] **Plucked chords, in the model.** `ViolinSim.pluck` acts on the first selected string. Plucking the
   strings one after another in the same instant is possible, but each finger then starts to
   relax as the selection moves on, so stopped notes would not ring as they should. This
   follows from the point before.
+
+## Fingers left down (a trial)
+
+The user, a violinist: a player leaves the old finger down at a string change, so that the note rings on, most of all in chords and
+broken chords; "lifting the finger damps the string and the chord sounds dead". Here every finger went slack as the bow left
+(`FINGER_RELAX_S`). Now `ViolinSim.keptFingers` keeps the ones the player names firmly down, and `recording/ringing.ts` chooses them from the plan's fingers
+and hand positions: `ring: chord` (the default here), `all`, or `off`, which plays as before. A finger lifts when it is needed elsewhere, when the hand shifts
+or would have to stretch, when the bow comes back to its string, and with `chord` when its note is not in the harmony
+the score names, or without one, when it is a second or a seventh from a new note. It then relaxes as before.
+
+No clock finer than the player's was needed: a finger per string is one bit a string, and the violin does the relaxing.
+
+*Is the ringing real?* A stopped string dies, after the first 0.1 s, at some 30 dB a second low on the G, 40 on the D, 60 on the A and 85 on the E; on the cello 20 to 45. Open strings, 12 to 38.
+The only figures found for real ones are from someone's fit to the pizzicato notes of the University of Iowa violin: the fundamental falls 56 dB a second stopped (91 in the first 80 ms), 15 to 17 open.
+So stopped notes are about right, and the open A and E perhaps too short. Not a published measurement.
+
+*Measured*, 8 new takes a piece. "Rings": the median level of a string at its stopped pitch in the 0.4 s after the bow leaves it, against the bowed string. Wrong notes are per run:
+
+| | rings, off | chord | all | wrong, off | chord | all |
+|---|---|---|---|---|---|---|
+| Sarabanda | -41 | -17 | -17 | 0.1 | 0.3 | 0.1 |
+| Allemanda | -48 | -29 | -23 | 0.1 | 0.4 | 0.1 |
+| Corrente | -40 | -21 | -14 | 0.4 | 0 | 0 |
+| Giga | -43 | -22 | -19 | 1.3 | 1.3 | 1.0 |
+| Allegro assai | -43 | -24 | -18 | 1.0 | 0.5 | 1.5 |
+| La Folia | -37 | -18 | -15 | 6.0 | 4.9 | 7.1 |
+| Caprice | -33 | -18 | -15 | 4.1 | 3.1 | 2.9 |
+| cello Prelude | -20 | -12 | -9 | 0.4 | 0.8 | 0.9 |
+| cello Allemande | -25 | -11 | -10 | 1.0 | 1.8 | 1.5 |
+| cello Courante | -18 | -7 | -6 | 0.3 | 0.3 | 0.3 |
+
+No piece differs by more than chance, but the cello's Allemande, and there it is the first 70 ms note of a mordent (bar 8), whose pitch is the same with and without and is
+at the edge of what the detector can read. In the Caprice 1.9 stopped strings a run break out at their open pitch, and not 3.9.
+
+*Not done.* Live playing keeps no fingers down, as it cannot know what comes next: it sounds as before. The scene draws only the fingers under the bow.
+
+### Do fingers behind the stopping one help?
+
+Real players keep the lower fingers down behind it, and the user wondered if that makes octaves less likely. In quick music up the neck it seems to. Not built yet.
+
+A firm stop lets 1% of the motion through (-42 dB), so there is little behind it to act on, and a finger that lifts to a lower note finds that one firmly down here already.
+Tried as a best case, in a test script only: a second firm finger always a tone behind the first. Octaves in all the takes, without and with it:
+
+| | takes | octaves | all wrong notes |
+|---|---|---|---|
+| Caprice | 8 | 38 -> 15 | 40 -> 24 |
+| Caprice, new takes | 24 | 68 -> 36 | 77 -> 64 |
+| Giga | 8 | 11 -> 6 | 12 -> 6 |
+| Giga, new takes | 24 | 26 -> 18 | 27 -> 21 |
+| La Folia | 8 | 30 -> 27 | 40 -> 36 |
+| cello Allemande | 8 | 7 -> 6 | 7 -> 6 |
+
+Of the Caprice's 68, 21 are one note (E6 in bar 81), then 5. What it made worse is nearly all two notes of the Caprice: the shift down from A6 to A5 in bar 132, which stays on the old
+note (0 -> 11 in 24), perhaps because the finger behind leaps along with the other; and 74 ms of G#3 in bar 134. So over all notes the gain is not certain: 0.8 +- 0.5 a run in the 24 new takes. A finger that
+swallows all that leaks past helped less (Caprice 38 -> 21, La Folia 30 -> 35 octaves). A real hand has a finger behind only some of the time, and the plan knows when.
 
 ## Intonation
 

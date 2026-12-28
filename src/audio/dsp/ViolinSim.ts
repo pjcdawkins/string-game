@@ -58,7 +58,8 @@ import type { SimState, StringSpec } from "./StringSim";
  * over FINGER_RELAX_S, and is then gone. A slack finger soaks up the string's
  * motion, so the old note fades under it instead of ringing on or being cut
  * off, and the open string is soon free to ring in sympathy.
- * See MODEL_NOTES "The finger left behind by a crossing".
+ * One that the player keeps down (keptFingers) does so only when it is let go.
+ * See MODEL_NOTES "Fingers left down".
  */
 const FINGER_RELAX_S = 0.35;
 const FINGER_RELAX_FROM = 0.6;

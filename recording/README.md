@@ -828,6 +828,8 @@ What the body can do is kept apart from what the player makes of it:
   the new one falls on the beat), the new one (going up onto a beat: it takes over at once and slides into its note), or a blend
   (going up between beats: they change over half way). One that is there before the beat gets no new accent. (With the bow lightened in one step and an accent on arrival, slides sounded "electronicky".)
   From quicker notes the shift is hidden. `--slides` scales them, and 0 leaves them out.
+- *Ringing* (`ringing.ts`), a skill: a finger stays down when the bow leaves its string, if the hand can spare it and its note goes with the next ones, so that chords and broken chords
+  ring on. `--ring off` lifts them all, and `--ring all` keeps neighbours in a scale too. See MODEL_NOTES "Fingers left down".
 - *Octaves* (`fingering.ts`) are held with 1 and 4, and fingered (1-3, 2-4) only high up, where they are narrow enough.
 - *The bow* (`planBow` in `bowing.ts`), a skill: planned ahead over the whole piece. How long a retake takes is the body's
   (`retakeTime`: 0.02 to 0.08 s, by how far the arm goes back; quicker than a real arm, as the next stroke takes 0.05 to 0.1 s more to speak and the ear counts that in). Some of that comes off the end of the note before. In the Caprice
