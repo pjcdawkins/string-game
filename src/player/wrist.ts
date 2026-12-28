@@ -90,8 +90,8 @@ export interface Roll {
 }
 
 /** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
- * then lifted, it draws on while its weight floats off over the last `offS` (no more than `offShare` of the stroke), so that the string rings on. A bow that stops on the string chokes it. */
-const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, speed: 0.5, offS: 0.07, offShare: 0.4, left: 0.15, stepS: 0.005 };
+ * then lifted, it draws on while its weight comes off over the last `offS`, no longer or the note slips to its octave (no more than `offShare` of what comes after `heldS`, in which a note speaks), so that the string rings on. A bow that stops on the string chokes it. */
+const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, speed: 0.5, offS: 0.02, offShare: 0.5, heldS: 0.06, left: 0.15, stepS: 0.005 };
 export interface Ringing {
   time: number;
   end: number;
@@ -109,7 +109,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
     const lasts = end - time;
     const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
     if (!deep && !lifts) continue;
-    const off = Math.min(LETS_GO.offS, LETS_GO.offShare * lasts);
+    const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
     const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
     for (let i = 0; i < steps; i++) {
@@ -136,18 +136,23 @@ export interface Leaning {
   time: number;
   end: number;
   leans: number;
+  crossing?: boolean; // onto a string that is still
 }
-/** `steps`: the curve that says how big each step is, if not this one: a cello needs its weight for its speed, so its weight leans in with the speed. */
-export function leanInto(curve: Curve, strokes: Leaning[], steps = curve): Curve {
+/** `speed`: for the weight, the speed; it leans in only with that where the string needs all its weight at once: `always`, on a cello, and on a string that is still. */
+export function leanInto(curve: Curve, strokes: Leaning[], speed = curve, always = false): Curve {
   if (!curve.length || !strokes.length) return curve;
-  const at = reader(steps);
-  const was = strokes.map(({ time }) => Math.abs(at(Math.max(steps[0].time, time - 0.03)).value));
-  const own = reader(steps);
-  const peaks = strokes.map(({ time, end }) => {
-    let most = 0;
-    for (let t = time; t < Math.min(end, time + LEANS_IN.overS); t += STEP_S) most = Math.max(most, Math.abs(own(t).value));
-    return most;
-  });
+  /** What each stroke starts from, as a share of what it comes to. */
+  const stepsIn = (c: Curve): number[] => {
+    const [before, own] = [reader(c), reader(c)];
+    return strokes.map(({ time, end }) => {
+      const was = Math.abs(before(Math.max(c[0].time, time - 0.03)).value);
+      let most = 0;
+      for (let t = time; t < Math.min(end, time + LEANS_IN.overS); t += STEP_S) most = Math.max(most, Math.abs(own(t).value));
+      return most > 0 ? Math.min(1, was / most) : 1;
+    });
+  };
+  const [ownSteps, withSpeed] = [stepsIn(curve), stepsIn(speed)];
+  const steps = strokes.map(({ crossing }, i) => (always || crossing ? withSpeed[i] : ownSteps[i]));
   const times = curve.map((e) => e.time);
   const over = strokes.map(({ time, end }) => Math.min(LEANS_IN.overS, LEANS_IN.most * (end - time)));
   strokes.forEach(({ time }, i) => {
@@ -160,7 +165,7 @@ export function leanInto(curve: Curve, strokes: Leaning[], steps = curve): Curve
   for (const time of times) {
     while (strokes[k + 1]?.time <= time + 1e-9) k++;
     const { value } = read(time);
-    const step = k >= 0 && peaks[k] > 0 ? Math.min(1, was[k] / peaks[k]) : 1;
+    const step = k >= 0 ? steps[k] : 1;
     const left = k >= 0 ? passing((time - strokes[k].time) / over[k]) : 0;
     add(out, time, value * Math.max(0.3, step) ** ((strokes[k]?.leans ?? 0) * left));
   }

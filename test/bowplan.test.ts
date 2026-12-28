@@ -43,7 +43,7 @@ describe("planning the bow", () => {
   it("brings a light up bow back up the hair with little more pressure for it", () => {
     // three notes down and one up: the up bow is quick, and no heavier than another
     const bar = "D4/8( E4/8 F4/8) G4/8 D4/8( E4/8 F4/8) G4/8";
-    const plan = planPerformance(parseScore(`style: baroque\nstress: plain\ntime: 4/4\ntempo: 60\nsection A\n${Array.from({ length: 12 }, (_, i) => `${i + 1} | ${bar}`).join("\n")}`), { even: 0, shape: 0, phrasing: 0 });
+    const plan = planPerformance(parseScore(`style: baroque\nstress: plain\ntime: 4/4\ntempo: 60\nsection A\n${Array.from({ length: 12 }, (_, i) => `${i + 1} | ${bar}`).join("\n")}`), { even: 0, shape: 0, phrasing: 0, draw: 0 });
     const ups = strokes(plan).filter((a) => a.bow === -1).slice(4, -2);
     const speeds = ups.map((a) => a.speed!);
     expect(Math.max(...speeds)).toBeGreaterThan(1.2 * Math.min(...speeds));

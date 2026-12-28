@@ -492,6 +492,9 @@ const DRAW = {
   free: 0.45, out: 0.8, most: 1.25,
   place: 0.5, placed: 1.2, firm: { violin: 1.5, cello: 1 }, bears: { violin: 2.2, cello: 1.1 }, yields: { violin: 0, cello: 1 },
 };
+/** Separate strokes shorter than this (seconds) are over before the bow has its speed: they get none of the extra speed and weight at `none`, and all from `all` on. */
+const UP_TO_SPEED_S = { none: 0.08, all: 0.13 };
+const upToSpeed = (seconds: number): number => Math.max(0, Math.min(1, (seconds - UP_TO_SPEED_S.none) / (UP_TO_SPEED_S.all - UP_TO_SPEED_S.none)));
 /** The hand holds one end of the bow. The same effort of the hand (a torque) presses the hair on the string in proportion to 1 / the distance from the hand, so by itself a down
  * bow starts firm and fades, and an up bow starts light and gathers. How much depends on where the bow is and how much of it a stroke takes. Players learn to make up
  * for most of it (`evened`), fewer in baroque playing, whose bows are also light at the point. `gripM`: from the hand to the nearest hair, `hairM` its length. The speed follows half of it (LETS_GO in wrist.ts). */
@@ -599,7 +602,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? end) - c.time)));
   const lasts = Math.max(DRAW.least, Math.min(DRAW.long, end - first.start));
   const { draw = 0 } = style;
-  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw);
+  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw * upToSpeed(end - first.start));
   return {
     speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening),
     force: quick * forceAt(opening),
@@ -790,7 +793,7 @@ export function drawBow(
     const { draw = 0, instrument = "violin" } = style;
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
-    const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]);
+    const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
     const firmer = draw ? plain ** (1 - draw) * (arm * (gained < 1 ? gained ** DRAW.yields[instrument] : stroke.wins ? 1 : gained ** LIGHTEST)) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));

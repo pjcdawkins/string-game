@@ -157,7 +157,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
       const leant = leaning[leaning.length - 1];
       if (leant?.end === Infinity) leant.end = a.time;
-      if (a.leans && a.give && a.bow) leaning.push({ time: a.time, end: Infinity, leans: a.leans });
+      if (a.leans && a.give && a.bow) leaning.push({ time: a.time, end: Infinity, leans: a.leans, crossing: bowed().some((s) => !from.includes(s)) });
       if (a.rings) ringing.push({ time: a.time, end: Infinity, rings: a.rings });
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
@@ -211,7 +211,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   if (leaning.length) {
     const ended = leaning.map((l) => ({ ...l, end: Math.min(l.end, end) }));
     const speed = track.controls.filter((c) => c.name === "bowVelocity");
-    const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, instrument === "cello" ? speed : undefined).map((e) => ({ ...e, name })));
+    const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, speed, instrument === "cello").map((e) => ({ ...e, name })));
     track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...leant].sort((x, y) => x.time - y.time);
   }
   const place = drifting(track);

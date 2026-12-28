@@ -77,7 +77,7 @@ export interface PlanOptions {
   gentle?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
-  /** How freely the bow is drawn: quick strokes broader, recoveries light, and each note let go. 0 by default, unless the score has a `draw:`; see DRAW in bowing.ts. */
+  /** How freely the bow is drawn: quick strokes broader, recoveries light, and legato turns, emphasis that leans in. 1 by default, unless the score has a `draw:`; 0 for not at all. See DRAW in bowing.ts. */
   draw?: number;
 }
 /** In a double stop, does a note keep its own place or go where it is pure with the other? */
@@ -571,7 +571,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
   const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
-  const draw = share("draw");
+  const draw = share("draw", 1);
   const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });

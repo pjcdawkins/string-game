@@ -2040,6 +2040,33 @@ lower strings of both, under 1 on the top one.
 
 Not done: another room, on purpose, for now. The user still hears something of a trumpet, most in Var. 10; next are the bow's speed and distribution, and noise from the hair.
 
+## How the bow is drawn
+
+What a violinist asked for after the wooden body: more bow, distributed as a player does; no accents that the music does not ask for. All of it is `draw` (`DRAW` in `recording/bowing.ts`), 1 by default,
+and the elastic wrist (`wrist.ts`), which the user suggested as the one place for legato. Chosen by ear, step by step, mostly in both Allemandes.
+
+- *Quick strokes get more speed and weight*, by (0.8 s / length) ** 0.4, but not those under 0.08 s, which never get up to speed. Separate quick notes were 1 to 2 dB weaker than slurred ones, and
+  in recordings are level with them ("Too pure").
+- *A single note after a slur wins its hair back* faster than the slur, with no weight for that speed and somewhat further from the bridge. Not more than some 1.3 times: a faster bow is a louder one, whatever its weight. At 1.9 times
+  it was an accent (3.8 dB over the bow before in its first 0.1 s).
+- *The hand holds one end of the bow* (`leverAt`; the user's idea). The same effort presses in proportion to 1 / the distance from the hand. So a down bow starts firm and fades and an up bow starts light and gathers,
+  more the more bow it takes, without any rule for either. A player makes up for 0.7 of it (on a log scale), a baroque one for 0.35; those two are the only choices. It replaced hand-made numbers for up bows (lighter, slower to start, `gathers`),
+  which gave 2 to 6 wrong notes a run on the cello.
+- *Every turn left a hole in the sound*, and a bright rise out of it is what is heard as an attack, however soft the note. The hole, dB below the notes around it, 12 ms windows, median, and the steepest rise:
+
+| | before | with the gentle start of an earlier try | now |
+|---|---|---|---|
+| Allemanda, up bows | 9.4 dB, 0.53 dB/ms | 13.2, 0.51 | 5.2, 0.34 |
+| down bows | 8.8, 0.48 | | 4.4, 0.33 |
+| cello Allemande, both | 4.9, 0.37 | | 2.5 to 2.9, 0.24 to 0.34 |
+
+  So the bow slows for only 12 ms before it turns, is back at speed after 50 to 60, and bites less (`SAME_BITE` 1.3, `BITE` 1.5, `GENTLE` 0.8). A gentle start is still gentler in its bite, but no longer slow: it was the slowness that made the hole.
+- *A beat is leant into* (`leanInto`). Its emphasis was a step in weight of up to 5.5 dB at the turn. Now a joined stroke starts with the speed and weight of the last one and has its own after 0.18 s. An accent in the score, a chord or a lifted stroke does not. On
+  a cello, and on a string that is still, the weight leans in only as far as the speed does: with less they did not speak (cello Allemande 7 wrong notes a run for 0.3, Allemanda 5 for 1.3).
+- *A lifted bow draws on while its weight comes off*, over 20 ms. The first try slowed the bow to let the note go; it stopped on the string and choked it ("too detached"). Over 70 ms the string slips to its octave (Giga 3.5 wrong notes a run for 1.5).
+
+ALLTABLE
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
