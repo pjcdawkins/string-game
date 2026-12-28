@@ -128,6 +128,45 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   return out;
 }
 
+/** Emphasis in a joined line: a stroke that is to be firmer or faster than the one before does not start so, which is an accent, but goes on from it and leans into
+ * its own weight and speed over `overS` (at most `most` of the stroke). */
+const LEANS_IN = { overS: 0.18, most: 0.7 };
+/** A stroke that leans in, and how much, 0 to 1. */
+export interface Leaning {
+  time: number;
+  end: number;
+  leans: number;
+}
+/** `steps`: the curve that says how big each step is, if not this one: a cello needs its weight for its speed, so its weight leans in with the speed. */
+export function leanInto(curve: Curve, strokes: Leaning[], steps = curve): Curve {
+  if (!curve.length || !strokes.length) return curve;
+  const at = reader(steps);
+  const was = strokes.map(({ time }) => Math.abs(at(Math.max(steps[0].time, time - 0.03)).value));
+  const own = reader(steps);
+  const peaks = strokes.map(({ time, end }) => {
+    let most = 0;
+    for (let t = time; t < Math.min(end, time + LEANS_IN.overS); t += STEP_S) most = Math.max(most, Math.abs(own(t).value));
+    return most;
+  });
+  const times = curve.map((e) => e.time);
+  const over = strokes.map(({ time, end }) => Math.min(LEANS_IN.overS, LEANS_IN.most * (end - time)));
+  strokes.forEach(({ time }, i) => {
+    for (let t = time; t < time + over[i]; t += 2 * STEP_S) times.push(t);
+  });
+  times.sort((a, b) => a - b);
+  const read = reader(curve);
+  const out: Curve = [];
+  let k = -1;
+  for (const time of times) {
+    while (strokes[k + 1]?.time <= time + 1e-9) k++;
+    const { value } = read(time);
+    const step = k >= 0 && peaks[k] > 0 ? Math.min(1, was[k] / peaks[k]) : 1;
+    const left = k >= 0 ? passing((time - strokes[k].time) / over[k]) : 0;
+    add(out, time, value * Math.max(0.3, step) ** ((strokes[k]?.leans ?? 0) * left));
+  }
+  return out;
+}
+
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
 const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.max(0, Math.min(1, share))) ** 2;
 

@@ -123,6 +123,7 @@ export interface Action {
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
   rings?: number; // how much the stroke lets go once it speaks
+  leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
