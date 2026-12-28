@@ -2073,15 +2073,15 @@ and the elastic wrist (`wrist.ts`), which the user suggested as the one place fo
 
 | | before | now | | before | now |
 |---|---|---|---|---|---|
-| Allemanda | 0.0 +- 0.0 | 1.0 +- 0.4 | cello Prélude | 0.8 +- 0.4 | 0.8 +- 0.5 |
-| Corrente | 0.7 +- 0.3 | 0.5 +- 0.2 | Allemande | 0.5 +- 0.2 | 0.0 +- 0.0 |
-| Sarabanda | 0.0 +- 0.0 | 0.7 +- 0.2 | Courante | 0.2 +- 0.2 | 0.3 +- 0.2 |
-| Giga (18) | 1.6 +- 0.3 | 2.3 +- 0.4 | Sarabande | 0.2 +- 0.2 | 0.3 +- 0.2 |
-| Allegro assai | 2.2 +- 0.7 | 1.3 +- 0.4 | Menuets | 0.5 +- 0.2 | 0.8 +- 0.3 |
-| La Folia | 5.0 +- 0.4 | 3.7 +- 0.7 | Gigue | 0.0 +- 0.0 | 0.3 +- 0.2 |
-| Caprice | 4.3 +- 0.8 | 2.5 +- 0.3 | God rest you merry | 0.0 +- 0.0 | 0.0 +- 0.0 |
+| Allemanda | 0.0 +- 0.0 | 0.3 +- 0.2 | cello Prélude | 0.8 +- 0.4 | 1.2 +- 0.2 |
+| Corrente | 0.7 +- 0.3 | 0.2 +- 0.2 | Allemande | 0.5 +- 0.2 | 0.7 +- 0.2 |
+| Sarabanda | 0.0 +- 0.0 | 0.8 +- 0.2 | Courante | 0.2 +- 0.2 | 0.3 +- 0.3 |
+| Giga (18) | 1.6 +- 0.3 | 1.6 +- 0.3 | Sarabande | 0.2 +- 0.2 | 0.3 +- 0.2 |
+| Allegro assai | 2.2 +- 0.7 | 1.3 +- 0.3 | Menuets | 0.5 +- 0.2 | 0.2 +- 0.2 |
+| La Folia | 5.0 +- 0.4 | 5.3 +- 0.7 | Gigue | 0.0 +- 0.0 | 0.0 +- 0.0 |
+| Caprice | 4.3 +- 0.8 | 2.5 +- 0.4 | God rest you merry | 0.0 +- 0.0 | 0.0 +- 0.0 |
 
-The Allemanda, the Sarabanda and perhaps the Giga are a little worse; two of the notes come back: D4 at bar 16 beat 2.75 of the Allemanda (4 takes of 6) and G5 at bar 7 beat 3 of the Sarabanda (4).
+In all that is 14.8 for 16.0. The Sarabanda is a little worse (A5 at bar 17 beat 1.75, 3 takes of 6), and so, by chance or not, are the cello Prélude (D3 at bar 28 beat 3.25, 4 of 6) and the Allemanda (D4 at bar 16 beat 2.75; over 12 other takes 0.5 +- 0.2 for 0.2 +- 0.1).
 Loud music has its place on the bow (`place`), so the bow is lifted a few times more in La Folia and the Caprice, always in a rest or between variations.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
