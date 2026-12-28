@@ -23,7 +23,7 @@ beforeEach(() => {
   port = { postMessage: ({ id }) => void (pieceId = id ?? pieceId) };
   const node = function (): unknown {
     return new Proxy({ port, parameters: new Map() } as Record<string, unknown>, {
-    get: (t, k: string) => (t[k] ??= k === "connect" ? () => {} : { value: 0 }),
+    get: (t, k: string) => (t[k] ??= k === "connect" ? () => {} : { value: 0, setTargetAtTime: () => {} }),
     });
   };
   // as in Safari, `state` follows only later

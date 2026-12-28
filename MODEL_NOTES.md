@@ -2065,7 +2065,23 @@ and the elastic wrist (`wrist.ts`), which the user suggested as the one place fo
   a cello, and on a string that is still, the weight leans in only as far as the speed does: with less they did not speak (cello Allemande 7 wrong notes a run for 0.3, Allemanda 5 for 1.3).
 - *A lifted bow draws on while its weight comes off*, over 20 ms. The first try slowed the bow to let the note go; it stopped on the string and choked it ("too detached"). Over 70 ms the string slips to its octave (Giga 3.5 wrong notes a run for 1.5).
 
-ALLTABLE
+- *Pieces are turned down before the limiter* (`PIECE_LEVEL` in `engine.ts`). With this bow they are 3.5 dB louder, and the limiter flattened them: Allemanda, bars 1-8, loudness range 2.3 LU, for 2.7 before all this and 4.1 now, at
+  the same -9 LUFS as before. The keys are as they were.
+
+*Wrong notes* a run, 6 takes not used for choosing (Giga 18), before all this and now:
+
+| | before | now | | before | now |
+|---|---|---|---|---|---|
+| Allemanda | 0.0 +- 0.0 | 1.0 +- 0.4 | cello Prélude | 0.8 +- 0.4 | 0.8 +- 0.5 |
+| Corrente | 0.7 +- 0.3 | 0.5 +- 0.2 | Allemande | 0.5 +- 0.2 | 0.0 +- 0.0 |
+| Sarabanda | 0.0 +- 0.0 | 0.7 +- 0.2 | Courante | 0.2 +- 0.2 | 0.3 +- 0.2 |
+| Giga (18) | 1.6 +- 0.3 | 2.3 +- 0.4 | Sarabande | 0.2 +- 0.2 | 0.3 +- 0.2 |
+| Allegro assai | 2.2 +- 0.7 | 1.3 +- 0.4 | Menuets | 0.5 +- 0.2 | 0.8 +- 0.3 |
+| La Folia | 5.0 +- 0.4 | 3.7 +- 0.7 | Gigue | 0.0 +- 0.0 | 0.3 +- 0.2 |
+| Caprice | 4.3 +- 0.8 | 2.5 +- 0.3 | God rest you merry | 0.0 +- 0.0 | 0.0 +- 0.0 |
+
+The Allemanda, the Sarabanda and perhaps the Giga are a little worse; two of the notes come back: D4 at bar 16 beat 2.75 of the Allemanda (4 takes of 6) and G5 at bar 7 beat 3 of the Sarabanda (4).
+Loud music has its place on the bow (`place`), so the bow is lifted a few times more in La Folia and the Caprice, always in a rest or between variations.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
