@@ -2567,12 +2567,12 @@ gaps, to be filled when a piece needs them. None needs a new gesture in the app.
   relax as the selection moves on, so stopped notes would not ring as they should. This
   follows from the point before.
 
-## Fingers left down (a trial)
+## Fingers left down
 
 The user, a violinist: a player leaves the old finger down at a string change, so that the note rings on, most of all in chords and
 broken chords; "lifting the finger damps the string and the chord sounds dead". Here every finger went slack as the bow left
 (`FINGER_RELAX_S`). Now `ViolinSim.keptFingers` keeps the ones the player names firmly down, and `recording/ringing.ts` chooses them from the plan's fingers
-and hand positions: `ring: chord` (the default here), `all`, or `off`, which plays as before. A finger lifts when it is needed elsewhere, when the hand shifts
+and hand positions: `ring: chord` (the default; the user compared the clips and likes it), `all`, or `off`, which plays as before. A finger lifts when it is needed elsewhere, when the hand shifts
 or would have to stretch, when the bow comes back to its string, and with `chord` when its note is not in the harmony
 the score names, or without one, when it is a second or a seventh from a new note. It then relaxes as before.
 
