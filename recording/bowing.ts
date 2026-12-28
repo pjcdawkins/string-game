@@ -488,14 +488,14 @@ export function letIn(actions: Action[], strokes: BowStroke[], under: { time: nu
  * - *An up bow breathes in* where a down bow breathes out: it starts lightly, without a bite, and gathers by `gathers` either way, and is no louder than the down bow: `up` of the speed and weight, or in
  *   baroque music `inhale`, and `lone` of that for a single one that wins back hair, whose speed makes it louder. An accent in the score is meant.
  * - *Loud music lies towards the heel, soft towards the point*, `place` of the half bow for each doubling, at a price of `placed`; and the arm weighs more there, by `arm`
- *   (doublings from the middle to the end). A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take.
+ *   (doublings from the middle to the end). A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take, at the heel too, and a bow slower than it should be gets lighter (`yields`).
  * - *Each down bow has its life early*: once it speaks it is fullest, and eases by `rings` either way: more before a lift, hardly in a joined line, which stays legato, and half of it
  *   in a slur. The bow never slows to a stop on the string, which chokes it: before a lift it draws on while its weight comes off (see letGo in wrist.ts). */
 const DRAW = {
   power: 0.4, long: 0.8, least: 0.12,
   wants: 0.1, free: 1, out: 0.8, most: 1.25,
-  up: 0.97, inhale: 0.93, gathers: 0.15, lone: 0.8,
-  place: 0.5, placed: 1.2, arm: 0.3, firm: { violin: 1.5, cello: 1 },
+  up: 0.97, inhale: 0.85, gathers: 0.2, lone: 0.7,
+  place: 0.5, placed: 1.2, arm: { violin: 0.3, cello: 0 }, firm: { violin: 1.5, cello: 1 }, yields: { violin: 0, cello: 1 },
   rings: { apart: 0.2, joined: 0.08, slurred: 0.5 },
 };
 
@@ -790,10 +790,10 @@ export function drawBow(
     const plain = Math.max(1, LIGHTEST * gained);
     // too light for its speed it would slip to the octave
     const steady = stroke.wins && dir === -1 && !isAccented(stroke) ? DRAW.lone ** -0.5 : 1;
-    const arm = 2 ** (-DRAW.arm * ((from + to) / 2 / BOW_LIMIT)) * DRAW.firm[instrument];
-    const firmer = draw ? plain ** (1 - draw) * (arm * steady * (gained > 1 && !stroke.wins ? gained ** LIGHTEST : 1)) ** draw : plain;
+    const arm = 2 ** (-DRAW.arm[instrument] * ((from + to) / 2 / BOW_LIMIT)) * DRAW.firm[instrument];
+    const firmer = draw ? plain ** (1 - draw) * (arm * steady * (gained < 1 ? gained ** DRAW.yields[instrument] : stroke.wins ? 1 : gained ** LIGHTEST)) ** draw : plain;
     const inhales = draw > 0 && dir === -1 && !isAccented(stroke);
-    const floats = inhales || stroke.wins ? { gentle: Math.min(1, draw) } : {};
+    const floats = inhales ? { breathes: Math.min(1, draw) } : stroke.wins ? { gentle: Math.min(1, draw) } : {};
     const lifts = stroke.staccato || (stroke.apart && ARTICULATIONS[style.articulation].share > 0);
     const rings = Math.min(1, draw) * (inhales ? -DRAW.gathers : lifts && !stroke.wins ? DRAW.rings.apart : DRAW.rings.joined) * (stroke.notes.length > 1 ? DRAW.rings.slurred : 1);
     if (retake && k) retakes++; // it is set down somewhere to begin with

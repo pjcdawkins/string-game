@@ -77,6 +77,7 @@ export interface Turn {
   share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
   gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
+  breathes?: number; // an up bow that comes in without an attack: 0 to 1 (see BREATH)
 }
 
 /** The bow rolling over to another string in mid-stroke. */
@@ -132,6 +133,10 @@ const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.max(0, 
 /** From a stiff wrist's value to an elastic one's, as far as it gives. */
 const loosen = (stiff: number, elastic: number, { give }: { give: number }): number => stiff + (elastic - stiff) * give;
 
+/** An up bow that breathes in: the hole that every turn leaves in the sound, and a bright rise out of it, are what is heard as an attack. So the bow
+ * hardly slows before it turns, and has little more weight than the note needs. */
+const BREATH = { slowS: 0.01, speedUpS: 0.04, bite: 1.3, crossWeight: 0.1 };
+
 /** How far a turn is drawn out, 0 to 1. */
 const drawnOut = ({ time, end }: Turn): number => Math.min(1, Math.max(0, (end - time - BRISK_S) / (BROAD_S - BRISK_S)));
 
@@ -140,6 +145,7 @@ const gentleness = ({ time, end, gentle = 0 }: Turn): number => gentle * Math.mi
 
 /** How the bow gathers speed out of a turn, and its weight there. */
 function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: number; leanS: number } {
+  if (turn.breathes) return { speedUpS: BREATH.speedUpS, bite: BREATH.bite, crossWeight: BREATH.crossWeight, leanS: LEAN_S + LEAN_PERIODS * turn.period };
   const drawn = drawnOut(turn);
   const gentle = gentleness(turn);
   const between = (brisk: number, broad: number, soft: number): number => {
@@ -209,7 +215,7 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const coming = turns[next];
     if (coming) {
       const left = coming.time - time;
-      const slowS = SLOW_S + (GENTLE.slowS - SLOW_S) * gentleness(coming);
+      const slowS = coming.breathes ? BREATH.slowS : SLOW_S + (GENTLE.slowS - SLOW_S) * gentleness(coming);
       if (left < slowS) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / slowS), coming);
       if (left < LIGHTEN_S && !coming.crossing) f = loosen(f, f * (1 - LIGHTENED * passing(left / LIGHTEN_S)), coming);
     }
