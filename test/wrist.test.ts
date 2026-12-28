@@ -188,6 +188,16 @@ describe("an elastic wrist", () => {
     expect(early(...cello, 0.9)).toBeCloseTo(early(...cello, 0.8), 1);
   });
 
+  it("gives at quick changes of string under a slur, down to 0.05 s", () => {
+    const gives = (tempo: number): (number | undefined)[] => {
+      const { actions } = planPerformance(parseScore(`time: 2/4\ntempo: ${tempo}\nstress: plain\nsection A\n1 | E4/16( F4/16 E5/16 F5/16) r/4`));
+      return actions.filter((a) => a.string !== undefined && a.bow === undefined).map((a) => a.give);
+    };
+    expect(gives(130)).toEqual([1]); // 0.115 s
+    expect(gives(180)).toEqual([1]); // 0.083 s
+    expect(gives(500)).toEqual([undefined]); // under 0.05 s
+  });
+
   it("leans in as it rolls over to a quick note, which would else start an octave high, but not to a longer one", () => {
     const steady: Curve = [{ time: 0, value: 0.2 }];
     const heaviest = (seconds: number): number => {

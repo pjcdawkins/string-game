@@ -1836,9 +1836,9 @@ each note has one slip a period:
   same, wrong notes too (Sarabanda 2, Corrente 1, La Folia 5, every time). Breath that can be heard would have to be added to the sound, not to the force.
 
 With so little noise a quick note that a slur brings in on a silent string was left an octave high where it used to be shaken loose: in the Allegro assai, notes of
-0.115 s with the bow 1/7 of the string from the bridge, 10.5 +- 0.7 wrong a run for 5.1 +- 0.9. So the wrist now gives at slurred string changes down to 0.1 s (`GIVES.slurred`), not 0.16, and up
-to 0.16 s the bow leans in by half as it gets there (`QUICK_ROLL` in `wrist.ts`; none from 0.2 s on, where it would be an accent). Allegro assai, 8 takes: giving alone 7.0 +- 1.0, with a lean of half 2.8 +- 1.1, of all 1.6 +- 0.6;
-twice the noise instead 6.8 +- 0.9.
+0.115 s with the bow 1/7 of the string from the bridge, 10.5 +- 0.7 wrong a run for 5.1 +- 0.9. So the wrist now gives at slurred string changes down to 0.05 s (`GIVES.slurred`), not 0.16, and up
+to 0.16 s the bow leans in by half as it gets there (`QUICK_ROLL` in `wrist.ts`; none from 0.2 s on, where it would be an accent). Allegro assai, 8 takes, with the limit at 0.1 s: giving alone 7.0 +- 1.0, with a lean of half 2.8 +- 1.1, of all 1.6 +- 0.6;
+twice the noise instead 6.8 +- 0.9. Then, with 0.05 for the limit instead of 0.1 and a lean of half (16 takes): Allegro assai 2.8 to 1.1, Caprice 4.9 to 2.4, La Folia 5.8 to 5.4 (each +- 0.2 to 0.6).
 
 All of it against before, with the phrasing, on two takes not used for choosing (notes of 0.09 to 0.4 s), % of the time in one slip a period:
 
@@ -1849,19 +1849,19 @@ All of it against before, with the phrasing, on two takes not used for choosing 
 | cello Courante | 39 to 54 | 30 to 49 | 69 to 81 |
 | violin Allemanda | 77 to 78 | 68 to 79 | 90 to 92 |
 | violin Corrente | 74 to 73 | 60 to 73 | 86 to 89 |
-| violin Allegro assai | 63 to 63 | 52 to 68 | 81 to 87 |
+| violin Allegro assai | 63 to 64 | 52 to 69 | 81 to 85 |
 
-Wrong notes a run, 8 takes, also not used for choosing:
+Wrong notes a run, 8 takes, also not used for choosing (for the Giga, the Allegro assai, La Folia and the Caprice with the limit of 0.05 s, the takes that decided on it; the other pieces have hardly a note that it changes):
 
 | | before | after | | before | after |
 |---|---|---|---|---|---|
 | Allemanda | 0.5 +- 0.2 | 0 | cello Prelude | 1.5 +- 0.6 | 1.0 +- 0.3 |
 | Corrente | 0.6 +- 0.3 | 0.3 +- 0.2 | Allemande | 1.0 +- 0.3 | 0.4 +- 0.3 |
 | Sarabanda | 0.5 +- 0.2 | 0.5 +- 0.3 | Courante | 0.9 +- 0.4 | 1.1 +- 0.6 |
-| Giga | 2.3 +- 0.7 | 2.0 +- 0.4 | Sarabande | 0.1 +- 0.1 | 0.3 +- 0.2 |
-| Allegro assai | 5.4 +- 0.7 | 3.3 +- 0.5 | Menuets | 0.8 +- 0.4 | 0.6 +- 0.3 |
-| La Folia | 6.9 +- 1.1 | 6.9 +- 1.0 | Gigue | 0.6 +- 0.3 | 0 |
-| Caprice | 7.6 +- 1.3 | 4.8 +- 0.8 | | | |
+| Giga | 2.3 +- 0.7 | 1.6 +- 0.4 | Sarabande | 0.1 +- 0.1 | 0.3 +- 0.2 |
+| Allegro assai | 5.4 +- 0.7 | 0.9 +- 0.3 | Menuets | 0.8 +- 0.4 | 0.6 +- 0.3 |
+| La Folia | 6.9 +- 1.1 | 6.8 +- 0.9 | Gigue | 0.6 +- 0.3 | 0 |
+| Caprice | 7.6 +- 1.3 | 2.3 +- 0.5 | | | |
 
 *Evenness.* The same 13 pieces, A-weighted level of each note, means over the pieces:
 
@@ -1901,7 +1901,7 @@ under a slur, and the G3 after it, a bow change on the same string. The G is som
 speed needs up to three times the weight, and a quick turn nearly that. If the bow starts slower it needs far less:
 
 - *Under a slur* (`giveAtRolls`): the bow slows to half its speed as it rolls over and is back after 0.1 s, with only the bite of any
-  new note. Not for notes under 0.16 s at first (now 0.1: "What keeps a note from speaking cleanly"), nor then to or from two strings at once (that came later: "The notes that still slipped"). The app's keys and mouse still catch the string.
+  new note. Not for notes under 0.16 s at first (now 0.05: "What keeps a note from speaking cleanly"), nor then to or from two strings at once (that came later: "The notes that still slipped"). The app's keys and mouse still catch the string.
 - *At a turn* into a stroke of 0.5 s or more, 80 ms to get up to speed instead of 40, bite 1.2 instead of 2, and half the
   extra weight on a new string. Up to 0.3 s nothing changes.
 

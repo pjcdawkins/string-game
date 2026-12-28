@@ -36,8 +36,8 @@ export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnP
 /** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
  * on it gives fully. 0.08 is about the limit of a player's separate bows. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
  * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?".
- * Under a slur the bow gives there too, for the sake of quick notes (QUICK_ROLL in wrist.ts). */
-const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 }, slurred: { stiff: 0.1, loose: 0.12 } };
+ * Under a slur the bow gives there in all but the quickest notes, as they need it most (QUICK_ROLL in wrist.ts). */
+const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 }, slurred: { stiff: 0.05, loose: 0.06 } };
 
 /** Reaching or leaving two strings this soon after a stroke starts (seconds) is part of its attack, as is a rolled chord, however long the roll. */
 const CHORD_S = 0.15;
