@@ -265,6 +265,8 @@ export interface LineNote {
 export interface BowStroke {
   /** One note next to a slur that goes the other way: it wins its hair back. */
   wins?: boolean;
+  /** Seconds, before a retake cuts it short: it is drawn at the speed of a stroke this long. */
+  whole?: number;
   notes: LineNote[];
   dir: 1 | -1;
   /** Is the bow lifted after it, where strokes are lifted at all? */
@@ -601,9 +603,10 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   // the bow this takes, as seconds at the opening speed
   let taken = end - first.start;
   changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? end) - c.time)));
-  const lasts = Math.max(DRAW.least, Math.min(DRAW.long, end - first.start));
+  const { whole = end - first.start } = stroke;
+  const lasts = Math.max(DRAW.least, Math.min(DRAW.long, whole));
   const { draw = 0 } = style;
-  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw * upToSpeed(end - first.start));
+  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw * upToSpeed(whole));
   return {
     speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening),
     force: quick * forceAt(opening),
@@ -689,6 +692,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
   let ways: Way[] = [];
   strokes.forEach((stroke, k) => {
     if (style.draw && stroke.notes.length === 1 && [k - 1, k + 1].some((i) => strokes[i] && strokes[i].dir !== stroke.dir && strokes[i].notes.length > 1)) stroke.wins = true;
+    stroke.whole = ends[k] - stroke.notes[0].start;
     const { dir, notes: [first] } = stroke;
     const chord = dir === 1 && first.chord;
     const { speed, taken } = strokeShape(stroke, ends[k], style, []);

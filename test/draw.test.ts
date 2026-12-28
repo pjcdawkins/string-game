@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { leverAt } from "../recording/bowing";
+import { drawBow, leverAt, planBow } from "../recording/bowing";
+import type { BowStroke, BowStyle, LineNote } from "../recording/bowing";
 import { planPerformance } from "../recording/plan";
 import type { Action } from "../recording/plan";
 import { parseScore } from "../recording/score";
-import { perform } from "../src/pieces/perform";
+import { perform, prepare } from "../src/pieces/perform";
 import { leanInto, letGo } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 
@@ -49,6 +50,25 @@ describe("a freely drawn bow", () => {
     expect(mean(-1, "force") / mean(1, "force")).toBeLessThan(faster);
   });
 
+  it("does not hurry a stroke that a retake cuts short", () => {
+    const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
+    const stroke = (start: number): BowStroke => ({ notes: [{ midi: 69, start, end: start + 0.4, slurred: false, chord: false, event }], dir: 1, apart: true, staccato: false, quickest: 0.4 });
+    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
+    const strokes = Array.from({ length: 24 }, (_, i) => stroke(i * 0.4)); // all down bows
+    const ends = strokes.map(({ notes: [n] }) => n.end);
+    const { places, ends: cut } = planBow(strokes, ends, strokes.map(() => ({ gap: 0, last: 0.4, tied: false })), style);
+    const k = cut.findIndex((end, i) => end < ends[i] - 0.02);
+    expect(k).toBeGreaterThanOrEqual(0);
+    const drawn = (whole: number, end: number, to: number): Action => {
+      const actions: Action[] = [];
+      drawBow(actions, [{ ...strokes[k], whole }], [end], style, [], [{ ...places[k], retake: false, from: -to, to }]);
+      return actions[0];
+    };
+    const { force } = drawn(0.4, ends[k], 0.05);
+    expect(strokes[k].whole).toBeCloseTo(0.4, 9);
+    expect(drawn(strokes[k].whole!, cut[k], 0.05).force! / force!).toBeCloseTo(1, 2);
+  });
+
   it("is not drawn so with `draw` 0", () => {
     const { actions } = planPerformance(score("1 | A4/4 B4/4 A4/4 B4/4"), { draw: 0 });
     expect(actions.some((a) => a.rings || a.leans)).toBe(false);
@@ -75,6 +95,20 @@ describe("emphasis in a joined line", () => {
     expect(at(leanInto(firmer, [{ time: 1, end: 2, leans: 1 }], steady, true), 1)).toBeCloseTo(0.8, 6);
   });
 
+  it("does not go on from a stroke that was not played, where playing starts at the turn or soon after", () => {
+    const { actions, duration } = plan("1 | A4/4 A4/4 B4/8( C5/8) A4/4\n2 | A4/1", "stress: strong\n");
+    const turns = strokes(actions).map((a) => a.time);
+    const slurred = actions.find((a) => a.time > turns[2] + 1e-6 && a.time < turns[3] - 1e-6 && a.stop !== undefined)!.time;
+    const piece = prepare(actions, [], duration);
+    for (const start of [...turns.slice(1), slurred]) {
+      const plain = prepare(actions.map((a) => ({ ...a, leans: 0 })), [], duration).startingAt(start);
+      for (const name of ["bowVelocity", "bowForce"] as const) {
+        const [there, unleant] = [piece.startingAt(start), plain].map(({ track }) => track.controls.filter((c) => c.name === name));
+        for (const since of [0, 0.02, 0.05, 0.1]) expect(at(there, start + since)).toBeCloseTo(at(unleant, start + since), 2);
+      }
+    }
+  });
+
   it("leaves an accent in the score, and a chord, their start", () => {
     const third = (note: string): number => strokes(plan(`1 | A4/4 B4/4 ${note} B4/4`).actions)[2].leans ?? 0;
     expect([third("A4/4"), third("A4/4>"), third("[D4 A4 F5]/4")]).toEqual([1, 0, 0]);
@@ -83,6 +117,13 @@ describe("emphasis in a joined line", () => {
 
 describe("the end of a stroke", () => {
   const steady: Curve = [{ time: 0, value: 0.4 }];
+
+  it("keeps the times at which the controls change", () => {
+    const steps: Curve = [{ time: 0, value: 0.4 }, { time: 0.1512, value: 0.1 }];
+    const shaped = letGo(steps, [{ time: 0, end: 0.3, rings: 0.1 }], "speed");
+    expect(at(shaped, 0.1511)).toBeGreaterThan(0.35);
+    expect(at(shaped, 0.1512)).toBeLessThan(0.15);
+  });
 
   it("takes the weight off a bow that is lifted, while it still moves", () => {
     const stroke = [{ time: 0, end: 0.3, rings: 0.1, lifts: true }];

@@ -112,16 +112,20 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
     const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
     const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
-    for (let i = 0; i < steps; i++) {
-      const since = (lasts * i) / steps;
+    // besides the curve's own times: the string and the finger keep theirs
+    const times = Array.from({ length: steps }, (_, i) => time + (lasts * i) / steps);
+    while (curve[from]?.time < end - 1e-9) times.push(curve[from++].time);
+    times.sort((a, b) => a - b);
+    for (const [i, t] of times.entries()) {
+      if (i && t - times[i - 1] < 1e-9) continue;
+      const since = Math.max(0, t - time);
       const u = Math.max(0, since - LETS_GO.speaksS) / Math.max(1e-6, lasts - LETS_GO.speaksS);
       // as it was at the start, for the string to speak
       const speaks = Math.min(1, since / LETS_GO.speaksS);
       const g = 1 + deep * speaks * Math.cos(Math.PI * u);
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
-      out.push({ time: time + since, value: at(time + since).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
+      out.push({ time: t, value: at(t).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
     }
-    while (curve[from]?.time < end - 1e-9) from++;
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
   }
   for (; from < curve.length; from++) out.push(curve[from]);
