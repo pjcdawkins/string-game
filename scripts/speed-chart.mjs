@@ -96,6 +96,8 @@ function lineFor(setting, name) {
     skipped.set(place, before + 1);
     return false;
   }).filter((n, i, all) => !i || n.at > all[i - 1].at + 1e-6);
+  if (onsets.length < 2) throw new Error("a speed needs two notes, one after the other: choose more --bars");
+  // the last note has no speed: it is held for as long as it pleases, which would set the scale for all the others
   const speeds = onsets.slice(0, -1).map((n, i) => {
     const next = onsets[i + 1];
     return [n.at, next.at, Number(((60 * beats * (next.at - n.at)) / (next.start - n.start)).toFixed(2))];

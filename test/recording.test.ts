@@ -386,6 +386,24 @@ describe("turns, fermatas and marked bows", () => {
     expect(again.end - again.start).toBeLessThan(2.4);
   });
 
+  it("closes a phrase inside a section as firmly the second time", () => {
+    const bar = (n: number): string => `${n} | D5/4 E5/4 F5/4 G5/4`;
+    const text = `time: 4/4\ntempo: 60\nstyle: baroque\nrepeats: yes\nsection A repeat\n${bar(1)}\n${bar(2)}\n${bar(3).replace("|", "| ,,")}\n${bar(4)}`;
+    const { notes } = planPerformance(parseScore(text), { phrasing: 1, shape: 0 });
+    const closing = notes.flatMap((n, i) => (n.bar === 2 && n.beat === 4 ? [notes[i + 1].start - n.start] : []));
+    expect(closing).toHaveLength(2);
+    expect(closing[0]).toBeGreaterThan(1.03);
+    expect(closing[1] - 1).toBeGreaterThan(0.8 * (closing[0] - 1));
+  });
+
+  it("closes before the repeat of a joined section too", () => {
+    const bar = (n: number): string => `${n} | D5/4 E5/4 F5/4 G5/4`;
+    const text = `time: 4/4\ntempo: 60\nstyle: baroque\nrepeats: yes\nsection A\n${bar(1)}\n${bar(2)}\nsection B repeat\njoined: yes\n${bar(3)}\n${bar(4)}`;
+    const { notes } = planPerformance(parseScore(text), { phrasing: 1, shape: 0 });
+    const lasts = (i: number): number => notes[i + 1].start - notes[i].start;
+    expect(lasts(15)).toBeGreaterThan(lasts(7) + 0.01); // into the repeat, but not into B
+  });
+
   it("holds the last note of a section, and not the grace notes that open the next", () => {
     const text = "time: 4/4\ntempo: 60\nsection A\n1 | D5/2 A4/2\n2 | ,, D5/1\nsection B\n3 | {D4 F5}D5/1";
     const [strict, phrased] = [0, 1].map((phrasing) => planPerformance(parseScore(text), { phrasing, shape: 0 }).notes);

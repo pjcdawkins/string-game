@@ -76,7 +76,7 @@ describe("planning the bow", () => {
     expect(twice.filter((a) => !a.retake).length).toBeLessThanOrEqual(1);
   });
 
-  it("gives time to a breath and takes it back, without a jolt", { timeout: 20000 }, () => {
+  it("gives time to a breath and takes it back, without a jolt", () => {
     const seconds = takeBreaths((tick) => tick / 100, [{ tick: 1000, seconds: 0.3 }], 100);
     const late = (tick: number): number => seconds(tick) - tick / 100;
     expect(late(800)).toBeCloseTo(0, 6);

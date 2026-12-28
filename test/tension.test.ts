@@ -89,4 +89,12 @@ describe("tension", () => {
     expect(Math.max(...ratio.slice(20, 36))).toBeGreaterThan(ratio[0] * 1.2);
     expect(Math.max(...ratio.slice(1).map((x, i) => Math.abs(Math.log2(x / ratio[i]))))).toBeLessThan(0.2);
   });
+
+  it("goes on with the chord from before, where an excerpt starts under it", () => {
+    const bar = "D5/4 E5/4 F5/4 E5/4";
+    const score = (second: string): ReturnType<typeof parseScore> => parseScore(`key: D minor\ntime: 4/4\ntempo: 60\nswell: 1\nharmony: 2\nsection A\n1 | ${bar}\n= | Dm . E7 .\n2 | ${bar}\n= | ${second}\n3 | ${bar}\n= | Dm . . .`);
+    const speeds = (second: string): (number | undefined)[] => planPerformance(score(second), { bars: [2, 3] }).actions.map((a) => a.speed);
+    expect(speeds(". . . .")).toEqual(speeds("E7 . . ."));
+    expect(speeds(". . . .")).not.toEqual(speeds("Dm . . ."));
+  });
 });

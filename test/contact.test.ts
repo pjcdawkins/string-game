@@ -57,7 +57,7 @@ describe("the bow along the string", () => {
     expect(at(leanIn(steady(0.4), steady(0.92), steady(0.88)), 0)).toBeCloseTo(0.4, 6);
   });
 
-  it.each([["La Folia", foliaText], ["the cello's Prélude", preludeText]])("never jumps in %s: it drifts by a slant that a bow can have", { timeout: 20000 }, (_, text) => {
+  it.each([["La Folia", foliaText], ["the cello's Prélude", preludeText]])("never jumps in %s: it drifts by a slant that a bow can have", (_, text) => {
     const plan = planPerformance(parseScore(text));
     const { stringMm } = HANDS[plan.instrument];
     const { track, frames } = perform(plan.actions, plan.duration, plan.instrument);

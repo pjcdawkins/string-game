@@ -242,6 +242,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   const ends: End[] = [];
   const phrases: Phrase[] = [];
   const chords: Chord[] = [];
+  let sounding: Chord | undefined; // the last chord written, also in bars left out
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -281,7 +282,10 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           continue;
         }
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
+        const home = homeOf(inBar.key.tonic, inBar.key.mode);
         if (n < from || n > to) {
+          const name = b.chords?.filter((c) => c !== ".").pop();
+          if (name) sounding = { tick, ticks: 0, name, home };
           for (const item of b.items) {
             passed(item);
             if (item.dynamic) loud = loudness[item.dynamic];
@@ -294,9 +298,11 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         let at = b.upbeat ? full - length : 0;
         const barTick = tick;
         b.chords?.forEach((name, i) => {
-          const still = last(chords);
-          if (name !== ".") chords.push({ tick: barTick + i * beat, ticks: beat, name, home: homeOf(inBar.key.tonic, inBar.key.mode) });
-          else if (still) still.ticks += beat;
+          if (name === "." && sounding && sounding === last(chords)) sounding.ticks += beat;
+          else if (name !== "." || sounding) {
+            sounding = { tick: barTick + i * beat, ticks: beat, ...(name === "." ? { name: sounding!.name, home: sounding!.home } : { name, home }) };
+            chords.push(sounding);
+          }
         });
         for (const voice of b.voices ?? []) {
           let into = 0;
@@ -309,11 +315,12 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
         for (const item of b.items) {
           if (item.dynamic) loud = loudness[item.dynamic];
-          if (item.phrase || (tick === began && !(phrases.length && s.meta?.joined === "yes"))) phrases.push({ from: tick, arrives: tick, close: 0 });
+          const again = pass > 0 && tick === began; // a repeat starts a phrase, also where the music first ran on into the section
+          if (item.phrase || again || (tick === began && !(phrases.length && s.meta?.joined === "yes"))) phrases.push({ from: tick, arrives: tick, close: 0 });
           const phrase = last(phrases)!;
           if (item.pitches.length && at % beat === 0) phrase.arrives = tick;
           const closed = phrases[phrases.length - 2];
-          if (closed && phrase.from === tick) closed.close = pass ? 1 : (item.phrase ?? 3); // before a repeat, lightly: the section is not over
+          if (closed && phrase.from === tick) closed.close = again ? 1 : (item.phrase ?? 3); // before a repeat, lightly: the section is not over
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
