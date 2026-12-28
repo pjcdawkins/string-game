@@ -33,7 +33,7 @@ export interface Hands {
   state: Pick<PlayerState, "tool" | "stringIdx" | "leftMode" | "fingerOn" | "fingerPos">;
   player: Pick<
     Player,
-    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "grabbed" | "pluckAnim" | "contactDir"
+    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "keptFingers" | "grabbed" | "pluckAnim" | "contactDir"
   >;
 }
 
@@ -253,6 +253,7 @@ function look(state: PlayerState, player: Player): Hands {
         fingerPos: second.fingerPos,
         fingerPressure: second.fingerPressure,
       },
+      keptFingers: player.keptFingers,
       grabbed: null,
       pluckAnim: null,
       contactDir: 0,

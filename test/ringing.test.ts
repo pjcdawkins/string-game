@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { STRINGS_OF } from "../src/instrument";
+import { Player } from "../src/player/player";
+import { PLAYER_DEFAULTS } from "../src/state";
+import { simViolin } from "./simViolin";
 import { keepDown } from "../recording/ringing";
 import type { PlannedNote } from "../recording/plan";
 
@@ -57,4 +60,21 @@ it("a string rings on under a finger that is kept down, and dies when it is let 
   expect(level(2)).toBeGreaterThan(-25);
   expect(level(0)).toBeLessThan(level(2) - 20);
   expect(level(2, true)).toBeLessThan(level(2) - 10);
+});
+
+it("shows the finger that stays down, until the bow is back or it lifts", () => {
+  const player = new Player({ ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press", stringIdx: 1 }, simViolin(new ViolinSim(48000, STRINGS_OF.violin.map((s) => s.spec), 1)));
+  player.stopFinger(0.2);
+  player.update(1 / 30);
+  player.keepFingers([1]);
+  expect(player.keptFingers).toEqual([]);
+  player.selectString(2);
+  player.stopFinger(0.1);
+  player.update(1 / 30);
+  expect(player.keptFingers).toEqual([{ string: 1, fingerPos: 0.2 }]);
+  player.selectString(1);
+  expect(player.keptFingers).toEqual([]);
+  player.selectString(2);
+  player.keepFingers([]);
+  expect(player.keptFingers).toEqual([]);
 });

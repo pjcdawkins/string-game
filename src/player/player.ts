@@ -293,6 +293,7 @@ export class Player {
   private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 };
   private second: SecondString | null = null;
   private kept: number[] = []; // see keepFingers
+  private fingerAt: number[] = []; // where each string was last stopped
   private latest = -1; // the string last chosen, added or fingered: see handString
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
@@ -356,6 +357,13 @@ export class Player {
   /** The other string of a double stop, for the scene to draw. */
   get secondString(): Readonly<Pick<SecondString, "string" | "fingerOn" | "fingerPos" | "fingerPressure">> | null {
     return this.second;
+  }
+
+  /** The fingers left down on strings without the bow, for the scene to draw. */
+  get keptFingers(): { string: number; fingerPos: number }[] {
+    return this.kept
+      .filter((string) => string !== this.state.stringIdx && string !== this.second?.string && this.fingerAt[string] !== undefined)
+      .map((string) => ({ string, fingerPos: this.fingerAt[string] }));
   }
 
   /** The string that a finger moves on when none is named (the number keys):
@@ -793,6 +801,7 @@ export class Player {
     if (this.eased !== null) this.fingerPressure = this.eased;
     state.fingerPressure = this.fingerPressure;
     this.violin.setFinger(state.fingerOn, state.fingerPos, this.fingerPressure);
+    if (state.fingerOn) this.fingerAt[state.stringIdx] = state.fingerPos;
 
     const s = this.second;
     if (s) {
@@ -806,6 +815,7 @@ export class Player {
       s.fingerPressure += (target - s.fingerPressure) * Math.min(1, dt * (target > s.fingerPressure ? 30 : 22));
       if (s.eased !== null) s.fingerPressure = s.eased;
       this.violin.setSecondFinger(s.fingerOn, s.fingerPos, s.fingerPressure);
+      if (s.fingerOn) this.fingerAt[s.string] = s.fingerPos;
     }
   }
 

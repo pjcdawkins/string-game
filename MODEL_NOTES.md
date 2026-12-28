@@ -2600,7 +2600,8 @@ So stopped notes are about right, and the open A and E perhaps too short. Not a 
 No piece differs by more than chance, but the cello's Allemande, and there it is the first 70 ms note of a mordent (bar 8), whose pitch is the same with and without and is
 at the edge of what the detector can read. In the Caprice 1.9 stopped strings a run break out at their open pitch, and not 3.9.
 
-*Not done.* Live playing keeps no fingers down, as it cannot know what comes next: it sounds as before. The scene draws only the fingers under the bow.
+*Not done.* Live playing keeps no fingers down, as it cannot know what comes next: it sounds as before. The scene draws the fingers that stay down
+as long as the player keeps them, not the 0.35 s in which they go slack.
 
 ### Do fingers behind the stopping one help?
 
