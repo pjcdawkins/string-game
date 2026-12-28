@@ -128,7 +128,6 @@ const PIECES = [
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
-      span: "2",
     },
     chords: {
       1: "Dm A7 .",
@@ -283,7 +282,6 @@ const PIECES = [
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
-      span: "2",
     },
     // a reading: see README, "The Giga's phrases"
     chords: {
@@ -410,7 +408,7 @@ const PIECES = [
       ["29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 E3/16 G3/16 A3/16 C#4/16", "29 | G2/16( D3/16 F#3/16) A3/16 C4/16 A3/16 G3/16 F#3/16 [G2 D3 B3]/8. r/16 ,, E3/16 G3/16 A3/16 C#4/16"],
     ],
   }),
-  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
+  suite(3, "Courante", 76, 44, { stress: "light", time: "3/4", tempo: "120", phrasing: "0.3", swell: "1", harmony: "2" }, {
     // a reading: see README, "The cello's Courante"
     chords: {
       1: "G . .",
@@ -493,7 +491,7 @@ const PIECES = [
       ["13 | [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)", "13 | ,, [B2 D3]/8. E3/32( F3/32) [C2 G2 E3]/8. F#3/16 G3/16( A3/16 B3/16 C4/16)"],
     ],
   }),
-  suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light", phrasing: "0.3", swell: "1", harmony: "2", span: "2" }, {
+  suite(5, "Menuets I and II", 136, 48, { stress: "light", time: "3/4", tempo: "120", articulation: "light", phrasing: "0.3", swell: "1", harmony: "2" }, {
     daCapo: 24,
     // a reading: see README, "The cello's Menuets and Gigue"; 49 to 72 are the da capo
     chords: {
@@ -598,8 +596,8 @@ const PIECES = [
       },
     },
   }),
-  // dotted quarter = 88; a bar is half as long as one of the violin's Giga, hence the span
-  suite(6, "Gigue", 184, 36, { stress: "strong", time: "6/8", tempo: "132", articulation: "lifted", phrasing: "0.3", swell: "1", harmony: "2", span: "4" }, {
+  // dotted quarter = 88
+  suite(6, "Gigue", 184, 36, { stress: "strong", time: "6/8", tempo: "132", articulation: "lifted", phrasing: "0.3", swell: "1", harmony: "2" }, {
     chords: {
       1: "G C",
       2: "G .",
@@ -662,7 +660,6 @@ const PIECES = [
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
-      span: "4", // its bars take less than a second
       time: "2/4",
       tempo: "130", // the theme's; each variation has its own
     },
@@ -871,7 +868,6 @@ const PIECES = [
       phrasing: "0.3",
       swell: "1",
       harmony: "2",
-      span: "3", // of 3/4: two bars of the longest, and 5 s of the quickest
     },
     options: {
       marks: true,

@@ -50,12 +50,10 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, and a piece or variation broadens at its end. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
 | `phrasing:` in a baroque score | also holds the last note of each section, and breathes before the next |
 | `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
-| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line |
-| `harmony: 1`, with `swell` and `=` lines | tense chords, and those far from the key, swell too, and relax where they resolve. The user preferred 2 |
-| `span: 2` | no swell or change of pace from the line or the harmony is shorter than two bars. For quick dances: the user found the Giga jerky without it |
+| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line, by the clock and the piece's own range |
+| `harmony: 1`, with `swell` and `=` lines | chords that grate, and those far from the key, swell too, and relax where they resolve. The user preferred 2 |
 | `even: 0.8` | the bow makes up for notes the instrument plays louder or softer. On by default; 0 for not at all |
 | `gentle: 1` | the bow lets in the notes that come out loud more gently. For notes that sound abrasive. On by default; 0 for not at all |
-| `weight: 1`, and `=` lines with the chord on each beat | chord changes stand out as pillars, and notes outside the chord are lighter. Works by the line alone without chords, but less surely |
 | `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
 Try a line as an option first (`--phrasing 0.5`), and only write it into a score when the user agrees, as that changes what the app plays.
@@ -72,10 +70,10 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
 6. Record and cut with `npm run before-after -- --score NAME --before phrasing=0,swell=0,harmony=0 --bars A-B`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
 
-The harmony (`=` lines) is optional: only `harmony` and `weight` use it.
+The harmony (`=` lines) is optional: only `harmony` uses it.
 
-Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3` and `span: 2`, and so do the cello's Menuets (their halves `joined`) and Gigue (`span: 4`, as its bars are short: think of 3 to 6 seconds). So does La Folia (`span: 3`): in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
-The Caprice, with `span: 4`, went the same way: `,,` before each second half; repeats close lightly by themselves.
+Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3`, and so do the cello's Menuets (their halves `joined`) and Gigue. A swell shorter than two bars is heard as jerky, but the tension goes by seconds and sees to that. So does La Folia: in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
+The Caprice went the same way: `,,` before each second half; repeats close lightly by themselves.
 Not tried yet: preludes.
 
 ## 3. What a good player does

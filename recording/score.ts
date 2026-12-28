@@ -28,7 +28,7 @@
  *   4  | D5/16( C5/16) Bb4/8 G4/4 F#4/4tr
  *   +  | Eb4/8 r/8 A3/2
  *
- * and one for its harmony, where that is written out, a chord a beat and "." for the same one still (see weight.ts):
+ * and one for its harmony, where that is written out, a chord a beat and "." for the same one still (see chords.ts):
  *
  *   =  | Dm . A7 .
  *
@@ -43,7 +43,7 @@
 import { midi } from "../src/intonation";
 import type { Pitch } from "../src/intonation";
 import { strungFor } from "./strings";
-import { chordTones } from "./weight";
+import { chordTones } from "./chords";
 
 export { midi };
 export type { Pitch };

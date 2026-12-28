@@ -43,10 +43,8 @@ const { values: args } = parseArgs({
     together: { type: "string" },
     stress: { type: "string" },
     phrasing: { type: "string" },
-    weight: { type: "string" },
     swell: { type: "string" },
     harmony: { type: "string" },
-    span: { type: "string" },
     even: { type: "string" },
     gentle: { type: "string" },
     shape: { type: "string" },
@@ -79,12 +77,10 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
                       they agree, or fixed, each in its own place (default: pure)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
-  --weight 1          how far chord changes stand out from ornament (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
   --even 0.8          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0.8; 0 for not at all)
   --gentle 1          how gently the bow lets in the notes that come out loud (default: the score's, or 1; 0 for not at all)
   --harmony 1         how much of that tension is from the harmony, if the score has it (default: the score's, or 0)
-  --span 2            the line and the harmony shape nothing shorter than so many bars (default: the score's, or 0)
   --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
@@ -135,12 +131,10 @@ const plan = planPerformance(score, {
   together: args.together,
   stress: args.stress,
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
-  weight: args.weight === undefined ? undefined : Number(args.weight),
   swell: args.swell === undefined ? undefined : Number(args.swell),
   even: args.even === undefined ? undefined : Number(args.even),
   gentle: args.gentle === undefined ? undefined : Number(args.gentle),
   harmony: args.harmony === undefined ? undefined : Number(args.harmony),
-  span: args.span === undefined ? undefined : Number(args.span),
   shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
@@ -348,10 +342,8 @@ const name = [
   args.together,
   args.stress,
   args.phrasing && `phrasing${args.phrasing}`,
-  args.weight && `weight${args.weight}`,
   args.swell && `swell${args.swell}`,
   args.harmony && `harmony${args.harmony}`,
-  args.span && `span${args.span}`,
   args.even && `even${args.even}`,
   args.gentle && `gentle${args.gentle}`,
   args.shape && `shape${args.shape}`,

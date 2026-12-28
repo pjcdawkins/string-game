@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { tenseness, tensionOf } from "../recording/tension";
-import { homeOf } from "../recording/weight";
-import type { Chord } from "../recording/weight";
+import { chordTones, homeOf } from "../recording/chords";
+import type { Chord } from "../recording/chords";
 
 const BEAT = 1008;
-/** The tension of these notes, one a beat. */
-function along(notes: string, chords: Chord[] = [], phrases = [{ from: 0 }], harmonic = 1): number[] {
+/** The tension of these notes, one a beat, at `lasts` seconds a beat. */
+function along(notes: string, chords: Chord[] = [], phrases = [{ from: 0 }], harmonic = 1, lasts = 0.6): number[] {
   const { items } = parseScore(`time: 4/4\nsection A\n1 | ${notes.trim().split(/\s+/).map((n) => `${n}/4`).join(" ")}`).sections[0].bars[0];
-  const tension = tensionOf(items.map((item, i) => ({ tick: i * BEAT, item })), chords, phrases, items.length * BEAT, BEAT, harmonic);
+  const tension = tensionOf(items.map((item, i) => ({ tick: i * BEAT, item })), chords, phrases, items.length * BEAT, (tick) => (tick / BEAT) * lasts, harmonic);
   return items.map((_, i) => tension((i + 0.5) * BEAT));
 }
 const same = (n: number, name = "A4"): string => Array(n).fill(name).join(" ");
@@ -31,26 +31,41 @@ describe("tension", () => {
     expect(line[18]).toBeLessThan(flat[18] - 0.1);
   });
 
-  it("makes no waves shorter than it is told, but keeps the longer ones", () => {
-    const wave = (half: number, span: number): number => {
-      const pitches = Array.from({ length: 48 }, (_, i) => ({ tick: i * BEAT, item: parseScore(`time: 4/4\nsection A\n1 | ${Math.floor(i / half) % 2 ? "D5" : "D4"}/1`).sections[0].bars[0].items[0] }));
-      const tension = tensionOf(pitches.map((p) => ({ ...p, item: { ...p.item, length: BEAT } })), [], [{ from: 0 }], 48 * BEAT, BEAT, 0, span);
-      const one = tensionOf(pitches.map((p) => ({ ...p, item: { ...p.item, length: BEAT, pitches: pitches[0].item.pitches } })), [], [{ from: 0 }], 48 * BEAT, BEAT);
-      const middle = Array.from({ length: 24 }, (_, i) => tension((12 + i) * BEAT) - one((12 + i) * BEAT));
-      return Math.max(...middle) - Math.min(...middle);
+  it("goes by the clock: the same line comes and goes less, not more often, where the beats are quick", () => {
+    const wave = (lasts: number): number => {
+      const zigzag = Array.from({ length: 48 }, (_, i) => (Math.floor(i / 2) % 2 ? "D5" : "D4")).join(" ");
+      const t = along(zigzag, [], [{ from: 0 }], 1, lasts);
+      return Math.max(...t.slice(20, 24)) - Math.min(...t.slice(20, 24));
     };
-    expect(wave(2, 8)).toBeLessThan(0.25 * wave(2, 0));
-    expect(wave(8, 8)).toBeGreaterThan(0.5 * wave(8, 0));
+    expect(wave(0.4)).toBeLessThan(0.25 * wave(2));
   });
 
-  it("finds a chord more tense the further it is from home", () => {
+  it("knows high from low by how far the piece itself ranges", () => {
+    const [narrow, wide] = [["D4", "E4"], ["D4", "D6"]].map(([low, high]) => {
+      const t = along(`${same(8, low)} ${same(8, high)} ${same(8, low)}`, [], Array.from({ length: 24 }, (_, i) => ({ from: i * BEAT })));
+      return t[9] - t[2];
+    });
+    expect(narrow).toBeCloseTo(wide, 6);
+  });
+
+  it("is most tense where the music is, if that is not far from where a phrase usually is", () => {
+    const usual = top(along(same(24)));
+    const early = `${same(8)} ${same(4, "D#5")} ${same(12)}`;
+    expect(top(along(early))).toBeLessThan(usual);
+    expect(top(along(early))).toBeGreaterThanOrEqual(8);
+  });
+
+  it("finds a chord more tense the more it grates, and the further it is from home", () => {
     const home = homeOf("D", "minor");
-    const [tonic, dominant, away, diminished] = ["Dm", "A7", "E7", "G#o7"].map((name) => tenseness({ name, home }));
+    const tense = (name: string): number => tenseness(chordTones(name), home);
+    const [tonic, softer, dominant, away, diminished] = ["Dm", "Gm7", "A7", "E7", "G#o7"].map(tense);
     expect(tonic).toBe(0);
-    expect(dominant).toBeGreaterThan(tonic);
+    expect(softer).toBeGreaterThan(tonic);
+    expect(dominant).toBeGreaterThan(softer);
     expect(away).toBeGreaterThan(dominant);
     expect(diminished).toBeGreaterThan(away);
-    expect(tenseness({ name: "E7" })).toBe(dominant); // in no key, only its kind counts
+    expect(tenseness(chordTones("E7"))).toBeCloseTo(dominant, 9); // in no key, only its notes count
+    expect(tenseness(new Set([0, 1, 2, 6]))).toBeGreaterThan(dominant); // and they need have no name
     expect(homeOf()).toBeUndefined();
   });
 

@@ -10,7 +10,6 @@ tempo: 60
 phrasing: 0.3
 swell: 1
 harmony: 2
-span: 3
 
 section Theme
 tempo: 60

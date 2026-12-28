@@ -881,7 +881,7 @@ describe("planning", () => {
     const opening = notes.filter((n) => n.bar === 1 && n.beat === 1);
     expect(opening.map((n) => [n.name, n.string, n.stop > 0])).toEqual([["D4", 0, true], ["D4", 1, false]]);
     expect(opening[0].freq).toBeCloseTo(OPEN_FREQ[1], 9);
-    expect(actions[1]).toMatchObject({ bow: 1, hold: opening.map(({ string, stop }) => ({ string, stop })) });
+    expect(actions.find((a) => a.bow === 1)).toMatchObject({ hold: opening.map(({ string, stop }) => ({ string, stop })) });
   });
 
   it("selects bars, with the upbeat that leads into them", () => {

@@ -687,8 +687,8 @@ at 12, after the echo, and at 25. The echoes of 11 and 26 stay as marked. The ch
 
 The user found it "too jerky", as if there was "a change every few notes", and wanted shapes of two bars or more. What was looked at:
 
-- *The shaping.* The line is heard over 1.5 beats and the harmony over 0.7. That is slow in an allemande, but beats go by quickly here: the swell turned round every bar, by up to 6.3 dB in half a bar. So a score can say how short a shape may be: with `span: 2`
-  (`--span 2`) neither makes waves shorter than two bars. It now turns every two bars, 3.2 dB at most in half a bar. Three phrases that were hardly longer than that are gone.
+- *The shaping.* The line is heard over 1.5 beats and the harmony over 0.7. That is slow in an allemande, but beats go by quickly here: the swell turned round every bar, by up to 6.3 dB in half a bar. So a score could say how short a shape may be (`span: 2`, until "Tension by the clock" below made that needless):
+  neither then makes waves shorter than two bars. It now turns every two bars, 3.2 dB at most in half a bar. Three phrases that were hardly longer than that are gone.
 - *The lifts?* In the arpeggios the separate sixteenths are lifted after 0.08 of their 0.12 s, and come out 9 dB softer than the slurred ones between them, by threes. Leaving them on the string, as nothing under 0.13 s was lifted, brought the notes over 6 dB
   from the one before down from 21% to 6% (4% in the Allemanda). But the user found the lifting there "nice and idiomatic", so it is back: contrast between slurred and lifted notes is part of the figure, and not a fault to even out.
 
@@ -758,35 +758,28 @@ raised seventh in minor belongs to it. So in D minor Dm is 0, A7 0.35, E7 0.95 a
 2.9 dB; as heard, most beats change by -1.5 to 1.4 dB, and at 2 by -1.9 to 1.8. Bar 13 (Bb) steps back, bar 14 (E7) grows, and Am relaxes. In bars 9 and 10, in long slurs, little of it comes out.
 The user heard it and preferred it at 2, so the four Bach dances with `swell` have `harmony: 2`. Wrong notes over 20 seeds: Allemanda 0.8 +- 0.2, the cello's Allemande 0.5 +- 0.2 and Sarabande 0.3 +- 0.3, all as before; the Sarabanda 0.4 +- 0.2, from 0.1 +- 0.1, as the F4 in bar 5 now slips an octave up in 4 of 20. The old, inaudible share of the harmony is gone with it. No recording was at hand to measure how violinists do it.
 
-## Pillars and ornament
+### Tension by the clock
 
-With `weight: 1` (`--weight 1`) the notes that carry the harmony stand out from those that adorn it (`weight.ts`). It changes how loud notes are, and no
-times. A new chord is 2 dB louder if it holds for two beats or more, and 1 dB if for one. A note between beats that is not in the chord is 1.5 dB softer.
+The tension (`tension.ts`) was measured in beats, chord names and semitones, all fitted by ear to the Allemanda, so each piece with quicker beats needed a line of its own, `span`, that
+kept its swells to two bars or more. It now goes by what a listener has: seconds, the notes of a chord, and the piece's own range.
 
+- *Seconds.* The line is heard over 1.5 s and against the last 5, a harmony is felt over 1 s, and a phrase of 8 s builds up in full. In a quick dance that evens out what comes and goes within two bars, so `span` is gone:
+  the swell turns round every 3.1 s in the Corrente (two bars), 4.4 s in the Giga (2.3 bars), 2.8 s in the Menuets (1.9) and 3.0 s in the Caprice (3.3).
+- *Dissonance.* A chord is as tense as its notes grate: 0.35 for each tritone, 0.25 for a semitone and 0.1 for a whole tone, and 0.3 for each note from outside the key as before. A dominant seventh is then 0.45 (it was 0.35), a diminished seventh 0.7 (as before),
+  and a minor seventh, which was as tense as a dominant, 0.1. Any set of notes will do, in no key at all.
+- *High* is by the piece's own range: 1.2 standard deviations of its line, not 6 semitones.
+- *The peak* of a phrase was at 62% of the way, always. It is now where line and harmony are most tense, if that is not far from there: mostly between 50 and 75%.
+
+One set of numbers for all, chosen to stay close to what the user had approved in eleven pieces: the new curves have a correlation of 0.94 to 0.98 with the old, and half of all moments are within 0.2 to 0.5 dB of what they were (95% within 0.6 to 1.3).
+What each source says (`SAYS`) and the 5 dB of a swell are taste, and stay as they were.
+
+### Pillars and ornament
+
+A `weight:` once made chord changes stand out from the ornament between them, by 1 to 2 dB up and 1.5 down. The user found the differences too much, no score used it, and it is gone. What the harmony says is in the swells.
 The harmony is written in the score, a line under each bar with a chord a beat (`=  | Dm . A7 .`). It is a reading, as a single line only implies its chords.
-73 of its 86 changes fell where the [DCML corpus](https://github.com/DCMLab/bach_solo) has one too, before bar 22 was corrected against it. Finding the changes from the notes alone was tried on
+In the Allemanda 73 of its 86 changes fell where the [DCML corpus](https://github.com/DCMLab/bach_solo) has one too, before bar 22 was corrected against it. Finding the changes from the notes alone was tried on
 68 movements in that corpus, by how much the pitches differ from beat to beat, how low the note is and the place in the bar: 0.74 (area under the curve, 0.5 being chance), and 0.72
 by the place in the bar alone. That is not enough to go by, and in an allemande most beats bring a new chord anyway.
-
-Harmony is one source among several, and may be silent. Without it, as in music with no key, a low note on the beat after a leap down is a lesser pillar,
-and a note between beats that comes and goes by step adorns; both count 0.6 times as much. The user's caution: contour and harmony will not always work,
-and have to be balanced with other concerns. No score relies on that yet, and nobody has listened to it.
-
-As heard in the Allemanda, against the mean of all notes (dB, seed 1; the beats were stressed before too):
-
-| | notes | `--weight 0` | 1 |
-|---|---|---|---|
-| a chord that holds | 30 | 2.2 | 3.7 |
-| a chord for one beat | 55 | 0.9 | 2.0 |
-| other notes on the beat | 41 | -0.7 | -0.4 |
-| chord notes between | 262 | -0.4 | -0.1 |
-| ornament | 153 | 0.1 | -1.1 |
-
-So ornament used to be as loud as the chord notes around it.
-
-The user found the differences too much, so it stays off for now.
-
-Failed notes, 20 seeds: 0.6 +- 0.1 of 545 a run, as without it.
 
 ## A player with a body
 

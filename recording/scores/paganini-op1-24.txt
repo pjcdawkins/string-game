@@ -10,7 +10,6 @@ repeats: yes
 phrasing: 0.3
 swell: 1
 harmony: 2
-span: 4
 time: 2/4
 tempo: 130
 

@@ -13,7 +13,6 @@ articulation: light
 phrasing: 0.3
 swell: 1
 harmony: 2
-span: 2
 
 section Menuet I repeat
 1  | G2/8( D3/8 B3/4) A3/8( B3/16 C4/16)

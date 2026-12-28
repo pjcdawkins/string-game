@@ -45,12 +45,12 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
+import { homeOf } from "./chords";
+import type { Chord } from "./chords";
 import { finishSections, settlePhrases, shapePhrases } from "./phrasing";
 import type { Finish } from "./phrasing";
 import type { Phrase } from "./phrasing";
 import { tensionOf } from "./tension";
-import { homeOf, weigh } from "./weight";
-import type { Chord } from "./weight";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -66,15 +66,10 @@ export interface PlanOptions {
   slides?: number;
   /** How far each phrase flows on and settles, and the music broadens at the end of a piece or variation; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
-  /** How far the notes that carry the harmony stand out from those that adorn it; 0, the default unless the score
-   * has a `weight:`, for not at all. */
-  weight?: number;
   /** How far the music swells and fades as its tension does (see tension.ts); 0, the default unless the score has a `swell:`, for not at all. */
   swell?: number;
   /** How much the harmony has a say in that tension, next to the phrase and the line; 0 unless the score has a `harmony:`. It needs chords in the score. */
   harmony?: number;
-  /** The line and the harmony shape nothing shorter than so many bars, in time or loudness; 0, for no such limit, unless the score has a `span:`. */
-  span?: number;
   /** How far the bow evens out the notes that this instrument plays louder or softer than others, from 0 for not at all to 1. 0.8 by default, unless the score has an `even:`. */
   even?: number;
   /** How gently the bow lets in the notes that come out loud, at a new bow, from 0 for not at all to 1, the default unless the score has a `gentle:`. */
@@ -504,15 +499,15 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
-  const { beat, beats } = metre(score, last(score.sections));
+  const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "phrasing" | "weight" | "swell" | "harmony" | "span" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [phrasing, weight, swell, harmony, span, evens, gentle, shape, slides] = [share("phrasing"), share("weight"), share("swell"), share("harmony"), share("span"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
+  const [phrasing, swell, harmony, evens, gentle, shape, slides] = [share("phrasing"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
   // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
   const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
   const settles = (baroque || closes) && phrasing > 0;
@@ -536,7 +531,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
-  const tension = settles || swell ? tensionOf(events, chords, phrases, total, beat, harmony, span * beats) : () => 0;
+  const tension = settles || swell ? tensionOf(events, chords, phrases, total, strict, harmony) : () => 0;
   const shaped = (): ((tick: number) => number) =>
     settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
   const phrased = phrasing ? remembered(shaped()) : strict;
@@ -553,13 +548,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
-  if (weight) {
-    const louder = weigh(events, chords);
-    const at = new Map(events.map((e, i) => [e.tick, 10 ** ((weight * louder[i]) / 20)]));
-    for (const e of [...events, ...extra]) e.loud *= at.get(e.tick) ?? 1;
-  }
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
-  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || ((weight || swell) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
+  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
