@@ -743,6 +743,16 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
 
 3.3 +- 0.5 notes of 1607 go wrong in a run, over 20 seeds, and 2.9 +- 0.5 without all this.
 
+### The Prélude and the Allegro assai
+
+The last two pieces to be phrased, and neither is a dance. The user has not heard them so yet.
+
+- *The Prélude* has `phrasing: 0.5`, as the allemandes, `swell: 1` and `harmony: 2`. The DCML corpus has our phrases too: closes at bar 10 (in D, the full one), at the hold in 22 and at 28, all but the lightest, before 5, 15, 20 and 37.
+  The last is there for the climb: without it the bars from 29 to the end were one swell, whose top was over before the G4s of 39 to 41, and bar 27 was louder than they. Now the player draws back at the end of 36 and grows to 41. Bar 39 is
+  read as D7, not G: it is the six-four before the dominant, and as a G chord it relaxed there. It lasts 144 s, not 142.
+- *The Allegro assai* is as quick as the Corrente, so `phrasing: 0.3`. Lightly closed before 5, 15, 21, 29 and 37, and 47, 55, 63, 69, 77, 85 and 97, by the changes of figure and key. The harmony is our reading; the corpus does not have the piece.
+  A mark at 101, where the opening comes back, made a last phrase of two bars, too short to swell, so there is none. 143 s, not 141.
+
 ### The tempos
 
 Phrasing eases more than it hurries, so a piece gets longer. For the Allemanda the user asked for a tempo at which its fastest note goes as fast as before (58.5, not 60), and so the others were lowered too, by 1 to 3%. That was wrong: "most things have got too slow". All but
@@ -775,10 +785,10 @@ kept its swells to two bars or more. It now goes by what a listener has: seconds
 One set of numbers for all, chosen to stay close to what the user had approved in eleven pieces: the new curves have a correlation of 0.94 to 0.98 with the old, and half of all moments are within 0.2 to 0.5 dB of what they were (95% within 0.6 to 1.3).
 What each source says (`SAYS`) and the 5 dB of a swell are taste, and stay as they were.
 
-*Wrong notes a run*, after `rubato`, `ease`, `weight` and `span` went, and then with the drifting bow of `main` merged in (6 to 16 seeds):
-Allemanda 0.3 ± 0.1, then 1.8 ± 0.5; Sarabanda 0.2 ± 0.1, 0.9 ± 0.3; Giga 1.2 ± 0.3, 1.9 ± 0.3; cello Prelude 0.7 ± 0.3, 0.8 ± 0.4; Allemande
-0.8 ± 0.4, 1.2 ± 0.4; Sarabande 0.3 ± 0.1, 0.2 ± 0.1; La Folia 4.9 ± 0.7, 6.2 ± 0.6; Caprice 4.5 ± 0.8, 11.5 ± 1.0. `main` alone, without this
-phrasing, has 0.9 ± 0.4 in the Allemanda and 8.6 ± 0.8 in the Caprice, so most of the Caprice's rise is the drifting bow's.
+*Wrong notes a run*, as everything now plays, with all pieces phrased and the drifting bow of MODEL_NOTES (5 to 16 seeds):
+Allemanda 0.6 ± 0.2, Corrente 1.0 ± 0.3, Sarabanda 0.4 ± 0.2, Giga 2.1 ± 0.4, Allegro assai 4.8 ± 0.8, La Folia 5.6 ± 0.4, Caprice 4.0 ± 0.9, God Rest You Merry 0.1 ± 0.1;
+cello Prélude 1.1 ± 0.3, Allemande 0.8 ± 0.3, Courante 1.0 ± 0.3, Sarabande 0.3 ± 0.2, Menuets 0.5 ± 0.3, Gigue 0.3 ± 0.1. Before the bow drifted the Giga had 1.2 ± 0.3 and the
+Allegro assai 2.9 ± 0.4. The Caprice had 11.5 ± 1.0 until the bow leaned in more (MODEL_NOTES "Leaning in more").
 
 ### Pillars and ornament
 

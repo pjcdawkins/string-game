@@ -74,7 +74,8 @@ The harmony (`=` lines) is optional: only `harmony` uses it.
 
 Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3`, and so do the cello's Menuets (their halves `joined`) and Gigue. A swell shorter than two bars is heard as jerky, but the tension goes by seconds and sees to that. So does La Folia: in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
 The Caprice went the same way: `,,` before each second half; repeats close lightly by themselves.
-Not tried yet: preludes.
+The cello's Prélude goes as an allemande. A climb to the end needs a phrase of its own, or the swell is over before the top; read a six-four before a cadence as the dominant.
+Every score now has phrasing.
 
 ## 3. What a good player does
 

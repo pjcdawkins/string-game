@@ -1489,6 +1489,23 @@ Wrong notes a run, and % of the time in one slip a period, on the whole and by h
 The Giga and the cello's Allemande and Prelude are played exactly as before. No one piece's fall in wrong notes is beyond doubt, but none has more. The accent is no greater (La Folia 1.9 and 1.8 dB). What is left
 is scattered over quick new bows of some 0.1 s. Live playing is unchanged: this needs to know what is coming.
 
+**Leaning in more.** With the phrasing, the swells and the evening of the line (recording/README.md) the drifting bow cost more than it had without them: 11.5 wrong notes a run in the Caprice,
+where there were 4.5 before the two met. Without the evening it was 8.6, without the swells 9.9, without the gentler attack 11.0, without any of them 8.3 (+- 1.2, 8 seeds). More slant helped little (8.9 +- 2.0), and minding more about being too far out not at all (12.0).
+More weight where the bow is too near the bridge did: `LEAN`, wrong notes a run, 6 to 12 seeds:
+| | 1 | 1.5 | 2 |
+|---|---|---|---|
+| Caprice | 11.5 +- 1.0 | 5.1 +- 1.2 | 5.3 +- 0.8 |
+| Allemanda | 1.8 +- 0.5 | 0.6 +- 0.2 | 0.3 +- 0.2 |
+| Sarabanda | 0.9 +- 0.3 | 0.4 +- 0.2 | 0.1 +- 0.1 |
+| La Folia | 6.2 +- 0.6 | 5.2 +- 0.5 | 4.8 +- 0.6 |
+| Giga | 1.9 +- 0.3 | 2.4 +- 0.4 | 2.8 +- 0.6 |
+| Allegro assai (not yet phrased) | 5.7 +- 0.8 | 4.8 +- 0.9 | |
+| Corrente | 1.0 +- 0.3 | 1.0 +- 0.3 | |
+| cello Allemande | 1.2 +- 0.4 | 0.9 +- 0.3 | 0.7 +- 0.3 |
+
+The accent (new bows of 0.2 s or more, one run) is about the same: median 3.0, 2.9 and 2.5 dB in the Sarabanda, 2.4, 2.3 and 2.2 in the Allemanda, 2.8, 3.1 and 2.9 in the Caprice, where the sharpest tenth went from 6.4 to 7.4.
+So it is 1.5: nearly all of the gain, with less extra weight than 2.
+
 **Would a warmer rosin help?** (The user's question.) No, in this model. Tried in La Folia 113-216, 12 seeds each, with the player as before; accent is the most above 2 kHz in the first 125 ms, against the end of the note:
 
 | | wrong notes a run | one slip a period: same string, new bow | new string, new bow | new string, slur | accent |

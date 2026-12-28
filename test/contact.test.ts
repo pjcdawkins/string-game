@@ -53,7 +53,7 @@ describe("the bow along the string", () => {
   });
 
   it("leans in where it is nearer the bridge than is best, and never eases off", () => {
-    expect(at(leanIn(steady(0.4), steady(0.84), steady(0.88)), 0)).toBeCloseTo((0.4 * 0.16) / 0.12, 6);
+    expect(at(leanIn(steady(0.4), steady(0.84), steady(0.88)), 0)).toBeCloseTo(0.4 * (0.16 / 0.12) ** 1.5, 6);
     expect(at(leanIn(steady(0.4), steady(0.92), steady(0.88)), 0)).toBeCloseTo(0.4, 6);
   });
 

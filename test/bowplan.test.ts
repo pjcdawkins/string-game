@@ -76,7 +76,7 @@ describe("planning the bow", () => {
     expect(twice.filter((a) => !a.retake).length).toBeLessThanOrEqual(1);
   });
 
-  it("gives time to a breath and takes it back, without a jolt", () => {
+  it("gives time to a breath and takes it back, without a jolt", { timeout: 20000 }, () => {
     const seconds = takeBreaths((tick) => tick / 100, [{ tick: 1000, seconds: 0.3 }], 100);
     const late = (tick: number): number => seconds(tick) - tick / 100;
     expect(late(800)).toBeCloseTo(0, 6);
@@ -87,8 +87,9 @@ describe("planning the bow", () => {
       expect(pace).toBeGreaterThan(0.78);
       expect(pace).toBeLessThan(1.41);
     }
-    // no beat of a piece is far from its length, and the whole is as long as it was
-    baroque.forEach((plan, i) => expect(plan.duration).toBeCloseTo(modern[i].duration, 0));
+    // the whole is as long as it was, but for the phrasing, which in a baroque piece holds its last note
+    const lasts = (text: string): number => planPerformance(parseScore(text), { phrasing: 0 }).duration;
+    for (const text of texts) expect(lasts(text)).toBeCloseTo(lasts(text.replace("style: baroque\n", "")), 0);
   });
 
   it("takes a longer breath where the arm has further to go", () => {

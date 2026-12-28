@@ -52,7 +52,8 @@ describe("an elastic wrist", () => {
     // how long after the turn the weight is back to what it was
     const back = (instrument: "violin" | "cello", bars: string): number => {
       const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0, even: 0, gentle: 0 });
-      const played = perform(plan.actions, plan.duration, instrument);
+      // with the bow in one place, as it leans in where it drifts
+      const played = perform(plan.actions.map((a) => ({ ...a, contact: undefined })), plan.duration, instrument);
       const [, , turn] = played.strokes;
       const f = curve(played, "bowForce");
       return f.find((e) => e.time > turn && e.value > at(f, turn - 0.03))!.time - turn;

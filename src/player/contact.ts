@@ -32,8 +32,9 @@ const STRICT = 12;
  * and the path on them, so it is worked out this many times over. */
 const ROUNDS = 20;
 /** The least force that keeps a string in one slip a period goes with 1 / distance squared. This
- * much of it is made up where the bow is nearer the bridge than is best: 2 would be all. */
-const LEAN = 1;
+ * much of it is made up where the bow is nearer the bridge than is best: 2 would be all. With 1, a phrased
+ * Caprice had twice as many wrong notes (MODEL_NOTES "Leaning in more"). */
+const LEAN = 1.5;
 /** Bow hair, in mm, that passes in a second at speed 1 of the model. */
 const HAIR_MM = 570;
 /** Lifted, the bow goes along the string as freely as if it were drawn at this pace (mm/s)... */
