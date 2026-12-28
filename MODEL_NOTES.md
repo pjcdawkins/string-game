@@ -1835,19 +1835,47 @@ each note has one slip a period:
   what lies between the harmonics by 1 to 5 dB at most, at some -55, where recordings have -30 to -45. It is now 1/4. Not 0: then every take is the
   same, wrong notes too (Sarabanda 2, Corrente 1, La Folia 5, every time). Breath that can be heard would have to be added to the sound, not to the force.
 
-All three, against before, on two other takes of the whole pieces (notes of 0.12 to 0.4 s), % of the time in one slip a period:
+With so little noise a quick note that a slur brings in on a silent string was left an octave high where it used to be shaken loose: in the Allegro assai, notes of
+0.115 s with the bow 1/7 of the string from the bridge, 10.5 +- 0.7 wrong a run for 5.1 +- 0.9. So the wrist now gives at slurred string changes down to 0.1 s (`GIVES.slurred`), not 0.16, and up
+to 0.16 s the bow leans in by half as it gets there (`QUICK_ROLL` in `wrist.ts`; none from 0.2 s on, where it would be an accent). Allegro assai, 8 takes: giving alone 7.0 +- 1.0, with a lean of half 2.8 +- 1.1, of all 1.6 +- 0.6;
+twice the noise instead 6.8 +- 0.9.
+
+All of it against before, with the phrasing, on two takes not used for choosing (notes of 0.09 to 0.4 s), % of the time in one slip a period:
 
 | | same string | crossing | slurred |
 |---|---|---|---|
-| cello Prelude | 50 to 59 | 42 to 57 | 66 to 86 |
-| cello Allemande | 59 to 67 | 49 to 61 | 81 to 87 |
-| cello Courante | 43 to 61 | 31 to 51 | 71 to 84 |
-| violin Allemanda | 82 to 82 | 68 to 78 | 85 to 84 |
-| violin Corrente | 75 to 74 | 71 to 78 | 81 to 79 |
+| cello Prelude | 43 to 56 | 40 to 57 | 62 to 79 |
+| cello Allemande | 50 to 60 | 39 to 54 | 69 to 84 |
+| cello Courante | 39 to 54 | 30 to 49 | 69 to 81 |
+| violin Allemanda | 77 to 78 | 68 to 79 | 90 to 92 |
+| violin Corrente | 74 to 73 | 60 to 73 | 86 to 89 |
+| violin Allegro assai | 63 to 63 | 52 to 68 | 81 to 87 |
 
-Wrong notes a run: none in 8 takes of each of the six movements of the cello suite (before: Prelude 1.1 +- 0.5, Menuets 0.5 +- 0.4, others up to 0.25).
-On the violin, 8 takes: Allemanda 0.4 to 0, Corrente 0.25 to 0; 16 of La Folia: 3.5 +- 0.4 to 3.2 +- 0.3. The Sarabanda is worse, 0.04 to 0.4 +- 0.2 (24 takes):
-two notes next to each other start an octave high in 1 take of 5. Attack maps: 79 to 80% clean.
+Wrong notes a run, 8 takes, also not used for choosing:
+
+| | before | after | | before | after |
+|---|---|---|---|---|---|
+| Allemanda | 0.5 +- 0.2 | 0 | cello Prelude | 1.5 +- 0.6 | 1.0 +- 0.3 |
+| Corrente | 0.6 +- 0.3 | 0.3 +- 0.2 | Allemande | 1.0 +- 0.3 | 0.4 +- 0.3 |
+| Sarabanda | 0.5 +- 0.2 | 0.5 +- 0.3 | Courante | 0.9 +- 0.4 | 1.1 +- 0.6 |
+| Giga | 2.3 +- 0.7 | 2.0 +- 0.4 | Sarabande | 0.1 +- 0.1 | 0.3 +- 0.2 |
+| Allegro assai | 5.4 +- 0.7 | 3.3 +- 0.5 | Menuets | 0.8 +- 0.4 | 0.6 +- 0.3 |
+| La Folia | 6.9 +- 1.1 | 6.9 +- 1.0 | Gigue | 0.6 +- 0.3 | 0 |
+| Caprice | 7.6 +- 1.3 | 4.8 +- 0.8 | | | |
+
+*Evenness.* The same 13 pieces, A-weighted level of each note, means over the pieces:
+
+| | new bow, same string | new bow, crossing | slurred, same string | slurred crossing |
+|---|---|---|---|---|
+| from take to take, dB (sd) | 0.51 to 0.37 | 0.60 to 0.39 | 0.38 to 0.20 | 0.79 to 0.49 |
+| step to the next note, dB (median) | 2.0 to 2.0 | 2.1 to 2.0 | 1.5 to 1.5 | 2.3 to 2.0 |
+| steps over 6 dB | 7 to 5% | 6 to 6% | 3 to 3% | 8 to 5% |
+
+At a slurred crossing the level dips 0.8 dB further than it did, as the bow now slows there in quick notes too. `noteLevel` foresees a note's level better on the damped strings: without expression, for notes over 0.15 s, it is off by 0.9 dB (sd) on the
+cello, was 1.4, and by 0.7 on the violin, was 0.8 (5 pieces). So `even` was not refitted. At 1 instead of 0.8 the steps are 0.05 dB smaller in the mean. What it does not know: a cello's notes of 0.11 to 0.15 s on a new bow or string come out 2 to 3 dB louder than foreseen.
+
+*The timing of bow changes* was tried again on these strings: time and periods for the weight to return, both bites, the weight at crossings and how long it lasts, the time to get up to speed. None of 13 changes is clearly better on
+both instruments, so it stays. Attack maps, with the noise alone changed: 79 to 80% clean.
 
 *No help*: torsion, thermal friction, loss at the bridge, stiffness, the pitch drift, the second polarisation, a nearer or farther contact point,
 a faster or slower bow. A flat hair (0.05) gains a little on new bows and loses as much under slurs.
@@ -1873,7 +1901,7 @@ under a slur, and the G3 after it, a bow change on the same string. The G is som
 speed needs up to three times the weight, and a quick turn nearly that. If the bow starts slower it needs far less:
 
 - *Under a slur* (`giveAtRolls`): the bow slows to half its speed as it rolls over and is back after 0.1 s, with only the bite of any
-  new note. As before, not for notes under 0.16 s, nor then to or from two strings at once (that came later: "The notes that still slipped"). The app's keys and mouse still catch the string.
+  new note. Not for notes under 0.16 s at first (now 0.1: "What keeps a note from speaking cleanly"), nor then to or from two strings at once (that came later: "The notes that still slipped"). The app's keys and mouse still catch the string.
 - *At a turn* into a stroke of 0.5 s or more, 80 ms to get up to speed instead of 40, bite 1.2 instead of 2, and half the
   extra weight on a new string. Up to 0.3 s nothing changes.
 

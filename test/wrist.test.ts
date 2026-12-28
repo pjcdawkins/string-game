@@ -188,6 +188,18 @@ describe("an elastic wrist", () => {
     expect(early(...cello, 0.9)).toBeCloseTo(early(...cello, 0.8), 1);
   });
 
+  it("leans in as it rolls over to a quick note, which would else start an octave high, but not to a longer one", () => {
+    const steady: Curve = [{ time: 0, value: 0.2 }];
+    const heaviest = (seconds: number): number => {
+      const { force } = giveAtRolls(steady, steady, steady, [{ time: 1, end: 1 + seconds, pair: false, give: 1 }]);
+      return Math.max(...force.map((e) => e.value)) / 0.2;
+    };
+    const [quick, brisk, long] = [0.12, 0.16, 0.2].map(heaviest);
+    expect(quick / long).toBeCloseTo(1.5, 1);
+    expect(brisk / long).toBeCloseTo(1.5, 1);
+    expect(heaviest(0.4)).toBeCloseTo(long, 6);
+  });
+
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
     const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1 }]);

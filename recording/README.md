@@ -205,7 +205,7 @@ player's does. Where the bow turns round on the string, the wrist and fingers gi
 so that the bow swings through the turn and the string rings on. They heard it first in the Allemanda, "the
 epitome of legato 16ths", and then on the cello. For very fast music a player stiffens it. So the quicker of the
 two strokes at a turn decides (`loosenWrist` in `bowing.ts`): on one string stiff up to 0.08 s, fully elastic from 0.1 s, and onto
-another string stiff up to 0.16 s, fully elastic from 0.2 s, as quick crossings on the violin speak better so.
+another string stiff up to 0.16 s, fully elastic from 0.2 s, as quick crossings on the violin speak better so. Where a slur brings the new string in, the limits are 0.1 and 0.12 s, and a quick note is caught with half as much weight again (MODEL_NOTES "What keeps a note from speaking cleanly").
 It was the second pair for both, until the user preferred the 0.125 s sixteenths of the Corrente and the cello's Courante elastic (heard with
 the crossings loose too). Where the bow is lifted it does not turn, so detached notes are left alone. The lower the note, the
 longer the weight takes to come back (MODEL_NOTES "A lower note needs longer"). The table is from before both of these. Failed notes a run, in Node, 8 seeds (Prélude 16):
