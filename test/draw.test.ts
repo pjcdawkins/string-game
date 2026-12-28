@@ -27,15 +27,16 @@ describe("a bow held at one end", () => {
 });
 
 describe("a freely drawn bow", () => {
-  it("gives a quick stroke more speed, and as much more weight, but not one too short to get up to speed", () => {
+  it("gives a quick stroke a little more speed, and weight, but not one too short to get up to speed", () => {
     const quicker = (length: string, tempo: number): [number, number] => {
       const [short, long] = [`1 | ${`A4/${length} `.repeat(Number(length)).trim()}\n2 | A4/1`, "1 | A4/1\n2 | A4/1"].map(
         (bars) => strokes(planPerformance(score(bars), { shape: 0, even: 0, phrasing: 0, swell: 0, tempo }).actions)[0],
       );
       return [short.speed! / long.speed!, short.force! / long.force!];
     };
-    for (const ratio of quicker("16", 60)) expect(ratio).toBeGreaterThan(1.2);
-    for (const ratio of quicker("16", 200)) expect(ratio).toBeLessThan(1.2);
+    const [slower, faster] = [quicker("16", 60), quicker("16", 200)];
+    for (const ratio of slower) expect(ratio).toBeGreaterThan(1.03);
+    expect(faster[0]).toBeLessThan(slower[0]);
   });
 
   it("wins back a slur's hair with a single note that is faster, but not as much heavier", () => {
@@ -67,6 +68,50 @@ describe("a freely drawn bow", () => {
     const { force } = drawn(0.4, ends[k], 0.05);
     expect(strokes[k].whole).toBeCloseTo(0.4, 9);
     expect(drawn(strokes[k].whole!, cut[k], 0.05).force! / force!).toBeCloseTo(1, 2);
+  });
+
+  it("measures the bow out so that slurs and separate notes go at about one speed", () => {
+    const bar = "A4/16 B4/16 A4/16( G4/16 F4/16) G4/16 A4/16 B4/16 C5/16( B4/16 A4/16) B4/16 A4/16 G4/16 F4/16 G4/16";
+    const actions = strokes(plan([1, 2, 3, 4, 5, 6].map((n) => `${n} | ${bar}`).join("\n")).actions).slice(12, -12);
+    const travels = actions.slice(0, -1).map((a, i) => ({ seconds: actions[i + 1].time - a.time, hair: Math.abs(actions[i + 1].bowX! - a.bowX!) }));
+    const speed = (some: typeof travels): number => some.reduce((x, t) => x + t.hair, 0) / some.reduce((x, t) => x + t.seconds, 0);
+    const slurs = travels.filter((t) => t.seconds > 0.6);
+    expect(slurs.length).toBeGreaterThan(4);
+    const ratio = speed(slurs) / speed(travels.filter((t) => t.seconds < 0.3));
+    expect(ratio).toBeGreaterThan(0.75);
+    expect(ratio).toBeLessThan(1.35);
+  });
+
+  it("plays quick joined notes in the smooth part of the bow, and starts a heavy chord at the heel", () => {
+    const share = (a: Action): number => (a.bowX! + 1.1) / 2.2;
+    const quick = strokes(plan([1, 2, 3].map((n) => `${n} | ${"A4/16 B4/16 ".repeat(8).trim()}`).join("\n")).actions).slice(8, -8).map(share);
+    expect(Math.min(...quick)).toBeGreaterThan(0.45);
+    expect(Math.max(...quick)).toBeLessThan(0.8);
+    const { actions } = plan("1 | r/1\n2 | [G3 D4 B4 G5]/2> r/2\n3 | A4/1");
+    expect(share(strokes(actions)[0])).toBeLessThan(0.2);
+  });
+
+  it("goes further from the bridge with a faster bow, and lighter for it, but not where it is loud", () => {
+    const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
+    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
+    const drawn = (to: number, loud: number): { force: number; distance: number } => {
+      const stroke: BowStroke = { notes: [{ midi: 69, start: 0, end: 0.75, slurred: false, chord: false, event: { ...event, loud } }], dir: 1, apart: true, staccato: false, quickest: 0.75 };
+      const actions: Action[] = [];
+      const { distances } = drawBow(actions, [stroke], [0.75], style, [], [{ from: -to, to, retake: false, takes: 0 }]);
+      return { force: actions[0].force!, distance: distances[0].distance };
+    };
+    const [slow, fast] = [drawn(0.2, 1), drawn(0.6, 1)];
+    expect(fast.distance / slow.distance).toBeGreaterThan(1.3);
+    expect(fast.force / slow.force).toBeLessThan(0.75 * 3); // three times the speed
+    expect(drawn(0.6, 2).distance).toBeCloseTo(drawn(0.2, 2).distance, 6);
+  });
+
+  it("keeps loud and soft, and strong and weak, apart for all that", () => {
+    const speed = (bars: string, header?: string): number[] => strokes(plan(bars, header).actions).map((a) => a.speed!);
+    const loud = (mark: string): number => speed(`1 | ${mark} ${"A4/4 B4/4 ".repeat(2).trim()}\n2 | A4/1`).slice(0, 4).reduce((x, y) => x + y) / 4;
+    expect(loud("f") / loud("p")).toBeGreaterThan(1.4);
+    const [strong, weak] = speed("1 | A4/8 A4/8 A4/8 A4/8 A4/8 A4/8 A4/8 A4/8\n2 | A4/1", "stress: strong\n");
+    expect(strong / weak).toBeGreaterThan(1.15);
   });
 
   it("is not drawn so with `draw` 0", () => {

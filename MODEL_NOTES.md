@@ -2084,6 +2084,26 @@ and the elastic wrist (`wrist.ts`), which the user suggested as the one place fo
 In all that is 14.8 for 16.0. The Sarabanda is a little worse (A5 at bar 17 beat 1.75, 3 takes of 6), and so, by chance or not, are the cello Prélude (D3 at bar 28 beat 3.25, 4 of 6) and the Allemanda (D4 at bar 16 beat 2.75; over 12 other takes 0.5 +- 0.2 for 0.2 +- 0.1).
 Loud music has its place on the bow (`place`), so the bow is lifted a few times more in La Folia and the Caprice, always in a rest or between variations.
 
+### Where on the bow, and how much of it
+
+The violinist looked at the Allemanda in the browser: "at the beginning we are still using a tiny amount of bow". The first four bars were all in the quarter nearest the heel, and the double D took 16% of the hair. They then described the bow
+(`PLACES` in `recording/bowing.ts`): it balances at 1/3, for ordinary playing and what bounces; around 2/3 it is easily led and does not bounce, for legato sixteenths; near the point it is hard to keep up weight; at the heel it is for heavy attacks.
+A stroke has its best place by its length, its loudness and its accent, a broad one hardly minds, and the plan finds the way. That alone gives the opening that they described, with no rule for it: the double D from 36 to 67%, sixteenths around 62%, and the slur back to 27%.
+
+How much bow is in `FULL`. What was learnt, mostly from the violinist:
+
+- *Slurs and separate notes at about one speed.* With the extra bow by length alone, slurs of three in the Allemanda went at 17 cm/s and separate notes at 27, and were 2.4 dB quieter; at one speed they are within 0.5 dB, on the cello too.
+  So the power of a quick stroke is 0.1 now, not 0.4.
+- *One speed for notes that are to be equally loud*, that is. With the same cap for all, p to f shrank from 7 dB to 3, and the stress of the beats and the evening out of the line were gone. In proportion to what is asked, it is 6 dB.
+- *Weight does not simply follow speed.* It was tried: "I think we should often be lightening at higher speed, and moving away from the bridge". The least weight goes with speed / distance squared, the loudness with speed / distance. So the bow goes out by speed ** 0.8, up to 1.35 times, and the
+  weight is what that asks for. With less than that, the notes whose weight * distance ** 2 / speed was in the lowest 7% jumped an octave. How fast it can go out is still up to `contact.ts`.
+- *Not in loud strokes.* La Folia's fast variations had 7 wrong notes for 3 when they went out as well.
+- *Hair is spared before the bow is lifted.* With a fixed amount, La Folia had ten lifts outside rests for two.
+- *A tilted bow* is not in the model as such: it plays on a point of the hair, as if always on edge, so tilting is only going out and lighter.
+- The ten notes under one bow in bar 5 of the Sarabanda have no hair to spare, and the downbeat after them is 7 dB louder, for 5 before. "Rare for violinists to actually do that."
+
+Pieces are 3 to 6 dB louder with it, so `PIECE_LEVEL` is 0.3. (Clips made in Node went through the safety saturation of `BodyOutput`, which the app does not use for its sound; louder playing was heard there as "a raspy distortion on about 1/3 of the notes".)
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

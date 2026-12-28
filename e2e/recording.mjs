@@ -77,7 +77,7 @@ ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
-  --draw 1            how freely the bow is drawn: broader quick strokes, light recoveries, emphasis that leans in (default: the score's, or 1; 0 for not at all)
+  --draw 1            how freely the bow is drawn: more bow, each stroke in its place on the hair, light recoveries, emphasis that leans in (default: the score's, or 1; 0 for not at all)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)

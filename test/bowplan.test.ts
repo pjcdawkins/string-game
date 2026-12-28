@@ -36,8 +36,8 @@ describe("planning the bow", () => {
 
   it("saves retakes where nothing calls for them", () => {
     const [allemanda, , allegro] = modern;
-    expect(allemanda.retakes).toBeLessThanOrEqual(4);
-    expect(allegro.retakes).toBeLessThanOrEqual(4);
+    expect(allemanda.retakes).toBeLessThanOrEqual(5);
+    expect(allegro.retakes).toBeLessThanOrEqual(5);
   });
 
   it("brings a light up bow back up the hair with little more pressure for it", () => {

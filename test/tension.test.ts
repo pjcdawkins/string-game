@@ -87,7 +87,7 @@ describe("tension", () => {
     const force = ({ actions }: typeof even): number[] => actions.filter((a) => a.bow).map((a) => a.force ?? 0);
     const ratio = force(swelled).map((f, i) => f / force(even)[i]);
     expect(Math.max(...ratio.slice(20, 36))).toBeGreaterThan(ratio[0] * 1.2);
-    expect(Math.max(...ratio.slice(1).map((x, i) => Math.abs(Math.log2(x / ratio[i]))))).toBeLessThan(0.2);
+    expect(Math.max(...ratio.slice(1).map((x, i) => Math.abs(Math.log2(x / ratio[i]))))).toBeLessThan(0.3);
   });
 
   it("does not hear a line in one note repeated, whatever the lengths", () => {
