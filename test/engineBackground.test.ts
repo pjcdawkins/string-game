@@ -111,3 +111,17 @@ it("does not take a clock that runs a little fast for falling behind", async () 
   }
   expect(calls).toEqual([]);
 });
+
+it("can be told that a piece is over though the audio failed to start", async () => {
+  const whole = window.AudioContext;
+  vi.stubGlobal("window", {
+    ...window,
+    AudioContext: function (this: unknown, ...args: unknown[]) {
+      const made = new (whole as unknown as new (...a: unknown[]) => object)(...args);
+      return Object.assign(made, { close: () => Promise.resolve(), createWaveShaper: () => { throw new Error("no shaper"); } });
+    },
+  });
+  const engine = new Engine();
+  await expect(engine.ensureStarted()).rejects.toThrow("no shaper");
+  expect(() => engine.releaseTrack(0)).not.toThrow();
+});

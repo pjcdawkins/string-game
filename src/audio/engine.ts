@@ -270,7 +270,6 @@ export class Engine {
       wetGain.gain.value = REVERB_WET;
       const level = ctx.createGain();
       level.gain.value = OUTPUT_LEVEL;
-      this.level = level.gain;
       level.connect(limiter);
       heard.connect(level);
       heard.connect(convolver);
@@ -309,6 +308,7 @@ export class Engine {
         this.clockLead = Infinity;
       };
       this.node = node;
+      this.level = level.gain;
       this.analyser = analyser;
       // Retry the resume once the early attempt settles, in case the gesture
       // had expired by the time addModule resolved. Deliberately not awaited:
@@ -323,6 +323,7 @@ export class Engine {
       // is cleared below.
       void ctx.close().catch(() => {});
       this.ctx = null;
+      this.level = null;
       this.node = null;
       this.analyser = null;
       this.starting = null;
