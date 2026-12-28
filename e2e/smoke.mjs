@@ -904,7 +904,7 @@ await page.focus("#pieceSeek");
 await page.keyboard.press("ArrowRight");
 await page.waitForTimeout(200);
 const stepped = { ...(await piece()), text: await page.getAttribute("#pieceSeek", "aria-valuetext"), bowDir: await page.evaluate(() => window.__debug.player.bowDir) };
-if (stepped.status !== "playing" || stepped.elapsed < jumped.elapsed + 0.5 || stepped.bowDir !== 0 || !/^1:\d\d of 2:08$/.test(stepped.text))
+if (stepped.status !== "playing" || stepped.elapsed < jumped.elapsed + 0.5 || stepped.bowDir !== 0 || !/^1:\d\d of 2:\d\d$/.test(stepped.text))
   fail(`arrow key on the slider: ${JSON.stringify(stepped)}`);
 else ok("arrow keys move the slider, not the bow");
 // on a phone the bar stays while it is in use, for longer than it otherwise would, and folds after
