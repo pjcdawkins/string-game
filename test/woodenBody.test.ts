@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { STRINGS_ONLY, bodyImpulse } from "../src/audio/dsp/body";
+import { BODY_OF } from "../src/audio/dsp/bodyModes";
+import { BodyOutput } from "../src/audio/dsp/StringSim";
+
+const FS = 48000;
+
+describe.each(["violin", "cello"] as const)("the wooden body of a %s", (instrument) => {
+  const [left, right] = bodyImpulse(instrument, FS);
+
+  it("sounds in the middle, convolved, as its resonances do one by one", () => {
+    const strings = new BodyOutput(FS, STRINGS_ONLY);
+    const whole = new BodyOutput(FS, BODY_OF[instrument]);
+    const n = 6000;
+    // a sawtooth, much like a bowed string
+    const force = Array.from({ length: n }, (_, i) => 0.3 * (((i % 109) / 109) * 2 - 1));
+    const sent = force.map((f) => strings.process(f));
+    const want = force.map((f) => whole.process(f));
+    let [error, all] = [0, 0];
+    for (let i = 0; i < n; i += 7) {
+      let y = 0;
+      for (let j = 0; j <= i; j++) y += (sent[j] * (left[i - j] + right[i - j])) / 2;
+      error += (y - want[i]) ** 2;
+      all += want[i] ** 2;
+    }
+    expect(10 * Math.log10(error / all)).toBeLessThan(-40);
+  });
+
+  it("is over when the recorded answer ends, at the rates browsers use", () => {
+    for (const rate of [44100, 48000, 96000]) {
+      for (const ear of bodyImpulse(instrument, rate)) {
+        expect(ear.every(Number.isFinite)).toBe(true);
+        const most = ear.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
+        expect(Math.max(...Array.from(ear.subarray(-100), Math.abs)) / most).toBeLessThan(1e-3);
+      }
+    }
+  });
+
+  it("sounds different to each ear, but not in the low notes", () => {
+    const differ = (freq: number): number => {
+      const level = (ear: Float32Array): number => {
+        let [re, im] = [0, 0];
+        ear.forEach((x, i) => ((re += x * Math.cos((2 * Math.PI * freq * i) / FS)), (im += x * Math.sin((2 * Math.PI * freq * i) / FS))));
+        return 10 * Math.log10(re * re + im * im);
+      };
+      return Math.abs(level(left) - level(right));
+    };
+    expect(differ(200)).toBeLessThan(1);
+    const high = Array.from({ length: 40 }, (_, i) => differ(2500 + 50 * i));
+    expect(high.reduce((a, b) => a + b, 0) / high.length).toBeGreaterThan(3);
+  });
+});

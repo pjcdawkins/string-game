@@ -56,6 +56,7 @@ const { values: args } = parseArgs({
     help: { type: "boolean", default: false },
   },
 });
+const { OUTPUTS } = await load("src/audio/dsp/body.ts");
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
 const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
 const { planPerformance } = await load("recording/plan.ts");
@@ -151,7 +152,7 @@ const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) *
 const seedScript = `Math.random = (${seededRandom})(${seed});`;
 
 /** Runs in the page before the app: swaps the browser's audio for an offline context. */
-function substituteBrowser({ frames, rate, seedScript, instrument }) {
+function substituteBrowser({ frames, rate, seedScript, instrument, output }) {
   (0, eval)(seedScript);
   window.requestAnimationFrame = () => 0; // the app's own frame loop never runs
 
@@ -160,7 +161,7 @@ function substituteBrowser({ frames, rate, seedScript, instrument }) {
   window.AudioContext = function () {
     const ctx = new OfflineAudioContext(3, frames, rate);
     rec.ctx = ctx;
-    // left and right as heard, plus the dry instrument on a third channel
+    // left and right as heard, plus the force on the bridge on a third channel
     const merger = ctx.createChannelMerger(3);
     merger.connect(ctx.destination);
     const speakers = ctx.createGain();
@@ -170,7 +171,7 @@ function substituteBrowser({ frames, rate, seedScript, instrument }) {
     speakers.connect(splitter);
     splitter.connect(merger, 0, 0);
     splitter.connect(merger, 1, 1);
-    rec.dry = (node) => node.connect(merger, 0, 2);
+    rec.dry = (node) => node.connect(merger, output, 2);
     Object.defineProperty(ctx, "destination", { value: speakers });
     const addModule = ctx.audioWorklet.addModule.bind(ctx.audioWorklet);
     ctx.audioWorklet.addModule = async (url) => {
@@ -224,7 +225,7 @@ async function record() {
     const errors = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
-    await page.addInitScript(substituteBrowser, { frames, rate: RATE, seedScript, instrument: plan.instrument });
+    await page.addInitScript(substituteBrowser, { frames, rate: RATE, seedScript, instrument: plan.instrument, output: OUTPUTS.indexOf(plan.instrument) });
     await page.goto(server.resolvedUrls.local[0]);
     await page.waitForFunction(() => window.__debug !== undefined);
     await page.evaluate(() => window.__debug.engine.ensureStarted());
@@ -325,10 +326,10 @@ if (args.log) {
   const lines = [...sent.params, ...sent.messages, ...sent.plucks, player, { audio }].map((x) => JSON.stringify(x));
   await writeFile(path.resolve(args.log), lines.join("\n") + "\n");
 }
-const [left, right, dry] = channels;
+const [left, right, force] = channels;
 const inNode = await replay(log, seed, frames, plan.instrument);
 let mismatch = 0;
-for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(dry[i] - inNode.out[i]));
+for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(force[i] - inNode.force[i]));
 
 // options that differ from a plain run go in the name, so runs do not overwrite
 const name = [
@@ -366,7 +367,7 @@ const recording = {
   player,
   mismatch,
   mix: [left, right],
-  dry,
+  dry: inNode.out,
   ceiling: await outputCeiling(),
   bowed: inNode.bowed,
   ringing: inNode.ringing,

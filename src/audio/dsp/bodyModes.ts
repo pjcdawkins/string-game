@@ -11,6 +11,8 @@
  */
 
 import type { InstrumentName } from "../../instrument";
+import { CELLO_WOOD, VIOLIN_WOOD } from "./woodenBody";
+import type { WoodenMode } from "./woodenBody";
 
 /** [freq Hz, Q, gain at the peak] of one resonance. */
 export type BodyMode = readonly [number, number, number];
@@ -94,8 +96,11 @@ export const CELLO_BODY: BodyModel = {
   modes: MEASURED_BODY.modes.map(([freq, q, gain]) => [freq / CELLO_SCALE, q, gain] as const),
 };
 
-/** What each instrument is heard through. */
-export const BODY_OF: Record<InstrumentName, BodyModel> = { violin: MEASURED_BODY, cello: CELLO_BODY };
+/** A wooden body heard from the middle: between the two ears, see body.ts. */
+const wooden = (modes: readonly WoodenMode[], gain: number): BodyModel => ({ dry: 0, gain, modes: modes.map(([freq, q, mid]) => [freq, q, mid] as const) });
+
+/** What each instrument is heard through. As loud to the ear as MEASURED_BODY and CELLO_BODY, which they replace (`gain`). */
+export const BODY_OF: Record<InstrumentName, BodyModel> = { violin: wooden(VIOLIN_WOOD, 0.8), cello: wooden(CELLO_WOOD, 1.23) };
 
 /** The hand-picked body used before the measured one, kept as the reference
  * for scripts/body/measure.mjs and the tests. `dry` and `gain` fold in the 0.75

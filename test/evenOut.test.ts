@@ -19,9 +19,9 @@ describe("how loud a note comes out", () => {
     return noteLevel("violin", string, STRINGS_OF.violin[string].spec.f0 / (1 - stop), contactFor([{ stop }]));
   };
 
-  it("knows the notes that bloom: C#4 on the G string, and the open A", () => {
-    expect(level(0, 6) - level(1, 0)).toBeGreaterThan(4);
-    expect(level(2, 0) - level(2, 1)).toBeGreaterThan(4);
+  it("knows the notes that bloom: the open A, and C5 on the D string", () => {
+    expect(level(1, 10) - level(1, 9)).toBeGreaterThan(4);
+    expect(level(2, 0) - level(2, 2)).toBeGreaterThan(4);
   });
 
   it("goes with the weight of the string, and the nearness of the bow to the bridge", () => {
@@ -46,9 +46,9 @@ describe("evening out", () => {
   });
 
   it("gives a note less bow where a slur would make it stick out on a new string", () => {
-    const [, d, cSharp] = speeds(planned("1 | E4/4( D4/4 C#4/4)"));
-    expect(cSharp).toBeLessThan(0.75 * d);
-    expect(cSharp).toBeGreaterThanOrEqual(0.5 * d - 1e-9);
+    const [, b, gSharp] = speeds(planned("1 | B4/4( B4/4 G#4/4)"));
+    expect(gSharp).toBeLessThan(0.75 * b);
+    expect(gSharp).toBeGreaterThanOrEqual(0.5 * b - 1e-9);
   });
 
   it("leaves a duller note, one string and a trill's quick notes alone", () => {
@@ -91,7 +91,7 @@ describe("evening out", () => {
       const [grace, main] = speeds(planned(`1 | ${note} E4/4 E4/4`));
       expect(main).toBeCloseTo(grace, 6);
     }
-    const [grace, main] = speeds(planned("1 | {G5}A4/4 E4/4 E4/4"));
+    const [grace, main] = speeds(planned("1 | {B4}F#4/4 E4/4 E4/4"));
     expect(main).toBeLessThan(0.9 * grace);
   });
 
@@ -111,11 +111,16 @@ describe("evening out", () => {
     for (const down of [2, 4]) expect(row[down]).toBeGreaterThanOrEqual(0.5 * plain[0] - 1e-9);
   });
 
-  it("does so in the Sarabanda, where the G string takes over at the end of bar 5", () => {
+  it("has no accent in the Sarabanda, where the G string takes over at the end of bar 5", () => {
     const plan = planPerformance(parseScore(sarabanda));
     const all = speeds(plan);
-    const at = (bar: number, beat: number): number => all[plan.notes.findIndex((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)];
-    expect(at(5, 3.5)).toBeLessThan(0.75 * at(5, 3.25));
+    const index = (bar: number, beat: number): number => plan.notes.findIndex((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01);
+    const at = (bar: number, beat: number): number => all[index(bar, beat)];
+    const loud = (bar: number, beat: number): number => {
+      const n = plan.notes[index(bar, beat)];
+      return noteLevel("violin", n.string, n.freq, contactFor([n])) + 20 * Math.log10(at(bar, beat));
+    };
+    expect(loud(5, 3.5) - loud(5, 3.25)).toBeLessThan(1.5);
     expect(at(6, 1)).toBeLessThan(1.7 * at(5, 3.25));
   });
 });

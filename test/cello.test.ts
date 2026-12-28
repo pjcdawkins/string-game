@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { playAutoBow, regimeAt } from "./autoBowDriver";
+import { OUTPUTS, STRINGS_ONLY } from "../src/audio/dsp/body";
 import { BODY_OF } from "../src/audio/dsp/bodyModes";
 import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { detectPitch } from "../src/audio/pitch";
@@ -95,9 +96,10 @@ describe("in the worklet", () => {
       lowest: (): number => p.sim.strings[0].getSpec().f0,
       run: (blocks: number): number[] =>
         Array.from({ length: blocks }, () => {
-          const out = new Float32Array(128);
-          p.process([], [[out]], live);
-          return Math.max(...out.map(Math.abs));
+          // an output for each instrument, turned down until the body (STRINGS_ONLY)
+          const outputs = OUTPUTS.map(() => [new Float32Array(128)]);
+          p.process([], outputs, live);
+          return Math.max(...outputs.flatMap(([out]) => [...out].map(Math.abs))) / STRINGS_ONLY.dry;
         }),
     };
   };

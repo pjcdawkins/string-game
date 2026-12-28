@@ -2006,6 +2006,40 @@ The string alone is close to an ideal sawtooth. The body holds back 8 to 10 dB f
 `WARMTH` lean is a part of that. Trial bodies, offline only: the same modes with the balance of the three (their median) bring the share of such notes on the D, A and E from 54% to 5%; 232 modes,
 random plate modes some 45 Hz apart above 1.1 kHz with a loss factor of 0.02 to 0.04 and random signs, to 10%. Being judged by ear.
 
+## A wooden body
+
+The body is now `woodenBody.ts`, made by `scripts/body/wood.py`: 232 resonances for the violin, 341 for the cello, not 45. The user, on trials with everything else alike
+(Corrente, bars 5-9): the 45 are "a trumpet"; the same 45 with the balance of real violins are still a trumpet; dense random plate modes sound like wood. So it is the
+many uneven resonances, not the average.
+
+- *Balance*, by third octaves: what turns the model's own bridge force into the long mf notes of the three recordings in `reference/`, each note's level fitted out; the median of the three. It replaces
+  the warm lean (`WARMTH`) of `MEASURED_BODY`, which gives only the modes below 1.1 kHz now (cello: 440 Hz), and the bridge admittance.
+- *Above*, plate modes some 45 Hz apart (cello: 17 Hz, and wider above 2.5 kHz), loss factor 0.035 to 0.053, strengths and signs at random. Nobody has measured those one by one, so this is a violin, not any
+  one violin; `SEED` makes another. How far a harmonic sticks out from its two neighbours, dB, at 1.1 to 2.5 and 2.5 to 5.5 kHz: recordings 4.6 to 6.0 and 4.3 to 5.5; the 45 modes 4.7 and 3.9; these 5.4 and 5.8. With a loss factor of
+  0.022, as the first trial had, 5.9 and 7.3: too spiky.
+- *Each ear gets its own.* A violin's sound depends on the direction above some 1 kHz. Left is mid + side, right mid - side, with the side at most half the mid. Added up by a phone, that is just the mid.
+- *It runs in the browser's `ConvolverNode`* (`dsp/body.ts`). The worklet sends the force on the bridge, at an output for each instrument, as they have different bodies and one can fade out under the other. The body's answer to a tap takes
+  3 to 12 ms to work out (Node, cloud machine). No saturator any more: the limiter and `peakCatcher` do that. In Node, `BODY_OF` is the mid, resonance by resonance; the convolved mid is within -40 dB of it.
+- *The tuner* listens to the strings, not the body, so a missing fundamental cannot mislead it.
+- *`noteLevel`* knows the new body, so the planner evens out for it. There is less to even out: spread (sd) of the notes of the first octave of each string 3.5 to 1.9 dB on the violin, 2.2 to 1.8 on the cello. The
+  highest notes no longer vanish: Var. 10 of the Caprice was 8 to 9 LU below the other pieces, and is now 1 to 2 below.
+- *Against the recordings* (`npm run reference`, mf): violin 5.0 to 6.1 dB from each before, 2.8 to 3.8 now; they are 3.3 to 3.7 from each other. The cello 3.0 to 4.2 before, 2.5 to 5.2 now.
+
+*Wrong notes* a run, before and after, 8 takes (Allegro assai and cello Allemande 16). The strings do the same as before; only the bow is planned differently:
+
+| | before | after | | before | after |
+|---|---|---|---|---|---|
+| Corrente | 0.3 +- 0.3 | 0.5 +- 0.4 | cello Prelude | 0.8 +- 0.3 | 0.5 +- 0.3 |
+| Allemanda | 0.1 +- 0.1 | 0 | cello Allemande | 0.3 +- 0.2 | 1.1 +- 0.2 |
+| Giga | 0.8 +- 0.3 | 1.3 +- 0.3 | cello Courante | 0.3 +- 0.2 | 0 |
+| Allegro assai | 1.1 +- 0.2 | 2.2 +- 0.4 | Caprice | 3.1 +- 0.7 | 2.6 +- 0.5 |
+| La Folia | 4.4 +- 0.7 | 4.6 +- 0.5 | | | |
+
+Open: the Allegro assai, scattered octaves in quick notes, and in the cello's Allemande the D4 that starts bar 2, 9 times in 16. Plucks on the open strings came out softer against the bow: some 3 dB on the three
+lower strings of both, under 1 on the top one.
+
+Not done: another room, on purpose, for now. The user still hears something of a trumpet, most in Var. 10; next are the bow's speed and distribution, and noise from the hair.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE

@@ -6,7 +6,7 @@ import { FS, playAutoBow } from "./autoBowDriver";
 /**
  * Soft playing must be heard as soft. The engine builds its real graph on a
  * stand-in AudioContext, and strokes from the real player and violin go through
- * it. The room is left out: it is 25 dB down.
+ * it, from where it leaves the body. The room is left out: it is 25 dB down.
  */
 class FakeNode {
   to: FakeNode[] = [];
@@ -76,7 +76,7 @@ async function buildGraph(): Promise<void> {
         createBuffer: (_: number, length: number) => ({ length, copyToChannel: () => {} }),
         createAnalyser: make("analyser"),
         createGain: make("gain"),
-        createConvolver: make("room"),
+        createConvolver: make("convolver"),
         createDynamicsCompressor: make("compressor"),
         createWaveShaper: make("shaper"),
       };
@@ -85,11 +85,12 @@ async function buildGraph(): Promise<void> {
   await new Engine().ensureStarted();
 }
 
-/** What reaches the speakers along the dry path. */
+/** What reaches the speakers along the dry path, of what leaves the body. */
 function heard(x: Float32Array): Float32Array {
-  let node = source;
+  let node = source.to.find((n) => n.kind === "convolver")!.to[0];
+  x = node.run(x);
   while (node !== speakers) {
-    node = node.to.find((n) => n.kind !== "room")!;
+    node = node.to.find((n) => n.kind !== "convolver")!;
     x = node.run(x);
   }
   return x;

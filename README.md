@@ -83,8 +83,9 @@ string. A pluck starts with a bent string, and the width of the pick or
 fingertip shapes the sound.
 
 [All four strings](src/audio/dsp/ViolinSim.ts) share a bridge, so playing one
-can set the others ringing. The [body](src/audio/dsp/bodyModes.ts) has 45
-resonances fitted to measurements of a real violin; the cello's are the same, moved down to where a cello's lie. The [audio worklet](src/audio/processor.worklet.ts)
+can set the others ringing. The [body](src/audio/dsp/body.ts) has over 200
+resonances: the lowest were measured on a real violin (and moved down for the cello), the others are what spruce and maple plates
+would have, with the balance of recorded instruments. The browser's own convolution applies them. The [audio worklet](src/audio/processor.worklet.ts)
 runs the simulation. The [Three.js scene](src/scene/) uses live measurements
 to show the motion at a speed you can follow.
 
@@ -107,7 +108,8 @@ The body resonances are derived from the
 Ballesteros (2026), licensed under
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Changes: a modal model
 was fitted to one of its bridge admittances, with output gains derived from its
-recordings. The cello's body is that model at lower frequencies.
+recordings. Its lowest resonances are in the violin's body, and at lower frequencies in the cello's. The balance of both
+bodies follows the recordings credited below.
 
 The measurements of real notes in [`reference/recorded.json`](reference/README.md) were made from the
 [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html) and from

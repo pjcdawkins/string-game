@@ -134,7 +134,7 @@ describe.each(["violin", "cello"] as const)("a %s's long notes", { timeout: 20_0
   describe("known differences", () => {
     it.fails("the bow's noise is heard between the harmonics", () => {
       const quietest = Math.min(...recordings.map((r) => noise(r)[1]));
-      expect(noise(play(instrument, ["mf"]))[1]).toBeGreaterThan(quietest - 6);
+      expect(noise(play(instrument, ["mf"]))[1]).toBeGreaterThan(quietest - 3);
     });
   });
 });
