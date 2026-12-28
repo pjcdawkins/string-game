@@ -42,9 +42,12 @@ const { values: args } = parseArgs({
     wrist: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
-    ease: { type: "string" },
-    rubato: { type: "string" },
     phrasing: { type: "string" },
+    swell: { type: "string" },
+    harmony: { type: "string" },
+    even: { type: "string" },
+    gentle: { type: "string" },
+    shape: { type: "string" },
     slides: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
@@ -72,11 +75,13 @@ ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
-  --ease 1            how long the hands take over everything, as a share of what
-                      recording/body.ts reckons (default: the score's, or 0: no time)
-  --slides 0          with --ease: how much is heard of the hand as it shifts (default: 1)
-  --rubato 1          how much each section broadens at its end (default: the score's, or 0)
+  --slides 0          how much is heard of the hand as it shifts (default: 1)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
+  --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
+  --even 0.8          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0.8; 0 for not at all)
+  --gentle 1          how gently the bow lets in the notes that come out loud (default: the score's, or 1; 0 for not at all)
+  --harmony 1         how much of that tension is from the harmony, if the score has it (default: the score's, or 0)
+  --shape 1           how much each long bow opens out, fades going down and grows going up (default: the score's, or 1; 0 for even)
   --seed 1            bow-noise seed; the same seed gives the same recording
   --seeds 20          judge this many seeds, from --seed up: the first is played in the
                       browser, the rest replay its controls in Node (no WAV)
@@ -125,9 +130,12 @@ const plan = planPerformance(score, {
   wrist: args.wrist,
   together: args.together,
   stress: args.stress,
-  ease: args.ease === undefined ? undefined : Number(args.ease),
-  rubato: args.rubato === undefined ? undefined : Number(args.rubato),
   phrasing: args.phrasing === undefined ? undefined : Number(args.phrasing),
+  swell: args.swell === undefined ? undefined : Number(args.swell),
+  even: args.even === undefined ? undefined : Number(args.even),
+  gentle: args.gentle === undefined ? undefined : Number(args.gentle),
+  harmony: args.harmony === undefined ? undefined : Number(args.harmony),
+  shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   bars,
 });
@@ -333,9 +341,12 @@ const name = [
   args.wrist,
   args.together,
   args.stress,
-  args.ease && `ease${args.ease}`,
-  args.rubato && `rubato${args.rubato}`,
   args.phrasing && `phrasing${args.phrasing}`,
+  args.swell && `swell${args.swell}`,
+  args.harmony && `harmony${args.harmony}`,
+  args.even && `even${args.even}`,
+  args.gentle && `gentle${args.gentle}`,
+  args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,

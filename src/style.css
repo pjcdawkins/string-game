@@ -941,6 +941,60 @@ dialog.overlay::backdrop {
   touch-action: none;
 }
 
+.piece-line {
+  display: none;
+}
+
+/* On a phone the bar would cover the bow, so it folds away to this line. */
+@media (max-width: 600px), (max-height: 500px) {
+  .panel.piece-bar {
+    transition: opacity 0.25s, transform 0.25s, visibility 0.25s;
+  }
+  .panel.piece-bar.folded {
+    opacity: 0;
+    transform: translate(-50%, 24px);
+    visibility: hidden;
+  }
+
+  /* taller than it looks, for a thumb */
+  .piece-line:not(.hidden) {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    pointer-events: auto;
+    cursor: pointer;
+    z-index: 4;
+  }
+  .piece-line::before,
+  .piece-line::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: var(--panel-bg);
+  }
+  .piece-line::after {
+    background: var(--range-accent);
+    transform: scaleX(var(--played, 0));
+    transform-origin: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel.piece-bar {
+    transition: none;
+  }
+}
+
 /* the user's own controls have no part in a piece, and the tuner cannot keep up */
 .performing :is(.top-left, .right-station, .wordmark, .tuner) {
   visibility: hidden;

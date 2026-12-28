@@ -73,7 +73,7 @@ export function waysToHold(stops: Stop[], hand = HANDS.violin): Fingered[] {
 /** The ways to hold a rolled chord that no hand could hold at once: a grip for each of the
  * bow's `steps`, and the seconds it takes to get from the first to the last, of the `has` a
  * step lasts. A note that sounds in two steps keeps its finger. */
-export function waysToRoll(steps: Stop[][], has: number, ease: number, hand = HANDS.violin): (Fingered & { grips: Grip[]; within: number })[] {
+export function waysToRoll(steps: Stop[][], has: number, hand = HANDS.violin): (Fingered & { grips: Grip[]; within: number })[] {
   let found = waysToHold(steps[0], hand).filter((w) => !w.impossible).map((w) => ({ ...w, grips: [w.grip], within: 0 }));
   steps.slice(1).forEach((stops, k) => {
     const shared = stops.filter((s) => steps[k].some((b) => b.string === s.string && b.semis === s.semis));
@@ -82,7 +82,7 @@ export function waysToRoll(steps: Stop[][], has: number, ease: number, hand = HA
     for (const w of found) {
       for (const next of waysToHold(stops, hand)) {
         if (next.impossible || (shared.length && w.grip.hand !== next.grip.hand) || shared.some((s) => on(w.grip, s) !== on(next.grip, s))) continue;
-        const { cost, needed } = costOfChange(w.grip, next.grip, has, ease, hand);
+        const { cost, needed } = costOfChange(w.grip, next.grip, has, hand);
         const way = { ...next, name: `${w.name} ${next.name}`, cost: w.cost + cost + next.cost, grips: [...w.grips, next.grip], within: w.within + needed };
         const key = `${w.grips[0].hand} ${w.grips[0].fingers.map((f) => f.finger).join("")} ${next.name}`;
         if (way.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, way);
@@ -96,7 +96,12 @@ export function waysToRoll(steps: Stop[][], has: number, ease: number, hand = HA
 /** What a baroque player gives to be in first position, where the strings are long and open, per
  * note played above it: they go up for what is out of reach, or for a phrase, and come home. */
 export const HOME = { away: 1, higher: 0.1 }; // ...and more per semitone
-export const awayFromHome = (grip: Grip): number => (grip.hand > FIRST ? HOME.away + HOME.higher * (grip.hand - FIRST) : 0);
+/** Anyone else gives this much of that: enough to play a simple tune there, and not to come home from a high passage. */
+const HOMELY = 0.05;
+export const awayFromHome = (grip: Grip, baroque = true): number => (grip.hand > FIRST ? (baroque ? 1 : HOMELY) * (HOME.away + HOME.higher * (grip.hand - FIRST)) : 0);
+/** Any player starts in first position, baroque or not: to start above it costs a shift, and as much as a baroque player
+ * minds being there. With only HOMELY of that, short simple tunes start up the neck. */
+export const startAt = (grip: Grip): number => (grip.hand > FIRST ? HAND_COST.shift + awayFromHome(grip) : 0);
 
 const changes = new WeakMap<Grip, WeakMap<Grip, Change>>(); // a search compares the same grips over and over
 function change(from: Grip, to: Grip, hand: Hand): Change {
@@ -107,11 +112,9 @@ function change(from: Grip, to: Grip, hand: Hand): Change {
   return found;
 }
 
-/** The price of going from one grip to the next in `has` seconds, and the seconds it needs,
- * if `ease` scales how long everything takes. */
-export function costOfChange(from: Grip, to: Grip, has: number, ease: number, hand = HANDS.violin): { cost: number; needed: number } {
-  const { seconds, shiftMm, hopMm } = change(from, to, hand);
-  const needed = seconds * ease;
+/** The price of going from one grip to the next in `has` seconds, and the seconds it needs. */
+export function costOfChange(from: Grip, to: Grip, has: number, hand = HANDS.violin): { cost: number; needed: number } {
+  const { seconds: needed, shiftMm, hopMm } = change(from, to, hand);
   const moving = shiftMm ? HAND_COST.shift + HAND_COST.perMm * shiftMm * (HANDS.violin.stringMm / hand.stringMm) : hopMm ? HAND_COST.hop : 0;
   return { cost: moving + HAND_COST.late * Math.max(0, needed - has), needed };
 }

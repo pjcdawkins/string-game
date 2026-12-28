@@ -120,5 +120,6 @@ export default defineConfig({
     environment: "node",
     include: ["test/**/*.test.ts"],
     setupFiles: ["test/setup.ts"],
+    testTimeout: 20_000, // planning a whole piece takes seconds, several on a slow machine
   },
 });

@@ -114,16 +114,15 @@ describe("double stops", () => {
     expect(sim.strings[1].fingerPressure).toBeLessThan(0.6);
   });
 
-  it("stays bounded under the heaviest bow, and dies away when it lifts", () => {
-    for (const stops of [[7, 0], [0, 5], [0, 0]] as [number, number][]) {
-      const sim = violin();
-      stopBoth(sim, 1, stops);
-      const loud = Math.max(...bow(sim, 1, 4, 0.75).map((x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0)));
-      expect(loud).toBeLessThan(5);
-      sim.bowOn = false;
-      bow(sim, 4, 0);
-      expect(Math.max(...sim.stringAmplitudes())).toBeLessThan(0.02);
-    }
+  // one at a time: 5 s of sound each, and all three took up to 4.6 s on a slow CI machine
+  it.each([[7, 0], [0, 5], [0, 0]] as [number, number][])("stays bounded under the heaviest bow, and dies away when it lifts, stopped at %i and %i", (...stops) => {
+    const sim = violin();
+    stopBoth(sim, 1, stops);
+    const loud = Math.max(...bow(sim, 1, 4, 0.75).map((x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0)));
+    expect(loud).toBeLessThan(5);
+    sim.bowOn = false;
+    bow(sim, 4, 0);
+    expect(Math.max(...sim.stringAmplitudes())).toBeLessThan(0.02);
   });
 });
 

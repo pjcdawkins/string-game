@@ -39,7 +39,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 
 | Line | Use it for |
 |---|---|
-| `tempo:` (also per section) | the character. A variation that is slow by choice gets it here, not from `ease` |
+| `tempo:` (also per section) | the character. A variation that is slow by choice gets it here. What the hands need is added to it, so do not allow for that |
 | `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
@@ -47,12 +47,35 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | `p`, `mp`, `mf`, `f`, `ff` before a note | how loud from there on; f is the usual, as without a mark. Long notes also change colour |
 | `soft:` | how soft a p is; less so for music that is high and weak anyway |
 | `strings: G D` (per section) | a colour the source asks for |
-| `ease: 1` | hands that need time: fingering, shifts, the bow's plan, breaths |
-| `rubato: 1` | each section broadens at its end |
-| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, in the same time |
+| `phrasing: 1`, and commas between notes where phrases start | each phrase flows on and settles, and a piece or variation broadens at its end. With `style: baroque` it goes in time and settles onto its last beat, more after `,,`, a full close, and at the end of a section |
+| `phrasing:` in a baroque score | also holds the last note of each section, and breathes before the next |
+| `joined: yes` (per section) | the music runs on into it: it is a section only because of a repeat |
+| `swell: 1` | the music swells and fades with its tension (`tension.ts`): the phrase and the height of the line, by the clock and the piece's own range |
+| `harmony: 1`, with `swell` and `=` lines | chords that grate, and those far from the key, swell too, and relax where they resolve. The user preferred 2 |
+| `even: 0.8` | the bow makes up for notes the instrument plays louder or softer. On by default; 0 for not at all |
+| `gentle: 1` | the bow lets in the notes that come out loud more gently. For notes that sound abrasive. On by default; 0 for not at all |
+| `shape:` | how much long bows open out like sung notes, by length and by where the line goes, fade going down and grow going up. 1 by default; 0 for even bows |
 
-`ease` and `rubato` default to 0. The Sarabanda and the Caprice set both. Try them with `--ease 1 --rubato 1`, and
-only write them into a score when the user asks, as that changes what the app plays.
+Try a line as an option first (`--phrasing 0.5`), and only write it into a score when the user agrees, as that changes what the app plays.
+
+### Phrasing a baroque dance
+
+Four pieces went this way (two allemandes, two sarabandes, violin and cello) with the same amounts, so start from them. What has to be read is where the phrases close.
+
+1. Find the closes, from the harmony and the bass: where does it arrive, and in which key? Put `,,` after a full close (a cadence in a new key, or home) and `,` after a lighter one. One every
+   three to eight bars is usual; more is fussy. The mark goes before the first note of the *next* phrase, which is often in mid-bar, after the note of arrival. Bars that repeat in fours are a hint, not a rule.
+2. Is every section a real one? Where only a repeat, or its first ending, divides the music, give the later section `joined: yes`, or the player stops and breathes there.
+3. Set `phrasing: 0.5` and `swell: 1`.
+4. Leave the tempo alone. Only the Allemanda was slowed, as the user asked for its fastest note to go as before (`--fit` finds that tempo); doing so to every piece made them "too slow".
+5. Look at the `speed-chart`: closes should be gentle dips, no two alike, and nothing should stop in mid-phrase.
+6. Record and cut with `npm run before-after -- --score NAME --before phrasing=0,swell=0,harmony=0 --bars A-B`: a clip over a close and the join of the halves, and the whole piece. It skips takes with a chance slip; judge those over 20 seeds.
+
+The harmony (`=` lines) is optional: only `harmony` uses it.
+
+Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3`, and so do the cello's Menuets (their halves `joined`) and Gigue. A swell shorter than two bars is heard as jerky, but the tension goes by seconds and sees to that. So does La Folia: in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
+The Caprice went the same way: `,,` before each second half; repeats close lightly by themselves.
+The cello's Prélude goes as an allemande. A climb to the end needs a phrase of its own, or the swell is over before the top; read a six-four before a cadence as the dominant.
+Every score now has phrasing.
 
 ## 3. What a good player does
 
@@ -76,6 +99,7 @@ Learned by ear, mostly by getting it wrong first.
   sound like a mistake: alternate, and get back up the hair with freer up bows. Small lifts are fine.
 - Plan the bow over the whole piece, so that it never has to be taken back merely for want of hair.
 - A strong stroke lands already moving; a light one is placed.
+- A long chord is spread slowly, a short one quickly (`ROLL` in `doublestops.ts`). It is a rule for every piece.
 
 **Left hand**
 - Baroque: mostly first position, for the open sound of long strings. Go up for what is out of reach or for a phrase, then come home.
@@ -100,7 +124,7 @@ Learned by ear, mostly by getting it wrong first.
 2. Look at the present plan first: list the events in question (`planPerformance` with the options) with bar, beat,
    length and gap. Most surprises were visible there: retakes in a running line, octaves held with 2-3.
 3. Change the layer it belongs to. Prefer one rule that a player would recognise to several special cases.
-4. Record before and after, and cut a short clip: old version, a second of silence, new version. Send that first, then the whole piece.
+4. Record before and after, and cut a short clip: old version, a second of silence, new version (`npm run before-after`, if options of the plan make the difference). Send that first, then the whole piece.
 5. Ask one concrete question about it. You cannot hear it, so say what was measured and leave the verdict to the user.
 6. When the user corrects a choice, put the reason in the README in a line or two, with the numbers.
 
@@ -108,9 +132,11 @@ If the user approves a passage, keep it: check afterwards that its timing and fi
 
 ## 5. Measure
 
+To see the shape of a line or a bow, draw it: the `loudness-chart` skill, and for the tempo `speed-chart`.
+
 ```bash
-npm run recording -- --score NAME --bars 1-8 --ease 1 --rubato 1            # quick
-npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wrong notes, a few minutes
+npm run recording -- --score NAME --bars 1-8            # quick
+npm run recording -- --score NAME --seeds 20            # wrong notes, a few minutes
 ```
 
 - Judge wrong notes over 20 seeds, with their error; one run says little. **Player faults** must be none, or explained.
@@ -122,11 +148,17 @@ npm run recording -- --score NAME --ease 1 --rubato 1 --seeds 20            # wr
 - Try three or four values of a new constant. Several had a cliff (the finger's pressure in a slide, the speed of a landing bow): stay clear of it and
   note where it is.
 
-Before committing: `npm run lint`, `npm run build`, `npm test`. With `--ease 0 --rubato 0 --phrasing 0` every plan has to stay
-exactly as it was, unless changing it is the point.
+`node e2e/recording.mjs` plays the last *build*: use `npm run recording`, or build first, or a change in `src/` is not heard.
+
+Before committing: `npm run lint`, `npm run build`, `npm test`. Every plan that the change is not about has to stay
+exactly as it was.
 
 ## Not done yet
 
-*Phrasing* by harmony and contour. `phrasing.ts` gives every phrase the same shape, wherever its high point is, and only
-the Christmas carol uses it. The Allemanda needs phrasing most and is metronomic without it. It comes from reading
-the music, not from the body, so it is not part of `ease`.
+*Tension* (`tension.ts`) is a first version. The user calls dynamics by harmony and contour a fundamental musical idea, but wants it balanced with other
+concerns, and music without a key has to work too: keep its sources separate, each of them optional.
+
+*Phrasing* knows only where phrases start (README, "The Allemanda's phrases"), not where their high points are. It comes from reading the music, not
+from the body. Where a phrase settles, ease in from the beat before and out over longer: a tempo that comes
+back at once is heard as abrupt. Closes that all have one shape, with strict time between them, are too: draw the `speed-chart`. Players run through many light arrivals, but take time at high points.
+Keep a broad pulse: the big chord changes are pillars that fall in time, and what lies between them is largely ornament, which may bend and is paid back around them.
