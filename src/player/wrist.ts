@@ -93,7 +93,7 @@ const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, lighter: 0.7, offS: 0.07
 export interface Ringing {
   time: number;
   end: number;
-  rings: number; // how much faster at first, and slower at last, as a share
+  rings: number; // how much faster at first, and slower at last, as a share; below 0 the other way round: it gathers
   lifts?: boolean; // the bow leaves the string at the end
 }
 
@@ -106,7 +106,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   for (const { time, end, rings, lifts } of strokes) {
     const lasts = end - time;
     const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
-    if (deep <= 0 && !lifts) continue;
+    if (!deep && !lifts) continue;
     const off = Math.min(LETS_GO.offS, LETS_GO.offShare * lasts);
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
     const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
