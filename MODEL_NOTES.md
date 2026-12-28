@@ -2578,6 +2578,10 @@ the score names, or without one, when it is a second or a seventh from a new not
 
 No clock finer than the player's was needed: a finger per string is one bit a string, and the violin does the relaxing.
 
+Nor does it stay longer than it is worth: it lifts once its string has died away, 25 dB down by the rates below (`DECAY`), which is after 0.65 s low on the G, 0.5 on the D and
+0.3 on the E, unless its next note is the same one, soon. The user saw the G5 in bar 16 of the Sarabanda stay down for 1.7 s, into the third beat: on the A and E it is hardly worth it, though a finger may stay where that is less work.
+To lift when a new melodic idea starts was dropped: too much complication.
+
 *Is the ringing real?* A stopped string dies, after the first 0.1 s, at some 30 dB a second low on the G, 40 on the D, 60 on the A and 85 on the E; on the cello 20 to 45. Open strings, 12 to 38.
 The only figures found for real ones are from someone's fit to the pizzicato notes of the University of Iowa violin: the fundamental falls 56 dB a second stopped (91 in the first 80 ms), 15 to 17 open.
 So stopped notes are about right, and the open A and E perhaps too short. Not a published measurement.
@@ -2601,7 +2605,7 @@ No piece differs by more than chance, but the cello's Allemande, and there it is
 at the edge of what the detector can read. In the Caprice 1.9 stopped strings a run break out at their open pitch, and not 3.9.
 
 *Not done.* Live playing keeps no fingers down, as it cannot know what comes next: it sounds as before. The scene draws the fingers that stay down
-as long as the player keeps them, not the 0.35 s in which they go slack.
+as long as the player keeps them, not the 0.35 s in which they go slack, and the early ones (below).
 
 ### Do fingers behind the stopping one help?
 
@@ -2622,6 +2626,16 @@ Tried as a best case, in a test script only: a second firm finger always a tone 
 Of the Caprice's 68, 21 are one note (E6 in bar 81), then 5. What it made worse is nearly all two notes of the Caprice: the shift down from A6 to A5 in bar 132, which stays on the old
 note (0 -> 11 in 24), perhaps because the finger behind leaps along with the other; and 74 ms of G#3 in bar 134. So over all notes the gain is not certain: 0.8 +- 0.5 a run in the 24 new takes. A finger that
 swallows all that leaks past helped less (Caprice 38 -> 21, La Folia 30 -> 35 octaves). A real hand has a finger behind only some of the time, and the plan knows when.
+
+### Fingers down early
+
+Real players have the next finger down before the bow comes to its string, and before they lift one off for a lower note. The user asked whether that is smoother here. It is not, for nothing was rough: this
+finger is firm the moment the bow comes, which a real one is only if it is early. So it is seen (`landEarly`, up to 0.1 s ahead), and not heard. Tried, and taken out:
+
+- *Descending*: today the firm finger slides down in some 4 ms. Lifting it at once off another that is firmly down gave a level dip of 1.4 dB, not 0.3, and 2.5 dB more hiss at the change (violin; 144 slurs, none wrong either way).
+- *Onto the next string*, in 78 slurred crossings a row: on the violin the slowest tenth spoke after 20 ms with the finger 30 ms or more early, 20 to 40 without, by how the landing falls between the player's steps. No difference on the
+  cello or with a new bow. In nine pieces, 8 takes each, no difference either: 14.4 wrong notes a run in all, and 14.1 without; notes on a new string speak after the same time. In the Caprice 6.1 stopped strings a run
+  sounded their open pitch, and not 2.0, as the finger lands on strings that still ring.
 
 ## Intonation
 

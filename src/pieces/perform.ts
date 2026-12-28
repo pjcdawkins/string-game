@@ -194,6 +194,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
+  showEarly(frames, actions);
   for (const c of catches) c.end = Math.min(c.end, end);
   if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
   const place = drifting(track);
@@ -232,6 +233,22 @@ function drifting(track: Track): (time: number) => number | undefined {
     while (place[i + 1]?.time <= time + 1e-9) i++;
     return place[i]?.value;
   };
+}
+
+/** Draws the fingers that are down before the bow needs them. */
+function showEarly(frames: Performance["frames"], actions: Action[]): void {
+  let i = 0;
+  for (const { time, early } of actions) {
+    if (!early) continue;
+    while (frames[i] && frames[i].time < time - 0.2) i++;
+    for (const { string, stop, ahead, leaves } of early) {
+      for (let k = i; frames[k]?.time < time - 1e-6; k++) {
+        const { player } = frames[k];
+        if (frames[k].time < time - ahead - 1e-6) continue;
+        frames[k].player = { ...player, keptFingers: [...player.keptFingers.filter((f) => !leaves.includes(f.string) && f.string !== string), { string, fingerPos: stop - FINGER_RADIUS }] };
+      }
+    }
+  }
 }
 
 /** The hands as they are now. */

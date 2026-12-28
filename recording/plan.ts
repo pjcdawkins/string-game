@@ -125,6 +125,8 @@ export interface Action {
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
+  /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */
+  early?: { string: number; stop: number; ahead: number; leaves: number[] }[];
   keep?: number[]; // from now on, the strings whose finger stays down when the bow is elsewhere
   catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...

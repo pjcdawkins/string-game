@@ -4,7 +4,7 @@ import { STRINGS_OF } from "../src/instrument";
 import { Player } from "../src/player/player";
 import { PLAYER_DEFAULTS } from "../src/state";
 import { simViolin } from "./simViolin";
-import { keepDown } from "../recording/ringing";
+import { keepDown, landEarly } from "../recording/ringing";
 import type { PlannedNote } from "../recording/plan";
 
 const OPEN = [55, 62, 69, 76];
@@ -19,7 +19,17 @@ describe("fingers left down", () => {
   it("lets a broken chord ring until the hand needs the finger", () => {
     // D7, in first position: D4 (4 on the G), F#4 (2 on the D), C5 (2 on the A): F#4's finger has to go to C5
     const kept = keepDown(line([0, 62, 4], [1, 66, 2], [2, 72, 2]), "chord", undefined, () => "D7");
-    expect(kept.map((k) => [k.note.name, k.from, k.until])).toEqual([["62", 0.25, Infinity]]);
+    expect(kept.map((k) => [k.note.name, k.from])).toEqual([["62", 0.25]]);
+    expect(kept[0].until).toBeGreaterThan(0.75);
+  });
+
+  it("lets go once the string has died away, sooner on a high one, unless the note comes again", () => {
+    // then other strings, open
+    const long = (n: [number, number, number], ...more: [number, number, number][]): PlannedNote[] =>
+      line(n, ...more).map((x) => ({ ...x, start: x.start * 2, end: x.end * 2 })); // half a second each
+    expect(keepDown(long([0, 57, 1], [1, 62, 0], [2, 69, 0], [1, 62, 0], [2, 69, 0]), "all")[0].until).toBeCloseTo(1.26, 2);
+    expect(keepDown(long([3, 79, 2], [2, 69, 0], [1, 62, 0], [2, 69, 0]), "all")[0].until).toBeCloseTo(0.78, 2);
+    expect(keepDown(long([3, 79, 2], [2, 69, 0], [1, 62, 0], [3, 79, 2]), "all")[0].until).toBe(1.5);
   });
 
   it("lays one finger across a fifth", () => {
@@ -38,6 +48,28 @@ describe("fingers left down", () => {
     expect(keepDown(scale, "all")).toHaveLength(1);
     expect(keepDown(scale, "chord", undefined, () => "A7")).toHaveLength(1);
     expect(keepDown(scale, "chord", undefined, () => "D")).toEqual([]);
+  });
+});
+
+describe("fingers down early", () => {
+  const early = (notes: PlannedNote[], kept = keepDown(notes, "off")): [string, number, number?][] => landEarly(notes, kept).map((e) => [e.note.name, e.from, ...e.leaves] as [string, number, number?]);
+
+  it("lands on the next string before the bow, and behind the finger that stops this one", () => {
+    expect(early(line([1, 65, 2], [2, 71, 1]))).toEqual([["71", 0.15]]);
+    expect(early(line([1, 67, 3], [1, 64, 1]))).toEqual([["64", 0.15]]);
+  });
+
+  it("does not where it would stop the note before, has that note to stop, or comes with a shift", () => {
+    expect(early(line([1, 64, 1], [1, 67, 3]))).toEqual([]);
+    expect(early(line([1, 62, 0], [1, 64, 1]))).toEqual([]);
+    expect(early(line([1, 65, 2], [2, 73, 2]))).toEqual([]);
+    expect(early(line([1, 65, 2], [2, 76, 1, 7]))).toEqual([]);
+  });
+
+  it("takes a finger that was left down away in time", () => {
+    // D4 (4 on the G) rings on under the open E, until 4 has to go to D5 on the A
+    const notes = line([0, 62, 4], [3, 76, 0], [2, 74, 4]);
+    expect(early(notes, keepDown(notes, "all"))).toEqual([["74", 0.4, 0]]);
   });
 });
 

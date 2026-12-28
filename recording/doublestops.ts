@@ -41,7 +41,7 @@ import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./f
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
-import { keepDown } from "./ringing";
+import { keepDown, landEarly } from "./ringing";
 import type { Kept, Ring } from "./ringing";
 import type { Chord } from "./chords";
 import { choosePace } from "./timing";
@@ -639,11 +639,9 @@ export function planVoices(
   // --- the fingers that stay down where the bow has left
   const harmony = chords.map((c) => ({ from: seconds(c.tick), until: seconds(c.tick + c.ticks), name: c.name }));
   const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name);
-  let before = "";
-  for (const a of actions) {
-    const keep = [...new Set(kept.filter((k) => k.from <= a.time + 1e-6 && k.until > a.time + 1e-6).map((k) => k.note.string))].sort();
-    if (keep.join() !== before) a.keep = keep;
-    before = keep.join();
+  for (const { note, from, leaves } of landEarly(planned, kept, on.hand)) {
+    const a = actions.find((x) => atOnce(x.time, note.start));
+    if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });
   }
   const heard = slidesIn(planned, slides, style.baroque, on.hand);
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
@@ -652,6 +650,7 @@ export function planVoices(
   firmlyInto(actions, bow, evenly, on.instrument);
   if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
   placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
+  keepFingers(actions, kept);
   return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 
@@ -675,6 +674,20 @@ function placeContact(actions: Action[], times: number[], reach: BowDistance[], 
     const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
     if (there) there.contact = contact;
     else actions.push({ time, contact });
+  }
+  actions.sort((a, b) => a.time - b.time);
+}
+
+/** Adds the fingers that stay down to the actions, where they change. */
+function keepFingers(actions: Action[], kept: Kept[]): void {
+  let before = "";
+  for (const time of [...new Set(kept.flatMap((k) => [k.from, k.until]))].filter(Number.isFinite).sort((a, b) => a - b)) {
+    const keep = [...new Set(kept.filter((k) => k.from <= time + 1e-6 && k.until > time + 1e-6).map((k) => k.note.string))].sort();
+    if (keep.join() === before) continue;
+    before = keep.join();
+    const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
+    if (there) there.keep = keep;
+    else actions.push({ time, keep });
   }
   actions.sort((a, b) => a.time - b.time);
 }
