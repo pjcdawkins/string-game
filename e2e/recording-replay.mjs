@@ -55,6 +55,9 @@ export async function replay(log, seed, frames, instrument) {
   const bowed = new Float32Array(frames);
   const ringing = new Float32Array(frames);
   const strings = sim.strings.map(() => new Float32Array(frames));
+  // in the browser nothing bends the sound after the body, so here it stays far below the output stage's limit
+  const quiet = 1e-3;
+  sim.masterGain *= quiet;
   const body = sim.output;
   const process = body.process.bind(body);
   let at = 0;
@@ -76,25 +79,15 @@ export async function replay(log, seed, frames, instrument) {
   }
   Math.random = original;
   if (at !== frames) throw new Error("ViolinSim no longer sends every sample through its body");
+  for (let i = 0; i < frames; i++) out[i] /= quiet;
   return { out, force, bowed, ringing, strings };
-}
-
-/** The output saturator's ceiling, found by overdriving it: the value differs
- * between branches and is not exported. */
-export async function outputCeiling() {
-  const { BodyOutput } = await load("src/audio/dsp/StringSim.ts");
-  const output = new BodyOutput(RATE);
-  let top = 0;
-  for (let i = 0; i < 64; i++) top = Math.max(top, Math.abs(output.process(i % 2 ? 1e9 : -1e9)));
-  return top;
 }
 
 if (!isMainThread && workerData?.recordingSeeds) {
   const { log, plan, frames } = workerData;
   const { judgeRun } = await load("recording/report.ts");
-  const ceiling = await outputCeiling();
   parentPort.on("message", async (seed) => {
     const { out, ...taps } = await replay(log, seed, frames, plan.instrument);
-    parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, ceiling, rate: RATE, ...taps }) });
+    parentPort.postMessage({ seed, ...judgeRun({ plan, dry: out, rate: RATE, ...taps }) });
   });
 }

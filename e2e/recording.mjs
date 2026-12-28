@@ -26,7 +26,7 @@ import { parseArgs } from "node:util";
 import { Worker } from "node:worker_threads";
 import { availableParallelism } from "node:os";
 import path from "node:path";
-import { QUANTUM, RATE, load, outputCeiling, replay, seededRandom } from "./recording-replay.mjs";
+import { QUANTUM, RATE, load, replay, seededRandom } from "./recording-replay.mjs";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
@@ -159,10 +159,10 @@ function substituteBrowser({ frames, rate, seedScript, instrument, output }) {
   const rec = (window.__rec = { ctx: null });
   const NativeNode = window.AudioWorkletNode;
   window.AudioContext = function () {
-    const ctx = new OfflineAudioContext(3, frames, rate);
+    const ctx = new OfflineAudioContext(4, frames, rate);
     rec.ctx = ctx;
-    // left and right as heard, plus the force on the bridge on a third channel
-    const merger = ctx.createChannelMerger(3);
+    // left and right as heard, plus the force on the bridge on a third channel and the body, both ears together, on a fourth
+    const merger = ctx.createChannelMerger(4);
     merger.connect(ctx.destination);
     const speakers = ctx.createGain();
     speakers.channelCount = 2;
@@ -171,6 +171,13 @@ function substituteBrowser({ frames, rate, seedScript, instrument, output }) {
     speakers.connect(splitter);
     splitter.connect(merger, 0, 0);
     splitter.connect(merger, 1, 1);
+    const convolver = ctx.createConvolver.bind(ctx);
+    let made = 0; // the bodies come first, in the order of the outputs
+    ctx.createConvolver = () => {
+      const node = convolver();
+      if (made++ === output) node.connect(merger, 0, 3);
+      return node;
+    };
     rec.dry = (node) => node.connect(merger, output, 2);
     Object.defineProperty(ctx, "destination", { value: speakers });
     const addModule = ctx.audioWorklet.addModule.bind(ctx.audioWorklet);
@@ -202,7 +209,7 @@ async function perform({ actions, end, instrument, rate, quantum }) {
   const started = performance.now();
   const buffer = await ctx.startRendering();
   const ms = performance.now() - started;
-  window.__out = [0, 1, 2].map((c) => new Uint8Array(buffer.getChannelData(c).slice().buffer));
+  window.__out = [0, 1, 2, 3].map((c) => new Uint8Array(buffer.getChannelData(c).slice().buffer));
   return { ms, track, player: { maxDrift, outOfBow } };
 }
 
@@ -239,7 +246,7 @@ async function record() {
     };
     const channels = [];
     const size = 3 * 2 ** 20;
-    for (let channel = 0; channel < 3; channel++) {
+    for (let channel = 0; channel < 4; channel++) {
       const bytes = Buffer.alloc(frames * 4);
       for (let from = 0; from < bytes.length; from += size) {
         Buffer.from(await page.evaluate(readChunk, { channel, from, size }), "base64").copy(bytes, from);
@@ -326,10 +333,17 @@ if (args.log) {
   const lines = [...sent.params, ...sent.messages, ...sent.plucks, player, { audio }].map((x) => JSON.stringify(x));
   await writeFile(path.resolve(args.log), lines.join("\n") + "\n");
 }
-const [left, right, force] = channels;
+const [left, right, force, body] = channels;
 const inNode = await replay(log, seed, frames, plan.instrument);
 let mismatch = 0;
 for (let i = 0; i < frames; i++) mismatch = Math.max(mismatch, Math.abs(force[i] - inNode.force[i]));
+
+let [error, all] = [0, 0];
+for (let i = 0; i < frames; i++) {
+  error += (body[i] - inNode.out[i]) ** 2;
+  all += inNode.out[i] ** 2;
+}
+const bodyMismatchDb = 10 * Math.log10(error / all);
 
 // options that differ from a plain run go in the name, so runs do not overwrite
 const name = [
@@ -368,7 +382,7 @@ const recording = {
   mismatch,
   mix: [left, right],
   dry: inNode.out,
-  ceiling: await outputCeiling(),
+  bodyMismatchDb,
   bowed: inNode.bowed,
   ringing: inNode.ringing,
   strings: inNode.strings,

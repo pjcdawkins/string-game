@@ -28,7 +28,7 @@ CELLO_SCALE = 266.8 / 104  # as in bodyModes.ts
 FROM, TO = 1130.0, 11000.0  # Hz, for the violin's plate modes
 SPACING = 45.0  # Hz, on average
 LOSS, LOSS_TOP = 0.035, 0.018  # loss factor at 1 kHz, and how much more there is three octaves up
-SIDE = 0.5  # of the mid, at its most
+SIDE = 0.5  # of the mid on average (rms) at high frequencies; one mode may well go mostly to one side
 SEED, SIDE_SEED = 100, 1  # another seed is another violin
 LOWEST_CORRECTED = 1125.0
 
@@ -99,7 +99,10 @@ def wood(instrument, bridge):
     for _ in range(25):
         modes[:, 2] *= 10 ** (np.clip(want - np.interp(modes[:, 0], F, thirds(response(modes))), -6, 6) / 40)
     depends = SIDE * np.clip(np.log2(plates[:, 0] / 900) / 1.3, 0, 1)
-    side = np.random.default_rng(SIDE_SEED).normal(size=len(plates)) * depends * (modes / start[:, None])[len(low) :, 2]
+    # as strong as the mids around it: one alone can have been corrected a lot
+    fitted = (modes[:, 2] / start)[len(low) :]
+    around = np.array([np.median(fitted[max(0, i - 7) : i + 8]) for i in range(len(fitted))])
+    side = np.random.default_rng(SIDE_SEED).normal(size=len(plates)).clip(-2, 2) * depends * around
     return np.c_[modes, np.r_[np.zeros(len(low)), side]]
 
 

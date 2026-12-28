@@ -981,7 +981,7 @@ describe("listening", () => {
     const run = (ratios: number[]): ReturnType<typeof judgeRun> => {
       const x = play(ratios);
       const quiet = new Float32Array(x.length);
-      return judgeRun({ plan, dry: x, bowed: x, ringing: quiet, strings: [quiet, quiet, x, quiet], ceiling: 10, rate });
+      return judgeRun({ plan, dry: x, bowed: x, ringing: quiet, strings: [quiet, quiet, x, quiet], rate });
     };
     const runs = [run([1, 2, 1]), run([1, 2, 3]), run([1, 1, 1])].map((r, i) => ({ seed: i + 1, ...r }));
     expect(runs.map((r) => r.failed)).toEqual([

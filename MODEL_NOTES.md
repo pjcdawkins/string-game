@@ -2017,7 +2017,7 @@ many uneven resonances, not the average.
 - *Above*, plate modes some 45 Hz apart (cello: 17 Hz, and wider above 2.5 kHz), loss factor 0.035 to 0.053, strengths and signs at random. Nobody has measured those one by one, so this is a violin, not any
   one violin; `SEED` makes another. How far a harmonic sticks out from its two neighbours, dB, at 1.1 to 2.5 and 2.5 to 5.5 kHz: recordings 4.6 to 6.0 and 4.3 to 5.5; the 45 modes 4.7 and 3.9; these 5.4 and 5.8. With a loss factor of
   0.022, as the first trial had, 5.9 and 7.3: too spiky.
-- *Each ear gets its own.* A violin's sound depends on the direction above some 1 kHz. Left is mid + side, right mid - side, with the side at most half the mid. Added up by a phone, that is just the mid.
+- *Each ear gets its own.* A violin's sound depends on the direction above some 1 kHz. Left is mid + side, right mid - side, with the side up to half the mid on average (a single resonance may go mostly to one side). Added up by a phone, that is just the mid.
 - *It runs in the browser's `ConvolverNode`* (`dsp/body.ts`). The worklet sends the force on the bridge, at an output for each instrument, as they have different bodies and one can fade out under the other. The body's answer to a tap takes
   3 to 12 ms to work out (Node, cloud machine). No saturator any more: the limiter and `peakCatcher` do that. In Node, `BODY_OF` is the mid, resonance by resonance; the convolved mid is within -40 dB of it.
 - *The tuner* listens to the strings, not the body, so a missing fundamental cannot mislead it.

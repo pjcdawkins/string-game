@@ -28,6 +28,7 @@ export function bodyImpulse(instrument: InstrumentName, sampleRate: number): [Fl
   const [left, right] = [new Float32Array(length), new Float32Array(length)];
   const { gain } = BODY_OF[instrument];
   for (const [freq, q, mid, side] of WOOD[instrument]) {
+    if (freq >= 0.45 * sampleRate) continue; // as in ModalBank: some headsets run at 16 kHz
     // the same resonance as in ModalBank, run on its own until it is over
     const w = (2 * Math.PI * freq) / sampleRate;
     const alpha = Math.sin(w) / (2 * q);

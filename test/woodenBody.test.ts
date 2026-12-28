@@ -27,13 +27,20 @@ describe.each(["violin", "cello"] as const)("the wooden body of a %s", (instrume
   });
 
   it("is over when the recorded answer ends, at the rates browsers use", () => {
-    for (const rate of [44100, 48000, 96000]) {
+    for (const rate of [16000, 44100, 48000, 96000]) {
       for (const ear of bodyImpulse(instrument, rate)) {
         expect(ear.every(Number.isFinite)).toBe(true);
         const most = ear.reduce((m, x) => Math.max(m, Math.abs(x)), 0);
         expect(Math.max(...Array.from(ear.subarray(-100), Math.abs)) / most).toBeLessThan(1e-3);
       }
     }
+  });
+
+  it("leaves out what a low sample rate cannot carry", () => {
+    // the same low resonances, so much the same answer at first, whatever is above
+    const energy = (rate: number): number => bodyImpulse(instrument, rate)[0].reduce((s, x) => s + x * x, 0) * rate;
+    expect(energy(16000)).toBeLessThan(energy(48000));
+    expect(energy(16000)).toBeGreaterThan(0);
   });
 
   it("sounds different to each ear, but not in the low notes", () => {
