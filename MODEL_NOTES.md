@@ -1933,6 +1933,61 @@ Sarabanda (1), 6 of 10 in God rest you merry (0). Correcting short notes in full
 Wrong notes a run, before all this and after: cello Allemande 1.1 +- 0.3 and 0.8 +- 0.2 (24 seeds), La Folia 3.6 and 4.5 (18 seeds, some 0.6 either way: perhaps a little worse), Sarabanda
 0.1 and 0, Allemanda 0.6 and 0.8, Corrente 0.3 and 0.5, Caprice 2.5 and 1.9 (8 seeds, 0.3 to 0.7 either way).
 
+## Too pure: bow speed, weight and bow noise (exploration, not in the player)
+
+A violinist's remark: quick notes (Corrente, cello Courante) and high ones (Caprice, Var. 10) sound stifled and too much like a pure tone, and the bow is
+drawn far slower than a real one. Both are true, but the speed by itself is not what is heard. Nothing below is in the app yet.
+
+**Units.** Speed 1 is 570 mm/s of hair (`HAIR_MM`). The pieces go at some 12 cm/s whatever the length of the note. Three violinists measured by Schoonderwaldt
+(thesis, KTH 2009, fig. 2.14, <https://www.speech.kth.se/publications/pdfs/schoonderwaldt_e.pdf>), f, read off the figure:
+
+| | speed, cm/s | force, N | distance from the bridge | force, of Schelleng's most |
+|---|---|---|---|---|
+| notes of 0.2 s | 80 to 140 | 1.3 to 1.7 | 0.14 to 0.155 | 0.18 to 0.2 |
+| notes of 2 s | 30 | 0.9 to 1.3 | 0.075 to 0.11 | 0.26 |
+| Corrente here | 12 | | 0.13 | 0.10 |
+| Caprice, Var. 10 | 17 | | 0.13 | 0.08, the least of all the variations |
+
+(The most is 2 Z v / (0.5 beta).) So quick strokes are 7 to 10 times slower than real ones, and the violin's bow is about half as heavy as a real one for its speed.
+
+**Speed alone is not heard.** Speed and force both doubled: the spectrum changes by under 0.5 dB up to 5 kHz, wrong notes and clean slips hardly at all. The
+string only knows force over speed. Twice the speed with the same weight: 15 wrong notes in the Corrente for none, and a duller tone. What a broad stroke does change is how loud a quick
+note is against the others. Separate notes of 0.1 to 0.25 s against slurred ones, dB(A), pitch taken out, with the same notes found in two recordings
+(violin: Sergey Dolgunov, archive.org jamendo-129496; cello: Matthieu Fontana, archive.org; only measured, not kept):
+
+| | recording | here | speed as below |
+|---|---|---|---|
+| Corrente | -0.2 +- 0.4 | -1.7 +- 0.3 | +0.9 +- 0.6 (bars 1-12) |
+| Courante | +0.5 +- 0.2 | -1.1 +- 0.2 | -0.1 +- 0.4 (bars 1-12) |
+
+They are weak because a short stroke barely gets up to speed. `even` is not the reason: without it -1.0 and -1.1.
+
+- *Tried:* speed and force times (0.8 s / length of the stroke) ** 0.25, for strokes shorter than that.
+- *Farther from the bridge as well*, as real players are: stopped notes jump an octave (Corrente 1.6 +- 0.5 wrong for 0.3 +- 0.3). Left out.
+
+**Weight.** On the violin 1.5 to 1.6 times as much adds 2 to 4 dB from 2 to 8 kHz, where the recordings have more, and costs little (table below); 3 times fails. The cello is at its limit: at 1.5
+times the Courante has 5.5 wrong notes for none.
+
+**Noise.** Between the harmonics the model has 18 to 21 dB less at mf, up to 5 kHz, than the anechoic violins in `reference/`. A rustle made only while the hair slips, white up to 4 kHz (one
+pole), as strong as 0.2 sqrt(force x slip speed), so with the power lost in rubbing, puts it in the range of the three recordings, or within 1 dB of it, in every
+band, at pp, mf and ff, on both instruments, with the one constant. It is added to what the bridge passes to the body and not to the string, so no note can fail for it.
+
+**Also:** the pieces have no vibrato at all (Var. 10 holds A6 for 0.9 s with a pitch spread of 0.3 cents). The violin has 5 to 8 dB less than the recordings around 1.6 kHz: the measured body and the warm lean
+chosen by ear (`WARMTH`). The room is 25 dB below the violin, so it is heard nearly dry. The tone of a note hardly moves from start to end in the recordings either.
+
+**Quick strokes and weight together** (weight 1.5 on the violin, 1 on the cello), wrong notes a run in whole pieces, 8 seeds not used for choosing:
+
+| | before | after | | before | after |
+|---|---|---|---|---|---|
+| Corrente | 0.3 +- 0.3 | 0 | cello Prelude | 0.8 +- 0.3 | 0.4 +- 0.2 |
+| Allemanda | 0.1 +- 0.1 | 0.4 +- 0.2 | cello Allemande | 0.3 +- 0.2 | 0.4 +- 0.2 |
+| Giga | 0.8 +- 0.3 | 2.1 +- 0.3 | cello Courante | 0.3 +- 0.2 | 0.3 +- 0.2 |
+| Allegro assai | 0.9 +- 0.3 | 1.1 +- 0.4 | Caprice | 3.1 +- 0.7 | 3.3 +- 0.2 |
+| La Folia | 4.4 +- 0.7 | 3.1 +- 0.5 | | | |
+
+Clean slips change by 2% at most. Only the Giga is worse, scattered octaves on quick notes: open. A stroke of the Corrente's sixteenths (0.12 s) takes 0.9 cm of hair, and 1.4 with this:
+to look like a player it would need ten times that, which the sound does not ask for.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
