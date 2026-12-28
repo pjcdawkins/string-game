@@ -1988,6 +1988,24 @@ chosen by ear (`WARMTH`). The room is 25 dB below the violin, so it is heard nea
 Clean slips change by 2% at most. Only the Giga is worse, scattered octaves on quick notes: open. A stroke of the Corrente's sixteenths (0.12 s) takes 0.9 cm of hair, and 1.4 with this:
 to look like a player it would need ten times that, which the sound does not ask for.
 
+**What the user heard, and the body.** Bow noise and vibrato did not help. A note that starts with energy and rings off was the right direction, but still electronic. With a real
+player's timing and loudness put on our sound it was still "a synthesiser or a trumpet", so the sound itself is at fault, worst going up the E string. With the string sent through a
+response measured from the recording the user judged that it is the body, with a little from the reverb and the playing.
+
+Median level of harmonics 1 to 8, mf, dB re the note (the anechoic Iowa sets and TinySOL in `reference/recorded.json`; first octave of each string):
+
+| | A string | E string | notes with over 80% in the fundamental, A and E |
+|---|---|---|---|
+| iowa-violin | -7 -10 -8 -10 -14 -16 -21 -26 | -7 -7 -8 -13 -14 -21 -20 -28 | 8%, 8% |
+| iowa-violin-2012 | -6 -9 -7 -8 -13 -17 -25 -29 | -5 -7 -11 -11 -13 -17 -24 -26 | 0, 0 |
+| tinysol-violin | -6 -10 -10 -10 -9 -15 -17 -18 | -9 -10 -6 -7 -13 -16 -21 -28 | 8%, 0 |
+| here | -1 -12 -15 -19 -17 -20 -31 -28 | -1 -12 -12 -17 -15 -21 -25 -32 | 54%, 54% |
+| here, at the bridge | -2 -8 -12 -15 -17 -20 -26 -25 | -2 -8 -12 -14 -17 -20 -23 -25 | |
+
+The string alone is close to an ideal sawtooth. The body holds back 8 to 10 dB from 1.6 to 5 kHz against the three (note levels fitted out, by third octaves), where a violin has its bridge hill. The
+`WARMTH` lean is a part of that. Trial bodies, offline only: the same modes with the balance of the three (their median) bring the share of such notes on the D, A and E from 54% to 5%; 232 modes,
+random plate modes some 45 Hz apart above 1.1 kHz with a loss factor of 0.02 to 0.04 and random signs, to 10%. Being judged by ear.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
