@@ -246,6 +246,9 @@ export interface BowStyle {
   gentle?: number;
   /** How much shape a long bow has (see SHAPE). */
   shape?: number;
+  /** How freely the bow is drawn (see DRAW). */
+  draw?: number;
+  instrument?: InstrumentName;
 }
 
 /** A note of the melody: of two at once, the one that leads. */
@@ -260,6 +263,8 @@ export interface LineNote {
 }
 
 export interface BowStroke {
+  /** One note next to a slur that goes the other way: it wins its hair back. */
+  wins?: boolean;
   notes: LineNote[];
   dir: 1 | -1;
   /** Is the bow lifted after it, where strokes are lifted at all? */
@@ -471,9 +476,24 @@ export function letIn(actions: Action[], strokes: BowStroke[], under: { time: nu
   const usual = starts.reduce((sum, { heard }) => sum + heard, 0) / starts.length;
   for (const { a, time, most, heard } of starts) {
     const share = Math.min(most, gentle * time * smooth((heard - usual - LOUD_DB.from) / (LOUD_DB.to - LOUD_DB.from)));
-    if (share > 0) a.gentle = share;
+    if (share > 0) a.gentle = Math.max(share, a.gentle ?? 0);
   }
 }
+
+/** A bow that is drawn freely, with `draw` 1:
+ * - *Quick strokes get more bow.* A player's strokes of 0.2 s go some four times as fast as those of 2 s, ours all went alike. Speed and weight grow together,
+ *   by the `power` of how much shorter than `long` (seconds) a stroke is, down to `least`. More than this and they are louder than slurred notes, which real ones are not.
+ * - *A single note that wins back the hair of a slur is fast and light*: up to `free` (of e) faster costs little, only `light` of the speed it gains comes with weight, and
+ *   the bow goes `out` of it from the bridge, at most `most` times as far, or it would be an accent. It gets no extra bow for being quick, and starts without a bite.
+ * - *Loud music lies towards the heel, soft towards the point*, `place` of the half bow for each doubling, at a price of `placed`; and the arm weighs more there, by `arm`
+ *   (doublings from the middle to the end). A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take.
+ * - *Each stroke lets go*: once it speaks it is fastest, and slows as it goes on, by `rings` either way: more before a lift, less in a joined line, half in a slur. */
+const DRAW = {
+  power: 0.25, long: 0.8, least: 0.12,
+  free: 0.7, light: 0.3, out: 0.4, most: 1.25,
+  place: 0.5, placed: 0.6, arm: 0.2, firm: { violin: 1.25, cello: 1 },
+  rings: { apart: 0.45, joined: 0.25, slurred: 0.5 },
+};
 
 /** One stroke as the bow plays it, wherever on its hair. */
 interface Drawn {
@@ -570,12 +590,14 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   // the bow this takes, as seconds at the opening speed
   let taken = end - first.start;
   changes.forEach((c, i) => (taken += (speedAt(c) / speedAt(opening) - 1) * ((changes[i + 1]?.time ?? end) - c.time)));
+  const lasts = Math.max(DRAW.least, Math.min(DRAW.long, end - first.start));
+  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * (style.draw ?? 0));
   return {
-    speed: SPEED * BASE_SPEED * STRONGEST * weight * speedAt(opening),
-    force: forceAt(opening),
+    speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening),
+    force: quick * forceAt(opening),
     distance: bowAt(opening).distance,
     taken,
-    changes: changes.map((c) => ({ time: c.time, speed: speedAt(c) / speedAt(opening), force: forceAt(c), distance: bowAt(c).distance })),
+    changes: changes.map((c) => ({ time: c.time, speed: speedAt(c) / speedAt(opening), force: quick * forceAt(c), distance: bowAt(c).distance })),
   };
 }
 
@@ -619,8 +641,8 @@ const REST_S = 0.15;
 const SPEEDS = [0, 0.02, 0.04, 0.07, 0.1, 0.14, 0.18, 0.23].flatMap((x) => (x ? [x, -x] : [x])).concat([-0.3, -0.4, -0.55, -0.7]);
 /** ...and in a baroque score, a free up bow between strong beats, to get back up the hair. */
 const FREE_UP = [0.3, 0.4, 0.5];
-const unevenness = (power: number): number => {
-  const u = (power / (power > 0 ? PLANNING.faster : PLANNING.slower)) ** 2;
+const unevenness = (power: number, faster = PLANNING.faster): number => {
+  const u = (power / (power > 0 ? faster : PLANNING.slower)) ** 2;
   return u + u ** 2;
 };
 /** After a retake the bow lands already moving, at this share of its speed, so that the new
@@ -654,6 +676,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
   const spots = Array.from({ length: Math.round((2 * BOW_LIMIT) / HAIR.set) + 1 }, (_, i) => i * HAIR.set - BOW_LIMIT);
   let ways: Way[] = [];
   strokes.forEach((stroke, k) => {
+    if (style.draw && stroke.notes.length === 1 && [k - 1, k + 1].some((i) => strokes[i] && strokes[i].dir !== stroke.dir && strokes[i].notes.length > 1)) stroke.wins = true;
     const { dir, notes: [first] } = stroke;
     const chord = dir === 1 && first.chord;
     const { speed, taken } = strokeShape(stroke, ends[k], style, []);
@@ -687,12 +710,18 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     }
 
     const free = style.baroque && dir === -1 && first.end - first.start < BREATHES_S;
+    // one note, next to a stroke that takes more hair the other way, wins it back
+    const { draw = 0 } = style;
+    const { wins = false } = stroke;
+    const faster = wins ? PLANNING.faster + (DRAW.free - PLANNING.faster) * draw : PLANNING.faster;
+    const best = -DRAW.place * BOW_LIMIT * Math.log2(Math.max(0.35, first.event.loud * strokeWeight(stroke, style.stress)));
+    const misplaced = (from: number, to: number): number => draw * DRAW.placed * ((from + to) / 2 / BOW_LIMIT - best / BOW_LIMIT) ** 2;
     const next = new Map<number, Way>();
     for (const s of starts.values()) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const power of free ? [...SPEEDS, ...FREE_UP] : SPEEDS) {
+      for (const power of free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS) {
         const to = s.from + dir * travel * Math.exp(power);
-        if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + unevenness(power) });
+        if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + unevenness(power, faster) + misplaced(s.from, to) });
       }
       // or all that is left of the hair, if that is too little even so
       const left = dir * (dir * BOW_LIMIT - s.from);
@@ -750,11 +779,18 @@ export function drawBow(
     const speedFor = (landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
     const landing = retake && k && speedFor(0) >= LANDING.least ? LANDING.share : 0;
     const speed = speedFor(landing);
-    const firmer = Math.max(1, (LIGHTEST * speed) / opens);
+    const { draw = 0, instrument = "violin" } = style;
+    const gained = speed / opens;
+    const plain = Math.max(1, LIGHTEST * gained);
+    const arm = 2 ** (-DRAW.arm * ((from + to) / 2 / BOW_LIMIT)) * DRAW.firm[instrument];
+    const firmer = draw ? plain ** (1 - draw) * (arm * (gained > 1 ? gained ** (stroke.wins ? DRAW.light : 0.85) : 1)) ** draw : plain;
+    const floats = stroke.wins ? { gentle: Math.min(1, draw) } : {};
+    const rings = draw * (stroke.apart && !stroke.wins ? DRAW.rings.apart : DRAW.rings.joined) * (stroke.notes.length > 1 ? DRAW.rings.slurred : 1);
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...floats });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
-    for (const r of [{ time: first.start, distance }, ...changes]) if (last(distances)?.distance !== r.distance) distances.push({ time: r.time, distance: r.distance });
+    const out = stroke.wins && draw ? Math.min(DRAW.most, Math.max(1, gained) ** (DRAW.out * draw)) : 1;
+    for (const r of [{ time: first.start, distance }, ...changes]) if (last(distances)?.distance !== r.distance * out) distances.push({ time: r.time, distance: r.distance * out });
   });
   actions.sort((a, b) => a.time - b.time);
   return { retakes, distances };

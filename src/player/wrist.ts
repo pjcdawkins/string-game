@@ -87,6 +87,40 @@ export interface Roll {
   give: number;
 }
 
+/** Strokes that let go: a note speaks, is at its fullest, and rings off as the bow slows and lightens, but for those that are long. */
+const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, lighter: 0.7, stepS: 0.005 };
+export interface Ringing {
+  time: number;
+  end: number;
+  rings: number; // how much faster at first, and slower at last, as a share
+}
+
+/** Reshapes the speed or, by a little less, the force of each such stroke. */
+export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): Curve {
+  if (!curve.length || !strokes.length) return curve;
+  const at = reader(curve);
+  const out: Curve = [];
+  let from = 0;
+  for (const { time, end, rings } of strokes) {
+    const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - (end - time)) / (LETS_GO.long - LETS_GO.short)));
+    if (deep <= 0) continue;
+    for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
+    const steps = Math.max(1, Math.round((end - time) / LETS_GO.stepS));
+    for (let i = 0; i < steps; i++) {
+      const now = time + ((end - time) * i) / steps;
+      const u = Math.max(0, now - time - LETS_GO.speaksS) / Math.max(1e-6, end - time - LETS_GO.speaksS);
+      // as it was at the start, for the string to speak
+      const speaks = Math.min(1, (now - time) / LETS_GO.speaksS);
+      const g = 1 + deep * speaks * Math.cos(Math.PI * u);
+      out.push({ time: now, value: at(now).value * (of === "speed" ? g : g ** LETS_GO.lighter) });
+    }
+    while (curve[from]?.time < end - 1e-9) from++;
+    if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
+  }
+  for (; from < curve.length; from++) out.push(curve[from]);
+  return out;
+}
+
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
 const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.max(0, Math.min(1, share))) ** 2;
 
