@@ -29,7 +29,7 @@
  *   strokes are lifted, a note with its own bow is still held if the next is a
  *   step away and either is quick, and so is a third in a quick passage mostly
  *   of steps. Trills start from the note above if the line comes down to them.
- * - Body: with `ease`, the left hand is a hand, with four fingers and a place on the neck,
+ * - Body: the left hand is a hand, with four fingers and a place on the neck,
  *   and each passage goes no faster than both hands can play it fluently.
  *   See body.ts (what it can do), fingering.ts and timing.ts (what the player makes of it).
  * - Two notes at once are a double stop, and bigger chords are rolled: see doublestops.ts,
@@ -46,7 +46,12 @@ import { strungFor } from "./strings";
 import type { InstrumentName } from "../src/instrument";
 import { broadenEnds, takeBreaths, remembered } from "./timing";
 import type { End, Passage } from "./timing";
-import { shapePhrases } from "./phrasing";
+import { homeOf } from "./chords";
+import type { Chord } from "./chords";
+import { finishSections, settlePhrases, shapePhrases } from "./phrasing";
+import type { Finish } from "./phrasing";
+import type { Phrase } from "./phrasing";
+import { tensionOf } from "./tension";
 import type { ShiftKind } from "./shifts";
 
 export interface PlanOptions {
@@ -58,16 +63,18 @@ export interface PlanOptions {
   stress?: Stress; // default from the score, or light
   wrist?: Wrist; // the same at every turn; by default it follows the music
   together?: Together; // default pure
-  /** How long the hands take over everything, as a share of what body.ts reckons; 0, the default
-   * unless the score has an `ease:`, for hands that are anywhere at once. */
-  ease?: number;
-  /** With `ease`: how much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
+  /** How much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
   slides?: number;
-  /** How far the tempo broadens towards the end of each section; 0, the default unless the
-   * score has a `rubato:`, for only a small slowing at the very end. 1 is as measured. */
-  rubato?: number;
-  /** How far each phrase flows on and settles; 0, the default unless the score has a `phrasing:`, for not at all. */
+  /** How far each phrase flows on and settles, and the music broadens at the end of a piece or variation; 0, the default unless the score has a `phrasing:`, for not at all. */
   phrasing?: number;
+  /** How far the music swells and fades as its tension does (see tension.ts); 0, the default unless the score has a `swell:`, for not at all. */
+  swell?: number;
+  /** How much the harmony has a say in that tension, next to the phrase and the line; 0 unless the score has a `harmony:`. It needs chords in the score. */
+  harmony?: number;
+  /** How far the bow evens out the notes that this instrument plays louder or softer than others, from 0 for not at all to 1. 0.8 by default, unless the score has an `even:`. */
+  even?: number;
+  /** How gently the bow lets in the notes that come out loud, at a new bow, from 0 for not at all to 1, the default unless the score has a `gentle:`. */
+  gentle?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
 }
@@ -87,7 +94,7 @@ export interface PlannedNote {
   rolled: boolean; // a lower chord note, only touched in passing
   grace?: boolean; // likewise
   plucked?: boolean; // by the left hand
-  /** With `ease`: the finger that stops it (0 = open), and where the hand is (semitones
+  /** The finger that stops it (0 = open), and where the hand is (semitones
    * from the nut to the first finger, 2 in first position). */
   finger?: number;
   hand?: number;
@@ -113,6 +120,8 @@ export interface Action {
   /** Pluck the string here (fraction from the nut) with the left hand. The bow is off it. */
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
+  gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
+  catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
 }
@@ -126,9 +135,9 @@ export interface Plan {
   tempo: number; // where a section has none of its own
   tempos: number[]; // all that are played, slowest first
   compromises: string[];
-  shifts: number; // of the left hand, with `ease`
+  shifts: number; // of the left hand
   slides: ShiftKind[]; // the shifts that are heard
-  /** With `ease`: how much slower than written each passage goes, to suit the body. */
+  /** How much slower than written each passage goes, to suit the body. */
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair
 }
@@ -137,7 +146,7 @@ export interface Plan {
 export const CONTACT = 0.88;
 /** The bow follows the finger: it is never further from the bridge than this share of the string left to
  * sound. At a whole fraction of it, a seventh or above all a fifth, a new bow can start an octave high. */
-const BRIDGE_SHARE = 0.135;
+export const BRIDGE_SHARE = 0.135;
 /** Under two notes it follows the lower finger, as a heavier bow is needed nearer the bridge, but is
  * no further away than this share of the shorter string. */
 const SHORTER_SHARE = 0.18;
@@ -172,9 +181,6 @@ const FINAL_SLOWING = [1.03, 1.06, 1.12, 1.2];
 
 /** Fingering costs; the total over the piece is minimised. */
 export const COST = {
-  fourthFinger: 1, // a fifth above the open string (on a cello a tritone: see `home` in strings.ts)
-  shift: 4, // anything higher leaves first position...
-  shiftStep: 1, // ...more so per semitone
   crossing: 0.5, // per string moved at a bow change
   slurredCrossing: 3, // per string moved inside a slur
   openOctave: 10, // an open string slurred from its own octave, which would ring on
@@ -210,6 +216,14 @@ export interface Event {
   grace?: boolean;
 }
 
+/** With `phrasing`, how far the music broadens at its ends, as a share of what one violinist did in concert (BROADER in timing.ts).
+ * Where phrases settle, that is in full from this much phrasing up, so that a quick dance, which wants less shape, still comes to an end. */
+const BROADENS = 0.5;
+const BROADENS_FROM = 0.3;
+
+/** How much louder a passage is (dB) for each 1 of tension. */
+const SWELL_DB = 5;
+
 /** From `tick` on, this many quarters a minute. */
 interface TempoMark {
   tick: number;
@@ -219,14 +233,17 @@ interface TempoMark {
 
 /** Bars in playing order, with repeats and the bar range applied: the first
  * voice, and the notes of the others. */
-function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: number[] } {
+function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, number>): { events: Event[]; extra: Event[]; tempos: TempoMark[]; passages: Passage[]; ends: End[]; phrases: Phrase[]; chords: Chord[] } {
   const [from, to] = opts.bars ?? [1, Infinity];
   const events: Event[] = [];
   const extra: Event[] = [];
   const tempos: TempoMark[] = [];
   const passages: Passage[] = [];
   const ends: End[] = [];
-  const phrases: number[] = []; // where each starts
+  const phrases: Phrase[] = [];
+  const chords: Chord[] = [];
+  let skipping = false; // bars left out
+  let sounding: Chord | undefined; // the last chord written, also in bars left out
   const main = Number(score.meta.tempo ?? 60);
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
@@ -266,7 +283,17 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           continue;
         }
         const n = b.upbeat ? b.number + 1 : b.number; // an upbeat goes with what follows
+        const home = homeOf(inBar.key.tonic, inBar.key.mode);
         if (n < from || n > to) {
+          const name = b.chords?.filter((c) => c !== ".").pop();
+          if (name) sounding = { tick, ticks: 0, name, home };
+          if (!skipping && tick) {
+            // the excerpt stops here: its last phrase closes as it does in the whole piece, if this is where it ends
+            const next = b.items[0]?.phrase ?? (b === s.bars[0] && s.meta?.joined !== "yes" ? 3 : 0);
+            if (phrases.length) last(phrases)!.close = next;
+            if (b === s.bars[0] && s.meta?.joined === "yes" && last(ends)?.tick === tick) ends.pop(); // the music would have run on
+          }
+          skipping = true;
           for (const item of b.items) {
             passed(item);
             if (item.dynamic) loud = loudness[item.dynamic];
@@ -274,9 +301,18 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
           }
           continue;
         }
+        skipping = false;
         if (last(passages)?.name !== name) passages.push({ from: tick, name });
         const length = b.items.reduce((sum, it) => sum + it.length, 0);
         let at = b.upbeat ? full - length : 0;
+        const barTick = tick;
+        b.chords?.forEach((name, i) => {
+          if (name === "." && sounding && sounding === last(chords)) sounding.ticks += beat;
+          else if (name !== "." || sounding) {
+            sounding = { tick: barTick + i * beat, ticks: beat, ...(name === "." ? { name: sounding!.name, home: sounding!.home } : { name, home }) };
+            chords.push(sounding);
+          }
+        });
         for (const voice of b.voices ?? []) {
           let into = 0;
           let last: number | undefined; // these voices come and go with the bar
@@ -288,7 +324,12 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
         for (const item of b.items) {
           if (item.dynamic) loud = loudness[item.dynamic];
-          if (item.phrase || tick === began) phrases.push(tick);
+          const again = pass > 0 && tick === began; // a repeat starts a phrase, also where the music first ran on into the section
+          if (item.phrase || again || (tick === began && !(phrases.length && s.meta?.joined === "yes"))) phrases.push({ from: tick, arrives: tick, close: 0 });
+          const phrase = last(phrases)!;
+          if (item.pitches.length && at % beat === 0) phrase.arrives = tick;
+          const closed = phrases[phrases.length - 2];
+          if (closed && phrase.from === tick) closed.close = again ? 1 : (item.phrase ?? 3); // before a repeat, lightly: the section is not over
           const now = (tempo * passed(item)) / (item.fermata ? FERMATA : 1);
           if (last(tempos)?.tempo !== now) tempos.push({ tick, tempo: now, ...(now !== tempo && { bent: true }) });
           events.push({ ...inBar, bar: b.number, beat: 1 + at / beat, tick, item, start: first ? (b.upbeat ? "upbeat" : "bar") : undefined, loud, before, strings });
@@ -299,13 +340,39 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
         }
       }
       if (tick === began) continue;
-      if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
-      ends.push({ tick, passage: false, beat });
+      if (s.meta?.joined === "yes" && last(ends) && !last(ends)!.passage) ends.pop(); // what came before did not end
+      else if (passages.length > 1 && last(passages)!.from === began) last(ends)!.passage = true;
+      if (last(s.bars)!.number <= to) ends.push({ tick, passage: false, beat }); // an excerpt may stop before that
     }
   }
-  if (ends.length) last(ends)!.passage = true;
+  if (last(ends)?.tick === tick) last(ends)!.passage = true;
+  // an excerpt may stop in the middle of a phrase
+  if (phrases.length && last(events)?.bar === last(last(score.sections)!.bars)!.number) last(phrases)!.close = 3;
   if (!events.length) throw new Error("no bars in that range");
-  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases };
+  return { events: playGraces(events, tempos), extra, tempos, passages, ends, phrases, chords };
+}
+
+/** How each section ends. Where no rest is written before the next, the last notes give up a little of
+ * their time for one, or there would be nothing to breathe in. */
+const REST = 1 / 8; // beats
+function finishes(events: Event[], extra: Event[], phrases: Phrase[], total: number, beat: number): Finish[] {
+  const all = [...events, ...extra].filter((e) => e.item.pitches.length);
+  const end = (e: Event): number => e.tick + e.item.length;
+  return phrases.flatMap(({ close }, k) => {
+    // what comes next opens with its grace notes, if it has any
+    let opens = events.findIndex((e) => e.tick >= (phrases[k + 1]?.from ?? total));
+    while (events[opens - 1]?.grace) opens--;
+    const next = events[opens]?.tick ?? total;
+    const before = all.filter((e) => e.tick < next);
+    if (close !== 3 || !before.length) return [];
+    const from = Math.max(...before.map((e) => e.tick));
+    let until = Math.max(...before.map(end));
+    if (until >= next && next < total) {
+      until = next - Math.min(REST * beat, (next - from) / 4);
+      for (const e of before) if (end(e) > until) e.item = { ...e.item, length: until - e.tick };
+    }
+    return [{ from, until, next: next < total ? next : until }];
+  });
 }
 
 /** How long a grace note lasts, and the most of the note before that they may all take. */
@@ -445,21 +512,24 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const tuning = opts.tuning ?? (readKey(score.meta.key).mode ? "anchored-key" : "pythagorean");
   const soft = Number(score.meta.soft ?? LOUDNESS.p);
   if (!(soft > 0 && soft <= 1)) throw new Error(`soft: is a share of the usual loudness, not "${score.meta.soft}"`);
-  const { events, extra, tempos, passages, ends, phrases } = unfold(score, opts, { ...LOUDNESS, p: soft });
+  const { events, extra, tempos, passages, ends, phrases, chords } = unfold(score, opts, { ...LOUDNESS, p: soft });
 
   // --- time: constant in each section, but for the last bar of the piece
   const quarter = WHOLE / 4;
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "ease" | "rubato" | "phrasing" | "shape" | "slides", usual = 0): number => {
+  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [ease, rubato, phrasing, shape, slides] = [share("ease"), share("rubato"), share("phrasing"), share("shape", 1), share("slides", 1)];
+  const [phrasing, swell, harmony, evens, gentle, shape, slides] = [share("phrasing"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1)];
+  // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
+  const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
+  const settles = (baroque || closes) && phrasing > 0;
   const slowFrom =
-    !rubato && last(events)!.bar === lastBar
+    !phrasing && last(events)!.bar === lastBar
       ? [...events].reverse().find((e) => e.bar === lastBar && e.beat === 1)?.tick
       : undefined;
   const even = (tick: number): number => {
@@ -478,8 +548,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     return time + (extra * 60) / last(tempos)!.tempo;
   };
   const strict = remembered(even);
-  const phrased = phrasing ? remembered(shapePhrases(strict, [...phrases, total], phrasing)) : strict;
-  const seconds = rubato ? remembered(broadenEnds(phrased, ends, beat, rubato)) : phrased;
+  const tension = settles || swell ? tensionOf(events, chords, phrases, total, strict, harmony) : () => 0;
+  const shaped = (): ((tick: number) => number) =>
+    settles ? finishSections(settlePhrases(strict, phrases, total, phrasing, tension), finishes(events, extra, phrases, total, beat), phrasing) : shapePhrases(strict, [...phrases.map((p) => p.from), total], phrasing);
+  const phrased = phrasing ? remembered(shaped()) : strict;
+  // where phrases settle, that is how a part ends, and only the end of the piece, or of a variation, broadens
+  const seconds = phrasing ? remembered(settles ? broadenEnds(phrased, ends.filter((e) => e.passage), beat, BROADENS * Math.min(1, phrasing / BROADENS_FROM)) : broadenEnds(phrased, ends, beat, BROADENS * phrasing)) : phrased;
 
   const target = (p: Pitch, string: number, key: Key): number => noteFrequency(p, tuning, { string, instrument, ...key });
   /** Is the open string too far from where the tuning puts this note? */
@@ -491,8 +565,9 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
-  const dynamics = events.flatMap(({ item, loud, tick }) => (item.dynamic ? [{ tick, loud }] : []));
-  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }) };
+  if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
+  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
+  const style: BowStyle = { stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
@@ -501,11 +576,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     baroque,
   };
   const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
-    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, ease, passages, ease ? slides : 0);
+    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, passages, slides);
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
-  loosenWrist(actions, played(total), opts.wrist);
+  loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

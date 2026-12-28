@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evenOut } from "../recording/bowing";
+import { evenLine, evenOut } from "../recording/bowing";
 import type { BowStroke, BowStyle } from "../recording/bowing";
 import { noteLevel } from "../recording/loudness";
 import { contactFor, planPerformance } from "../recording/plan";
@@ -8,7 +8,7 @@ import { parseScore } from "../recording/score";
 import { STRINGS_OF } from "../src/instrument";
 import sarabanda from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 
-const planned = (bars: string, more = "stress: plain\n", tempo = 46): Plan => planPerformance(parseScore(`time: 3/4\ntempo: ${tempo}\n${more}section A\n${bars}`), { shape: 0 });
+const planned = (bars: string, more = "stress: plain\n", tempo = 46): Plan => planPerformance(parseScore(`time: 3/4\ntempo: ${tempo}\n${more}section A\n${bars}`), { shape: 0, even: 0 });
 /** The bow's speed as each note starts. */
 const speeds = ({ notes, actions }: Plan): number[] =>
   notes.map((n) => actions.filter((a) => a.speed !== undefined && a.time <= n.start + 1e-6).pop()!.speed!);
@@ -30,6 +30,21 @@ describe("how loud a note comes out", () => {
 });
 
 describe("evening out", () => {
+  it("hands on what a note gets to the quick ones under its bow, but not to the next bow", () => {
+    const deep = { seconds: 0.3, level: 6 };
+    const line = [{ seconds: 3, level: 0 }, { ...deep, turns: true }, { seconds: 0.07, level: 0 }, { seconds: 0.07, level: 0, turns: true }];
+    const [, first, under, next] = evenLine(line, 1);
+    expect(first).toBeLessThan(-5);
+    expect(under).toBe(first);
+    expect(next).toBeCloseTo(0, 6);
+  });
+
+  it("does not change all at once as notes get longer", () => {
+    const own = (seconds: number): number => evenLine([{ seconds: 3, level: 0 }, { seconds, level: 6, turns: true }], 1)[1];
+    expect(own(0.08)).toBeCloseTo(0, 6);
+    expect(Math.abs(own(0.121) - own(0.119))).toBeLessThan(0.5);
+  });
+
   it("gives a note less bow where a slur would make it stick out on a new string", () => {
     const [, d, cSharp] = speeds(planned("1 | E4/4( D4/4 C#4/4)"));
     expect(cSharp).toBeLessThan(0.75 * d);
@@ -41,7 +56,7 @@ describe("evening out", () => {
       const all = speeds(planned(bars, undefined, tempo));
       for (const s of all) expect(s).toBeCloseTo(all[0], 6);
     };
-    steady("1 | C#4/4( D4/4 E4/4)");
+    steady("1 | C#4/2( D4/4)");
     steady("1 | A3/4( Bb3/4 A3/4)");
     steady("1 | E4/32( D4/32 C#4/32 D4/32)", 80);
   });
@@ -72,11 +87,11 @@ describe("evening out", () => {
   });
 
   it("leaves the accent on the note itself, where its grace note was on another string", () => {
-    for (const note of ["{E4}C#4/4>", "{F5}A4/4>"]) {
+    for (const note of ["{E4}C#4/4>", "{G5}A4/4>"]) {
       const [grace, main] = speeds(planned(`1 | ${note} E4/4 E4/4`));
       expect(main).toBeCloseTo(grace, 6);
     }
-    const [grace, main] = speeds(planned("1 | {F5}A4/4 E4/4 E4/4"));
+    const [grace, main] = speeds(planned("1 | {G5}A4/4 E4/4 E4/4"));
     expect(main).toBeLessThan(0.9 * grace);
   });
 

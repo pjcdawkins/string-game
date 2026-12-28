@@ -103,10 +103,21 @@ describe("holding two strings", () => {
   it("rolls chords from the lower pair onto the upper, fingers ready", () => {
     const four = held("1 | [G3 D4 Bb4 G5]/1");
     expect(four.notes.map((n) => [n.name, n.string, n.rolled])).toEqual([["G3", 0, true], ["D4", 1, true], ["Bb4", 2, false], ["G5", 3, false]]);
-    expect(four.actions[1]).toMatchObject({ time: 0.12, ready: true });
+    expect(four.actions[1]).toMatchObject({ time: 0.35, ready: true });
     const three = held("1 | [G3 D4 Bb4]/1");
     expect(sounding(three, 0.05)).toEqual(["G3", "D4"]);
     expect(sounding(three, 0.5)).toEqual(["D4", "Bb4"]);
+  });
+
+  it("spreads a chord more slowly the longer it lasts, at any tempo", () => {
+    const spread = (chord: string, tempo: number): number => {
+      const { notes } = planPerformance(parseScore(`time: 4/4\ntempo: ${tempo}\nsection A\n1 | [G3 D4 Bb4 G5]/${chord} D4/${chord} r/2\n2 | D4/1`), {});
+      return notes.find((n) => n.name === "Bb4")!.start;
+    };
+    expect(spread("4", 60)).toBeCloseTo(0.17, 2);
+    expect(spread("4", 40)).toBeCloseTo(0.255, 2);
+    expect(spread("4", 120)).toBeCloseTo(0.12, 2); // no quicker than the strings can speak...
+    expect(spread("4", 300)).toBeCloseTo(0.1, 2); // ...unless that is half of the chord
   });
 
   it("lets a held note go when its string is needed, and says so", () => {
@@ -167,13 +178,13 @@ describe("holding two strings", () => {
   });
 
   it("slurs bar 3 of the Sarabanda in pairs over held notes, and leaves its last note alone", () => {
-    const plan = planPerformance(sarabanda, { bars: [3, 3], ease: 0, rubato: 0 });
+    const plan = planPerformance(sarabanda, { bars: [3, 3] });
     const beat = 60 / plan.tempo;
     const at = (beats: number): string[] => sounding(plan, beats * beat);
     expect([0.4, 0.75, 1.4, 1.75, 2.4].map(at)).toEqual([["F4", "A4"], ["F4", "Bb4"], ["E4", "Bb4"], ["E4", "A4"], ["D4", "A4"]]);
     const top = plan.notes.filter((n) => n.beat % 1 === 0.5);
     expect(top.map((n) => [n.name, n.slurred])).toEqual([["Bb4", true], ["A4", true], ["D5", false]]);
-    expect(at(2.51)).toEqual(["D5"]);
+    expect(at(2.75)).toEqual(["D5"]);
   });
 
   it("counts both notes of a trill in the reach of the hand", () => {
@@ -210,7 +221,7 @@ describe("the bow on two strings", () => {
     const line = "1 | D4/4 E4/4( F4/4) A4/4\n2 | D4/4 E4/4 A4/4 G4/4\n3 | D4/4 E4/4 A4/4 G4/4";
     for (const header of ["", "articulation: lifted\n", "style: baroque\narticulation: lifted\n"]) {
       const alone = strokes(play(header, line));
-      expect(alone.filter(([, bow]) => bow).map(([, bow]) => bow)).toEqual([1, -1, -1, 1, -1, 1, -1, 1, -1, 1, -1]);
+      expect(alone.filter(([, bow]) => bow).map(([, bow]) => bow)).toEqual([1, header.includes("baroque") ? 1 : -1, -1, 1, -1, 1, -1, 1, -1, 1, -1]); // a baroque bow is taken back instead
       expect(alone.filter(([, bow]) => !bow).length > 1).toBe(header !== "");
       expect(strokes(play(header, line.replaceAll("D4", "[G3 D4]").replaceAll("A4", "[D4 A4]")))).toEqual(alone);
     }
@@ -252,7 +263,7 @@ describe("the bow on two strings", () => {
       return [p, p.actions.find((a) => a.bow === 0)!.time];
     };
     // a long F4 ends in a second, short stroke; and a long D5 just after a late note below it
-    const [short, lift] = lifts("1 | D5/4 B4/32 r/32 r/16 r/8 G5/2\n+ | F4/4~ F4/16 r/16 r/8 r/2");
+    const [short, lift] = lifts("1 | D5/4 B4/32 r/32 r/16 r/8 G5/2\n+ | F4/4~ F4/8 r/8 r/2");
     expect(short.actions.filter((a) => a.bow)[1].time).toBeCloseTo(0.5, 9);
     expect(lift).toBeGreaterThan(0.5625); // the B4 has ended
     const [, late] = lifts("1 | D5/2 G5/2\n+ | r/4. F4/16 r/16 r/2");

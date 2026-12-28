@@ -12,7 +12,7 @@
  * - Strings: the cheapest fingering over the whole piece, counting what each note
  *   costs alone (COST in plan.ts), the reach between the two fingers, and held
  *   notes cut short.
- * - With `ease`, the notes also have to lie under a hand (body.ts), which is where it was
+ * - The notes also have to lie under a hand (body.ts), which is where it was
  *   until it moves. fingering.ts weighs that, and timing.ts chooses a tempo to suit.
  * - Bowing (bowing.ts) follows the first voice. A note that enters under a held one does
  *   not change the bow, and one held through a change of bow keeps it on the string.
@@ -23,11 +23,12 @@
  *   leans on it. Elsewhere the note above keeps its own place.
  */
 import { WHOLE, midi, pitchName } from "./score";
+import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
-import { COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import { BRIDGE_SHARE, COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenOut, liftAfter, lineStrokes, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -36,7 +37,7 @@ import { agreement } from "../src/intonation";
 import { steadySpeed } from "../src/player/player";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
-import { awayFromHome, costOfChange, waysToHold, waysToRoll } from "./fingering";
+import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./fingering";
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
@@ -57,15 +58,16 @@ function pluckPoint(n: PlannedNote, planned: PlannedNote[]): number {
   return 1 - (1 - n.stop) * 2 ** (-semitones / 12);
 }
 
-/** Time on each lower pair of a rolled chord, if the chord is long enough. Any
+/** Time on each lower pair of a rolled chord (seconds), if the chord is long enough. Any
  * shorter and more of the upper notes miss (scripts/double-stops.mjs moves). */
 const ROLL_S = 0.12;
+/** A chord that lasts is spread more slowly: over this share of its time, but no more than so long. */
+const ROLL = { share: 0.17, most: 0.35 };
+/** ...when the chord has `lasts` seconds before anything in it changes, and the bow makes `steps` moves. */
+export const rollTime = (lasts: number, steps: number): number =>
+  Math.min(Math.max(ROLL_S, Math.min(ROLL.most, ROLL.share * lasts)), lasts / 2 / Math.max(1, steps));
 
 const DOUBLE_COST = {
-  reach: 4, // two fingers as far apart along the strings as `span` in strings.ts (six semitones on a violin)...
-  stretch: 6, // ...or more, as in tenths, if they are no further apart than `widest`...
-  tooFar: 100, // ...and beyond that
-  fifth: 1, // one finger across two strings
   cut: 3, // per quarter note that a held note loses
   gap: 8, // a chord with a string missing in the middle...
   skip: 10, // a broken chord of grace notes that leaves out a string on its way
@@ -120,20 +122,6 @@ function steps(notes: Held[]): Held[][] {
 }
 
 const semis = (on: Strung, n: Sounding, string: number): number => n.midi - on.midi[string];
-
-/** What it takes to hold these at once, a trill's upper note included. */
-function reach(on: Strung, notes: Sounding[], held: Held[]): number {
-  const stops = held
-    .flatMap(({ note, string }) => [notes[note].midi, notes[note].trill?.midi ?? notes[note].midi].map((m) => m - on.midi[string]))
-    .filter((s) => s > 0);
-  if (stops.length < 2) return 0;
-  const span = Math.max(...stops) - Math.min(...stops);
-  const apart = 2 ** (-Math.min(...stops) / 12) - 2 ** (-Math.max(...stops) / 12);
-  const barred = held.some((a) =>
-    held.some((b) => adjacent(a.string, b.string) && stops.length && semis(on, notes[a.note], a.string) > 0 && semis(on, notes[a.note], a.string) === semis(on, notes[b.note], b.string))
-  );
-  return (span > on.span ? (apart > on.widest ? DOUBLE_COST.tooFar : DOUBLE_COST.stretch) : span === on.span ? DOUBLE_COST.reach : 0) + (barred ? DOUBLE_COST.fifth : 0);
-}
 
 /** The stopped notes among these, a trill's upper one included. */
 const stopsOf = (on: Strung, notes: Sounding[], held: Held[]): Stop[] =>
@@ -243,7 +231,7 @@ export interface VoicesPlan {
   breaths: Breath[];
   /** When each tick is played, at the tempo the body allows. */
   seconds: (tick: number) => number;
-  shifts: number; // of the left hand, with `ease`
+  shifts: number; // of the left hand
   slides: ShiftKind[];
   slower: Map<string, number>; // than written, by passage
 }
@@ -256,7 +244,6 @@ export function planVoices(
   style: BowStyle,
   trills: { above: (p: Pitch, key: Key) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
-  ease = 0,
   passages: Passage[] = [],
   slides = 0
 ): VoicesPlan {
@@ -320,20 +307,20 @@ export function planVoices(
     if (!strokes.has(t) && !slurredFrom.has(t) && !notes.some((n) => n.start < t && n.end > t)) strokes.add(t);
   }
 
-  /** Every way for the hand to hold these; none if all are open strings, without a hand, or if
+  /** Every way for the hand to hold these; none if all are open strings, or if
    * even the lowest is out of its reach. */
   type Hold = Fingered & { grips?: Grip[]; within?: number };
   const holds = (held: Held[], way: Held[][]): Hold[] => {
-    const stops = ease ? stopsOf(on, notes, held) : [];
+    const stops = stopsOf(on, notes, held);
     if (!stops.length) return [];
     let found: Hold[] = waysToHold(stops, on.hand);
     // a rolled chord wider than the hand: each step then has a grip of its own
     const wide = way.length > 1 && found[0]?.impossible ? way.map((step) => stopsOf(on, notes, step)) : [];
     if (wide.length && wide.every((s) => s.length)) {
-      const rolled = waysToRoll(wide, ROLL_S, ease, on.hand);
+      const rolled = waysToRoll(wide, ROLL_S, on.hand);
       if (rolled.length) found = rolled;
     }
-    return style.baroque ? found.map((h) => ({ ...h, cost: h.cost + awayFromHome(h.grip) })) : found;
+    return found.map((h) => ({ ...h, cost: h.cost + awayFromHome(h.grip, style.baroque) }));
   };
 
   // --- strings, over the whole piece
@@ -343,21 +330,19 @@ export function planVoices(
     const best = new Map<string, Choice>();
     const has = index ? strict(t) - strict(ticks[index - 1]) : 0;
     let least = Infinity; // of the choices so far: one that costs HOPELESS more goes no further
-    if (ease) choices.sort((a, b) => a.cost - b.cost); // the dearer ones then rarely need a second look
+    choices.sort((a, b) => a.cost - b.cost); // the dearer ones then rarely need a second look
     // what it takes to play these on each choice of strings, wherever the hand was before
     const ways = [...placements(on, notes, fresh)].map((placed) => {
       const way = steps(placed);
       const arrival = way[way.length - 1];
       const own = placed.reduce((sum, h) => {
-        const s = semis(on, notes[h.note], h.string);
-        if (ease && s > 0) return sum;
-        if (s === 0) return sum + (frequency(notes[h.note].pitch, h.string, notes[h.note].event.key).avoidOpen ? COST.falseOpen : 0);
-        return sum + (s <= on.easy ? 0 : s <= on.home ? COST.fourthFinger : COST.shift + (s - on.home - 1) * COST.shiftStep);
+        const open = semis(on, notes[h.note], h.string) === 0;
+        return sum + (open && frequency(notes[h.note].pitch, h.string, notes[h.note].event.key).avoidOpen ? COST.falseOpen : 0);
       }, 0);
       const strings = placed.map((h) => h.string);
       const gaps = strings.slice(1).filter((s, i) => s - strings[i] > 1).length * (placed.length === 2 ? DOUBLE_COST.apart : DOUBLE_COST.gap);
       return { placed, way, arrival, own, gaps, holds: holds(placed, way) };
-    }).filter((w) => !ease || w.holds.length || !stopsOf(on, notes, w.placed).length); // no hand goes that high
+    }).filter((w) => w.holds.length || !stopsOf(on, notes, w.placed).length); // no hand goes that high
     for (const from of choices) {
       const still = from.held.filter((h) => notes[h.note].end > t);
       // two notes in turn under a held one, as in a tremolo: the finger is where it was
@@ -379,16 +364,12 @@ export function planVoices(
             : placed.filter((h) => semis(on, notes[h.note], h.string) === 0 && from.held.some((b) => b.string === h.string && semis(on, notes[b.note], b.string) === 12)).length;
           const skips = notes[fresh[0]].event.grace && !strokes.has(t) && from.held.length && Math.abs(middle(first) - middle(from.held)) > 1.5 ? DOUBLE_COST.skip : 0;
           const cost = from.cost + (stays ? 0 : own) + gaps + moved + skips + rings * COST.openOctave + cut * DOUBLE_COST.cut;
-          if (ease && cost > least + HOPELESS) continue;
+          if (cost > least + HOPELESS) continue;
           const key = held.map((h) => `${h.note}:${h.string}`).sort().join(" ");
           const offer = (key: string, choice: Choice): void => {
             if (choice.cost < (best.get(key)?.cost ?? Infinity)) best.set(key, choice);
             least = Math.min(least, choice.cost);
           };
-          if (!ease) {
-            offer(key, { cost: cost + (stays && keep ? 0 : reach(on, notes, keep ? held : placed)), held, steps: way, from });
-            continue;
-          }
           const hands = keep ? holds([...placed, keep], way) : alone;
           if (!hands.length) {
             // open strings: the hand stays, and is free at once
@@ -403,7 +384,7 @@ export function planVoices(
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
             // a finger on a note that goes on cannot leave it
             if (under?.length && from.grip && !under.every((u) => fingerOn(from.grip!, u) === fingerOn(grip, u) && from.grip!.hand === grip.hand)) continue;
-            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), ease, on.hand) : { cost: 0, needed: 0 };
+            const { cost: moving, needed } = from.grip ? costOfChange(from.grip, grips?.[0] ?? grip, has - (from.within ?? 0), on.hand) : { cost: startAt(grips?.[0] ?? grip), needed: 0 };
             offer(fingered, {
               cost: cost + awkward + moving,
               held,
@@ -419,10 +400,8 @@ export function planVoices(
       }
     }
     choices = [...best.values()];
-    if (ease) {
-      const hopeless = Math.min(...choices.map((c) => c.cost)) + HOPELESS;
-      choices = choices.filter((c) => c.cost <= hopeless);
-    }
+    const hopeless = Math.min(...choices.map((c) => c.cost)) + HOPELESS;
+    choices = choices.filter((c) => c.cost <= hopeless);
     if (!choices.length) throw new Error(`${where(notes[fresh[0]].event)}: cannot be fingered`);
   });
   const path: Choice[] = [];
@@ -435,9 +414,9 @@ export function planVoices(
     const under = path[i].held;
     const bow = changeBow({ stroke: strokes.has(ticks[i + 1]), crossed: Math.abs(middle(first) - middle(under)), pairs: c.steps.length });
     const plucked = fresh.some((n) => notes[n].event.item.pizz);
-    return Math.max(c.needed ?? 0, ease * (plucked ? PLUCK_S : bow));
+    return Math.max(c.needed ?? 0, plucked ? PLUCK_S : bow);
   });
-  const { seconds, slower } = ease ? choosePace(ticks, strict, needs, passages) : { seconds: strict, slower: new Map<string, number>() };
+  const { seconds, slower } = choosePace(ticks, strict, needs, passages);
   const shifts = path.filter((c) => c.grip && c.from?.grip && c.grip.hand !== c.from.grip.hand).length;
 
   // --- when each note really sounds
@@ -464,7 +443,7 @@ export function planVoices(
     }
     const next = Math.min(ticks[i + 1] ?? Infinity, ...choice.steps.flat().map((h) => notes[h.note].end));
     const way = choice.steps;
-    const roll = Math.min(ROLL_S, (seconds(next) - at) / 2 / Math.max(1, way.length - 1));
+    const roll = rollTime(seconds(next) - at, way.length - 1);
     if (way.length > 1) {
       const names = (held: Held[]): string => held.map((h) => pitchName(notes[h.note].pitch)).join(" ");
       compromises.push(`${where(notes[way[0][0].note].event)}: chord rolled, ${way.map(names).join(" then ")}`);
@@ -490,7 +469,8 @@ export function planVoices(
         rolled,
         ...(n.event.grace && { grace: true }),
         ...(n.event.item.pizz && { plucked: true }),
-        ...(ease && { hand: grip?.hand, finger: open ? 0 : grip && fingerOn(grip, { string: h.string, semis: semis(on, n, h.string) }) }),
+        hand: grip?.hand,
+        finger: open ? 0 : grip && fingerOn(grip, { string: h.string, semis: semis(on, n, h.string) }),
       };
       if (first > 0) ready.add(p.start);
       planned.push(p);
@@ -545,7 +525,7 @@ export function planVoices(
     const lead = main.has(event) || !first ? event : { ...event, loud: first.loud, start: first.tick === event.tick ? first.start : undefined };
     line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
   }
-  const bowStyle: BowStyle = { ...style, seconds, breathes: style.baroque && ease > 0 };
+  const bowStyle: BowStyle = { ...style, seconds };
   const bow = lineStrokes(line, bowStyle);
   const bowed = planned.filter((n) => !n.plucked);
   const unders = bow.map(({ notes: [{ start: from }] }, k) => bowed.filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6));
@@ -589,21 +569,27 @@ export function planVoices(
   });
   // how loud each note comes out, for the bow to even out
   const evenly = unders.map((under) =>
-    under.map((n) => {
+    under.map((n, i) => {
       const alone = !planned.some((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
-      return { time: n.start, seconds: n.end - n.start, string: n.string, level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
+      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
     })
   );
+  if (style.even) {
+    const line = evenly.flat();
+    evenLine(line, style.even).forEach((own, i) => {
+      if (own) Object.assign(line[i], { own, level: line[i].level! + own });
+    });
+  }
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
-  // with a body, the bow is planned ahead, and a retake takes time from the note before it
-  const { places, ends } = ease ? planBow(bow, full, joins, bowStyle, ease) : { places: undefined, ends: full };
+  // the bow is planned ahead, and a retake takes time from the note before it
+  const { places, ends } = planBow(bow, full, joins, bowStyle);
   ends.forEach((end, k) => {
     if (end !== full[k]) for (const n of finals[k]) n.end = end;
   });
 
   // a rest is breath enough
   const breaths = bow.flatMap(({ dir, notes: [{ event }] }, k) =>
-    k && places?.[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
+    k && places[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
   );
 
   if (together === "pure") {
@@ -649,13 +635,18 @@ export function planVoices(
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
   const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
-  placeContact(actions, times, reachSteps(distances, !!style.shape), at);
+  firmlyInto(actions, bow, evenly, on.instrument);
+  if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
+  placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
   return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 
+/** A cello note with its own bow that is shorter than this (seconds) has no time to recover from a start an octave high, so however soft it is, the bow stays as near the bridge as BRIDGE_SHARE says. */
+const RECOVERS_S = 0.25;
+
 /** Adds the contact point to the actions, where it changes: what the notes held at a time want, and
  * how loud they are. `times` are the notes' starts and ends, and `reach` how far out the bow is. */
-function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[]): void {
+function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[], instrument: InstrumentName): void {
   let before: number | undefined;
   let next = 0;
   let distance = 1;
@@ -663,7 +654,8 @@ function placeContact(actions: Action[], times: number[], reach: BowDistance[], 
     while (reach[next]?.time <= time + 1e-6) distance = reach[next++].distance;
     const held = at(time);
     if (!held.length) continue; // off the string
-    const contact = contactFor(held, distance);
+    const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
+    const contact = Math.max(safe, contactFor(held, distance));
     if (contact === before) continue;
     before = contact;
     const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);

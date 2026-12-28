@@ -16,7 +16,7 @@ import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
 import { drift, leanIn } from "../player/contact";
-import { giveAtRolls, giveAtTurns } from "../player/wrist";
+import { giveAtCatches, giveAtRolls, giveAtTurns } from "../player/wrist";
 import type { Curve, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
@@ -99,6 +99,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   let outOfBow = 0;
   const turns: Turn[] = [];
   const rolls: Roll[] = []; // onto another string in mid-stroke
+  const catches: { time: number; end: number }[] = []; // onto an open one
   const settled: Curve = []; // the bow's force without any bite, on all the strings under it
   const aim: Curve = []; // the speed the bow is heading for
   let sinceTurn = false; // the stroke now being drawn started with one
@@ -139,6 +140,9 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const starts = newStroke !== undefined && same(a.time, newStroke);
     const rolling = rolls[rolls.length - 1];
     if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
+    const caught = catches[catches.length - 1];
+    if (caught?.end === Infinity && (starts || handsMove(a))) caught.end = a.time;
+    if (a.catches && !starts) catches.push({ time: a.time, end: Infinity });
     if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
@@ -149,7 +153,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow !== undefined) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give! });
+      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -189,17 +193,19 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
-  if (turns.length || rolls.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls });
+  for (const c of catches) c.end = Math.min(c.end, end);
+  if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
   const place = drifting(track);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow's controls reshaped where the wrist gives; the rest as they were. */
-function withGive(controls: Track["controls"], { aim, turns, settled, rolls }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[] }): Track["controls"] {
+function withGive(controls: Track["controls"], { aim, turns, settled, rolls, catches }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[]; catches: { time: number; end: number }[] }): Track["controls"] {
   const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
   const turned = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
-  const { velocity, force } = giveAtRolls(turned.velocity, turned.force, settled, rolls);
+  const rolled = giveAtRolls(turned.velocity, turned.force, settled, rolls);
+  const { velocity, force } = giveAtCatches(rolled.velocity, rolled.force, catches);
   return [
     ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),

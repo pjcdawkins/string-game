@@ -38,6 +38,10 @@ const LEAN_PERIODS = 4;
  * slowly, and so needs less bite, and less weight on a new string. Strokes up to BRISK_S
  * (seconds) turn as above, and from BROAD_S on wholly like this. */
 const DRAWN = { speedUpS: 0.08, bite: 1.2, crossWeight: 0.25 };
+/** A note that comes out loud can be let in more gently still, in any stroke that has the time: not at all in `from`
+ * seconds, all the way from `to` on. In quick separate strokes the arm is hardly ever at a steady speed, so the bow slows down
+ * for longer before the turn too (`slowS`), and has 90% of its speed after 0.11 s. The weight takes `leanS` longer to come back. */
+const GENTLE = { speedUpS: 0.16, bite: 1.2, crossWeight: 0.1, slowS: 0.04, leanS: 0.03, from: 0.15, to: 0.25 };
 const BRISK_S = 0.3;
 const BROAD_S = 0.5;
 /** On a new string, a long stroke gathers speed more slowly still where the bow is nearer the bridge than
@@ -69,6 +73,7 @@ export interface Turn {
   period: number; // of the note it turns into (seconds); of two, the lower
   share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
+  gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
 }
 
 /** The bow rolling over to another string in mid-stroke. */
@@ -80,13 +85,34 @@ export interface Roll {
 }
 
 /** The weight taken off (or put on) at a turn, `share` of the way out of it. */
-const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.min(1, share)) ** 2;
+const passing = (share: number): number => Math.cos((Math.PI / 2) * Math.max(0, Math.min(1, share))) ** 2;
 
 /** From a stiff wrist's value to an elastic one's, as far as it gives. */
 const loosen = (stiff: number, elastic: number, { give }: { give: number }): number => stiff + (elastic - stiff) * give;
 
 /** How far a turn is drawn out, 0 to 1. */
 const drawnOut = ({ time, end }: Turn): number => Math.min(1, Math.max(0, (end - time - BRISK_S) / (BROAD_S - BRISK_S)));
+
+/** How gently a turn is taken, 0 to 1, if there is time. */
+const gentleness = ({ time, end, gentle = 0 }: Turn): number => gentle * Math.min(1, Math.max(0, (end - time - GENTLE.from) / (GENTLE.to - GENTLE.from)));
+
+/** How the bow gathers speed out of a turn, and its weight there. */
+function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: number; leanS: number } {
+  const drawn = drawnOut(turn);
+  const gentle = gentleness(turn);
+  const between = (brisk: number, broad: number, soft: number): number => {
+    const usual = brisk + (broad - brisk) * drawn;
+    return usual + (soft - usual) * gentle;
+  };
+  // near the bridge or gently, the bow takes up to twice as long, but not twice over: it has to be at speed within ATTACK_S
+  const usual = (SPEED_UP_S + (DRAWN.speedUpS - SPEED_UP_S) * drawn) * (1 + (nearness(turn) - 1) * drawn);
+  return {
+    speedUpS: usual + (GENTLE.speedUpS - usual) * gentle,
+    bite: between(turn.crossing ? BITE : SAME_BITE, DRAWN.bite, GENTLE.bite),
+    crossWeight: between(CROSS_WEIGHT, DRAWN.crossWeight, GENTLE.crossWeight),
+    leanS: LEAN_S + LEAN_PERIODS * turn.period + GENTLE.leanS * gentle,
+  };
+}
 
 /** How many times as long a turn onto another string takes to get up to speed for being near the bridge. */
 const nearness = ({ crossing, share }: Turn): number => (crossing ? Math.min(NEAR_MOST, Math.max(1, (NEAR_SHARE / share) ** 2)) : 1);
@@ -110,8 +136,9 @@ function add(curve: Curve, time: number, value: number): void {
 export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
   if (!turns.length || !velocity.length || !force.length) return { velocity, force };
   const times = [...velocity, ...force].map((e) => e.time);
-  for (const { time, end } of turns) {
-    for (let t = time - Math.max(SLOW_S, LIGHTEN_S); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
+  for (const turn of turns) {
+    const { time, end } = turn;
+    for (let t = time - Math.max(SLOW_S, LIGHTEN_S, gentleness(turn) ? GENTLE.slowS : 0); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
     times.push(time);
     if (end < Infinity) times.push(end);
   }
@@ -130,20 +157,18 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
-      const drawn = drawnOut(turn);
-      const speedUp = (SPEED_UP_S + (DRAWN.speedUpS - SPEED_UP_S) * drawn) * (1 + (nearness(turn) - 1) * drawn);
-      const crossWeight = CROSS_WEIGHT + (DRAWN.crossWeight - CROSS_WEIGHT) * drawn;
+      const { speedUpS, bite: firmest, crossWeight, leanS } = wayOut(turn);
       // a stroke shorter than the usual attack gets no further than it would have
-      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUp));
+      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUpS));
       if (since < ATTACK_S) v = loosen(v, swung, turn);
-      const usualBite = turn.crossing ? BITE : SAME_BITE;
-      const bite = keyBite(since, { ...KEY_ATTACK, bite: usualBite + (DRAWN.bite - usualBite) * drawn }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / (LEAN_S + LEAN_PERIODS * turn.period))), turn);
+      const bite = keyBite(since, { ...KEY_ATTACK, bite: firmest }) / keyBite(Math.max(0, pressed.time - turn.time));
+      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / leanS)), turn);
     }
     const coming = turns[next];
     if (coming) {
       const left = coming.time - time;
-      if (left < SLOW_S) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / SLOW_S), coming);
+      const slowS = SLOW_S + (GENTLE.slowS - SLOW_S) * gentleness(coming);
+      if (left < slowS) v = loosen(v, v * Math.sin(((Math.PI / 2) * left) / slowS), coming);
       if (left < LIGHTEN_S && !coming.crossing) f = loosen(f, f * (1 - LIGHTENED * passing(left / LIGHTEN_S)), coming);
     }
     add(bowed.velocity, time, v);
@@ -190,4 +215,34 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     add(bowed.force, time, f);
   }
   return bowed;
+}
+
+/** An open string that a slur brings in is caught firmly, with this share of the weight until `holdS`, back to the usual at `overS`, and
+ * then drawn out with this share of the speed, so that it is no louder for it. With only the usual bite it takes its time to swing, each time another. */
+const CATCH = { weight: 1.8, holdS: 0.05, overS: 0.07, speed: 0.7 };
+
+/** The bow's speed and force, where it catches an open string at `time` in mid-stroke, for a note that lasts to `end`. */
+export function giveAtCatches(velocity: Curve, force: Curve, catches: { time: number; end: number }[]): { velocity: Curve; force: Curve } {
+  if (!catches.length || !velocity.length || !force.length) return { velocity, force };
+  const shaped = (curve: Curve, over: number, share: (since: number) => number): Curve => {
+    const times = curve.map((e) => e.time);
+    for (const { time, end } of catches) {
+      for (let t = time; t < Math.min(end, time + over); t += STEP_S) times.push(t);
+      times.push(Math.min(end, time + over), end);
+    }
+    times.sort((a, b) => a - b);
+    const at = reader(curve);
+    const out: Curve = [];
+    let next = 0;
+    for (const time of times) {
+      while (catches[next]?.time <= time + 1e-9) next++;
+      const caught = catches[next - 1];
+      add(out, time, at(time).value * (caught && time < caught.end - 1e-9 ? share(time - caught.time) : 1));
+    }
+    return out;
+  };
+  return {
+    velocity: shaped(velocity, 0, () => CATCH.speed),
+    force: shaped(force, CATCH.overS, (since) => 1 + (CATCH.weight - 1) * passing((since - CATCH.holdS) / (CATCH.overS - CATCH.holdS))),
+  };
 }

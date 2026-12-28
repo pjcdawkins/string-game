@@ -9,13 +9,9 @@ import allemandaText from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import sarabandaText from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
 
-const both = (text: string): { strict: Plan; plan: Plan } => {
-  const score = parseScore(text);
-  return { strict: planPerformance(score, { ease: 0, rubato: 0 }), plan: planPerformance(score, { ease: 1, rubato: 0 }) };
-};
 const texts = [allemandaText, sarabandaText, allegroText];
-const baroque = texts.map(both);
-const modern = texts.map((text) => both(text.replace("style: baroque\n", "")));
+const baroque = texts.map((text) => planPerformance(parseScore(text)));
+const modern = texts.map((text) => planPerformance(parseScore(text.replace("style: baroque\n", ""))));
 const pieces = [...baroque, ...modern];
 const noteAt = (plan: Plan, time: number): Plan["notes"][number] => plan.notes.find((n) => Math.abs(n.start - time) < 1e-6)!;
 const strokes = (plan: Plan): Action[] => plan.actions.filter((a) => a.bow);
@@ -38,16 +34,25 @@ describe("planning the bow", () => {
     expect(retakeTime(1)).toBeLessThan(0.15);
   });
 
-  it("saves retakes where the score is not baroque, and leaves every note to start when it did", () => {
-    const starts = (p: Plan): string[] => [...new Set(p.notes.map((n) => n.start.toFixed(4)))];
-    for (const { strict, plan } of modern) {
-      expect(plan.retakes).toBeLessThanOrEqual(0.6 * strict.retakes);
-      expect(starts(plan)).toEqual(starts(strict));
-    }
+  it("saves retakes where nothing calls for them", () => {
+    const [allemanda, , allegro] = modern;
+    expect(allemanda.retakes).toBeLessThanOrEqual(4);
+    expect(allegro.retakes).toBeLessThanOrEqual(4);
+  });
+
+  it("brings a light up bow back up the hair with little more pressure for it", () => {
+    // three notes down and one up: the up bow is quick, and no heavier than another
+    const bar = "D4/8( E4/8 F4/8) G4/8 D4/8( E4/8 F4/8) G4/8";
+    const plan = planPerformance(parseScore(`style: baroque\nstress: plain\ntime: 4/4\ntempo: 60\nsection A\n${Array.from({ length: 12 }, (_, i) => `${i + 1} | ${bar}`).join("\n")}`), { even: 0, shape: 0, phrasing: 0 });
+    const ups = strokes(plan).filter((a) => a.bow === -1).slice(4, -2);
+    const speeds = ups.map((a) => a.speed!);
+    expect(Math.max(...speeds)).toBeGreaterThan(1.2 * Math.min(...speeds));
+    const forces = ups.map((a) => a.force!);
+    expect(Math.max(...forces) / Math.min(...forces)).toBeLessThan(0.9 * (Math.max(...speeds) / Math.min(...speeds)));
   });
 
   it("gives each retake its time, off the end of a note long enough", () => {
-    for (const { plan } of pieces) {
+    for (const plan of pieces) {
       expect(retakes(plan)).toHaveLength(plan.retakes);
       for (const { gap, lost } of retakes(plan)) {
         expect(gap).toBeGreaterThan(0.019);
@@ -58,15 +63,13 @@ describe("planning the bow", () => {
 
   it("breathes in a baroque score: more down bows on the beat, each taken back for", () => {
     const downOnBeat = (p: Plan): number => strokes(p).filter((a) => a.bow === 1 && Number.isInteger(noteAt(p, a.time).beat)).length;
-    for (const { strict, plan } of baroque) {
-      expect(downOnBeat(plan)).toBeGreaterThanOrEqual(downOnBeat(strict));
-    }
+    baroque.forEach((plan, i) => expect(downOnBeat(plan)).toBeGreaterThanOrEqual(downOnBeat(modern[i])));
     // a sarabande breathes; an allemande runs on, and a retake there sounds like a mistake
-    expect(baroque[1].plan.retakes).toBeGreaterThan(8);
-    expect(baroque[0].plan.retakes).toBeLessThanOrEqual(2);
+    expect(baroque[1].retakes).toBeGreaterThan(8);
+    expect(baroque[0].retakes).toBeLessThanOrEqual(2);
     // a breath is heard in the tempo, and the bow is soon back
-    for (const { at, gap } of retakes(baroque[1].plan)) if (noteAt(baroque[1].plan, at.time).beat !== 1) expect(gap).toBeLessThan(0.1);
-    const [, { plan }] = baroque;
+    for (const { at, gap } of retakes(baroque[1])) if (noteAt(baroque[1], at.time).beat !== 1) expect(gap).toBeLessThan(0.1);
+    const [, plan] = baroque;
     const all = strokes(plan);
     const twice = all.filter((a, i) => i && a.bow === 1 && all[i - 1].bow === 1 && Number.isInteger(noteAt(plan, a.time).beat));
     expect(twice.length).toBeGreaterThan(8);
@@ -84,8 +87,9 @@ describe("planning the bow", () => {
       expect(pace).toBeGreaterThan(0.78);
       expect(pace).toBeLessThan(1.41);
     }
-    // no beat of a piece is far from its length, and the whole is as long as it was
-    for (const { strict, plan } of baroque) expect(plan.duration).toBeCloseTo(strict.duration, 1);
+    // the whole is as long as it was, but for the phrasing, which in a baroque piece holds its last note
+    const lasts = (text: string): number => planPerformance(parseScore(text), { phrasing: 0 }).duration;
+    for (const text of texts) expect(lasts(text)).toBeCloseTo(lasts(text.replace("style: baroque\n", "")), 0);
   });
 
   it("takes a longer breath where the arm has further to go", () => {
@@ -94,14 +98,13 @@ describe("planning the bow", () => {
   });
 
   it("lands already moving after a retake, but for a light stroke, and never otherwise", () => {
-    for (const { strict, plan } of pieces) {
-      expect(strict.actions.some((a) => a.landing)).toBe(false);
+    for (const plan of pieces) {
       strokes(plan).forEach((a, i) => {
         if (a.landing) expect(i > 0 && a.retake).toBe(true);
         else if (i && a.retake) expect(a.speed!).toBeLessThan(0.13);
       });
     }
-    const [, { plan }] = baroque;
+    const [, plan] = baroque;
     const { track } = perform(plan.actions, plan.duration);
     const speedAt = (time: number): number => Math.abs(track.controls.filter((c) => c.name === "bowVelocity" && c.time <= time + 1e-6).pop()!.value);
     const landed = strokes(plan).find((a) => a.landing)!;
@@ -111,7 +114,7 @@ describe("planning the bow", () => {
   });
 
   it("stays on the hair, as the app's player plays it", () => {
-    for (const { plan } of pieces) {
+    for (const plan of pieces) {
       const played = perform(plan.actions, plan.duration);
       expect(played.outOfBow).toBe(0);
       expect(played.maxDrift).toBeLessThan(0.1);
@@ -119,7 +122,7 @@ describe("planning the bow", () => {
   });
 
   it("starts where there is bow enough for a long slur to come", () => {
-    const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/1\n2 | B4/1\n3 | A4/1"), { ease: 1 });
+    const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/1\n2 | B4/1\n3 | A4/1"));
     expect(strokes(plan)[0].bowX).toBeLessThan(-0.5);
     expect(plan.retakes).toBe(0);
   });
@@ -127,7 +130,7 @@ describe("planning the bow", () => {
   it("waits for a rest to retake in, where it costs nothing", () => {
     // long down bows and short up bows creep towards the tip
     const creep = "A4/4.( B4/8) A4/8 A4/4.( B4/8) A4/8";
-    const plan = planPerformance(parseScore(`time: 5/4\ntempo: 60\nstress: plain\nsection A\n1 | ${creep}\n2 | A4/4 r/1\n3 | ${creep}\n4 | A4/4.( B4/8) A4/8 r/8 r/2`), { ease: 1 });
+    const plan = planPerformance(parseScore(`time: 5/4\ntempo: 60\nstress: plain\nsection A\n1 | ${creep}\n2 | A4/4 r/1\n3 | ${creep}\n4 | A4/4.( B4/8) A4/8 r/8 r/2`));
     const [{ at, gap }] = retakes(plan); // the first one waits for the rest
     expect(at.time).toBeCloseTo(10, 6);
     expect(gap).toBeGreaterThan(3.9);

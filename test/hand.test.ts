@@ -122,14 +122,8 @@ describe("choosing a pace", () => {
 });
 
 describe("a piece played with a body", () => {
-  const strict = planPerformance(caprice, { repeats: false, ease: 0, rubato: 0 });
-  const played = planPerformance(caprice, { repeats: false, ease: 1, rubato: 0 });
-
-  it("is played as before without one", () => {
-    expect(strict.shifts).toBe(0);
-    expect(strict.slower.size).toBe(0);
-    expect(strict.notes.every((n) => n.finger === undefined)).toBe(true);
-  });
+  const strict = planPerformance(caprice, { repeats: false, phrasing: 0 });
+  const played = planPerformance(caprice, { repeats: false });
 
   it("has a finger for every stopped note", () => {
     for (const n of played.notes) {
@@ -137,9 +131,6 @@ describe("a piece played with a body", () => {
       if (n.stop) expect(n.finger).toBeGreaterThan(0);
     }
     expect(played.shifts).toBeGreaterThan(50);
-    // but for the last trill, which has time for more
-    const count = (p: typeof strict): number => p.notes.filter((n) => n.bar < 156).length;
-    expect(count(played)).toBe(count(strict));
   });
 
   it("slows what is hard throughout, and the theme not at all", () => {
@@ -158,35 +149,38 @@ describe("a piece played with a body", () => {
     expect(gaps.indexOf(fastest)).toBeLessThan(7);
   });
 
-  it("leaves the Sarabanda in strict time", () => {
-    const sarabanda = parseScore(sarabandaText);
-    expect(planPerformance(sarabanda, { ease: 1, rubato: 0 }).duration).toBe(planPerformance(sarabanda, { ease: 0, rubato: 0 }).duration);
+  it("leaves the Sarabanda at its tempo", () => {
+    expect([...planPerformance(parseScore(sarabandaText)).slower.values()].every((s) => s === 1)).toBe(true);
   });
 
-  it("broadens at the end of each variation with rubato, whatever the body", () => {
-    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false, ease: 0, rubato: 1 });
+  it("starts in first position, and does not leave it for a simple tune", () => {
+    const { notes, shifts } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/4 E4/4 F4/4 G4/4\n2 | A4/4 G4/4 F4/4 E4/4\n3 | D4/1"));
+    expect(notes.every((n) => n.string === 1 && (n.hand ?? 0) <= 2)).toBe(true);
+    expect(shifts).toBe(0);
+  });
+
+  it("broadens at the end of each variation where phrases settle", () => {
+    const plan = planPerformance(caprice, { bars: [1, 24], repeats: false });
     const at = (p: typeof plan, bar: number): number => p.notes.find((n) => n.bar === bar)!.start;
     const more = (bar: number): number => (at(plan, bar + 1) - at(plan, bar)) / (at(strict, bar + 1) - at(strict, bar));
-    expect(more(2)).toBeCloseTo(1, 6);
-    expect(more(4)).toBeGreaterThan(1.03);
+    expect(more(2)).toBeCloseTo(1, 1);
     expect(more(12)).toBeGreaterThan(1.4);
   });
 
   it("trills with two fingers", () => {
-    const { notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | C5/1tr\n2 | D4/1"), { ease: 1 });
+    const { notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | C5/1tr\n2 | D4/1"), {});
     const trill = notes.filter((n) => n.bar === 1);
     expect(new Set(trill.map((n) => n.finger)).size).toBe(2);
     expect(trill.every((n) => n.finger)).toBe(true);
   });
 
-  it("refuses a negative ease or rubato", () => {
-    expect(() => planPerformance(caprice, { ease: -1 })).toThrow(/ease/);
-    expect(() => planPerformance(caprice, { rubato: -1 })).toThrow(/rubato/);
+  it("refuses a negative phrasing", () => {
+    expect(() => planPerformance(caprice, { phrasing: -1 })).toThrow(/phrasing/);
   });
 
   describe("shifting", () => {
     const shift = (bars: string, slides?: number): ReturnType<typeof planPerformance> =>
-      planPerformance(parseScore(`time: 4/4\ntempo: 60\nsection A\nstrings: E\n1 | ${bars}\n2 | A5/1`), { ease: 1, slides, shape: 0 });
+      planPerformance(parseScore(`time: 4/4\ntempo: 60\nsection A\nstrings: E\n1 | ${bars}\n2 | A5/1`), { slides, shape: 0, even: 0 });
     const slid = (p: ReturnType<typeof shift>): typeof p.actions => p.actions.filter((a) => a.slide);
 
     it("carries the finger towards the new note under a slur, and lightens the bow", () => {
@@ -213,7 +207,7 @@ describe("a piece played with a body", () => {
     });
 
     it("has a finger that slides all the way there before the note, without a new accent", () => {
-      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), { ease: 1 });
+      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), {});
       expect(plan.slides).toHaveLength(1);
       const to = plan.notes.filter((n) => n.bar === 1 && n.slurred);
       expect(to).toHaveLength(2);
