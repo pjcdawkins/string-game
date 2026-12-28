@@ -628,7 +628,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const { whole = end - first.start } = stroke;
   const lasts = Math.max(DRAW.least, Math.min(DRAW.long, whole));
   const { draw = 0 } = style;
-  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw * upToSpeed(whole));
+  const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** ((LAB.power ?? DRAW.power) * draw * upToSpeed(whole));
   return {
     speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening),
     force: quick * forceAt(opening),
@@ -832,7 +832,8 @@ export function drawBow(
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
     const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
-    const followed = instrument === "cello" ? gained : LAB.places ? Math.max(1, gained) ** (LAB.firm ?? 0.6) : gained < 1 || stroke.wins ? 1 : gained ** LIGHTEST;
+    const wide = Math.min(LAB.most ?? 1.8, Math.max(1, gained) ** (LAB.out ?? 0.6));
+    const followed = LAB.places ? (LAB.press ?? 1) * Math.max(1, gained) / wide ** 2 : instrument === "cello" ? gained :  gained < 1 || stroke.wins ? 1 : gained ** LIGHTEST;
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));
@@ -840,7 +841,6 @@ export function drawBow(
     if (retake && k) retakes++; // it is set down somewhere to begin with
     move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
-    const wide = Math.min(LAB.most ?? 1.8, Math.max(1, gained) ** (LAB.out ?? 0.6));
     const out = LAB.places && draw && !stroke.wins ? wide : stroke.wins && draw ? Math.min(DRAW.most, Math.max(1, gained) ** (DRAW.out * draw)) : 1;
     for (const r of [{ time: first.start, distance }, ...changes]) if (last(distances)?.distance !== r.distance * out) distances.push({ time: r.time, distance: r.distance * out });
   });
