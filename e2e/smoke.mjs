@@ -829,6 +829,46 @@ else ok(`a piece plays, rms=${heard.rms.toFixed(4)} at ${heard.elapsed.toFixed(1
 const aids = () => page.evaluate(() => [getComputedStyle(document.querySelector(".tuner")).visibility === "visible", window.__debug.view.guideLinesWhite.visible]);
 if ((await aids()).some(Boolean)) fail(`the tuner or the guides show during a piece (${await aids()})`);
 else ok("a piece hides the tuner and the guides");
+// on a phone the bar folds away to a line, clear of the bow; a tap on the violin
+// brings it back, and plays on
+const bar = async () => ({ shown: await page.isVisible("#pieceBar"), line: await page.isVisible("#pieceLine") });
+/** Wait for the bar to come or go. */
+const barIs = (state) => page.waitForSelector("#pieceBar", { state, timeout: 5000 }).then(() => true, () => false);
+if ((await bar()).line) fail("the progress line shows on a large screen");
+await page.setViewportSize({ width: 390, height: 664 });
+if (!(await barIs("hidden")) || !(await bar()).line) fail(`the bar does not fold to a line on a phone (${JSON.stringify(await bar())})`);
+else ok("on a phone the piece's bar folds to a line");
+for (const [width, height] of [[390, 664], [320, 568], [740, 340]]) {
+  await page.setViewportSize({ width, height });
+  await page.waitForTimeout(100);
+  const line = await page.evaluate(() => {
+    const { bottom, width } = document.querySelector("#pieceLine").getBoundingClientRect();
+    return bottom === innerHeight && width === innerWidth;
+  });
+  if (!line || (await bar()).shown) fail(`at ${width}x${height} the line is not along the bottom, or the bar shows`);
+}
+await page.setViewportSize({ width: 390, height: 664 });
+await page.waitForTimeout(300); // until then a click can miss the resized canvas
+await page.mouse.click(195, 400);
+if (!(await barIs("visible")) || (await piece()).status !== "playing") fail("a tap on the violin does not just show the bar");
+else ok("a tap on the violin shows the bar, and the piece plays on");
+await page.waitForTimeout(400);
+await page.mouse.click(195, 400);
+if (!(await barIs("hidden"))) fail("another tap does not fold the bar");
+else ok("another tap folds it");
+await page.click("#pieceLine");
+if (!(await barIs("visible"))) fail("a tap on the line does not show the bar");
+else ok("a tap on the line shows it");
+await page.click("#pieceToggle");
+await page.click("#pieceToggle"); // playing again, with the focus on this button
+if (!(await barIs("hidden"))) fail("the bar does not fold after a click on one of its buttons");
+await page.keyboard.press("Space");
+if (!(await barIs("visible")) || (await piece()).status !== "playing") fail("Space after the bar has folded does not show it");
+else ok("Space shows the bar again after it has folded from under the focus");
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(3500);
+if (!(await bar()).shown) fail("the bar folds on a large screen");
+else ok("on a large screen the bar stays");
 await page.click("#pieceToggle");
 const paused = await piece();
 await page.waitForTimeout(1500);
@@ -867,6 +907,35 @@ const stepped = { ...(await piece()), text: await page.getAttribute("#pieceSeek"
 if (stepped.status !== "playing" || stepped.elapsed < jumped.elapsed + 0.5 || stepped.bowDir !== 0 || !/^1:\d\d of 2:08$/.test(stepped.text))
   fail(`arrow key on the slider: ${JSON.stringify(stepped)}`);
 else ok("arrow keys move the slider, not the bow");
+// on a phone the bar stays while it is in use, for longer than it otherwise would, and folds after
+const staysThenFolds = async (what, release) => {
+  await page.waitForTimeout(3500);
+  const stayed = (await bar()).shown;
+  await release();
+  const folded = await barIs("hidden");
+  if (!stayed || !folded) fail(`on a phone, ${what}: the bar ${stayed ? "does not fold afterwards" : "folds too soon"}`);
+  else ok(`on a phone the bar stays while ${what}, then folds`);
+};
+await page.setViewportSize({ width: 390, height: 664 });
+await page.waitForTimeout(300);
+await page.focus("#pieceToggle");
+await page.keyboard.press("Tab");
+await staysThenFolds("the keyboard is in it", async () => {
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab"); // past Stop, to the line
+});
+await page.click("#pieceLine");
+await page.click("#pieceToggle");
+await staysThenFolds("the piece is paused", () => page.click("#pieceToggle"));
+await page.click("#pieceLine");
+await page.waitForTimeout(300); // until it has slid into place
+const thumb = await page.locator("#pieceSeek").boundingBox();
+await page.mouse.move(thumb.x + thumb.width * 0.3, thumb.y + thumb.height / 2);
+await page.mouse.down();
+await page.mouse.move(thumb.x + thumb.width * 0.4, thumb.y + thumb.height / 2, { steps: 3 });
+await staysThenFolds("the slider is dragged", () => page.mouse.up());
+await page.setViewportSize({ width: 1280, height: 800 });
+await page.waitForTimeout(300);
 await page.keyboard.press("Escape");
 if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
 else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);
