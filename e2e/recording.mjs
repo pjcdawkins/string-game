@@ -49,6 +49,7 @@ const { values: args } = parseArgs({
     gentle: { type: "string" },
     shape: { type: "string" },
     slides: { type: "string" },
+    ring: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -138,6 +139,7 @@ const plan = planPerformance(score, {
   harmony: args.harmony === undefined ? undefined : Number(args.harmony),
   shape: args.shape === undefined ? undefined : Number(args.shape),
   slides: args.slides === undefined ? undefined : Number(args.slides),
+  ring: args.ring,
   bars,
 });
 for (const n of plan.notes) {
@@ -363,6 +365,7 @@ const name = [
   args.gentle && `gentle${args.gentle}`,
   args.shape && `shape${args.shape}`,
   args.slides && `slides${args.slides}`,
+  args.ring && `ring${args.ring}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

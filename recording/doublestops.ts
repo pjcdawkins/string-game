@@ -41,6 +41,9 @@ import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./f
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
+import { keepDown } from "./ringing";
+import type { Kept, Ring } from "./ringing";
+import type { Chord } from "./chords";
 import { choosePace } from "./timing";
 import type { Breath } from "./timing";
 import type { Passage } from "./timing";
@@ -233,6 +236,7 @@ export interface VoicesPlan {
   seconds: (tick: number) => number;
   shifts: number; // of the left hand
   slides: ShiftKind[];
+  kept: Kept[]; // fingers left down
   slower: Map<string, number>; // than written, by passage
 }
 
@@ -245,7 +249,8 @@ export function planVoices(
   trills: { above: (p: Pitch, key: Key) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
   passages: Passage[] = [],
-  slides = 0
+  slides = 0,
+  { ring, chords }: { ring: Ring; chords: Chord[] } = { ring: "off", chords: [] }
 ): VoicesPlan {
   const strict = style.seconds;
   const compromises: string[] = [];
@@ -631,6 +636,15 @@ export function planVoices(
       a.pluck = pluckPoint(plucked, planned);
     }
   });
+  // --- the fingers that stay down where the bow has left
+  const harmony = chords.map((c) => ({ from: seconds(c.tick), until: seconds(c.tick + c.ticks), name: c.name }));
+  const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name);
+  let before = "";
+  for (const a of actions) {
+    const keep = [...new Set(kept.filter((k) => k.from <= a.time + 1e-6 && k.until > a.time + 1e-6).map((k) => k.note.string))].sort();
+    if (keep.join() !== before) a.keep = keep;
+    before = keep.join();
+  }
   const heard = slidesIn(planned, slides, style.baroque, on.hand);
   for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
   actions.push(...heard.actions);
@@ -638,7 +652,7 @@ export function planVoices(
   firmlyInto(actions, bow, evenly, on.instrument);
   if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
   placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
-  return { notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
+  return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
 
 /** A cello note with its own bow that is shorter than this (seconds) has no time to recover from a start an octave high, so however soft it is, the bow stays as near the bridge as BRIDGE_SHARE says. */

@@ -178,6 +178,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
     }
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
+    if (a.keep) player.keepFingers(a.keep);
   };
 
   let t = 0;

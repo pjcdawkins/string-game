@@ -46,6 +46,8 @@ export interface Violin {
   selectString(index: number, second?: number): void;
   /** The finger on the second string. */
   setSecondFinger(on: boolean, position: number, pressure: number): void;
+  /** The strings whose finger stays down, firmly, when the bow leaves them. */
+  keepFingers(strings: number[]): void;
 }
 
 /** Where one string is held: the finger's centre, or null for the open string. */
@@ -290,6 +292,7 @@ export class Player {
   // of the double-slip octave
   private mainBite: Bite = { biteTimer: 999, crossBite: 0, crossTimer: 0, crossShift: 0 };
   private second: SecondString | null = null;
+  private kept: number[] = []; // see keepFingers
   private latest = -1; // the string last chosen, added or fingered: see handString
   private bowedString: number; // the string under the bow last frame
   private wasAutoBow = false;
@@ -410,7 +413,7 @@ export class Player {
     } else {
       const p = clamp(first.position, FINGER_MIN, FINGER_DRAG_MAX);
       if (moved || !state.fingerOn || state.fingerPos !== p) this.stopFinger(p);
-      if (ready) this.fingerPressure = target;
+      if (ready || this.kept.includes(first.string)) this.fingerPressure = target;
     }
     const s = this.second;
     const p = other.position === null ? s.fingerPos : clamp(other.position, FINGER_MIN, FINGER_DRAG_MAX);
@@ -420,7 +423,7 @@ export class Player {
     s.fingerPos = p;
     s.glideTarget = null;
     s.eased = null;
-    if (ready && on) s.fingerPressure = target;
+    if (on && (ready || (s.fresh && this.kept.includes(s.string)))) s.fingerPressure = target;
     this.events.changed?.();
   }
 
@@ -514,6 +517,7 @@ export class Player {
     }
     state.fingerOn = true;
     this.pressureTarget = LEFT_PRESSURE[state.leftMode];
+    if (this.kept.includes(state.stringIdx) && this.bowedString !== state.stringIdx) this.fingerPressure = this.pressureTarget;
     this.events.changed?.();
   }
 
@@ -534,6 +538,13 @@ export class Player {
     this.prevLeftMode = this.state.leftMode;
     this.fingerGlideTarget = null; // the hand takes over from any glide
     this.events.changed?.();
+  }
+
+  /** Leave the fingers on these strings down when the bow goes elsewhere, so that they ring on; the
+   * others relax. A finger that was down does not land again when the bow comes back. */
+  keepFingers(strings: number[]): void {
+    this.kept = strings;
+    this.violin.keepFingers(strings);
   }
 
   liftFinger(string = this.state.stringIdx): void {

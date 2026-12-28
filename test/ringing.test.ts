@@ -1,0 +1,60 @@
+import { describe, expect, it } from "vitest";
+import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { STRINGS_OF } from "../src/instrument";
+import { keepDown } from "../recording/ringing";
+import type { PlannedNote } from "../recording/plan";
+
+const OPEN = [55, 62, 69, 76];
+/** One after another, a quarter of a second each: string, pitch (midi) and finger, in first position. */
+const line = (...notes: [string: number, midi: number, finger: number, hand?: number][]): PlannedNote[] =>
+  notes.map(([string, midi, finger, hand = 2], i) => ({
+    bar: 1, beat: i + 1, name: String(midi), freq: 440 * 2 ** ((midi - 69) / 12), string, finger, hand,
+    stop: 1 - 2 ** ((OPEN[string] - midi) / 12), start: i / 4, end: (i + 1) / 4, slurred: false, rolled: false,
+  }));
+
+describe("fingers left down", () => {
+  it("lets a broken chord ring until the hand needs the finger", () => {
+    // D7, in first position: D4 (4 on the G), F#4 (2 on the D), C5 (2 on the A): F#4's finger has to go to C5
+    const kept = keepDown(line([0, 62, 4], [1, 66, 2], [2, 72, 2]), "chord", undefined, () => "D7");
+    expect(kept.map((k) => [k.note.name, k.from, k.until])).toEqual([["62", 0.25, Infinity]]);
+  });
+
+  it("lays one finger across a fifth", () => {
+    expect(keepDown(line([1, 67, 3], [2, 74, 3]), "chord")).toHaveLength(1);
+  });
+
+  it("lifts for a shift, and for the same string", () => {
+    expect(keepDown(line([1, 64, 1], [2, 73, 1, 4]), "all")).toEqual([]);
+    const [k] = keepDown(line([1, 65, 2], [2, 69, 0], [1, 62, 0]), "all");
+    expect(k.until).toBe(0.5);
+  });
+
+  it("lifts a neighbour that would smear, unless the harmony has it", () => {
+    const scale = line([1, 67, 3], [2, 69, 0]);
+    expect(keepDown(scale, "chord")).toEqual([]);
+    expect(keepDown(scale, "all")).toHaveLength(1);
+    expect(keepDown(scale, "chord", undefined, () => "A7")).toHaveLength(1);
+    expect(keepDown(scale, "chord", undefined, () => "D")).toEqual([]);
+  });
+});
+
+it("a string rings on under a finger that is kept down, and dies when it is let go", () => {
+  const level = (kept: number, thenGo = false): number => {
+    const sim = new ViolinSim(48000, STRINGS_OF.violin.map((s) => s.spec), 1);
+    Object.assign(sim, { bowOn: true, bowVelocity: 0.3, bowForce: 0.6, fingerOn: true, fingerPosition: 0.18, fingerPressure: 1 });
+    const block = new Float32Array(128);
+    const run = (s: number): void => { for (let i = 0; i < (s * 48000) / 128; i++) sim.process(block); };
+    run(0.5);
+    const before = sim.strings[1].amplitude();
+    sim.keptFingers = kept;
+    sim.selectString(2);
+    sim.fingerOn = false;
+    run(0.1);
+    if (thenGo) sim.keptFingers = 0;
+    run(0.2);
+    return 20 * Math.log10(sim.strings[1].amplitude() / before);
+  };
+  expect(level(2)).toBeGreaterThan(-25);
+  expect(level(0)).toBeLessThan(level(2) - 20);
+  expect(level(2, true)).toBeLessThan(level(2) - 10);
+});

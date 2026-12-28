@@ -353,6 +353,11 @@ export class Engine {
     this.controls.setFinger(on, pos, pressure);
   }
 
+  /** The strings whose finger stays down when the bow leaves them. */
+  keepFingers(strings: number[]): void {
+    this.controls.keepFingers(strings);
+  }
+
   /** The finger on a double stop's other string. */
   setSecondFinger(on: boolean, pos: number, pressure: number): void {
     this.controls.setSecondFinger(on, pos, pressure);

@@ -11,6 +11,7 @@ export const simViolin = (sim: ViolinSim): Violin => ({
     Object.assign(sim, { fingerOn, fingerPosition, fingerPressure }),
   setSecondFinger: (secondFingerOn, secondFingerPosition, secondFingerPressure) =>
     Object.assign(sim, { secondFingerOn, secondFingerPosition, secondFingerPressure }),
+  keepFingers: (strings) => Object.assign(sim, { keptFingers: strings.reduce((sum, s) => sum | (1 << s), 0) }),
   pluck: () => {},
   selectString: (...strings) => sim.selectString(...strings),
 });

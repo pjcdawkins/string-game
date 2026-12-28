@@ -21,6 +21,8 @@ export const CONTROLS = [
   { name: "secondFingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
   { name: "secondFingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "bowShare", defaultValue: 0.5, minValue: 0, maxValue: 1, automationRate: "k-rate" },
+  // the strings whose finger stays down when the bow leaves them: 1 for the lowest, 2, 4, 8, added up
+  { name: "keptFingers", defaultValue: 0, minValue: 0, maxValue: 15, automationRate: "k-rate" },
 ] as const;
 export type ControlName = (typeof CONTROLS)[number]["name"];
 export type ControlValues = Record<ControlName, Float32Array>;
@@ -53,6 +55,9 @@ export function controlSetters(set: (name: ControlName, value: number) => void) 
       set("secondFingerOn", on ? 1 : 0);
       set("secondFingerPosition", position);
       set("secondFingerPressure", pressure);
+    },
+    keepFingers(strings: number[]): void {
+      set("keptFingers", strings.reduce((sum, s) => sum | (1 << s), 0));
     },
   };
 }
