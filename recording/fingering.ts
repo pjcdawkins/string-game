@@ -99,7 +99,8 @@ export const HOME = { away: 1, higher: 0.1 }; // ...and more per semitone
 /** Anyone else gives this much of that: enough to play a simple tune there, and not to come home from a high passage. */
 const HOMELY = 0.05;
 export const awayFromHome = (grip: Grip, baroque = true): number => (grip.hand > FIRST ? (baroque ? 1 : HOMELY) * (HOME.away + HOME.higher * (grip.hand - FIRST)) : 0);
-/** Any player starts in first position: to start above it costs a shift. */
+/** Any player starts in first position, baroque or not: to start above it costs a shift, and as much as a baroque player
+ * minds being there. With only HOMELY of that, short simple tunes start up the neck. */
 export const startAt = (grip: Grip): number => (grip.hand > FIRST ? HAND_COST.shift + awayFromHome(grip) : 0);
 
 const changes = new WeakMap<Grip, WeakMap<Grip, Change>>(); // a search compares the same grips over and over
