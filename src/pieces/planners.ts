@@ -18,14 +18,39 @@ interface Job {
 /** How many to run at once: all the cores but the one that draws, though a phone's memory has its limits. */
 export const workersFor = (cores = 2): number => Math.min(4, Math.max(1, cores - 1));
 
+/** In place of a worker where there are none to be had: plans here, with a pause for the page before each. */
+export function planHere(plan: (score: Score) => Plan): PlanWorker {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const worker: PlanWorker = {
+    onmessage: null,
+    onerror: null,
+    postMessage: (score: Score) => {
+      timer = setTimeout(() => {
+        let data: Plan;
+        try {
+          data = plan(score);
+        } catch (error) {
+          worker.onerror?.call(worker as Worker, { error } as ErrorEvent);
+          return;
+        }
+        worker.onmessage?.call(worker as Worker, { data } as MessageEvent<Plan>);
+      }, 50); // time to draw what has changed
+    },
+    terminate: () => clearTimeout(timer),
+  };
+  return worker;
+}
+
 export class Planners {
   private jobs = new Map<Score, Job>(); // waiting or being planned
   private waiting: Job[] = [];
   private running = new Map<Job, PlanWorker>(); // in the order they were started
   private idle: PlanWorker[] = [];
+  private broken = false; // a worker has failed: `instead` from now on
 
   constructor(
     private makeWorker: () => PlanWorker,
+    private instead: () => PlanWorker,
     private most: number
   ) {}
 
@@ -53,7 +78,7 @@ export class Planners {
       const at = this.waiting.indexOf(job);
       if (at >= 0) this.waiting.unshift(...this.waiting.splice(at, 1));
     }
-    this.next();
+    this.next(urgent ? 1 : this.most);
     return job.promise;
   }
 
@@ -66,31 +91,37 @@ export class Planners {
     this.waiting.unshift(...jobs);
   }
 
-  private next(): void {
-    while (this.waiting.length && this.running.size < this.most) this.run(this.waiting.shift()!);
+  private next(most = this.most): void {
+    while (this.waiting.length && this.running.size < (this.broken ? 1 : most)) this.run(this.waiting.shift()!);
     if (!this.waiting.length) for (const worker of this.idle.splice(0)) worker.terminate();
   }
 
   private run(job: Job): void {
+    const here = this.broken;
     let worker: PlanWorker | undefined;
-    const done = (): void => {
-      this.running.delete(job);
-      this.jobs.delete(job.score);
-    };
     const failed = (reason: unknown): void => {
-      done();
+      this.running.delete(job);
       worker?.terminate();
-      job.reject(reason);
+      if (here) {
+        this.jobs.delete(job.score);
+        job.reject(reason);
+        return;
+      }
+      this.broken = true;
+      for (const other of this.idle.splice(0)) other.terminate();
+      this.waiting.unshift(job);
     };
     try {
-      const mine = (worker = this.idle.pop() ?? this.makeWorker());
+      const mine = (worker = this.idle.pop() ?? (here ? this.instead() : this.makeWorker()));
       this.running.set(job, mine);
       // what a worker sent just before it was stopped does not count
       const current = (): boolean => this.running.get(job) === mine;
       mine.onmessage = (e: MessageEvent<Plan>) => {
         if (!current()) return;
-        done();
-        this.idle.push(mine);
+        this.running.delete(job);
+        this.jobs.delete(job.score);
+        if (here === this.broken) this.idle.push(mine);
+        else mine.terminate();
         job.resolve(e.data);
         this.next();
       };

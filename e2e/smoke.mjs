@@ -1200,6 +1200,23 @@ await chooseInstrument("violin");
   await slow.waitForTimeout(500);
   if (await slow.evaluate(() => window.__debug.pieces.active)) fail("a piece given up plays all the same");
   else ok("a piece given up just as it is ready does not play");
+  // without workers the page plans them itself, and still the one chosen first
+  await slow.addInitScript(() => {
+    window.Worker = class {
+      constructor() {
+        throw new Error("no workers");
+      }
+    };
+  });
+  await slow.goto(url + "violin");
+  await slow.waitForFunction(() => window.__debug !== undefined);
+  await slow.click("#listenBtn");
+  await slow.click(".piece >> text=Giga");
+  const left = await slow
+    .waitForFunction(() => window.__debug.pieces.active && { left: document.querySelectorAll(".piece-length:empty").length }, null, { timeout: 15000 })
+    .then((found) => found.jsonValue(), () => null);
+  if (!left || left.left < 5) fail(`without workers the piece chosen ${left ? "waits for the others" : "does not play"}`);
+  else ok("without workers the piece chosen still goes first");
   await slow.close();
 }
 
