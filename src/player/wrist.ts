@@ -87,12 +87,14 @@ export interface Roll {
   give: number;
 }
 
-/** Strokes that let go: a note speaks, is at its fullest, and rings off as the bow slows and lightens, but for those that are long. */
-const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, lighter: 0.7, stepS: 0.005 };
+/** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
+ * then lifted, it draws on while its weight floats off over the last `offS` (no more than `offShare` of the stroke), so that the string rings on. A bow that stops on the string chokes it. */
+const LETS_GO = { speaksS: 0.05, short: 0.6, long: 1.5, lighter: 0.7, offS: 0.07, offShare: 0.4, left: 0.15, stepS: 0.005 };
 export interface Ringing {
   time: number;
   end: number;
   rings: number; // how much faster at first, and slower at last, as a share
+  lifts?: boolean; // the bow leaves the string at the end
 }
 
 /** Reshapes the speed or, by a little less, the force of each such stroke. */
@@ -101,18 +103,21 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   const at = reader(curve);
   const out: Curve = [];
   let from = 0;
-  for (const { time, end, rings } of strokes) {
-    const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - (end - time)) / (LETS_GO.long - LETS_GO.short)));
-    if (deep <= 0) continue;
+  for (const { time, end, rings, lifts } of strokes) {
+    const lasts = end - time;
+    const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
+    if (deep <= 0 && !lifts) continue;
+    const off = Math.min(LETS_GO.offS, LETS_GO.offShare * lasts);
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
-    const steps = Math.max(1, Math.round((end - time) / LETS_GO.stepS));
+    const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
     for (let i = 0; i < steps; i++) {
-      const now = time + ((end - time) * i) / steps;
-      const u = Math.max(0, now - time - LETS_GO.speaksS) / Math.max(1e-6, end - time - LETS_GO.speaksS);
+      const since = (lasts * i) / steps;
+      const u = Math.max(0, since - LETS_GO.speaksS) / Math.max(1e-6, lasts - LETS_GO.speaksS);
       // as it was at the start, for the string to speak
-      const speaks = Math.min(1, (now - time) / LETS_GO.speaksS);
+      const speaks = Math.min(1, since / LETS_GO.speaksS);
       const g = 1 + deep * speaks * Math.cos(Math.PI * u);
-      out.push({ time: now, value: at(now).value * (of === "speed" ? g : g ** LETS_GO.lighter) });
+      const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
+      out.push({ time: time + since, value: at(time + since).value * (of === "speed" ? g : g ** LETS_GO.lighter * floats) });
     }
     while (curve[from]?.time < end - 1e-9) from++;
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });

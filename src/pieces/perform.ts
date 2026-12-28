@@ -153,7 +153,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     if (a.bow !== undefined) {
       const rung = ringing[ringing.length - 1];
-      if (rung?.end === Infinity) rung.end = a.time;
+      if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
       if (a.rings) ringing.push({ time: a.time, end: Infinity, rings: a.rings });
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
