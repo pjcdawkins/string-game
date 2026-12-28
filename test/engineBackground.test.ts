@@ -23,7 +23,7 @@ beforeEach(() => {
   port = { postMessage: ({ id }) => void (pieceId = id ?? pieceId) };
   const node = function (): unknown {
     return new Proxy({ port, parameters: new Map() } as Record<string, unknown>, {
-    get: (t, k: string) => (t[k] ??= k === "connect" ? () => {} : { value: 0 }),
+    get: (t, k: string) => (t[k] ??= k === "connect" ? () => {} : { value: 0, setTargetAtTime: () => {} }),
     });
   };
   // as in Safari, `state` follows only later
@@ -110,4 +110,18 @@ it("does not take a clock that runs a little fast for falling behind", async () 
     void engine.ensureStarted();
   }
   expect(calls).toEqual([]);
+});
+
+it("can be told that a piece is over though the audio failed to start", async () => {
+  const whole = window.AudioContext;
+  vi.stubGlobal("window", {
+    ...window,
+    AudioContext: function (this: unknown, ...args: unknown[]) {
+      const made = new (whole as unknown as new (...a: unknown[]) => object)(...args);
+      return Object.assign(made, { close: () => Promise.resolve(), createWaveShaper: () => { throw new Error("no shaper"); } });
+    },
+  });
+  const engine = new Engine();
+  await expect(engine.ensureStarted()).rejects.toThrow("no shaper");
+  expect(() => engine.releaseTrack(0)).not.toThrow();
 });

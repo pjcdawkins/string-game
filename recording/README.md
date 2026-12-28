@@ -850,6 +850,8 @@ What the body can do is kept apart from what the player makes of it:
   the length of the bow (none at 0.5 s, all at 2 s), is halved in a slur of three notes or more, and is fullest later before a higher note and earlier before a lower one.
   It adds 1.5 to 2.5 dB within a long bow. On a phone's speaker that is hard to hear; more than three times as much, without the stress of the beats, was heard "certainly". The user found La Folia
   "a great example", but wanted it smoother, so the shape is one curve, together with the lighter beats (MODEL_NOTES "Within long bows"). Then they asked for it in every piece.
+- *Drawing the bow* (`DRAW` and `leverAt` in `bowing.ts`), the arm's skill, in every piece (`--draw 0` for none): quick strokes get more bow, a single note wins back a slur's hair,
+  the bow is held at one end, and joined strokes lean into the beat. See MODEL_NOTES "How the bow is drawn".
 - *Broadening* (`broadenEnds` in `timing.ts`), interpretation: a piece or variation broadens at its end, as part of `phrasing`.
 
 At first each move was given its time where it fell. The user heard "a rhythm in surprising places":

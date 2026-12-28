@@ -16,8 +16,8 @@ import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
 import { drift, leanIn } from "../player/contact";
-import { giveAtCatches, giveAtRolls, giveAtTurns } from "../player/wrist";
-import type { Curve, Roll, Turn } from "../player/wrist";
+import { giveAtCatches, giveAtRolls, giveAtTurns, leanInto, letGo } from "../player/wrist";
+import type { Curve, Leaning, Ringing, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
 /** Silence before the first note. */
@@ -102,6 +102,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const catches: { time: number; end: number }[] = []; // onto an open one
   const settled: Curve = []; // the bow's force without any bite, on all the strings under it
   const aim: Curve = []; // the speed the bow is heading for
+  const ringing: Ringing[] = [];
+  const leaning: Leaning[] = [];
   let sinceTurn = false; // the stroke now being drawn started with one
 
   /** The same direction again: lift for an instant, so it is a new stroke. */
@@ -147,10 +149,18 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
+      const leant = leaning[leaning.length - 1];
+      if (leant?.end === Infinity) leant.end = a.time;
       again(player.bowDir);
       strokes.push(a.time);
     }
     if (a.bow !== undefined) {
+      const rung = ringing[ringing.length - 1];
+      if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
+      const leant = leaning[leaning.length - 1];
+      if (leant?.end === Infinity) leant.end = a.time;
+      if (a.leans && a.give && a.bow && !starts) leaning.push({ time: a.time, end: Infinity, leans: a.leans, crossing: bowed().some((s) => !from.includes(s)) });
+      if (a.rings) ringing.push({ time: a.time, end: Infinity, rings: a.rings });
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
       if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
@@ -195,6 +205,17 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   }
   for (const c of catches) c.end = Math.min(c.end, end);
   if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
+  if (ringing.length) {
+    const ended = ringing.map((r) => ({ ...r, end: Math.min(r.end, end) }));
+    const reshaped = (["bowVelocity", "bowForce"] as const).flatMap((name) => letGo(track.controls.filter((c) => c.name === name), ended, name === "bowVelocity" ? "speed" : "force").map((e) => ({ ...e, name })));
+    track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...reshaped].sort((x, y) => x.time - y.time);
+  }
+  if (leaning.length) {
+    const ended = leaning.map((l) => ({ ...l, end: Math.min(l.end, end) }));
+    const speed = track.controls.filter((c) => c.name === "bowVelocity");
+    const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, speed, instrument === "cello").map((e) => ({ ...e, name })));
+    track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...leant].sort((x, y) => x.time - y.time);
+  }
   const place = drifting(track);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };

@@ -2040,6 +2040,50 @@ lower strings of both, under 1 on the top one.
 
 Not done: another room, on purpose, for now. The user still hears something of a trumpet, most in Var. 10; next are the bow's speed and distribution, and noise from the hair.
 
+## How the bow is drawn
+
+What a violinist asked for after the wooden body: more bow, distributed as a player does; no accents that the music does not ask for. All of it is `draw` (`DRAW` in `recording/bowing.ts`), 1 by default,
+and the elastic wrist (`wrist.ts`), which the user suggested as the one place for legato. Chosen by ear, step by step, mostly in both Allemandes.
+
+- *Quick strokes get more speed and weight*, by (0.8 s / length) ** 0.4, but not those under 0.08 s, which never get up to speed. Separate quick notes were 1 to 2 dB weaker than slurred ones, and
+  in recordings are level with them ("Too pure").
+- *A single note after a slur wins its hair back* faster than the slur, with no weight for that speed and somewhat further from the bridge. Not on a cello, where the weight has to go with the speed: too light there, just such notes jumped an octave (Prélude 7.5 wrong a run for 0.8). Not more than some 1.3 times: a faster bow is a louder one, whatever its weight. At 1.9 times
+  it was an accent (3.8 dB over the bow before in its first 0.1 s).
+- *The hand holds one end of the bow* (`leverAt`; the user's idea). The same effort presses in proportion to 1 / the distance from the hand. So a down bow starts firm and fades and an up bow starts light and gathers,
+  more the more bow it takes, without any rule for either. A player makes up for 0.7 of it (on a log scale), a baroque one for 0.35; those two are the only choices. It replaced hand-made numbers for up bows (lighter, slower to start, `gathers`),
+  which gave 2 to 6 wrong notes a run on the cello.
+- *Every turn left a hole in the sound*, and a bright rise out of it is what is heard as an attack, however soft the note. The hole, dB below the notes around it, 12 ms windows, median, and the steepest rise:
+
+| | before | with the gentle start of an earlier try | now |
+|---|---|---|---|
+| Allemanda, up bows | 9.4 dB, 0.53 dB/ms | 13.2, 0.51 | 5.2, 0.34 |
+| down bows | 8.8, 0.48 | | 4.4, 0.33 |
+| cello Allemande, both | 4.9, 0.37 | | 2.5 to 2.9, 0.24 to 0.34 |
+
+  So the bow slows for only 8 ms before it turns, is back at speed after 50 to 60, and bites less (`SAME_BITE` 1.3, `BITE` 1.5, `GENTLE` 0.8). A gentle start is still gentler in its bite, but no longer slow: it was the slowness that made the hole.
+  (It was 12 ms when it was chosen by ear, but the shaping of strokes then read the speed only every 5 ms and hid most of it. Read exactly, 12 ms made the hole up to 0.5 dB deeper and the Allemanda 1.3 wrong notes a run for 0.4; 8 ms makes it 0.7 shallower, for 0.5.)
+- *A beat is leant into* (`leanInto`). Its emphasis was a step in weight of up to 5.5 dB at the turn. Now a joined stroke starts with the speed and weight of the last one and has its own after 0.18 s. An accent in the score, a chord or a lifted stroke does not. On
+  a cello, and on a string that is still, the weight leans in only as far as the speed does: with less they did not speak (cello Allemande 7 wrong notes a run for 0.3, Allemanda 5 for 1.3).
+- *A lifted bow draws on while its weight comes off*, over 20 ms. The first try slowed the bow to let the note go; it stopped on the string and choked it ("too detached"). Over 70 ms the string slips to its octave (Giga 3.5 wrong notes a run for 1.5).
+
+- *Pieces are turned down before the limiter* (`PIECE_LEVEL` in `engine.ts`). With this bow they are 3.5 dB louder, and the limiter flattened them: Allemanda, bars 1-8, loudness range 2.3 LU, for 2.7 before all this and 4.1 now, at
+  the same -9 LUFS as before. The keys are as they were.
+
+*Wrong notes* a run, 6 takes not used for choosing (Giga 18), before all this and now:
+
+| | before | now | | before | now |
+|---|---|---|---|---|---|
+| Allemanda | 0.0 +- 0.0 | 0.3 +- 0.2 | cello Prélude | 0.8 +- 0.4 | 1.2 +- 0.2 |
+| Corrente | 0.7 +- 0.3 | 0.2 +- 0.2 | Allemande | 0.5 +- 0.2 | 0.7 +- 0.2 |
+| Sarabanda | 0.0 +- 0.0 | 0.8 +- 0.2 | Courante | 0.2 +- 0.2 | 0.3 +- 0.3 |
+| Giga (18) | 1.6 +- 0.3 | 1.6 +- 0.3 | Sarabande | 0.2 +- 0.2 | 0.3 +- 0.2 |
+| Allegro assai | 2.2 +- 0.7 | 1.3 +- 0.3 | Menuets | 0.5 +- 0.2 | 0.2 +- 0.2 |
+| La Folia | 5.0 +- 0.4 | 5.3 +- 0.7 | Gigue | 0.0 +- 0.0 | 0.0 +- 0.0 |
+| Caprice | 4.3 +- 0.8 | 2.5 +- 0.4 | God rest you merry | 0.0 +- 0.0 | 0.0 +- 0.0 |
+
+In all that is 14.8 for 16.0. The Sarabanda is a little worse (A5 at bar 17 beat 1.75, 3 takes of 6), and so, by chance or not, are the cello Prélude (D3 at bar 28 beat 3.25, 4 of 6) and the Allemanda (D4 at bar 16 beat 2.75; over 12 other takes 0.5 +- 0.2 for 0.2 +- 0.1).
+Loud music has its place on the bow (`place`), so the bow is lifted a few times more in La Folia and the Caprice, always in a rest or between variations.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
