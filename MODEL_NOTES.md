@@ -2047,7 +2047,7 @@ and the elastic wrist (`wrist.ts`), which the user suggested as the one place fo
 
 - *Quick strokes get more speed and weight*, by (0.8 s / length) ** 0.4, but not those under 0.08 s, which never get up to speed. Separate quick notes were 1 to 2 dB weaker than slurred ones, and
   in recordings are level with them ("Too pure").
-- *A single note after a slur wins its hair back* faster than the slur, with no weight for that speed and somewhat further from the bridge. Not more than some 1.3 times: a faster bow is a louder one, whatever its weight. At 1.9 times
+- *A single note after a slur wins its hair back* faster than the slur, with no weight for that speed and somewhat further from the bridge. Not on a cello, where the weight has to go with the speed: too light there, just such notes jumped an octave (Prélude 7.5 wrong a run for 0.8). Not more than some 1.3 times: a faster bow is a louder one, whatever its weight. At 1.9 times
   it was an accent (3.8 dB over the bow before in its first 0.1 s).
 - *The hand holds one end of the bow* (`leverAt`; the user's idea). The same effort presses in proportion to 1 / the distance from the hand. So a down bow starts firm and fades and an up bow starts light and gathers,
   more the more bow it takes, without any rule for either. A player makes up for 0.7 of it (on a log scale), a baroque one for 0.35; those two are the only choices. It replaced hand-made numbers for up bows (lighter, slower to start, `gathers`),

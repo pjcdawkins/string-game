@@ -483,14 +483,15 @@ export function letIn(actions: Action[], strokes: BowStroke[], under: { time: nu
 /** A bow that is drawn freely, with `draw` 1:
  * - *Quick strokes get more bow.* A player's strokes of 0.2 s go some four times as fast as those of 2 s, ours all went alike. Speed and weight grow together,
  *   by the `power` of how much shorter than `long` (seconds) a stroke is, down to `least`.
- * - *A single note that wins back the hair of a slur is fast and light*: up to `free` (of e) faster costs little, but not more, as a faster bow is a louder one. No weight comes with that speed, and
+ * - *A single note that wins back the hair of a slur is fast and light*: up to `free` (of e) faster costs little, but not more, as a faster bow is a louder one. No weight comes with that speed on a violin, and
  *   the bow goes `out` of it from the bridge, at most `most` times as far. It gets no extra bow for being quick.
  * - *Loud music lies towards the heel, soft towards the point*, `place` of the half bow for each doubling, at a price of `placed`.
- * - A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take; neither more than it `bears`, and a bow slower than it should be gets lighter (`yields`). */
+ * - A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take; neither more than it `bears`. And on a cello the weight always
+ *   goes with the speed: with less, a string slips to its octave. */
 const DRAW = {
   power: 0.4, long: 0.8, least: 0.12,
-  free: 0.45, out: 0.8, most: 1.25,
-  place: 0.5, placed: 1.2, firm: { violin: 1.5, cello: 1 }, bears: { violin: 2.2, cello: 1.1 }, yields: { violin: 0, cello: 1 },
+  free: 0.45, out: 0.8, most: 1.15,
+  place: 0.5, placed: 0.5, firm: { violin: 1.5, cello: 1 }, bears: { violin: 2.2, cello: 1.1 },
 };
 /** Separate strokes shorter than this (seconds) are over before the bow has its speed: they get none of the extra speed and weight at `none`, and all from `all` on. */
 const UP_TO_SPEED_S = { none: 0.08, all: 0.13 };
@@ -794,7 +795,8 @@ export function drawBow(
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
     const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
-    const firmer = draw ? plain ** (1 - draw) * (arm * (gained < 1 ? gained ** DRAW.yields[instrument] : stroke.wins ? 1 : gained ** LIGHTEST)) ** draw : plain;
+    const followed = instrument === "cello" ? gained : gained < 1 || stroke.wins ? 1 : gained ** LIGHTEST;
+    const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
