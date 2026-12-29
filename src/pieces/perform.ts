@@ -185,6 +185,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       }
     }
     if (player.bowDir !== 0) aim.push({ time: a.time, value: player.bowDir * steadySpeed(state.autoBowSpeed) });
+    const rung = ringing[ringing.length - 1];
+    if (a.bow === undefined && !starts && rung?.end === Infinity && rung.bites !== undefined && (a.stop !== undefined || a.hold || a.string !== undefined)) rung.bitesUntil ??= a.time;
     if (a.stop !== undefined) {
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);

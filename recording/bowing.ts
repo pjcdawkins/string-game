@@ -276,6 +276,8 @@ export interface BowStroke {
   quickest?: number;
   /** The share of it with two strings sounding. */
   paired?: number;
+  /** It starts on two strings at once. */
+  onTwo?: boolean;
   /** When the notes under it start, whichever voice has them. */
   starts?: number[];
   /** How far the line goes after it, in semitones, up or down; nowhere if it rests. */
@@ -704,7 +706,7 @@ const unevenness = (power: number, faster = PLANNING.faster): number => {
  * `least`, in the app's units, is placed from rest: landing makes it weaker, not quicker. */
 const LANDING = { share: { violin: 0.3, cello: 0.15 }, least: 0.13 };
 /** A cello's strings are heavier and slower to answer, and its player lets the arm sink in: from the air a note has no bite (`bites`, extra weight at first), and a long one gathers
- * speed once it speaks (`gathers`, see GATHERS in wrist.ts). By ear; more of it (0.6, with less weight at first) is a sudden swell. Accents and chords have neither. A legato note gathers too, after the turn. */
+ * speed once it speaks (`gathers`, see GATHERS in wrist.ts). By ear; more of it (0.6, with less weight at first) is a sudden swell. Accents, chords and double stops have neither. A legato note gathers too, after the turn. */
 const SINKS_IN = { bites: 0, gathers: 0.25 };
 /** How finely the hair is divided, to compare plans and to set the bow down. */
 const HAIR = { compare: 0.02, set: 0.1 };
@@ -891,7 +893,7 @@ export function drawBow(
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque, instrument));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && !stroke.onTwo && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
     for (const r of [{ time: first.start, distance, loud: first.event.loud }, ...changes]) {
       const further = furtherAt(r.loud);
