@@ -3,6 +3,7 @@
  * AudioWorklet node and an analyser for pitch detection. Exposes a small
  * imperative API used by the input layer and HUD.
  */
+import { HeardClock } from "./heardClock";
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { bodyImpulse, OUTPUTS } from "./dsp/body";
 import { roomImpulse } from "./reverb";
@@ -57,19 +58,6 @@ function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
   return buffer;
 }
 
-/** The context time of the sound being heard now. It lags currentTime by the
- * output's latency, which on a phone or a wireless speaker can be seen. */
-function heardTime(ctx: AudioContext): number {
-  const now = ctx.currentTime;
-  const stamp = ctx.getOutputTimestamp?.();
-  if (stamp?.contextTime && stamp.performanceTime) {
-    const heard = stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000;
-    // some browsers report nonsense at first, or while suspended
-    if (heard <= now && heard > now - 1) return heard;
-  }
-  return now - (ctx.outputLatency || 0);
-}
-
 /** Behind the clock by this many seconds, the audio is started afresh before it is used. */
 const BEHIND_S = 0.5;
 /** The most the audio's clock and the page's may differ in rate. */
@@ -78,6 +66,7 @@ const CLOCK_DRIFT = 0.001;
 export class Engine {
   private ctx: AudioContext | null = null;
   private node: AudioWorkletNode | null = null;
+  private heard: HeardClock | null = null;
   analyser: AnalyserNode | null = null;
   private starting: Promise<void> | null = null;
   private unlockHandlersInstalled = false;
@@ -227,6 +216,7 @@ export class Engine {
     if (!Ctor) throw new Error("Web Audio API is not supported in this environment");
     const ctx = new Ctor({ latencyHint: "interactive" });
     this.ctx = ctx;
+    this.heard = new HeardClock(ctx);
     this.installUnlockHandlers();
     try {
       // Kick the resume off *before* the async addModule below: on iOS Safari
@@ -295,6 +285,7 @@ export class Engine {
           this.onTrack?.("ended");
         } else if (e.data?.type === "state") {
           this.compareClocks();
+          this.heard?.measure();
           this.meter = {
             rms: e.data.rms * STRINGS_LEVEL,
             slipRatio: e.data.slipRatio,
@@ -323,6 +314,7 @@ export class Engine {
       // is cleared below.
       void ctx.close().catch(() => {});
       this.ctx = null;
+      this.heard = null;
       this.level = null;
       this.node = null;
       this.analyser = null;
@@ -449,10 +441,10 @@ export class Engine {
 
   /** How far into the track the sound now leaving the speaker is, in seconds. */
   get trackTime(): number {
-    const { ctx, piece } = this;
-    if (!ctx || !piece) return 0;
+    const { heard, piece } = this;
+    if (!heard || !piece) return 0;
     if (piece.startedAt === null) return piece.from;
-    return Math.min(piece.end, piece.from + Math.max(0, Math.min(heardTime(ctx), piece.stalledAt ?? Infinity) - piece.startedAt));
+    return Math.min(piece.end, piece.from + Math.max(0, Math.min(heard.time, piece.stalledAt ?? Infinity) - piece.startedAt));
   }
 }
 
