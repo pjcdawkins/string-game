@@ -366,6 +366,7 @@ describe("turns, fermatas and marked bows", () => {
     const speeds = (even?: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
     const [plain, evened] = [speeds(0), speeds(0.5)];
     expect(speeds()).toEqual(speeds(0.8)); // the default
+    expect((evened[0] + evened[2]) / (plain[0] + plain[2])).toBeGreaterThan(1.05); // B4 is dull
     // A4 is one of the violin's loudest
     for (const b of [0, 2]) expect(evened[b + 1] / evened[b]).toBeLessThan(0.95 * (plain[b + 1] / plain[b]));
   });
