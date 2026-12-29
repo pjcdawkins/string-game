@@ -113,6 +113,10 @@ describe("a freely drawn bow", () => {
     };
     expect(weight([0.3])).toBeLessThan(0.6);
     expect(weight([0, 0.5])).toBeCloseTo(1, 6);
+    // but once only, where two of the times are the same but for rounding
+    const actions: Action[] = [{ time: 0.3, bow: 1, speed: 0.3, force: 1 }];
+    placeContact(actions, [0.3, 0.1 + 0.2, 0.5], [{ ...fast, time: 0.1 }], () => [{ stop: 0.3, start: 0, end: 1 }] as PlannedNote[], "violin");
+    expect(actions.map((a) => a.force).filter(Boolean)).toEqual([expect.closeTo(weight([0.3]), 6)]);
     expect(drawn(0.6, 2).distance).toBeCloseTo(drawn(0.2, 2).distance, 6);
   });
 

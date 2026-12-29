@@ -485,7 +485,7 @@ export function letIn(actions: Action[], strokes: BowStroke[], under: { time: nu
 /** A bow that is drawn freely, with `draw` 1:
  * - *Quick strokes are a little faster.* Speed and weight grow together,
  *   by the `power` of how much shorter than `long` (seconds) a stroke is, down to `least`.
- * - *A single note that wins back the hair of a slur is fast and light*: up to `free` (of e) faster costs little, but not more, as a faster bow is a louder one. It gets no extra bow for being quick.
+ * - *A single note that wins back the hair of a slur is fast and light*: up to `free` (of e) faster costs little, but not more, as a faster bow is a louder one. It gets nothing for being quick by `power`, only by FULL.
  * - A violin's bow can bear `firm` times the weight in all; a cello's is as heavy as its strings take; neither more than it `bears`. And on a cello the weight always
  *   went with the speed: with less, a string slips to its octave. How much bow and weight each stroke has is in FULL, and where on its hair in PLACES. */
 const DRAW = {
@@ -805,16 +805,17 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
       if (power >= 0 || !wide) return unevenness(power, quickest);
       return power > -wide ? clings * (power / wide) ** 2 : clings + unevenness(power + wide, quickest);
     };
+    const powers = draw ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS;
+    const slowest = travel * Math.exp(Math.max(Math.min(...SPEEDS), Math.min(...powers) + wide));
     const next = new Map<number, Way>();
     for (const s of starts.values()) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const power of draw ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS) {
+      for (const power of powers) {
         const to = s.from + dir * travel * Math.exp(power + wide);
         if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + strain(power) + misplaced(s.from, to) });
       }
       // or all that is left of the hair, if that is too little even so
       const left = dir * (dir * BOW_LIMIT - s.from);
-      const slowest = travel * Math.exp(Math.min(...SPEEDS));
       if (left > 0.02 && left < slowest) keep(next, dir * BOW_LIMIT, { ...s, to: dir * BOW_LIMIT, cost: s.cost + heel + unevenness(Math.log(left / travel)) });
     }
     ways = [...next.values()];

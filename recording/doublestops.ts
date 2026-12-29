@@ -666,11 +666,11 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
   let further = 1;
   let force: number | undefined; // as planned, for a bow no further out than usual
   let lighter = 1;
-  const forced = actions.filter((a) => a.force !== undefined).map((a) => a.time);
-  for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...forced])].sort((a, b) => a - b)) {
+  const planned = new Map(actions.flatMap((a) => (a.force === undefined ? [] : [[a, a.force] as const]))); // two of the times can be one action
+  for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...[...planned.keys()].map((a) => a.time)])].sort((a, b) => a - b)) {
     while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1 } = reach[next++]);
     const now = actions.find((a) => Math.abs(a.time - time) < 1e-6);
-    force = now?.force ?? force;
+    force = (now && planned.get(now)) ?? force;
     const held = at(time);
     if (!held.length) continue; // off the string
     const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
