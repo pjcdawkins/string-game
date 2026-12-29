@@ -53,6 +53,8 @@ import type { Finish } from "./phrasing";
 import type { Phrase } from "./phrasing";
 import { tensionOf } from "./tension";
 import type { ShiftKind } from "./shifts";
+import { isRing } from "./ringing";
+import type { Kept, Ring } from "./ringing";
 
 export interface PlanOptions {
   tempo?: number; // quarter notes a minute; default from the score
@@ -77,6 +79,8 @@ export interface PlanOptions {
   gentle?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
   shape?: number;
+  /** Which fingers stay down when the bow leaves their string: see ringing.ts. "chord" by default. */
+  ring?: Ring;
   /** How freely the bow is drawn: quick strokes broader, recoveries light, and legato turns, emphasis that leans in. 1 by default, unless the score has a `draw:`; 0 for not at all. See DRAW in bowing.ts. */
   draw?: number;
 }
@@ -125,6 +129,9 @@ export interface Action {
   rings?: number; // how much the stroke lets go once it speaks
   leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
+  /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */
+  early?: { string: number; stop: number; ahead: number; leaves: number[] }[];
+  keep?: number[]; // from now on, the strings whose finger stays down when the bow is elsewhere
   catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
   landing?: number; // ...already moving, at this share of its speed
@@ -141,6 +148,7 @@ export interface Plan {
   compromises: string[];
   shifts: number; // of the left hand
   slides: ShiftKind[]; // the shifts that are heard
+  kept: Kept[]; // the fingers left down for their notes to ring on
   /** How much slower than written each passage goes, to suit the body. */
   slower: Map<string, number>;
   retakes: number; // strokes where the bow was set down elsewhere on its hair
@@ -569,6 +577,8 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const articulation = opts.articulation ?? score.meta.articulation ?? "held";
   if (!isArticulation(articulation)) throw new Error(`unknown articulation "${articulation}"`);
   if (opts.wrist && !isWrist(opts.wrist)) throw new Error(`unknown wrist "${String(opts.wrist)}"`);
+  const ring = opts.ring ?? score.meta.ring ?? "chord";
+  if (!isRing(ring)) throw new Error(`unknown ring "${ring}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
   const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
@@ -581,11 +591,11 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     baroque,
   };
   const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
-    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, passages, slides);
+    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, passages, slides, { ring, chords });
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; a baroque player breathes there
   if (baroque && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
-  const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower } = voices;
+  const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices;
   loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
-  return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
+  return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, kept, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }

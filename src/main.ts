@@ -321,6 +321,18 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
     t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.1 - depth);
     setToolOpacity(t.secondFinger, 1);
   }
+
+  // the fingers left down on other strings
+  const kept = played.keptFingers;
+  while (t.keptFingers.length < kept.length) {
+    const finger = makeFinger();
+    t.leftFinger.parent!.add(finger);
+    t.keptFingers.push(finger);
+  }
+  t.keptFingers.forEach((finger, i) => {
+    finger.visible = i < kept.length;
+    if (kept[i]) finger.position.set(laneX(kept[i].string, kept[i].fingerPos), view.sToY(kept[i].fingerPos), 0.015);
+  });
 }
 
 requestAnimationFrame(frame);
