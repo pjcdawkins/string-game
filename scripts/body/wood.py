@@ -31,6 +31,7 @@ LOSS, LOSS_TOP = 0.035, 0.018  # loss factor at 1 kHz, and how much more there i
 SIDE = 0.5  # of the mid on average (rms) at high frequencies; one mode may well go mostly to one side
 SEED, SIDE_SEED = 100, 1  # another seed is another violin
 LOWEST_CORRECTED = 1125.0
+TOGETHER = 0.2  # octaves
 
 source = (ROOT / "src/audio/dsp/bodyModes.ts").read_text()
 table = source[source.index("<fit:MODES>") : source.index("</fit:MODES>")]
@@ -97,7 +98,12 @@ def wood(instrument, bridge):
     at, level = balance(instrument, bridge)
     want = np.interp(np.log2(modes[:, 0]), at, level)
     for _ in range(25):
-        modes[:, 2] *= 10 ** (np.clip(want - np.interp(modes[:, 0], F, thirds(response(modes))), -6, 6) / 40)
+        off = np.clip(want - np.interp(modes[:, 0], F, thirds(response(modes))), -6, 6)
+        if instrument == "cello":  # neighbours together: one by one, the measured mode at D4's 293 Hz was corrected away
+            octaves = np.log2(modes[:, 0])
+            near = np.exp(-0.5 * (np.subtract.outer(octaves, octaves) / TOGETHER) ** 2)
+            off = near @ off / near.sum(1)
+        modes[:, 2] *= 10 ** (off / 40)
     depends = SIDE * np.clip(np.log2(plates[:, 0] / 900) / 1.3, 0, 1)
     # as strong as the mids around it: one alone can have been corrected a lot
     fitted = (modes[:, 2] / start)[len(low) :]
