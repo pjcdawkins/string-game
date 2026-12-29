@@ -6,6 +6,8 @@ import { STRESSES } from "../recording/bowing";
 import { formatScore, parseScore, validateScore } from "../recording/score";
 import { bowFor } from "../src/player/dynamics";
 import { OPEN_FREQ, agreement } from "../src/intonation";
+import { sharpness } from "../src/audio/dsp/StringSim";
+import { STRINGS_OF, helmholtzAmp2 } from "../src/instrument";
 import text from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import plainText from "../recording/scores/double-stops.txt?raw";
 
@@ -347,6 +349,13 @@ describe("tuning two notes together", () => {
     for (const cents of upper("fixed")) expect(cents).toBeCloseTo(0, 9);
     // an ordinary one leaves both
     for (const cents of upper(undefined, "")) expect(cents).toBeCloseTo(0, 9);
+  });
+
+  it("has a bow that is harder than the ordinary one pull an open D up by some cents, and the ordinary one not", () => {
+    const [bowed, hard] = [0.5, 0.7].map((speed) => sharpness(STRINGS_OF.violin[1].spec, helmholtzAmp2(speed, 0.12)));
+    expect(bowed).toBe(0);
+    expect(hard).toBeGreaterThan(4);
+    expect(hard).toBeLessThan(9);
   });
 
   it("allows for where the bow is, which a loud mark brings nearer the bridge", () => {

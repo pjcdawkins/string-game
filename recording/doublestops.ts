@@ -183,19 +183,20 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
 /** How much of the ideal motion's strength (helmholtzAmp2) a string reaches. */
 const REACHED = 0.9;
 /** How far a string sounds above where it is stopped, in cents: it stretches when driven harder than an ordinary bow does
- * (src/instrument.ts), so hardly but when open or low, and under a loud bow. `speed` is the app's setting. */
+ * (src/instrument.ts), so hardly but when open or low, and under a loud bow. `amp2` is the ideal motion's strength. */
 function drift(on: Strung, string: number, amp2: number): number {
   return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * amp2);
 }
-/** How far apart, in cents, the bow pulls `n` and `other` out of tune: `other` above `n`, on average from `from` to `to`, but for the attack. */
+/** How far apart, in cents, the bow pulls `n` and `other` out of tune: `other` above `n`, on average while both sound, but for the attack; of a pair that is too short for that, halfway through. */
 const LISTENS = { afterS: 0.08, everyS: 0.05 };
 function pulledApart(on: Strung, n: PlannedNote, other: PlannedNote, bowAt: (time: number) => { speed: number; distance: number }): number {
   const from = Math.max(n.start, other.start);
   const to = Math.min(n.end, other.end);
-  const count = Math.max(1, Math.floor((to - from - LISTENS.afterS) / LISTENS.everyS));
+  const after = Math.min(LISTENS.afterS, (to - from) / 2);
+  const count = Math.max(1, Math.floor((to - from - after) / LISTENS.everyS));
   let sum = 0;
   for (let i = 0; i < count; i++) {
-    const { speed, distance } = bowAt(Math.min(to, from + LISTENS.afterS + i * LISTENS.everyS));
+    const { speed, distance } = bowAt(from + after + i * LISTENS.everyS);
     const contact = contactFor([n, other], distance);
     const [own, others] = [n, other].map(({ stop }) => helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
     sum += drift(on, other.string, others) - drift(on, n.string, own);

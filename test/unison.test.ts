@@ -59,7 +59,9 @@ it("plays the double D that opens the Allemanda in tune with itself, though the 
     sim.process(out);
   }
   for (const since of [0.2, 0.35, 0.5]) {
+    for (const x of heard) expect(Math.max(...x.slice((a.start + since) * RATE, (a.start + since + 0.08) * RATE))).toBeGreaterThan(0.01); // they do sound
     const [first, second] = [a, b].map((n, k) => centsOff(heard[k], a.start + since, a.start + since + 0.08, n.freq));
     expect(Math.abs(first - second)).toBeLessThan(2.5);
+    expect(Math.abs(first + second) / 2).toBeLessThan(2.5); // and at the pitch that is written
   }
 });
