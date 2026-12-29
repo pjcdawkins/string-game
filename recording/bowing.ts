@@ -276,6 +276,8 @@ export interface BowStroke {
   quickest?: number;
   /** The share of it with two strings sounding. */
   paired?: number;
+  /** The share of it on the lower two strings. */
+  low?: number;
   /** It starts on two strings at once. */
   onTwo?: boolean;
   /** When the notes under it start, whichever voice has them. */
@@ -627,9 +629,10 @@ function shapeUnder(stroke: BowStroke, end: number, style: BowStyle): { time: nu
 }
 
 /** A cello blurts more easily than a violin, and its player is careful. A note that blooms is played lightly: what is less bow elsewhere is also less weight, further from the bridge
- * and less hair there, by the power `light`. And a swell and a strong beat do not add up in full: of what is more than a downbeat at mf only `above` is left (in doublings), and
+ * and less hair there, by the power `light`: but not on the C and the G, which need
+ * their weight to speak. And a swell and a strong beat do not add up in full: of what is more than a downbeat at mf only `above` is left (in doublings), and
  * the extra bow of such strokes goes down by that to the power `bow`. */
-const REIN = { light: 2, above: 0.2, bow: 1.5 };
+const REIN = { light: { high: 2, low: 0.6 }, above: 0.2, bow: 1.5 };
 const rein = (power: number): number => Math.max(1, power) ** (REIN.above - 1);
 
 function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: { time: number; light: number }[]): Drawn {
@@ -656,7 +659,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   // the quickest note decides: the arm does not change its ways within a stroke
   const { quickest = end - first.start, slur } = stroke;
   const reined = (c: typeof now): number => {
-    const light = c.touch ** REIN.light;
+    const light = c.touch ** (REIN.light.high + (REIN.light.low - REIN.light.high) * (stroke.low ?? 0));
     return light * (cello ? rein(weight * c.weight * c.loud * c.level * light) : 1);
   };
   const bowAt = (c: typeof now): DynamicBow => bowFor(c.loud * c.level * reined(c), quickest, slur);

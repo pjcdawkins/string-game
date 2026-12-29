@@ -423,6 +423,43 @@ describe("StringSim", () => {
       }
   });
 
+  it("slides past the fingerboard and back under the bow without a click or a wrong pitch", () => {
+    // the hair that fits changes on the way
+    for (const k of [1, 2]) {
+      const [hair, point] = [STRINGS[k].spec, { ...STRINGS[k].spec, hair: undefined }].map((spec) => {
+        const sim = new StringSim(FS);
+        sim.setString(spec);
+        sim.bodyMix = 0;
+        sim.fingerOn = true;
+        sim.fingerPressure = 1;
+        sim.bowOn = true;
+        sim.bowForce = 0.5;
+        const out = new Float32Array(128 * 750);
+        for (let i = 0; i < out.length; i += 128) {
+          const t = i / FS;
+          const stop = t < 0.5 ? 0.7 : 0.7 + 0.23 * Math.sin(Math.PI * Math.min(1, (t - 0.5) / 0.8));
+          sim.fingerPosition = stop - FINGER_RADIUS;
+          sim.bowPosition = 1 - 0.15 * (1 - stop);
+          sim.bowVelocity = 0.2 * Math.min(1, t / 0.1);
+          sim.process(out.subarray(i, i + 128));
+        }
+        expectNoNaN(out);
+        const jump = (from: number, to: number): number => {
+          let most = 0;
+          for (let i = Math.round(from * FS); i < to * FS; i++) most = Math.max(most, Math.abs(out[i] - out[i - 1]));
+          return most;
+        };
+        // back in time: it repeats after five periods of the note, to the sample
+        const tail = out.subarray(Math.round(1.5 * FS), Math.round(1.95 * FS));
+        const again = autocorr(tail, Math.round((5 * FS * 0.3) / STRINGS[k].spec.f0)) / autocorr(tail, 0);
+        return { click: jump(0.5, 1.3) / jump(0.2, 0.5), again };
+      });
+      expect(hair.click, `string ${k}`).toBeLessThan(2 * point.click);
+      expect(hair.again, `string ${k}`).toBeGreaterThan(point.again - 0.1);
+      expect(hair.again, `string ${k}`).toBeGreaterThan(0.8);
+    }
+  }, 30000);
+
   it("the hair takes energy from a ringing string when the bow is still, and adds none", () => {
     for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
       for (const share of [0.3, 0.8, 1])

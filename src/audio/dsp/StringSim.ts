@@ -130,7 +130,7 @@ export interface StringSpec {
   impedance?: number;
   /** The bow's hair: how wide the ribbon is, as a fraction of the open string (0, or omitted, for a point),
    * and how much the whole of it gives lengthwise, as a share of the string's own give. See MAX_BUNDLES. */
-  hair?: { width: number; gives: number };
+  hair?: { width: number; gives: number; most?: number }; // and the most of it that this string takes, as a share
   /** Bow force on the string per unit of `bowForce`: 1, or omitted, for a violin's bow. */
   bowWeight?: number;
 }
@@ -643,6 +643,23 @@ export class StringSim {
     this.shareWeight();
   }
 
+  /** More or fewer of the bundles from here on. The string under them goes to the segments beside them, or comes from them, with the waves that are on it. */
+  private fitHair(count: number): void {
+    const was = this.across;
+    const mean = (a: Float64Array): number => a.subarray(0, this.bundles).reduce((sum, v) => sum + v, 0) / this.bundles;
+    for (const a of [this.twist, this.heat, this.hairMoves]) a.fill(mean(a));
+    this.bundles = count;
+    const dB = Math.max(1, this.dB.value + was - this.across);
+    const dC = Math.max(1, this.dC.value + was - this.across);
+    this.dB.jump(dB);
+    this.dC.jump(dC);
+    for (let i = 0; i < count; i++) {
+      this.goesOn[i] = this.bR.read(dB + i);
+      this.comesBack[i] = this.cL.read(dC + count - 1 - i);
+    }
+    this.shareWeight();
+  }
+
   /** The string under the hair lies between the segments to its two sides: half of it (samples), from the contact point. */
   private get across(): number {
     return (this.bundles - 1) / 2;
@@ -651,7 +668,7 @@ export class StringSim {
   /** The weight over the width: even when flat; tilted, less and less toward the bridge, until only the edge is left. */
   private shareWeight(): void {
     const n = this.bundles;
-    const { bowHair } = this;
+    const bowHair = Math.min(this.bowHair, this.spec.hair?.most ?? 1);
     if (this.hairOn < 0 || Math.abs(bowHair - this.hairOn) < 1e-3) this.hairOn = bowHair;
     else this.hairOn += (bowHair - this.hairOn) * (1 - Math.exp(-BLOCK / (HAIR_ROLLS_S * this.fs)));
     const tilt = 1 - Math.max(0, Math.min(1, this.hairOn));
@@ -1011,10 +1028,7 @@ export class StringSim {
     const stopped = this.effectiveRf() > 4;
     const room = (stopped ? 1 - pf : 1) * oneWay - (this.material.phaseDelay() + comp) / 2 - 2 * MIN;
     const fits = Math.max(1, Math.min(this.wide, 1 + Math.floor(room)));
-    if (fits !== this.bundles) {
-      this.bundles = fits;
-      this.shareWeight();
-    }
+    if (fits !== this.bundles) this.fitHair(fits);
     const { across } = this;
     let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2 - across;
     let dC = (1 - pb) * oneWay - comp / 2 - across;

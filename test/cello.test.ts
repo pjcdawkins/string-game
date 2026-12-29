@@ -50,6 +50,24 @@ describe("under the automatic bow", () => {
       }
     }
   });
+
+  it("the C holds its note under a slow and heavy bow, at the usual amount of hair", () => {
+    const { spec } = CELLO_STRINGS[0];
+    for (const [force, speed] of [[0.65, 0.1], [0.9, 0.1], [1.2, 0.22]]) {
+      const sim = new ViolinSim(FS, CELLO_STRINGS.map((s) => s.spec), 0, BODY_OF.cello);
+      sim.bowOn = true;
+      sim.bowPosition = 0.88;
+      sim.bowForce = force;
+      const out = new Float32Array(128 * 500);
+      for (let i = 0; i < out.length; i += 128) {
+        sim.bowVelocity = speed * Math.min(1, i / FS / 0.1);
+        sim.process(out.subarray(i, i + 128));
+      }
+      const { regime, cents } = regimeAt(out, 1, spec.f0);
+      expect(regime, `force ${force}`).toBe("ok");
+      expect(Math.abs(cents), `force ${force}`).toBeLessThan(35);
+    }
+  });
 });
 
 it("the tuner reads every open string, down to the C", () => {

@@ -135,8 +135,9 @@ const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 2 * Math.sqrt(impedance / 
  * with the violin's values its strings would ring for three times as long. It may well be
  * above 1 for that reason. The rest follows the violin's grading. See MODEL_NOTES.md, "Cello". */
 export const CELLO_STRINGS: InstrumentString[] = [
-  { name: "C2", numeral: "IV", spec: { ...CELLO[0], loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[0] } },
-  { name: "G2", numeral: "III", spec: { ...CELLO[1], loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[1] } },
+  // a slow string has the whole width of the hair under each slip: with much of it the C and the G speak late, and the C goes flat and rough under a slow heavy bow
+  { name: "C2", numeral: "IV", spec: { ...CELLO[0], hair: { ...CELLO[0].hair!, most: 0.35 }, loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[0] } },
+  { name: "G2", numeral: "III", spec: { ...CELLO[1], hair: { ...CELLO[1].hair!, most: 0.5 }, loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[1] } },
   { name: "D3", numeral: "II", spec: { ...CELLO[2], loss: 1.2, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[2] } },
   { name: "A3", numeral: "I", spec: { ...CELLO[3], loss: 1, nonlinearity: 0.2, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[3] } },
 ];

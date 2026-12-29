@@ -505,6 +505,13 @@ by up to 12%, but always by 7% in quick notes, and not in the strongest strokes,
 
 - *Starting on the edge*, and laying the rest down once the note speaks, is what players say they do. It brought the brightness back at every start and hardly less noise.
 
+**The cello's low strings take less of it**: half on the G and 35% on the C (`most` in `instrument.ts`). "In interactive mode, the bow pressure seems ok on most strings but a bit too heavy on the cello C", and in the pieces "the cello strings are not speaking very well on changing strings". With 80% the C was flat by 72 cents and rough at a pressure of 0.9 and
+6 cm/s; the D and the A hold to 1.2. And the light touch for blooming notes (`REIN`) had taken 15 to 30% of the weight and the speed off the low notes, which bloom most: a heavy string needs them to speak, so there it hardly applies. New bows onto the G that start badly (an octave high, late or weak, on the bowed string by itself): 14% before the hair,
+16% with it and 8% now. C notes that settle late: 12 of 45 and now 2. Wrong notes a run in the Suite 4.4 and 4.1 (4 takes).
+
+- *Getting up to speed sooner on a new string* (30 ms for 50, and less of a dip under a slur) made notes speak sooner, 12 ms for 20 under a slur, but not more reliably: 10.1 wrong notes a run. "Was the aim to make them speak faster, or, more reliably?"
+- *A lighter bow on the C* (0.85): 8.3 wrong notes a run for 5.7, in five movements.
+
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 
 **Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 15.0. La Folia 5.7 and 3.7, Menuets 3.3 and 1.0, Paganini 1.7 and 2.3 (+- 0.3 to 1.2 each). In the Caprice's arpeggios (bars 153 to 155) the open A creaked in most takes with 80% of the hair or all of it, and in none with half,

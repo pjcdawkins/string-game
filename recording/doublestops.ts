@@ -588,6 +588,8 @@ export function planVoices(
     if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
     // what of it is on two strings at once, also under or over a note from before
     const [from, to] = [stroke.notes[0].start, bow[k + 1]?.notes[0].start ?? full[k]];
+    const long = lasting.reduce((sum, n) => sum + n.end - n.start, 0);
+    stroke.low = long && lasting.reduce((sum, n) => sum + (n.string < 2 ? n.end - n.start : 0), 0) / long;
     stroke.onTwo = bowed.filter((o) => !o.rolled && !o.grace && o.start <= from + 1e-6 && o.end > from + 1e-6).length > 1;
     const together = lasting.map((n) => {
       const beside = bowed.filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
