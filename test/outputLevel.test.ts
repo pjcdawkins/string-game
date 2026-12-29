@@ -6,7 +6,7 @@ import { FS, playAutoBow } from "./autoBowDriver";
 /**
  * Soft playing must be heard as soft. The engine builds its real graph on a
  * stand-in AudioContext, and strokes from the real player and violin go through
- * it, from where it leaves the body. The room is left out: it is 25 dB down.
+ * it, from where it leaves the body. The room is left out, 17 dB down, and so is the treble shelf.
  */
 class FakeNode {
   to: FakeNode[] = [];
@@ -15,6 +15,7 @@ class FakeNode {
   threshold = { value: -24 };
   knee = { value: 30 };
   ratio = { value: 12 };
+  frequency = { value: 350 };
   attack = { value: 0.003 };
   release = { value: 0.25 };
   port = {};
@@ -76,6 +77,7 @@ async function buildGraph(): Promise<void> {
         createBuffer: (_: number, length: number) => ({ length, copyToChannel: () => {} }),
         createAnalyser: make("analyser"),
         createGain: make("gain"),
+        createBiquadFilter: make("shelf"),
         createConvolver: make("convolver"),
         createDynamicsCompressor: make("compressor"),
         createWaveShaper: make("shaper"),

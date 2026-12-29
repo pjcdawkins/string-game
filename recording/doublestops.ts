@@ -26,7 +26,7 @@ import { WHOLE, midi, pitchName } from "./score";
 import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
-import { BRIDGE_SHARE, COST, MAX_STOP, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
+import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
 import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
@@ -197,7 +197,7 @@ function pulledApart(on: Strung, n: PlannedNote, other: PlannedNote, bowAt: (tim
   let sum = 0;
   for (let i = 0; i < count; i++) {
     const { speed, distance } = bowAt(from + after + i * LISTENS.everyS);
-    const contact = contactFor([n, other], distance);
+    const contact = contactFor([n, other], distance, on.instrument);
     const [own, others] = [n, other].map(({ stop }) => helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
     sum += drift(on, other.string, others) - drift(on, n.string, own);
   }
@@ -588,6 +588,8 @@ export function planVoices(
     if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
     // what of it is on two strings at once, also under or over a note from before
     const [from, to] = [stroke.notes[0].start, bow[k + 1]?.notes[0].start ?? full[k]];
+    const long = lasting.reduce((sum, n) => sum + n.end - n.start, 0);
+    stroke.low = long && lasting.reduce((sum, n) => sum + (n.string < 2 ? n.end - n.start : 0), 0) / long;
     stroke.onTwo = bowed.filter((o) => !o.rolled && !o.grace && o.start <= from + 1e-6 && o.end > from + 1e-6).length > 1;
     const together = lasting.map((n) => {
       const beside = bowed.filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
@@ -599,7 +601,7 @@ export function planVoices(
   const evenly = unders.map((under) =>
     under.map((n, i) => {
       const alone = !planned.some((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
-      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n])) : undefined };
+      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n], 1, on.instrument)) : undefined };
     })
   );
   if (style.even) {
@@ -712,10 +714,10 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
     if (weighted.length) force = planned.get(weighted[weighted.length - 1]);
     const held = at(time);
     if (!held.length) continue; // off the string
-    const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
-    const contact = Math.max(safe, contactFor(held, distance));
+    const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - STANDS_OUT.cello * BRIDGE_SHARE * (1 - held[0].stop) : 0;
+    const contact = Math.max(safe, contactFor(held, distance, instrument));
     // the least weight goes with 1 / distance squared: as far as it does get further out
-    const usual = Math.max(safe, contactFor(held, distance / further));
+    const usual = Math.max(safe, contactFor(held, distance / further, instrument));
     const share = ((1 - usual) / (1 - contact)) ** 2;
     for (const a of weighted) a.force = planned.get(a)! * share;
     const change: Partial<Action> = {};

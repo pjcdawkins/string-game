@@ -14,10 +14,12 @@ import { peakCatcher } from "./peakCatcher";
 import { controlSetters, packTrack } from "./track";
 import type { ControlName, Track } from "./track";
 
-/** Wet mix level; kept low so the reverb stays an ambience, not an effect. The
- * convolver normalises by the response's own energy and length, so re-measure
+/** Where it is heard from: a step back, not with an ear at the bow, where the hair hisses. From there the room says more, and the highs, which leave the instrument in narrow
+ * beams, less: a shelf of `treble` dB around `from` Hz. */
+const HEARD = { treble: -3.5, from: 2500 };
+/** Wet mix level: the reverb is an ambience, not an effect. The convolver normalises by the response's own energy and length, so re-measure
  * the wet level whenever `roomImpulse` changes. */
-const REVERB_WET = 0.11;
+const REVERB_WET = 0.275;
 
 /** Level into the limiter (-5 dB): most strokes at the default speed and pressure
  * just fit under it, so soft and loud are heard as played and only louder peaks
@@ -316,7 +318,10 @@ export class Engine {
       const strings = ctx.createGain();
       strings.gain.value = STRINGS_LEVEL;
       strings.connect(analyser);
-      const heard = ctx.createGain();
+      const heard = ctx.createBiquadFilter();
+      heard.type = "highshelf";
+      heard.frequency.value = HEARD.from;
+      heard.gain.value = HEARD.treble;
       OUTPUTS.forEach((instrument, i) => {
         const body = makeBody(ctx, instrument);
         node.connect(strings, i);
@@ -414,13 +419,10 @@ export class Engine {
     this.controls.setBowOn(on);
   }
 
-  /** Bow-hair ribbon width (a fraction of the open-string length): the bow's
-   * tilt, from flat hair (wide, stable, rounder) to on-edge (narrow → a point
-   * contact, brighter and more responsive). The input layer pushes it every
-   * frame (like the other bow params) so dragging the Hair slider takes effect
-   * mid-stroke; the RibbonAverager absorbs the window-length steps click-free. */
-  setBowHairWidth(width: number): void {
-    this.controls.setBowHairWidth(width);
+  /** How much of the bow's hair is on the string, from the edge (brighter) to flat (rounder). The
+   * input layer pushes it every frame, so dragging the Hair slider takes effect in mid-stroke. */
+  setBowHair(share: number): void {
+    this.controls.setBowHair(share);
   }
 
   setFinger(on: boolean, pos: number, pressure: number): void {

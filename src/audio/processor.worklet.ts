@@ -204,7 +204,7 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.bowVelocity = parameters.bowVelocity[0];
     sim.bowForce = parameters.bowForce[0];
     sim.bowPosition = parameters.bowPosition[0];
-    sim.bowHairWidth = parameters.bowHairWidth[0];
+    sim.bowHair = parameters.bowHair[0];
     sim.fingerOn = parameters.fingerOn[0] > 0.5;
     sim.fingerPosition = parameters.fingerPosition[0];
     sim.fingerPressure = parameters.fingerPressure[0];

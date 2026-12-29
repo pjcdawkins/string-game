@@ -95,7 +95,7 @@ export class ViolinSim {
   bowVelocity = 0;
   bowForce = 0.3;
   bowPosition = 0.88;
-  bowHairWidth = 0; // bow-hair ribbon width; 0 = point contact (see StringSim.bowHairWidth)
+  bowHair = 0.8; // how much of the hair is on the string: see StringSim.bowHair
   fingerOn = false;
   fingerPosition = 0.3;
   fingerPressure = 0;
@@ -203,7 +203,7 @@ export class ViolinSim {
     s.bowVelocity = this.bowVelocity;
     s.bowForce = this.bowForce;
     s.bowPosition = this.bowPosition;
-    s.bowHairWidth = this.bowHairWidth;
+    s.bowHair = this.bowHair;
     s.fingerOn = this.fingerOn;
     s.fingerPosition = this.fingerPosition;
     s.fingerPressure = this.fingerPressure;

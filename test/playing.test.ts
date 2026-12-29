@@ -448,7 +448,7 @@ async function improvise(r: Rig, steps: number): Promise<void> {
       pick([
         () => (state.fingerOn = false),
         () => (state.bowForce = between(0.05, 1.2)),
-        () => (state.bowHairWidth = between(0, 0.08)),
+        () => (state.bowHair = between(0.1, 1)),
         () => (state.tool = pick(["bow", "bow", "pick", "finger"])),
         () => (state.leftMode = pick(["press", "half", "touch"])),
         () => (state.guides = pick(["off", "major", "minor", "chromatic"])),

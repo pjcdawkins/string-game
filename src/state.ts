@@ -41,7 +41,7 @@ export const PLAYER_DEFAULTS: Readonly<PlayerState> = {
   leftMode: "press",
   autoBow: false,
   bowForce: 0.45,
-  bowHairWidth: 0, // bow-hair width / tilt; 0 = point contact (the original model). Opt-in via the "Hair" slider.
+  bowHair: 0.8, // how much of the hair is on the string; players seldom use quite all of it
   autoBowSpeed: 0.22,
   fingerOn: false,
   fingerPos: 0.3,

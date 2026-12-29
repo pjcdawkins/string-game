@@ -9,7 +9,7 @@
  *   1  | D4/8. E4/16 F4/16( G4/16) A4/16t r/16 [A3 E4]/4.
  *
  * A note is pitch/length: scientific pitch (C4 is middle C, with # and b), and
- * a length of 1, 2, 4, 8, 16 or 32, plus "." for dotted, ".." for double dotted or "t" for a note of a
+ * a length of 1, 2, 4, 8, 16, 32 or a plain 64, plus "." for dotted, ".." for double dotted or "t" for a note of a
  * triplet, or 4:7 and 4:9 for a quarter divided into seven or nine. "(" and ")" after a note open and close a slur, [..] is a chord and
  * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
  * "tr" is a trill on the (top) note, "mo" a mordent, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
@@ -103,6 +103,7 @@ export const last = <T>(list: readonly T[]): T | undefined => list[list.length -
 
 /** Every written length, in ticks. */
 const LENGTHS = new Map<string, number>();
+LENGTHS.set("64", WHOLE / 64);
 for (const n of [1, 2, 4, 8, 16, 32]) {
   LENGTHS.set(`${n}`, WHOLE / n);
   LENGTHS.set(`${n}.`, (WHOLE / n) * 1.5);

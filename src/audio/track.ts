@@ -12,7 +12,7 @@ export const CONTROLS = [
   // room for the hardest string crossing, on two strings: full pressure, fastest bow (3.65 each)
   { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 8, automationRate: "k-rate" },
   { name: "bowPosition", defaultValue: 0.88, minValue: 0, maxValue: 1, automationRate: "k-rate" },
-  { name: "bowHairWidth", defaultValue: 0, minValue: 0, maxValue: 0.2, automationRate: "k-rate" },
+  { name: "bowHair", defaultValue: 0.8, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "fingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "fingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },
   { name: "fingerPressure", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
@@ -43,8 +43,8 @@ export function controlSetters(set: (name: ControlName, value: number) => void) 
     setBowOn(on: boolean): void {
       set("bowOn", on ? 1 : 0);
     },
-    setBowHairWidth(width: number): void {
-      set("bowHairWidth", width);
+    setBowHair(share: number): void {
+      set("bowHair", share);
     },
     setFinger(on: boolean, position: number, pressure: number): void {
       set("fingerOn", on ? 1 : 0);

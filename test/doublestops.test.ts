@@ -6,7 +6,7 @@ import { FINGER_RADIUS, STRINGS } from "../src/instrument";
 import { keyBite, keyRamp } from "../src/player/keyAttack";
 import { Player } from "../src/player/player";
 import type { LeftMode } from "../src/player/player";
-import { freqToNote, state } from "../src/state";
+import { PLAYER_DEFAULTS, freqToNote, state } from "../src/state";
 import { simViolin } from "./simViolin";
 
 /** One bow on two strings. See MODEL_NOTES "Double stops"; the wide sweeps are in
@@ -275,4 +275,31 @@ describe("the player's double stops", () => {
     p.hands.doubleStop({ string: 1, position: 0.2 }, { string: 2, position: 0.6 });
     expect(p.hands.implementMin()).toBeCloseTo(0.66);
   });
+});
+
+it("rolls onto the edge of the hair for a harmonic on either string, as one bow plays both", () => {
+  const hairWith = (leftMode: "press" | "touch", low: number | null, high: number | null): number => {
+    const sim = new ViolinSim(48000, STRINGS.map((s) => s.spec), 1);
+    const hands = new Player({ ...PLAYER_DEFAULTS, tool: "bow", leftMode, stringIdx: 1 }, simViolin(sim));
+    hands.doubleStop({ string: 1, position: low }, { string: 2, position: high });
+    hands.update(1 / 60);
+    return sim.bowHair;
+  };
+  expect(hairWith("press", null, 0.5)).toBeCloseTo(0.8, 6);
+  expect(hairWith("touch", null, null)).toBeCloseTo(0.8, 6);
+  expect(hairWith("touch", null, 0.5)).toBeCloseTo(0.3, 6);
+  expect(hairWith("touch", 0.5, null)).toBeCloseTo(0.3, 6);
+});
+
+it("has as much of the hair near the bridge whichever of the two strings is the first", () => {
+  const hairFrom = (stringIdx: number): number => {
+    const sim = new ViolinSim(48000, STRINGS.map((s) => s.spec), stringIdx);
+    const hands = new Player({ ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press", stringIdx }, simViolin(sim));
+    hands.bowPos = 0.95;
+    hands.doubleStop({ string: 1, position: null }, { string: 2, position: 0.5 });
+    hands.update(1 / 60);
+    return sim.bowHair;
+  };
+  expect(hairFrom(1)).toBeLessThan(0.6);
+  expect(hairFrom(2)).toBeCloseTo(hairFrom(1), 6);
 });

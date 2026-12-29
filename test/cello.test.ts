@@ -7,7 +7,7 @@ import { detectPitch } from "../src/audio/pitch";
 import { CONTROLS, packTrack } from "../src/audio/track";
 import { CELLO_STRINGS, STRINGS } from "../src/instrument";
 import { isPlayingKey } from "../src/input/keyboard";
-import { BOW_HAIR_UI_MAX } from "../src/player/player";
+import { BOW_HAIR } from "../src/player/player";
 import { state } from "../src/state";
 
 const FS = 48000;
@@ -43,11 +43,29 @@ describe("under the automatic bow", () => {
   });
 
   it("the open C speaks however flat the hair and whatever the bow's noise", () => {
-    for (const hair of [0, BOW_HAIR_UI_MAX / 2, BOW_HAIR_UI_MAX]) {
+    for (const hair of [BOW_HAIR.least, 0.5, 0.8, BOW_HAIR.most]) {
       for (let n = 0; n < 4; n++) {
         const take = playAutoBow({ instrument: "cello", string: 0, hair, speed: 0.22, seconds: 1.2 });
         for (const t of [0.5, 0.8, 1.1]) expect(regimeAt(take.audio, t, take.f0).regime, `hair ${hair}`).toBe("ok");
       }
+    }
+  });
+
+  it("the C holds its note under a slow and heavy bow, at the usual amount of hair", () => {
+    const { spec } = CELLO_STRINGS[0];
+    for (const [force, speed] of [[0.65, 0.1], [0.9, 0.1], [1.2, 0.22]]) {
+      const sim = new ViolinSim(FS, CELLO_STRINGS.map((s) => s.spec), 0, BODY_OF.cello);
+      sim.bowOn = true;
+      sim.bowPosition = 0.88;
+      sim.bowForce = force;
+      const out = new Float32Array(128 * 500);
+      for (let i = 0; i < out.length; i += 128) {
+        sim.bowVelocity = speed * Math.min(1, i / FS / 0.1);
+        sim.process(out.subarray(i, i + 128));
+      }
+      const { regime, cents } = regimeAt(out, 1, spec.f0);
+      expect(regime, `force ${force}`).toBe("ok");
+      expect(Math.abs(cents), `force ${force}`).toBeLessThan(35);
     }
   });
 });

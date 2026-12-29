@@ -157,7 +157,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
         // from the air too, and as gently, but for two strings at once
         const rung = ringing[ringing.length - 1];
         if (rung?.end === Infinity) rung.end = a.time;
-        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, ...(!player.secondString && { bites: soft.bites, gathers: soft.gathers }) });
+        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, ...(!player.secondString && { bites: soft.bites, heads: steadySpeed(state.autoBowSpeed), gathers: soft.gathers }) });
       }
       again(player.bowDir);
       strokes.push(a.time);
@@ -170,10 +170,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (leant?.end === Infinity) leant.end = a.time;
       if (a.leans && a.give && a.bow && !starts) leaning.push({ time: a.time, end: Infinity, leans: a.leans, crossing: bowed().some((s) => !from.includes(s)) });
       const fromAir = a.bites !== undefined && !(a.give && !starts);
-      if (a.rings || fromAir || a.gathers) ringing.push({ time: a.time, end: Infinity, rings: a.rings ?? 0, ...(fromAir && { bites: a.bites }), ...(a.gathers && { gathers: a.gathers }) });
+      if (a.rings || fromAir || a.gathers) ringing.push({ time: a.time, end: Infinity, rings: a.rings ?? 0, ...(fromAir && { bites: a.bites, heads: steadySpeed(state.autoBowSpeed) }), ...(a.gathers && { gathers: a.gathers }) });
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
+      if (sinceTurn) {
+        const crossing = bowed().some((s) => !from.includes(s));
+        turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && instrument === "cello" && { drawsIn: true }) });
+      }
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -231,6 +234,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, speed, instrument === "cello").map((e) => ({ ...e, name })));
     track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...leant].sort((x, y) => x.time - y.time);
   }
+  // the fingers roll the stick from one amount of hair to the next, never in a jump
+  const hair = rolled(actions.flatMap((a) => (a.hair !== undefined ? [{ time: a.time, value: a.hair }] : [])), end);
+  if (hair.length) {
+    track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
+  }
   const place = drifting(track);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
@@ -247,6 +255,19 @@ function withGive(controls: Track["controls"], { aim, turns, settled, rolls, cat
     ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
     ...force.map((e) => ({ ...e, name: "bowForce" as const })),
   ].sort((a, b) => a.time - b.time);
+}
+
+/** The fingers start a little ahead (seconds), and take about so long. */
+const ROLLS = { ahead: 0.05, takes: 0.06, step: 0.02 };
+function rolled(wanted: Curve, end: number): Curve {
+  if (!wanted.length) return [];
+  let [now, k] = [wanted[0].value, 0];
+  return Array.from({ length: Math.ceil(end / ROLLS.step) }, (_, i) => {
+    const time = i * ROLLS.step;
+    while (wanted[k + 1]?.time <= time + ROLLS.ahead) k++;
+    now += (wanted[k].value - now) * (1 - Math.exp(-ROLLS.step / ROLLS.takes));
+    return { time, value: now };
+  });
 }
 
 /** Has the bow drift along the string in the track instead of jumping, and says where it then is

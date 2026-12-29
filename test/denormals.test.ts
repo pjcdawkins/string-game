@@ -72,7 +72,7 @@ describe("decay to silence", () => {
     };
     // engage every state: bow with torsion and heat, half and firm finger, hair ribbon,
     // string crossing, pluck
-    v.bowHairWidth = 0.05;
+    v.bowHair = 1;
     v.bowOn = v.fingerOn = true;
     v.bowVelocity = 0.2;
     v.fingerPressure = 0.45; // half-pressed: the finger grips and slips

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
+import { STANDS_OUT, contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
 import { evenLine, LOUDNESS, shapeAt } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
@@ -377,7 +377,7 @@ describe("turns, fermatas and marked bows", () => {
       return notes.slice(0, 4).map((n) => (1 - actions.filter((x) => x.contact && x.time <= n.start + 1e-6).pop()!.contact!) / (1 - n.stop));
     };
     expect(Math.max(...shares("4"))).toBeGreaterThan(0.14);
-    expect(Math.max(...shares("16"))).toBeLessThan(0.1351);
+    expect(Math.max(...shares("16"))).toBeLessThan(0.1351 * STANDS_OUT.cello);
   });
 
   it("closes only lightly before a repeat", () => {
@@ -504,7 +504,8 @@ describe("turns, fermatas and marked bows", () => {
     for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));
     expect(down[down.length - 1]).toBeLessThan(down[0]);
     expect(up[up.length - 1]).toBeGreaterThan(up[0]);
-    expect(under(4, 6)).toHaveLength(4);
+    // but for where the bow is, which goes with how much of its hair is on the string
+    expect(actions.filter((a) => a.speed !== undefined && a.time > 4 - 1e-6 && a.time < 6 - 1e-6)).toHaveLength(4);
     // no step just after a finger lands
     expect(actions.filter((a) => a.speed !== undefined && notes.some((n) => a.time > n.start + 1e-6 && a.time < n.start + 0.04))).toEqual([]);
   });

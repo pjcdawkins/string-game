@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import type { StringSpec } from "../src/audio/dsp/StringSim";
-import { FINGER_RADIUS, STRINGS } from "../src/instrument";
+import { CELLO_STRINGS, FINGER_RADIUS, STRINGS } from "../src/instrument";
 
 const FS = 48000;
 
@@ -362,81 +362,121 @@ describe("StringSim", () => {
     expect(pont).toBeGreaterThan(tasto * 2.0);
   });
 
-  it("a finite bow-hair width rounds the tone of the low strings", () => {
-    // What the Hair control is for. The ribbon used to do the opposite: its
-    // lagging average pumped the string and added ~10-15 dB at 4-8 kHz here.
-    // Compared as 4-8 kHz energy, flat hair against a point contact, on the
-    // same steady stroke (-1.2 to -1.6 dB on the G,
-    // -0.7 to -4.5 on the D: a string's own damping leaves the hair less to take).
-    const topDb = (k: number, node: number, width: number): number => {
-      let acc = 0;
-      for (let t = 0; t < 4; t++) {
+  /** Harmonics from the 12th to the 28th against the first five (dB), in the middle of a long steady stroke on the open D a tenth of the way along, over a few places of the bow. */
+  const edgeOf = (share: number): number => {
+    const { spec } = STRINGS[1];
+    let [low, high] = [0, 0];
+    for (const beta of [10.2, 10.7, 11.3, 11.9].map((b) => 1 / b)) {
+      const sim = new StringSim(FS);
+      sim.setString(spec);
+      sim.bodyMix = 0;
+      sim.bowHair = share;
+      sim.bowOn = true;
+      sim.bowForce = 2;
+      sim.bowPosition = 1 - beta;
+      const out = new Float32Array(FS);
+      for (let i = 0; i + 128 <= out.length; i += 128) {
+        sim.bowVelocity = 0.35 * Math.min(1, 0.15 + i / FS / 0.2);
+        sim.process(out.subarray(i, i + 128));
+      }
+      expectNoNaN(out);
+      for (let n = 1; n <= 28; n++) {
+        const power = goertzel(out, n * spec.f0, 0.5, 1) ** 2;
+        if (n <= 5) low += power;
+        else if (n >= 12) high += power;
+      }
+    }
+    return 10 * Math.log10(high / low);
+  };
+
+  it("sounds rounder with the hair flat than on its edge", () => {
+    expect(edgeOf(0.1) - edgeOf(1)).toBeGreaterThan(0.5);
+  }, 30000);
+
+  it("says what it sounds, with the string under the hair counted", () => {
+    for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
+      for (const stop of [0, 0.5]) {
+        const sim = new StringSim(FS, 30);
+        sim.setString({ ...spec, nonlinearity: 0 });
+        sim.fingerOn = stop > 0;
+        sim.fingerPosition = stop - FINGER_RADIUS;
+        sim.fingerPressure = 1;
+        render(sim, 0.2);
+        expect(Math.abs(1200 * Math.log2(sim.getState().freq / (spec.f0 / (1 - stop)))), `${spec.f0} Hz, stop ${stop}`).toBeLessThan(5);
+      }
+  });
+
+  it("is in tune past the fingerboard too, as far as with a point, where the hair is wider than what sounds", () => {
+    for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
+      for (const stop of [0.84, 0.9, 0.93]) {
+        const [hair, point] = [spec, { ...spec, hair: undefined }].map((of) => {
+          const sim = new StringSim(FS, 30);
+          sim.setString({ ...of, nonlinearity: 0 });
+          sim.fingerOn = true;
+          sim.fingerPosition = stop - FINGER_RADIUS;
+          sim.fingerPressure = 1;
+          sim.bowPosition = 1 - 0.13 * (1 - stop);
+          render(sim, 0.2);
+          return sim.getState().freq;
+        });
+        expect(Math.abs(1200 * Math.log2(hair / point)), `${spec.f0} Hz, stop ${stop}`).toBeLessThan(5);
+      }
+  });
+
+  it("slides past the fingerboard and back under the bow without a click or a wrong pitch", () => {
+    // the hair that fits changes on the way
+    for (const k of [1, 2]) {
+      const [hair, point] = [STRINGS[k].spec, { ...STRINGS[k].spec, hair: undefined }].map((spec) => {
         const sim = new StringSim(FS);
-        sim.setString(STRINGS[k].spec);
+        sim.setString(spec);
         sim.bodyMix = 0;
-        sim.bowHairWidth = width;
         sim.fingerOn = true;
-        sim.fingerPosition = node - FINGER_RADIUS;
         sim.fingerPressure = 1;
         sim.bowOn = true;
-        sim.bowForce = 0.45;
-        sim.bowPosition = 0.88;
-        const out = new Float32Array(Math.round((0.75 * FS) / 128) * 128);
+        sim.bowForce = 0.5;
+        const out = new Float32Array(128 * 750);
         for (let i = 0; i < out.length; i += 128) {
-          sim.bowVelocity = 0.22 * Math.min(1, (i + 128) / FS / 0.1);
+          const t = i / FS;
+          const stop = t < 0.5 ? 0.7 : 0.7 + 0.23 * Math.sin(Math.PI * Math.min(1, (t - 0.5) / 0.8));
+          sim.fingerPosition = stop - FINGER_RADIUS;
+          sim.bowPosition = 1 - 0.15 * (1 - stop);
+          sim.bowVelocity = 0.2 * Math.min(1, t / 0.1);
           sim.process(out.subarray(i, i + 128));
         }
         expectNoNaN(out);
-        // the whole band, so pitch drift under a loud bow cannot skew it
-        for (let f = 4000; f < 8000; f += 4) acc += goertzel(out, f, 0.5, 0.75) ** 2;
-      }
-      return 10 * Math.log10(acc);
-    };
-    expect(topDb(0, 0.206, 0.06) - topDb(0, 0.206, 0)).toBeLessThan(-0.4);
-    expect(topDb(1, 0.251, 0.06) - topDb(1, 0.251, 0)).toBeLessThan(-0.2);
+        const jump = (from: number, to: number): number => {
+          let most = 0;
+          for (let i = Math.round(from * FS); i < to * FS; i++) most = Math.max(most, Math.abs(out[i] - out[i - 1]));
+          return most;
+        };
+        // back in time: it repeats after five periods of the note, to the sample
+        const tail = out.subarray(Math.round(1.5 * FS), Math.round(1.95 * FS));
+        const again = autocorr(tail, Math.round((5 * FS * 0.3) / STRINGS[k].spec.f0)) / autocorr(tail, 0);
+        return { click: jump(0.5, 1.3) / jump(0.2, 0.5), again };
+      });
+      expect(hair.click, `string ${k}`).toBeLessThan(2 * point.click);
+      expect(hair.again, `string ${k}`).toBeGreaterThan(point.again - 0.1);
+      expect(hair.again, `string ${k}`).toBeGreaterThan(0.8);
+    }
   }, 30000);
 
-  it("the finite-hair contact never adds energy relative to the bow", () => {
-    // The bound that keeps the ribbon junction passive, checked on what the
-    // junction actually emits: friction may only push the string's surface, which
-    // moves at the string's own velocity plus its rolling, toward the bow's speed.
-    interface Junction {
-      sBBow: number;
-      sCBow: number;
-      bL: { read(delay: number): number };
-      bowVelSm: { value: number };
-      roll: number;
-      rollSpring: number;
-    }
-    let worst = -Infinity;
-    for (const { spec } of STRINGS)
-      for (const width of [0.05, 0.08])
-        for (const force of [0.15, 0.45, 1])
-          for (const speed of [0.03, 0.2, 0.4, -0.2]) {
-            const sim = new StringSim(FS);
-            sim.setString(spec);
-            sim.bowHairWidth = width;
-            sim.bowOn = true;
-            sim.bowForce = force;
-            sim.bowPosition = 0.88;
-            const j = sim as unknown as Junction;
-            for (let i = 0; i < 0.4 * FS; i++) {
-              if (i % 128 === 0) {
-                sim.bowVelocity = speed * Math.min(1, i / FS / 0.1);
-                sim.beginBlock();
-              }
-              sim.tickBridgeRead();
-              const spring = j.rollSpring;
-              sim.tickComplete(0);
-              const bow = j.bowVelSm.value;
-              const roll = j.roll * Math.min(1, Math.max(0, (Math.abs(bow) - 0.005) / 0.015)); // the bow-speed gate
-              const free = j.sBBow + j.sCBow;
-              const out = j.bL.read(1) + j.sBBow; // the wave sent back = v − incoming
-              const surface = out + roll * (out - free - spring);
-              worst = Math.max(worst, (out - free) * (surface - bow));
-            }
-          }
-    expect(worst).toBeLessThan(1e-6); // zero, but for the lines' float32 rounding
+  it("the hair takes energy from a ringing string when the bow is still, and adds none", () => {
+    for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
+      for (const share of [0.3, 0.8, 1])
+        for (const force of [0.15, 1]) {
+          const sim = new StringSim(FS, 30);
+          sim.setString(spec);
+          sim.bowHair = share;
+          sim.bowPosition = 0.88;
+          sim.pluck(0.8);
+          sim.bowOn = true;
+          sim.bowForce = force;
+          sim.bowVelocity = 0;
+          const out = new Float32Array(128 * 700);
+          for (let i = 0; i < out.length; i += 128) sim.process(out.subarray(i, i + 128));
+          const rms = (from: number, to: number): number => Math.sqrt(out.subarray(from, to).reduce((sum, v) => sum + v * v, 0) / (to - from));
+          expect(rms(out.length - 12800, out.length), `${spec.f0} Hz, hair ${share}, force ${force}`).toBeLessThan(0.05 * rms(0, 12800) + 1e-6);
+        }
   }, 30000);
 
   it("flat hair does not jump to the octave on high stops", () => {
@@ -451,7 +491,7 @@ describe("StringSim", () => {
           const sim = new StringSim(FS);
           sim.setString(spec);
           sim.bodyMix = 0;
-          sim.bowHairWidth = 0.08;
+          sim.bowHair = 1;
           sim.fingerOn = true;
           sim.fingerPosition = node - FINGER_RADIUS;
           sim.fingerPressure = 1;
@@ -825,14 +865,14 @@ describe("StringSim", () => {
       // junction pumping energy into the string; with the friction bounded (see
       // tickComplete) the fundamental holds with the classic curve too. Fraction
       // of heavy near-bridge strokes that keep the ~196 Hz fundamental, hair
-      // flat (w = 0.06), thermal off and on.
+      // flat, thermal off and on.
       const fundamentalRate = (thermal: number, trials: number): number => {
         let ok = 0;
         for (let k = 0; k < trials; k++) {
           const sim = new StringSim(FS);
-          sim.setString({ ...base, thermal });
+          sim.setString({ ...base, thermal, hair: STRINGS[0].spec.hair });
           sim.bodyMix = 0;
-          sim.bowHairWidth = 0.06; // hair laid flat (the "Hair" slider well up)
+          sim.bowHair = 1;
           sim.bowOn = true;
           sim.bowPosition = 0.9; // heavy and near the bridge
           sim.bowForce = 1.3;

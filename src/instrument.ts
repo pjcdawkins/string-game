@@ -54,16 +54,20 @@ interface RealString {
   bendLoss: number; // 1/s at 1 kHz: see StringSpec
 }
 
+/** How hard a metre's width of the hair is to move lengthwise (kg/s): 58 kg/s for 10 mm, for a cello-like string (Matusiak et al. 2025, after Pitteroff and Woodhouse). */
+const HAIR_DAMPING = 5770;
+
 /** What follows from that for an instrument's strings, lowest first. Impedance is T / (2 L f0), and as
  * all are of one length L, that drops out relative to their (geometric) mean. Strings of equal tension,
  * as in many gut sets, would differ more in weight than these: Z goes as 1 / f0 then. */
-function physical(strings: RealString[]): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
+function physical(strings: RealString[], lengthM: number, hairM: number): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
   const z = strings.map(({ tension, f0 }) => tension / f0);
   const mean = Math.exp(z.reduce((sum, v) => sum + Math.log(v), 0) / z.length);
   return strings.map(({ f0, bendLoss }, i) => ({
     f0,
     bendLoss,
     impedance: z[i] / mean,
+    hair: { width: hairM / lengthM, gives: z[i] / lengthM / (HAIR_DAMPING * hairM) },
     nlAmp2Ref: ORDINARY_AMP2,
     darkness: 0, // stood in for the damping, by hand; what the bridge still takes is in StringSim
     stiffness: 0, // real strings are stiff, but it did not prove itself: see MODEL_NOTES
@@ -99,7 +103,7 @@ const VIOLIN = physical([
   { f0: 440 * (2 / 3), tension: 45, bendLoss: 3.48 },
   { f0: 440, tension: 55, bendLoss: 1.67 },
   { f0: 440 * (3 / 2), tension: 77, bendLoss: 0.12 },
-]);
+], 0.328, 0.008); // a modern bow, as in the picture; a baroque one has 6 or 7 mm
 /** Bow force per unit of Pressure, 1 on the D. The bow is the same on every string, and a lighter one
  * gives way to it more: that is the A and the E. On the G, the heaviest, a player leans in instead. */
 const [G_WEIGHT, D_WEIGHT, A_WEIGHT, E_WEIGHT] = VIOLIN.map(({ impedance }, i) => (i ? VIOLIN[1].impedance / impedance : impedance / VIOLIN[1].impedance));
@@ -118,13 +122,14 @@ const CELLO = physical([
   { f0: 220 * (2 / 3) ** 2, tension: 135.5, bendLoss: 4.8 * ON_A_CELLO },
   { f0: 220 * (2 / 3), tension: 135.9, bendLoss: 2.9 * ON_A_CELLO },
   { f0: 220, tension: 171, bendLoss: 1.3 * ON_A_CELLO },
-]);
+], 0.69, 0.01);
 
-/** Bow force per unit of Pressure on each of the cello's strings, 2 on the D: a cello bow is heavier than a violin's,
- * and its player leans on it more. The least force that holds a note grows as the square of the string's
- * impedance and the most as the impedance (Schelleng), so the middle between them, on a log scale, grows as its
- * power 1.5. That is its square root here, as force acts on a string relative to its impedance. */
-const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 2 * Math.sqrt(impedance / CELLO[2].impedance));
+/** Bow force per unit of Pressure on each of the cello's strings, 1.6 on the D: a cello bow is heavier than a violin's,
+ * and its player leans on it more. The most force that a string takes before it chokes grows as its impedance, and the
+ * least that holds a note as the square of that (Schelleng). A player keeps nearer to the first: in newtons this grows as the impedance to the
+ * power 1.3, and it is without the 1 here, as force acts on a string relative to its impedance. With 1.5, the middle between the two, the C was
+ * pressed three times as hard as the D, and started harshly: see MODEL_NOTES "The cello's low strings". */
+const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 1.6 * (impedance / CELLO[2].impedance) ** 0.3);
 
 /** A cello's strings: C2 to A3, in pure fifths from the A an octave below the violin's.
  * The model's `loss` acts once per period, and a cello's periods are three times as long, so
