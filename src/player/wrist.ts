@@ -376,7 +376,8 @@ const CARRIES = 2;
 export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll[]): Curve {
   if (!rolls.length || !force.length || !velocity.length || !place.length) return force;
   const [forceAt, speedAt, placeAt] = [force, velocity, place].map(reader);
-  const times = [...new Set([...force, ...velocity, ...place].map((e) => e.time))].sort((a, b) => a - b);
+  const until = ({ time, end }: Roll): number => Math.min(end, time + BITE_S + 0.04);
+  const times = [...new Set([...[...force, ...velocity, ...place].map((e) => e.time), ...rolls.flatMap((r) => [r.time, until(r)])])].sort((a, b) => a - b);
   const out: Curve = [];
   let next = 0; // the first still to come
   for (const time of times) {
@@ -384,7 +385,7 @@ export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll
     if (time < force[0].time) continue;
     const roll = rolls[next - 1];
     let f = forceAt(time).value;
-    if (roll && !roll.pair && time < Math.min(roll.end, roll.time + BITE_S + 0.04) - 1e-9) {
+    if (roll && !roll.pair && time < until(roll) - 1e-9) {
       const most = (CARRIES * Math.abs(speedAt(time).value) * roll.length) / (1 - placeAt(time).value);
       f = loosen(f, Math.min(f, most), roll);
     }

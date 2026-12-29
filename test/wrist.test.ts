@@ -221,6 +221,7 @@ describe("an elastic wrist", () => {
     for (const t of [1, 1.03, 1.06, 1.2]) expect(at(held, t)).toBeCloseTo(Math.min(at(force, t), most(0.9, t)), 6);
     expect(at(held, 1)).toBeLessThan(0.6 * at(held, 1.1)); // it comes with the speed
     expect(at(carried(force, velocity, steady(0.95), [roll]), 1.03)).toBeCloseTo(2 * at(held, 1.03), 6);
+    expect(at(held, 1.3)).toBeCloseTo(2, 6); // and is over on time, though nothing else changes then
     expect(at(held, 1.41)).toBe(at(force, 1.41)); // the next note is its own affair
     for (const alone of [{ ...roll, pair: true }, { ...roll, give: 0 }]) expect(at(carried(force, velocity, steady(0.9), [alone]), 1.03)).toBe(at(force, 1.03));
   });
