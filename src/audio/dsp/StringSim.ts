@@ -129,6 +129,9 @@ export interface StringSpec {
    * instrument's strings (1, or omitted). The same motion of a heavier string pushes the bridge harder. The
    * bow needs no such term: a player presses a heavier string more, and `bowForce` is that already. */
   impedance?: number;
+  /** The bow's hair: how wide the ribbon is, as a fraction of the open string (0, or omitted, for a point),
+   * and how much the whole of it gives lengthwise, as a share of the string's own give. See BowHair in StringSim. */
+  hair?: { width: number; gives: number; tilt?: number };
   /** Bow force on the string per unit of `bowForce`: 1, or omitted, for a violin's bow. */
   bowWeight?: number;
 }
@@ -222,6 +225,9 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // most of all, so the model ships as the original single-point friction and the
 // ribbon is opt-in via bowHairWidth (the "Hair" control), the bow's tilt from
 // edge (0) to flat. MAX_HAIR_SAMPLES caps the safe span.
+const MAX_BUNDLES = 8;
+/** Below this (Hz) a bundle's own spring holds it. */
+const HAIR_SPRING_HZ = 540;
 const BOW_HAIR_WIDTH = 0; // default: point contact (a fraction of the open-string length when set)
 // Ceiling on the patch span (triangular base). The averaging over-rounds the
 // fundamental's own corner and flips the string into a bright, over-smoothed
@@ -553,6 +559,17 @@ export class StringSim {
   // bow-point velocity over the contact patch (see BOW_HAIR_WIDTH). A half-
   // length of 1 collapses to the point-contact model exactly.
   private ribbon = new RibbonAverager(MAX_HAIR_HALF);
+  // a row of bundles of hair a sample apart along the string, each of which holds it or slides by itself
+  private bundles = 1;
+  private goesOn = new Float64Array(MAX_BUNDLES); // the wave toward the bridge that arrives at each
+  private comesBack = new Float64Array(MAX_BUNDLES); // and the one from the bridge
+  private pull = new Float64Array(MAX_BUNDLES); // what each does to the string's speed
+  private twist = new Float64Array(MAX_BUNDLES); // each one's rollSpring
+  private heat = new Float64Array(MAX_BUNDLES);
+  private hairMoves = new Float64Array(MAX_BUNDLES); // the hair's stretch, as rollSpring is the twist's
+  private carries = new Float64Array(MAX_BUNDLES).fill(1); // the share of the weight
+  /** How far the stick leans to the fingerboard: 0 flat, 1 on the edge of the hair. */
+  bowTilt = 0;
   private hairHalf = 1;
 
   // metering (rms lives in the BodyOutput; slip is bow-junction-local)
@@ -656,6 +673,7 @@ export class StringSim {
     this.impedance = spec.impedance ?? 1;
     this.updateMaterial();
     this.updateHairWindow();
+    this.setBundles();
   }
 
   /** Recompute the bow-hair averaging window from bowHairWidth and the open-
@@ -667,6 +685,27 @@ export class StringSim {
     const base = Math.min(MAX_HAIR_SAMPLES, Math.max(1, span));
     this.hairHalf = Math.max(1, Math.round((base + 1) / 2));
     this.ribbon.setHalfLength(this.hairHalf);
+  }
+
+  private setBundles(): void {
+    const { hair, f0 } = this.spec;
+    this.bowTilt = hair?.tilt ?? this.bowTilt;
+    this.bundles = hair ? Math.max(1, Math.min(MAX_BUNDLES, Math.round(Math.hypot(1, (hair.width * this.fs) / (2 * f0))))) : 1;
+    this.shareWeight();
+  }
+
+  /** The weight over the width: even when flat; tilted, less and less toward the bridge, until only the edge is left. */
+  private shareWeight(): void {
+    const n = this.bundles;
+    const reach = Math.max(1 / n, 1 - this.bowTilt) * n; // bundles' worth of width in contact
+    let sum = 0;
+    for (let i = 0; i < n; i++) {
+      const on = Math.max(0, Math.min(1, reach - i));
+      const w = on * (1 - Math.min(1, 2 * this.bowTilt) * ((i + 0.5) / Math.max(n, 1)) * 0.8);
+      this.carries[i] = w;
+      sum += w;
+    }
+    for (let i = 0; i < n; i++) this.carries[i] /= sum;
   }
 
   /** The string damps itself along the length that sounds: all of it, or finger to bridge. */
@@ -857,6 +896,7 @@ export class StringSim {
     this.bridgeLP.clear();
     this.disp1.clear();
     this.disp2.clear();
+    for (const a of [this.goesOn, this.comesBack, this.pull, this.twist, this.heat, this.hairMoves]) a.fill(0);
     this.ribbon.clear();
     this.material.clear();
     this.pol2.clear();
@@ -1002,8 +1042,9 @@ export class StringSim {
     // the reflection filters live at the bridge, so their delay is taken
     // entirely out of segment C — tuning then stays exact for stopped notes
     let dA = pf * oneWay;
-    let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2;
-    let dC = (1 - pb) * oneWay - comp / 2;
+    const across = (this.bundles - 1) / 2; // the hair's own width of string lies between the two, half taken from each
+    let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2 - across;
+    let dC = (1 - pb) * oneWay - comp / 2 - across;
     // enforce minimum segment lengths without changing the total: clamp every
     // short segment up, then recover the added delay from segments that still
     // have slack — otherwise bowing near the bridge (tiny C) or a finger near
@@ -1038,6 +1079,7 @@ export class StringSim {
   /** Compute the per-block control targets. Call once before a run of
    * tickBridgeRead()/tickComplete() pairs (process() does this itself). */
   beginBlock(): void {
+    if (this.bundles > 1) this.shareWeight();
     this.updateHairWindow();
     this.updateMaterial();
     if (this.contact) {
@@ -1161,6 +1203,10 @@ export class StringSim {
     // brightness), whereas softening only the dynamic branch widens the attack
     // wedge cleanly and leaves the stick-dominated extremes intact. Both effects
     // compose, and each is a no-op at its 0 setting. See MODEL_NOTES.md.
+    if (this.bundles > 1) {
+      this.bowAcross(vBow, fb, fngToB, fngToA, nutOut, bridgeOut);
+      return;
+    }
     const bBow = this.sBBow;
     const cBow = this.sCBow;
     const vh = bBow + cBow; // free transverse velocity at the bow point
@@ -1279,6 +1325,75 @@ export class StringSim {
       this.flush();
     }
   }
+
+  /** The bow junction, with a width. */
+  private bowAcross(vBow: number, fb: number, fngToB: number, fngToA: number, nutOut: number, bridgeOut: number): void {
+    const n = this.bundles;
+    const { goesOn, comesBack, pull, twist, heat, hairMoves, carries } = this;
+    goesOn[0] = this.sBBow;
+    comesBack[n - 1] = this.sCBow;
+    const av = Math.abs(vBow);
+    const wedge = av <= WEDGE_V0 ? 0 : av >= WEDGE_V1 ? 1 : (av - WEDGE_V0) / (WEDGE_V1 - WEDGE_V0);
+    const roll = wedge * this.roll;
+    const hairGives = this.spec.hair!.gives * n; // the fewer the hairs, the more they give
+    const springy = 1 - Math.exp((-2 * Math.PI * HAIR_SPRING_HZ) / this.fs);
+    const twistReturns = this.rollReturn;
+    let before = 0; // what all the others did a sample ago also twists the string here
+    for (let i = 0; i < n; i++) before += pull[i];
+    let slid = 0;
+    let force = 0;
+    let fastest = 0;
+    for (let i = 0; i < n; i++) {
+      const vh = goesOn[i] + comesBack[i];
+      let e = 0;
+      let s = 0;
+      const k = 0.5 * fb * carries[i];
+      if (k > 1e-5) {
+        const g = 1 + roll + hairGives;
+        const d = vBow - vh + roll * (twist[i] - (before - pull[i])) + hairGives * hairMoves[i];
+        const ad = Math.abs(d);
+        const muD = this.thermalBeta > 0 ? MU_D / (1 + this.thermalBeta * wedge * heat[i]) : MU_D;
+        if (ad <= k * g * MU_S) e = d / g;
+        else {
+          const B = this.vcKnee - ad + k * g * muD;
+          const C = this.vcKnee * (k * g * MU_S - ad);
+          s = 0.5 * (-B + Math.sqrt(B * B - 4 * C));
+          e = (Math.sign(d) * (ad - s)) / g;
+          slid += carries[i];
+          if (s > Math.abs(fastest)) fastest = Math.sign(d) * s;
+          // by area, as each has only its own share of the contact to heat
+          if (this.thermalBeta > 0) heat[i] += THERMAL_KHEAT * 2 * Math.abs(e) * n * s * wedge;
+        }
+      }
+      if (this.thermalBeta > 0) heat[i] -= heat[i] * this.thermalCool;
+      twist[i] += twistReturns * (e + (before - pull[i]) - twist[i]);
+      hairMoves[i] += springy * (e - hairMoves[i]);
+      force += e;
+      this.newPull[i] = e;
+    }
+    const bowToB = comesBack[0] + this.newPull[0];
+    const bowToC = goesOn[n - 1] + this.newPull[n - 1];
+    for (let i = n - 1; i > 0; i--) goesOn[i] = goesOn[i - 1] + this.newPull[i - 1];
+    for (let i = 0; i < n - 1; i++) comesBack[i] = comesBack[i + 1] + this.newPull[i + 1];
+    pull.set(this.newPull);
+    this.fricLast = 2 * force;
+    this.slipVelLast = slid > 0.5 ? fastest : 0;
+    this.aR.write(nutOut);
+    this.aL.write(fngToA);
+    this.bR.write(this.material.process(fngToB));
+    this.bL.write(bowToB);
+    this.cR.write(bowToC);
+    this.cL.write(bridgeOut);
+    this.slipAcc += slid > 0.5 ? 1 : 0;
+    this.slipCount++;
+    if (this.slipCount >= 512) {
+      this.slipVal = this.slipAcc / this.slipCount;
+      this.slipAcc = 0;
+      this.slipCount = 0;
+      this.flush();
+    }
+  }
+  private newPull = new Float64Array(MAX_BUNDLES);
 
   /** The raw wave that arrived at the bridge this sample, plus the second
    * polarisation's share while one is ringing, times the impedance: the string's contribution to

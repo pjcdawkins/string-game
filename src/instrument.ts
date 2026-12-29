@@ -54,16 +54,18 @@ interface RealString {
   bendLoss: number; // 1/s at 1 kHz: see StringSpec
 }
 
+const LAB = (globalThis as unknown as { LAB?: { hair?: number } }).LAB;
 /** What follows from that for an instrument's strings, lowest first. Impedance is T / (2 L f0), and as
  * all are of one length L, that drops out relative to their (geometric) mean. Strings of equal tension,
  * as in many gut sets, would differ more in weight than these: Z goes as 1 / f0 then. */
-function physical(strings: RealString[]): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
+function physical(strings: RealString[], lengthM = 0.328, hairM = 0.008): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
   const z = strings.map(({ tension, f0 }) => tension / f0);
   const mean = Math.exp(z.reduce((sum, v) => sum + Math.log(v), 0) / z.length);
   return strings.map(({ f0, bendLoss }, i) => ({
     f0,
     bendLoss,
     impedance: z[i] / mean,
+    ...(LAB?.hair !== undefined && { hair: { width: hairM / lengthM, gives: (2 * (z[i] / (2 * lengthM))) / (57.7 * (hairM / 0.01)), tilt: LAB.hair } }),
     nlAmp2Ref: ORDINARY_AMP2,
     darkness: 0, // stood in for the damping, by hand; what the bridge still takes is in StringSim
     stiffness: 0, // real strings are stiff, but it did not prove itself: see MODEL_NOTES
@@ -118,7 +120,7 @@ const CELLO = physical([
   { f0: 220 * (2 / 3) ** 2, tension: 135.5, bendLoss: 4.8 * ON_A_CELLO },
   { f0: 220 * (2 / 3), tension: 135.9, bendLoss: 2.9 * ON_A_CELLO },
   { f0: 220, tension: 171, bendLoss: 1.3 * ON_A_CELLO },
-]);
+], 0.69, 0.01);
 
 /** Bow force per unit of Pressure on each of the cello's strings, 2 on the D: a cello bow is heavier than a violin's,
  * and its player leans on it more. The least force that holds a note grows as the square of the string's
