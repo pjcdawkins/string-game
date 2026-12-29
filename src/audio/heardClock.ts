@@ -17,8 +17,9 @@ interface PlaybackStats {
   resetLatency(): void;
 }
 
-/** The two ways of measuring agree to about 10 ms, so less than this is no error. */
-const TOLERANCE_S = 0.02;
+/** The two ways of measuring agree to about 10 ms, or 20 if the audio thread is slow, so
+ * less than this is no error. */
+const TOLERANCE_S = 0.03;
 /** Fewer readings than this in a second, and the page was too busy to measure. */
 const MIN_READINGS = 10;
 
@@ -38,7 +39,7 @@ function reportedTime(ctx: AudioContext): number {
 export class HeardClock {
   private ahead = 0; // of the sound, by this much, is what the browser reports
   private readings = 0;
-  private sum = 0; // of currentTime less the reported time
+  private sum = 0; // of the time being rendered less the reported time
   private total = 0;
   private underrun = 0;
 
@@ -48,12 +49,13 @@ export class HeardClock {
     return reportedTime(this.ctx) - this.ahead;
   }
 
-  /** Call often while the audio runs. */
-  measure(): void {
+  /** Call often while the audio runs, with the context time of a block just rendered.
+   * (With a big buffer currentTime moves in big steps, and reading that would be biased.) */
+  measure(rendered: number): void {
     const stats = (this.ctx as AudioContext & { playbackStats?: PlaybackStats }).playbackStats;
     if (!stats) return;
     this.readings++;
-    this.sum += this.ctx.currentTime - reportedTime(this.ctx);
+    this.sum += rendered - reportedTime(this.ctx);
     const { totalDuration, underrunDuration, averageLatency } = stats;
     if (totalDuration === this.total) return; // nothing new yet
     // a second with a dropout in it is part before and part after: wait for the next

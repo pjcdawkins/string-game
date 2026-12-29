@@ -60,6 +60,18 @@ function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
 
 /** Behind the clock by this many seconds, the audio is started afresh before it is used. */
 const BEHIND_S = 0.5;
+/** The buffer for pieces, in seconds. Longer rides out longer hold-ups of the audio thread,
+ * but a pause or a jump is heard later. An "interactive" one is some 10 ms on a phone. */
+const PIECES_BUFFER_S = 0.1;
+/** Put aside, an engine is turned down for this long before it stops, in ms. */
+const PUT_ASIDE_MS = 300;
+/** After a piece its strings may ring on for this long, in ms... */
+const RING_MS = 3000;
+/** ...and woken for a piece that does not come, the engine sleeps again after this. */
+const NO_PIECE_MS = 20000;
+/** The most levels kept until they are heard: some 4 s, for when no frames are drawn. */
+const MAX_COMING = 400;
+
 /** The most the audio's clock and the page's may differ in rate. */
 const CLOCK_DRIFT = 0.001;
 
@@ -72,8 +84,61 @@ export class Engine {
   private unlockHandlersInstalled = false;
 
   meter: AudioMeter = { rms: 0, slipRatio: 0, freq: 440, bowing: false, stringLevels: [0, 0, 0, 0] };
+  private coming: { time: number; meter: AudioMeter }[] = [];
+
+  /** Aside, the engine sleeps, whatever the user touches, and leaves the phone's time to
+   * the other one. */
+  private aside: boolean;
+  private asideTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** One engine is for the user's own playing, and answers at once. The other is only `forPieces`:
+   * it has a big buffer, and is awake only for them. */
+  constructor(private forPieces = false) {
+    this.aside = forPieces;
+  }
+
+  get isAside(): boolean {
+    return this.aside;
+  }
+
+  /** Fade out, and sleep until takeUp(). */
+  putAside(): void {
+    this.aside = true;
+    this.setLevel(0);
+    this.sleepIn(PUT_ASIDE_MS);
+  }
+
+  takeUp(): void {
+    clearTimeout(this.asideTimer);
+    if (!this.aside) return;
+    this.aside = false;
+    this.setLevel(OUTPUT_LEVEL);
+    if (!globalThis.document?.hidden) this.resumeNow();
+  }
+
+  private sleepIn(ms: number): void {
+    clearTimeout(this.asideTimer);
+    this.asideTimer = setTimeout(() => {
+      this.aside = true;
+      this.mute(); // or it would ring on from here when next woken
+      this.meter = { ...this.meter, rms: 0, slipRatio: 0, bowing: false, stringLevels: [0, 0, 0, 0] };
+      this.coming = [];
+      this.rest();
+    }, ms);
+  }
+
+  /** The meter of the sound being heard now, where the buffer is big enough to matter. */
+  get heardMeter(): AudioMeter {
+    const now = this.heard?.time ?? 0;
+    while (this.coming.length && this.coming[0].time <= now) this.meter = this.coming.shift()!.meter;
+    return this.meter;
+  }
 
   async ensureStarted(): Promise<void> {
+    if (this.forPieces) {
+      this.takeUp();
+      if (!this.piece) this.sleepIn(NO_PIECE_MS);
+    }
     if (this.node) {
       // Already built. Safari/iOS suspends the context (e.g. after the tab is
       // backgrounded, or if the very first resume lost its gesture), so make
@@ -122,6 +187,7 @@ export class Engine {
    * must be invoked directly from the event handler, never after an await. */
   private resumeNow(): void {
     const ctx = this.ctx;
+    if (this.aside) return;
     if (!ctx || (ctx.state === "running" && !this.resting)) return;
     this.resting = false;
     void ctx.resume().catch(() => {});
@@ -214,7 +280,7 @@ export class Engine {
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!Ctor) throw new Error("Web Audio API is not supported in this environment");
-    const ctx = new Ctor({ latencyHint: "interactive" });
+    const ctx = new Ctor({ latencyHint: this.forPieces ? PIECES_BUFFER_S : "interactive" });
     this.ctx = ctx;
     this.heard = new HeardClock(ctx);
     this.installUnlockHandlers();
@@ -226,7 +292,8 @@ export class Engine {
       // pre-gesture prewarm this resume is premature — some browsers hold the
       // promise pending until activation arrives, others reject — which is
       // why it is never awaited on the main path below.
-      const unlocked = ctx.resume().catch(() => {});
+      // Aside, it must not run at all, though once the page was touched it would by itself.
+      const unlocked = (this.aside ? ctx.suspend() : ctx.resume()).catch(() => {});
       await ctx.audioWorklet.addModule(workletUrl);
       const node = new AudioWorkletNode(ctx, "bowed-string", {
         numberOfInputs: 0,
@@ -285,14 +352,18 @@ export class Engine {
           this.onTrack?.("ended");
         } else if (e.data?.type === "state") {
           this.compareClocks();
-          this.heard?.measure();
-          this.meter = {
+          this.heard?.measure(e.data.time);
+          const meter = {
             rms: e.data.rms * STRINGS_LEVEL,
             slipRatio: e.data.slipRatio,
             freq: e.data.freq,
             bowing: e.data.bowing,
             stringLevels: e.data.levels ?? this.meter.stringLevels,
           };
+          if (this.forPieces) {
+            this.coming.push({ time: e.data.time, meter });
+            if (this.coming.length > MAX_COMING) this.coming.shift();
+          } else this.meter = meter;
         }
       };
       ctx.onstatechange = () => {
@@ -409,6 +480,7 @@ export class Engine {
    * but kept, until releaseTrack(). With `jump`, whatever sounds is faded out first. */
   playTrack(track: Track, from: number, jump = false): void {
     if (!this.node) return;
+    clearTimeout(this.asideTimer);
     const packed = packTrack(track);
     this.setLevel(OUTPUT_LEVEL * PIECE_LEVEL);
     this.pieceMoving = true;
@@ -437,6 +509,7 @@ export class Engine {
     if (!globalThis.document?.hidden && this.behind) this.dropBacklog();
     else this.restWhileHidden(); // which drops it too
     this.selectString(index, second);
+    if (this.forPieces) this.sleepIn(RING_MS);
   }
 
   /** How far into the track the sound now leaving the speaker is, in seconds. */
@@ -448,4 +521,9 @@ export class Engine {
   }
 }
 
+/** For the user's own playing. */
 export const engine = new Engine();
+/** For Listen. */
+export const pieceEngine = new Engine(true);
+/** The one to show: the user's, unless a piece has taken over. */
+export const shownEngine = (): Engine => (engine.isAside ? pieceEngine : engine);

@@ -34,7 +34,7 @@ const second = (clock: HeardClock): void => {
     now += 0.01;
     batch.push(HARDWARE_S + queue);
     if (i === 99) total = now;
-    clock.measure();
+    clock.measure(now);
   }
 };
 
