@@ -265,6 +265,18 @@ describe("a long note on the cello", () => {
     expect(force[3]).toBeLessThan(force[45]);
   });
 
+  it("starts a double stop in the middle of a slur as it does any other", () => {
+    const { actions, duration } = planPerformance(parseScore(`${cello}1 | D3/2( [D3 A3]/2)`));
+    const pair = actions.find((a) => a.bow === undefined && a.hold)!.time;
+    const [gentle, usual] = [actions, actions.map((a) => ({ ...a, gathers: undefined, bites: undefined }))].map((of) =>
+      prepare(of, [], duration, "cello").startingAt(pair).track.controls
+    );
+    for (const name of ["bowVelocity", "bowForce"] as const) {
+      const [a, b] = [gentle, usual].map((controls) => controls.filter((c) => c.name === name));
+      for (const since of [0.02, 0.1, 0.3]) expect(at(a, pair + since)).toBeCloseTo(at(b, pair + since), 6);
+    }
+  });
+
   it("leaves a finger that lands early under the same bow its own attack", () => {
     const stroke = { time: 0, end: 0.7, rings: 0, bites: 0, gathers: 0 };
     const steady: Curve = [{ time: 0, value: 1 }, { time: 0.1, value: 1 }];

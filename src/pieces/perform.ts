@@ -156,7 +156,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
         // from the air too, and as gently, but for two strings at once
         const rung = ringing[ringing.length - 1];
         if (rung?.end === Infinity) rung.end = a.time;
-        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, gathers: drawn.gathers, ...(!player.secondString && { bites: drawn.bites }) });
+        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, ...(!player.secondString && { bites: drawn.bites, gathers: drawn.gathers }) });
       }
       again(player.bowDir);
       strokes.push(a.time);
