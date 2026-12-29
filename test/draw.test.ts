@@ -231,7 +231,7 @@ describe("a long note on the cello", () => {
   it("has no bite from the air there, but for an accent, and is as it was on the violin", () => {
     const [cello, accented, violin] = [bars("cello", ""), bars("cello", ">"), bars("violin", "")].map((all) => all[1]);
     expect([cello.bites, cello.gathers]).toEqual([0, 0.25]);
-    expect(accented.bites).toBeUndefined();
+    expect([accented.bites, accented.gathers]).toEqual([undefined, undefined]);
     expect([violin.bites, violin.gathers]).toEqual([undefined, undefined]);
   });
 
