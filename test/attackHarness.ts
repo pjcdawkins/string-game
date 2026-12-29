@@ -241,8 +241,8 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
           // whole blocks, as the worklet renders them; the samples inside are
           // observed by hooking the played string's own tick
           let k = i;
-          played.tickComplete = (bridgeIn) => {
-            StringSim.prototype.tickComplete.call(played, bridgeIn);
+          played.tickComplete = () => {
+            StringSim.prototype.tickComplete.call(played);
             each?.(k++);
           };
           all.process(block.subarray(0, len));
@@ -250,7 +250,7 @@ export function runAttack(setup: Setup, drive: Drive, seed: number): AttackResul
           solo.beginBlock();
           for (let k = i; k < i + len; k++) {
             solo.tickBridgeRead();
-            solo.tickComplete(0);
+            solo.tickComplete();
             each?.(k);
           }
         }

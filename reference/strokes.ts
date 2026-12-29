@@ -104,8 +104,8 @@ export function playStroke({ instrument, string, semitone, way, bow, before = bo
   let since = -1;
   let k = 0;
   const played = sim.strings[string];
-  played.tickComplete = (bridgeIn) => {
-    StringSim.prototype.tickComplete.call(played, bridgeIn);
+  played.tickComplete = () => {
+    StringSim.prototype.tickComplete.call(played);
     bridge[k] = played.bridgeForce;
     const slipping = played.bowSlipVel !== 0;
     if (slipping && since < 0) since = k;

@@ -357,10 +357,10 @@ describe("a strong beat at the top of a swell, on the cello", () => {
   });
 });
 
-describe("a cello's bow drawn into a string that is still", () => {
+describe("a bow drawn into a string that is still", () => {
   const steady = (value: number): Curve => [{ time: 0, value }];
   const turned = (speed: number, weight: number, drawsIn: boolean): ReturnType<typeof giveAtTurns> =>
-    giveAtTurns(steady(speed), steady(weight), steady(speed), [{ time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1, ...(drawsIn && { drawsIn }) }]);
+    giveAtTurns(steady(speed), steady(weight), steady(speed), [{ time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1, ...(drawsIn && { drawsIn: "cello" }) }]);
 
   it("is light as it touches, and as heavy as it is to be once the bow moves", () => {
     const [drawn, pressed] = [true, false].map((drawsIn) => turned(0.3, 1.8, drawsIn).force);
@@ -390,14 +390,31 @@ describe("a cello's bow drawn into a string that is still", () => {
     expect(force).toBeGreaterThan(2.7 * Math.abs(speed));
   });
 
-  it("is for new strings on the cello only", () => {
-    const starts = (instrument: "cello" | "violin", first: string, next: string): number => {
-      const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${first}/4 ${next}/4 ${first}/2`));
+  it("is over once the same stroke comes to a second string", () => {
+    const turn = { time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1 };
+    const force = (more: { drawsIn?: "violin"; alone?: number }): Curve => giveAtTurns(steady(0.1), steady(1.8), steady(0.1), [{ ...turn, ...more }]).force;
+    const [alone, joined, pressed] = [{ drawsIn: "violin" as const }, { drawsIn: "violin" as const, alone: 1.05 }, {}].map(force);
+    expect(at(joined, 1.03)).toBeCloseTo(at(alone, 1.03), 9);
+    for (const time of [1.05, 1.1]) expect(at(joined, time)).toBeCloseTo(at(pressed, time), 9);
+    // as a plan has it: a new bow on one string, and the next with it
+    const { actions, duration } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | A4/4 G3/8( [G3 D4]/8) A4/2"));
+    const second = actions.find((a) => a.bow === undefined && a.hold)!.time;
+    const start = strokes(actions)[1].time;
+    const early = actions.map((a) => (a.time === second ? { ...a, time: start + 0.05, give: undefined } : a)).sort((a, b) => a.time - b.time);
+    const played = perform(early, duration).track.controls.filter((c) => c.name === "bowForce");
+    expect(at(played, start + 0.06)).toBeGreaterThan(2.5 * at(played, start + 0.04));
+  });
+
+  it("is for one new string at a time, if there is time for it", () => {
+    const starts = (instrument: "cello" | "violin", notes: string): number => {
+      const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${notes}`));
       const force = perform(actions, duration, instrument).track.controls.filter((c) => c.name === "bowForce");
       const { time } = strokes(actions)[1];
-      return at(force, time + 0.005) / at(force, time + 0.15);
+      return at(force, time + 0.005) / at(force, time + 0.09);
     };
-    expect(starts("cello", "D3", "G2")).toBeLessThan(0.6);
-    expect(starts("violin", "A4", "G3")).toBeGreaterThan(1);
+    expect(starts("cello", "D3/4 G2/4 D3/2")).toBeLessThan(0.6);
+    expect(starts("violin", "A4/4 G3/4 A4/2")).toBeLessThan(0.6);
+    expect(starts("violin", "A4/4 [G3 D4]/4 A4/2")).toBeGreaterThan(1);
+    expect(starts("violin", "A4/32t G3/32t A4/32t G3/32t A4/32t G3/32t r/16 r/8 r/4 A4/2")).toBeGreaterThan(0.9);
   });
 });

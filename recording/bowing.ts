@@ -35,10 +35,9 @@ export const isWrist = (name: string): name is Wrist => Object.prototype.hasOwnP
 
 /** Strokes as short as `stiff` (seconds) are played from the arm, with a stiff wrist, and from `loose`
  * on it gives fully. 0.08 is about the limit of a player's separate bows. Sixteenths have 0.125 in a corrente, 0.21 to 0.25 in an allemande. Onto another
- * string a quick stroke speaks better from a stiff one: MODEL_NOTES "How fast can it go?".
- * Under a slur the bow gives there from 0.05 s on. Only where it gives does it also lean in for quick notes (QUICK_ROLL in
- * wrist.ts), so below that a note gets neither. */
-const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.16, loose: 0.2 }, slurred: { stiff: 0.05, loose: 0.06 } };
+ * string a very quick stroke speaks better from a stiff one, which has no time to be drawn in, and more so from or onto two at once: MODEL_NOTES "How fast can it go?" and "The violin's scratch".
+ * Under a slur the bow gives there from 0.05 s on. */
+const GIVES = { same: { stiff: 0.08, loose: 0.1 }, crossing: { stiff: 0.12, loose: 0.14 }, twoStrings: { stiff: 0.16, loose: 0.2 }, slurred: { stiff: 0.05, loose: 0.06 } };
 
 /** Reaching or leaving two strings this soon after a stroke starts (seconds) is part of its attack, as is a rolled chord, however long the roll. */
 const CHORD_S = 0.15;
@@ -58,18 +57,18 @@ export function loosenWrist(actions: Action[], end: number, wrist?: Wrist, instr
   if (wrist === "stiff") return;
   const giveFor = (seconds: number, { stiff, loose }: { stiff: number; loose: number }): number => (wrist ? 1 : Math.min(1, (seconds - stiff) / (loose - stiff)));
   const strokes = actions.filter((a) => a.bow !== undefined);
-  const crossings = new Set<Action>();
+  const crossings = new Map<Action, { stiff: number; loose: number }>();
   let held: number[] = []; // the strings under the bow
   for (const a of actions) {
     const now: number[] = a.hold?.map((h) => h.string) ?? (a.string === undefined ? held : [a.string]);
-    if (now.some((s) => !held.includes(s))) crossings.add(a);
+    if (now.some((s) => !held.includes(s))) crossings.set(a, now.length > 1 || held.length > 1 ? GIVES.twoStrings : GIVES.crossing);
     held = now;
   }
   strokes.forEach((a, i) => {
     const before = strokes[i - 1];
     if (!before || !a.bow || a.retake || a.bow !== -before.bow!) return;
     const quicker = Math.min(a.time - before.time, (strokes[i + 1]?.time ?? end) - a.time);
-    const give = giveFor(quicker, crossings.has(a) ? GIVES.crossing : GIVES.same);
+    const give = giveFor(quicker, crossings.get(a) ?? GIVES.same);
     if (give > 0) a.give = give;
   });
   let under: number[] = []; // the strings, whether or not the bow moves

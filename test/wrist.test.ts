@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { giveAtCatches, giveAtRolls, giveAtTurns } from "../src/player/wrist";
+import { giveAtCatches, carried, giveAtRolls, giveAtTurns } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 import { planPerformance } from "../recording/plan";
 import { parseScore } from "../recording/score";
@@ -63,13 +63,17 @@ describe("an elastic wrist", () => {
     expect(back("violin", "1 | E5/4 E5/4 F#5/4 E5/4")).toBeLessThan(open);
   });
 
-  it("leans into a new string instead", () => {
-    const crossing = played("1 | A4/4 B4/4 D4/4 B4/4", "elastic");
-    const f = curve(crossing, "bowForce");
-    const [, , onto] = crossing.strokes;
-    expect(at(f, onto - 0.001)).toBeGreaterThan(0.9 * at(f, onto - 0.03));
-    expect(at(f, onto)).toBeGreaterThan(1.5 * at(f, onto - 0.03));
-    expect(at(f, onto)).toBeLessThan(3 * at(f, onto - 0.03));
+  it("does not lift the weight on the way to new strings, and leans into two of them, but not into one (see DRAWN_IN)", () => {
+    const [one, two] = ["D4/4", "[G3 D4]/4"].map((onto) => {
+      const crossing = played(`1 | A4/4 B4/4 ${onto} B4/4`, "elastic");
+      const f = curve(crossing, "bowForce");
+      const time = crossing.strokes[2];
+      expect(at(f, time - 0.001)).toBeGreaterThan(0.9 * at(f, time - 0.03));
+      return at(f, time) / at(f, time + 0.24);
+    });
+    expect(one).toBeLessThan(0.6);
+    expect(two).toBeGreaterThan(1.5);
+    expect(two).toBeLessThan(3);
   });
 
   it("turns more slowly, with less bite, into a long stroke", () => {
@@ -96,7 +100,7 @@ describe("an elastic wrist", () => {
     expect(turned(0.14, 1)).toEqual(turned(0.14));
   });
 
-  it("catches the violin's open A firmly in a slur, then draws it out, and no other string", () => {
+  it("catches the violin's open A a little more firmly in a slur, then draws it out, and no other string", () => {
     const caught = (bars: string, instrument = "violin"): number =>
       planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n${bars}`)).actions.filter((a) => a.catches).length;
     expect(caught("1 | G4/4( A4/4 B4/4 C5/4)")).toBe(1);
@@ -104,7 +108,7 @@ describe("an elastic wrist", () => {
     expect(caught("1 | F3/4( G3/4 A3/4 B3/4)", "cello")).toBe(0);
     const steady: Curve = [{ time: 0, value: 0.2 }];
     const { velocity, force } = giveAtCatches(steady, steady, [{ time: 1, end: 1.25 }]);
-    expect([0.99, 1.02, 1.1, 1.3].map((t) => at(force, t) / 0.2)).toEqual([1, 1.8, 1, 1]);
+    expect([0.99, 1.02, 1.1, 1.3].map((t) => at(force, t) / 0.2)).toEqual([1, 1.2, 1, 1].map((x) => expect.closeTo(x, 9)));
     expect([0.99, 1.02, 1.1, 1.3].map((t) => at(velocity, t) / 0.2)).toEqual([1, 0.7, 0.7, 1].map((x) => expect.closeTo(x, 9)));
   });
 
@@ -176,14 +180,14 @@ describe("an elastic wrist", () => {
     expect(at(velocity, 1.18)).toBeCloseTo(0.3, 6);
   });
 
-  it("does that on the violin and not on the cello, whose bow is heavier", () => {
+  it("does that onto two strings of the violin and not of the cello, whose bow is heavier", () => {
     const early = (instrument: "violin" | "cello", bars: string, contact?: number): number => {
       const plan = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nstress: plain\nsection A\n${bars}`), { wrist: "elastic", shape: 0, gentle: 0, draw: 0 });
       const p = perform(plan.actions.map((a) => (a.contact === undefined || contact === undefined ? a : { ...a, contact })), plan.duration, instrument);
       const v = curve(p, "bowVelocity");
       return at(v, p.strokes[1] + 0.04) / at(v, p.strokes[1] + 0.3);
     };
-    const [violin, cello] = [["violin", "1 | B4/2 D4/2"], ["cello", "1 | B3/2 D3/2"]] as const;
+    const [violin, cello] = [["violin", "1 | B4/2 [G3 D4]/2"], ["cello", "1 | B3/2 [G2 D3]/2"]] as const;
     expect(early(...violin, 0.9)).toBeLessThan(0.7 * early(...violin, 0.8));
     expect(early(...cello, 0.9)).toBeCloseTo(early(...cello, 0.8), 1);
   });
@@ -198,21 +202,33 @@ describe("an elastic wrist", () => {
     expect(gives(500)).toEqual([undefined]); // under 0.05 s
   });
 
-  it("leans in as it rolls over to a quick note, which would else start an octave high, but not to a longer one", () => {
+  it("leans in no more as it rolls over to a quick note than to a longer one: that scratched", () => {
     const steady: Curve = [{ time: 0, value: 0.2 }];
     const heaviest = (seconds: number): number => {
-      const { force } = giveAtRolls(steady, steady, steady, [{ time: 1, end: 1 + seconds, pair: false, give: 1 }]);
+      const { force } = giveAtRolls(steady, steady, steady, [{ time: 1, end: 1 + seconds, pair: false, give: 1, length: 1 }]);
       return Math.max(...force.map((e) => e.value)) / 0.2;
     };
-    const [quick, brisk, long] = [0.12, 0.16, 0.2].map(heaviest);
-    expect(quick / long).toBeCloseTo(1.5, 1);
-    expect(brisk / long).toBeCloseTo(1.5, 1);
-    expect(heaviest(0.4)).toBeCloseTo(long, 6);
+    for (const quick of [0.12, 0.16]) expect(heaviest(quick)).toBeCloseTo(heaviest(0.4), 6);
+  });
+
+  it("puts no more weight on a string it rolls over to than the slow bow can carry where it really is: that crackled", () => {
+    const steady = (value: number): Curve => [{ time: 0, value }];
+    const roll = { time: 1, end: 1.4, pair: false, give: 1, length: 0.8 };
+    const { velocity, force } = giveAtRolls(steady(0.1), steady(2), steady(2), [roll]);
+    const most = (place: number, t: number): number => (2 * at(velocity, t) * roll.length) / (1 - place);
+    const held = carried(force, velocity, steady(0.9), [roll]);
+    expect(at(held, 0.9)).toBe(2);
+    for (const t of [1, 1.03, 1.06, 1.2]) expect(at(held, t)).toBeCloseTo(Math.min(at(force, t), most(0.9, t)), 6);
+    expect(at(held, 1)).toBeLessThan(0.6 * at(held, 1.1)); // it comes with the speed
+    expect(at(carried(force, velocity, steady(0.95), [roll]), 1.03)).toBeCloseTo(2 * at(held, 1.03), 6);
+    expect(at(held, 1.3)).toBeCloseTo(2, 6); // and is over on time, though nothing else changes then
+    expect(at(held, 1.41)).toBe(at(force, 1.41)); // the next note is its own affair
+    for (const alone of [{ ...roll, pair: true }, { ...roll, give: 0 }]) expect(at(carried(force, velocity, steady(0.9), [alone]), 1.03)).toBe(at(force, 1.03));
   });
 
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
-    const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1 }]);
+    const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1, length: 1 }]);
     const [one, two] = [roll(false), roll(true)];
     expect(at(two.velocity, 1)).toBeLessThan(0.8 * at(one.velocity, 1));
     expect(at(one.velocity, 1.12)).toBeCloseTo(0.3, 6);
@@ -229,7 +245,7 @@ describe("an elastic wrist", () => {
 
   it("is back at speed by the end of a short double stop", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
-    const { velocity } = giveAtRolls(speed, force, force, [{ time: 1, end: 1.2, pair: true, give: 1 }]);
+    const { velocity } = giveAtRolls(speed, force, force, [{ time: 1, end: 1.2, pair: true, give: 1, length: 1 }]);
     expect(at(velocity, 1.1)).toBeLessThan(0.25);
     expect(at(velocity, 1.199)).toBeGreaterThan(0.99 * 0.3);
     expect(at(velocity, 1.2)).toBe(0.3);
@@ -303,9 +319,9 @@ describe("an elastic wrist", () => {
     expect(give("32", 60)).toEqual(Array(7).fill(1)); // 0.125 s, as in a corrente
     expect(give("32", 100)).toEqual(Array(7).fill(undefined)); // under 0.08 s
     // sooner stiff onto another string
-    expect(give("32", 60, "", "B3")).toEqual(Array(7).fill(undefined));
+    expect(give("32", 75, "", "B3")).toEqual(Array(7).fill(undefined)); // 0.1 s
     expect(give("16", 66, "", "B3")).toEqual(Array(7).fill(1));
-    for (const between of [give("32", 83)[3]!, give("16", 83, "", "B3")[3]!]) { // 0.09 and 0.18 s
+    for (const between of [give("32", 83)[3]!, give("32", 59, "", "B3")[3]!]) { // 0.09 and 0.13 s
       expect(between).toBeGreaterThan(0.3);
       expect(between).toBeLessThan(0.7);
     }

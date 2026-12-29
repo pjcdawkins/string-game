@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import type { StringSpec } from "../src/audio/dsp/StringSim";
 import { CELLO_STRINGS, FINGER_RADIUS, STRINGS } from "../src/instrument";
@@ -460,6 +460,97 @@ describe("StringSim", () => {
     }
   }, 30000);
 
+  describe("a ribbon too narrow for more than two bundles a sample apart", () => {
+    /** A stroke from rest, by itself: `slip` is called with every sample's sliding speed. */
+    const stroke = (spec: StringSpec, share: number, seed: number, { speed, force, at }: { speed: number; force: number; at: number }, slip?: (v: number, i: number) => void): Float32Array => {
+      let state = seed;
+      const noise = vi.spyOn(Math, "random").mockImplementation(() => (state = (state * 16807) % 2147483647) / 2147483647);
+      const sim = new StringSim(FS, 30);
+      sim.setString(spec);
+      sim.bodyMix = 0;
+      sim.bowHair = share;
+      sim.bowOn = true;
+      sim.bowPosition = at;
+      const out = new Float32Array(Math.round(0.4 * FS));
+      for (let i = 0; i < out.length; i++) {
+        if (i % 128 === 0) {
+          // drawn in, with the weight that its speed needs (DRAWN_IN in src/player/wrist.ts)
+          const t = i / FS;
+          sim.bowVelocity = speed * Math.min(1, 0.12 + t / 0.1);
+          sim.bowForce = Math.max(force * Math.min(1, 0.3 + t / 0.1), t < 0.2 ? 3 * speed * Math.min(1, 0.2 + t / 0.1) : 0);
+          sim.beginBlock();
+        }
+        sim.tickBridgeRead();
+        sim.tickComplete();
+        out[i] = sim.bridgeForce;
+        slip?.(sim.bowSlipVel, i);
+      }
+      noise.mockRestore();
+      return out;
+    };
+    /** Harmonics 5 to 14 against 1 to 4 (dB), over 80 ms. */
+    const harshness = (out: Float32Array, period: number, from: number): number => {
+      const n = Math.round(Math.round((0.08 * FS) / period) * period);
+      const power = Array.from({ length: 14 }, (_, h) => {
+        let [re, im] = [0, 0];
+        for (let i = 0; i < n; i++) {
+          const v = out[Math.round(from * FS) + i] * (1 - Math.cos((2 * Math.PI * i) / n));
+          re += v * Math.cos((2 * Math.PI * (h + 1) * i) / period);
+          im += v * Math.sin((2 * Math.PI * (h + 1) * i) / period);
+        }
+        return re * re + im * im;
+      });
+      const sum = (a: number, b: number): number => power.slice(a, b).reduce((x, y) => x + y, 0);
+      return 10 * Math.log10(sum(4, 14) / sum(0, 4));
+    };
+
+    it("still leaves more than a point when it is tilted, so the string slips once a period", () => {
+      const { spec } = CELLO_STRINGS[3];
+      let harsh = 0;
+      for (const at of [0.84, 0.87])
+        for (const [speed, force] of [[0.35, 1.1], [0.5, 2.2]])
+          for (let seed = 1; seed <= 8; seed++) if (harshness(stroke(spec, 0.6, seed, { speed, force, at }), FS / spec.f0, 0.04) > -1) harsh++;
+      expect(harsh).toBeLessThanOrEqual(3); // of 32; with two bundles 19
+    });
+
+    it("counts a slip only where all of it slides", () => {
+      const { spec } = STRINGS[2];
+      const slips: number[] = []; // when each starts
+      let was = 0;
+      stroke(spec, 0.8, 3, { speed: 0.3, force: 0.8, at: 0.86 }, (v, i) => {
+        if (v !== 0 && was === 0 && i > 0.3 * FS) slips.push(i);
+        was = v;
+      });
+      const period = FS / spec.f0;
+      expect(slips.length).toBeGreaterThan(40);
+      for (let i = 1; i < slips.length; i++) expect(Math.abs((slips[i] - slips[i - 1]) / period - 1)).toBeLessThan(0.05);
+    });
+
+    it("does not hiss on a high note, as the string rolls largely as one under the hair", () => {
+      const { spec } = STRINGS[3];
+      const out = stroke({ ...spec, f0: spec.f0 * 2 ** (7 / 12) }, 1, 3, { speed: 0.4, force: 3.1, at: 0.87 });
+      // what does not come again a period later
+      const from = Math.round(0.3 * FS);
+      let least = Infinity;
+      for (let period = 46; period < 52; period += 0.02) {
+        const [whole, part] = [Math.floor(period), period % 1];
+        let [differs, all] = [0, 0];
+        for (let i = from; i < from + 2400; i++) {
+          differs += (out[i] - (out[i - whole] * (1 - part) + out[i - whole - 1] * part)) ** 2 / 2;
+          all += out[i] ** 2;
+        }
+        least = Math.min(least, differs / all);
+      }
+      expect(10 * Math.log10(least)).toBeLessThan(-23); // -18 with only a roll for each bundle
+    });
+
+    it("is a point where it has no width", () => {
+      const { spec } = STRINGS[3];
+      const [none, point] = [{ width: 0, gives: 0.01 }, undefined].map((hair) => stroke({ ...spec, hair }, 0.8, 1, { speed: 0.3, force: 0.8, at: 0.86 }));
+      expect(none.every((v, i) => v === point[i])).toBe(true);
+    });
+  });
+
   it("the hair takes energy from a ringing string when the bow is still, and adds none", () => {
     for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
       for (const share of [0.3, 0.8, 1])
@@ -797,7 +888,7 @@ describe("StringSim", () => {
           sim.bowVelocity = 0.2 * Math.min(1, t / 0.12);
           if (i % 128 === 0) sim.beginBlock();
           sim.tickBridgeRead();
-          sim.tickComplete(0);
+          sim.tickComplete();
           if (i > 0.6 * FS && i < 0.6 * FS + 4000) {
             vs.push(sim.bowSlipVel);
             fr.push(sim.bowFriction);
