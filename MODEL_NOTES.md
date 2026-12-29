@@ -2104,6 +2104,21 @@ How much bow is in `FULL`. What was learnt, mostly from the violinist:
 
 Pieces are 3 to 6 dB louder with it, so `PIECE_LEVEL` is 0.3. (Clips made in Node went through the safety saturation of `BodyOutput`, which the app does not use for its sound; louder playing was heard there as "a raspy distortion on about 1/3 of the notes".)
 
+*Wrong notes* a run, 6 takes (the Giga had 18 before), before this and now:
+
+| | before | now | | before | now |
+|---|---|---|---|---|---|
+| Allemanda | 0.3 | 0.8 | cello Prélude | 1.2 | 0.5 |
+| Corrente | 0.2 | 0.7 | Allemande | 0.7 | 0.2 |
+| Sarabanda | 0.8 | 0.2 | Courante | 0.3 | 3.3 |
+| Giga | 1.6 | 1.8 | Sarabande | 0.3 | 0.0 |
+| Allegro assai | 1.3 | 1.0 | Menuets | 0.2 | 0.2 |
+| La Folia | 5.3 | 8.5 | Gigue | 0.0 | 0.3 |
+| Caprice | 2.5 | 2.5 | God rest you merry | 0.0 | 0.0 |
+
+In all 20.0 for 14.8: without La Folia and the cello Courante 8.2 for 9.1. In the Courante the A2 at bar 11 beat 3 (6 takes of 6) and the G2s of bar 37 scratch: 0.12 s long, under a heavy bow that has hardly begun to move. A lighter cello (`press` 1.05) had 1.0 there,
+but more in the Menuets, and notes that spoke less cleanly. La Folia lifts the bow 52 times for 19, 9 of them outside rests.
+
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
 All four strings now run continuously as full waveguides terminated on ONE
