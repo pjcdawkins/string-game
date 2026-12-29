@@ -126,6 +126,8 @@ const busyContext = (load: number, outputLatency: number | undefined): AudioCont
 it.each([
   [0.3, 0.12],
   [0.8, 0.12],
+  [0.9, HARDWARE_S],
+  [0.95, HARDWARE_S],
   [0.3, undefined], // where the browser does not say how long the sound takes to come out
   [0.8, undefined],
   [0.9, undefined],
@@ -170,4 +172,28 @@ it.each([0.1, 0.5, 0.9])("does not take a slower output, such as wireless headph
   }
   expect(latest).toBeLessThan(0.24 + 0.03);
   expect(now - clock.time).toBeCloseTo(0.24);
+});
+
+it("does not run on when the sound stands still", () => {
+  let rendered: number | null = null; // where the audio thread was cut off, if it was
+  const ctx = {
+    baseLatency: 0.1,
+    outputLatency: HARDWARE_S,
+    get currentTime() { return rendered ?? now; },
+    getOutputTimestamp: () => (rendered === null ? { contextTime: now - HARDWARE_S, performanceTime: now * 1000 } : { contextTime: rendered - HARDWARE_S, performanceTime: rendered * 1000 }),
+  } as unknown as AudioContext;
+  const clock = new HeardClock(ctx);
+  const frames = (n: number): void => {
+    for (let i = 0; i < n; i++) {
+      now += 1 / 30;
+      void clock.time;
+    }
+  };
+  frames(60);
+  rendered = now;
+  frames(60);
+  expect(clock.time - rendered).toBeLessThanOrEqual(0.1 + 1e-9);
+  clock.restart(); // the browser says that it has stopped
+  frames(60);
+  expect(clock.time - rendered).toBeLessThanOrEqual(0.1 + 1e-9);
 });

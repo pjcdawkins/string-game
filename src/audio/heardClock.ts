@@ -34,6 +34,9 @@ const JUMP_S = 0.3;
  * believe what the reports of the last `overS` seconds say when they put the sound late the least, but for the `most` extreme. */
 const REPORTS = { overS: 1, most: 0.2 };
 
+/** With a big buffer currentTime waits for the next one, and what is heard may overtake it. */
+const latestHeard = (ctx: AudioContext): number => ctx.currentTime + (ctx.baseLatency || 0);
+
 /** Of the sound over the page's clock, as the browser has it, in seconds. Null if this report is plainly wrong,
  * and `doubtful` if it may be. */
 function reportedLead(ctx: AudioContext, now: number): { lead: number; doubtful: boolean } | null {
@@ -47,8 +50,7 @@ function reportedLead(ctx: AudioContext, now: number): { lead: number; doubtful:
   const lead = stamp.contextTime - at;
   const heard = lead + now;
   // some browsers report nonsense at first, or while suspended
-  // (with a big buffer currentTime waits for the next one, and what is heard may overtake it)
-  return heard <= ctx.currentTime + (ctx.baseLatency || 0) && heard > ctx.currentTime - 1 ? { lead, doubtful } : null;
+  return heard <= latestHeard(ctx) && heard > ctx.currentTime - 1 ? { lead, doubtful } : null;
 }
 
 /** The leads reported of late. */
@@ -101,7 +103,8 @@ export class HeardClock {
     if (this.lead === null || Math.abs(lead - this.lead) > JUMP_S) this.lead = lead;
     else this.lead += (lead - this.lead) * (1 - Math.exp((this.readAt - now) / SETTLE_S));
     this.readAt = now;
-    return now + this.lead;
+    // if the audio stands still, so does the picture: nothing is heard before it is rendered
+    return Math.min(now + this.lead, latestHeard(this.ctx));
   }
 
   /** The audio has stopped or started, so its clock and the page's have come apart. */

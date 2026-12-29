@@ -3205,5 +3205,5 @@ with the fix.
   Sarabande's opening from 2.5 to 3.0% of real time here, which on a slow enough phone could reach the point where it shows.
 - **The fix**, in `heardClock.ts`: ignore a report about a moment further off than the output's latency (where the browser does not give
   that, use one about a moment still to come only for want of a better), and of the last second's
-  others believe nearly the latest position (the errors all go the other way). The sound is untouched. With 0.45 s dropouts every few
+  others believe nearly the latest position (the errors all go the other way). The last good reports count until others come, but never beyond what has been rendered: else the picture ran on when the sound stood still. The sound is untouched. With 0.45 s dropouts every few
   seconds the clock stays steady too, where main's wandered by up to 0.15 s.
