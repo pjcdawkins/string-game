@@ -2099,6 +2099,11 @@ How much bow is in `FULL`. What was learnt, mostly from the violinist:
   weight is what that asks for, as far as the bow does get out: two strings, a short string and a cello's quick notes keep it in (`placeContact`). While that was overlooked, the cello seemed to need 1.3 times the violin's weight; now both have the same `press`. With less than that, the notes whose weight * distance ** 2 / speed was in the lowest 7% jumped an octave. How fast it can go out is still up to `contact.ts`.
 - *Not in loud strokes.* La Folia's fast variations had 7 wrong notes for 3 when they went out as well.
 - *Hair is spared before the bow is lifted.* With a fixed amount, La Folia had ten lifts outside rests for two.
+- *In tune.* The violinist heard the unison Ds that open the Allemanda go out: 7 cents apart, 7 and 13 sharp, for 0 before. Three things:
+  - `ORDINARY_AMP2` (`instrument.ts`), the swing at which a string sounds its written pitch, was that of the keys' stroke, 0.32. Just above it a string goes sharp steeply, each by its own amount, and all the pieces were now there. It is the bow of the pieces' double stops now, 0.55.
+  - Two strings leave the bow no room to go out, so it stayed heavy, at 3 to 4.5 for 1 to 2, and pressed that hard a string swings two or three times as widely as `helmholtzAmp2` says. A double stop has 0.65 of the weight now (`paired`). At full weight that first D was 9 dB louder than the notes after it, now 5.4, and 0.1 on main; "strong, musically speaking", is what the violinist wants there.
+  - `placeByEar` went by the speed at the start of a stroke. It listens to the whole note now, with the speed as `letGo` shapes it.
+  Pairs over 5 cents from pure, main, before this and now: Sarabanda 0, 13 and 0%, cello Sarabande 0, 17 and 4%. Single notes on the cello, 6 cents sharp for a while, are at 2.6 for 0.5 on main. The keys bend a string less than they did.
 - *A tilted bow* is not in the model as such: it plays on a point of the hair, as if always on edge, so tilting is only going out and lighter.
 - The ten notes under one bow in bar 5 of the Sarabanda have no hair to spare, and the downbeat after them is 7 dB louder, for 5 before. "Rare for violinists to actually do that."
 

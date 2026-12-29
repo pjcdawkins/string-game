@@ -41,10 +41,11 @@ export const PLUCK_POLARISATION = 1;
  * bridge, under a bow of this speed at a share `beta` of the sounding length. */
 export const helmholtzAmp2 = (speed: number, beta: number): number => (speed / beta) ** 2 / 12;
 
-/** The same under an ordinary bow: the keyboard's stroke, at the usual place. A violinist tunes while
+/** The same under an ordinary bow: that of the pieces' double stops, at the usual place. (It was the keyboard's stroke, 0.32, until the pieces got more bow, which then
+ * pulled each string sharp by its own amount: MODEL_NOTES "Where on the bow".) A violinist tunes while
  * bowing, so this is where a string sounds its written pitch (StringSpec.nlAmp2Ref), and only
  * stronger playing pushes it sharp. */
-const ORDINARY_AMP2 = helmholtzAmp2(0.32, 0.12);
+const ORDINARY_AMP2 = helmholtzAmp2(0.55, 0.12);
 
 /** A string as a maker would describe it. */
 interface RealString {

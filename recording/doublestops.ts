@@ -35,6 +35,7 @@ import { sharpness } from "../src/audio/dsp/StringSim";
 import { STRINGS_OF, helmholtzAmp2 } from "../src/instrument";
 import { agreement } from "../src/intonation";
 import { steadySpeed } from "../src/player/player";
+import { ringingSpeed } from "../src/player/wrist";
 import { PLUCK_S, changeBow } from "./body";
 import type { Grip, Stop } from "./body";
 import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./fingering";
@@ -183,8 +184,23 @@ function tuneTogether(on: Strung, notes: PlannedNote[]): void {
 const REACHED = 0.9;
 /** How far a string sounds above where it is stopped, in cents: it stretches when driven harder than an ordinary bow does
  * (src/instrument.ts), so hardly but when open or low, and under a loud bow. `speed` is the app's setting. */
-function drift(on: Strung, string: number, stop: number, speed: number, contact: number): number {
-  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
+function drift(on: Strung, string: number, amp2: number): number {
+  return sharpness(STRINGS_OF[on.instrument][string].spec, REACHED * amp2);
+}
+/** How far apart, in cents, the bow pulls `n` and `other` out of tune: `other` above `n`, on average from `from` to `to`, but for the attack. */
+const LISTENS = { afterS: 0.08, everyS: 0.05 };
+function pulledApart(on: Strung, n: PlannedNote, other: PlannedNote, bowAt: (time: number) => { speed: number; distance: number }): number {
+  const from = Math.max(n.start, other.start);
+  const to = Math.min(n.end, other.end);
+  const count = Math.max(1, Math.floor((to - from - LISTENS.afterS) / LISTENS.everyS));
+  let sum = 0;
+  for (let i = 0; i < count; i++) {
+    const { speed, distance } = bowAt(Math.min(to, from + LISTENS.afterS + i * LISTENS.everyS));
+    const contact = contactFor([n, other], distance);
+    const [own, others] = [n, other].map(({ stop }) => helmholtzAmp2(steadySpeed(speed), (1 - contact) / (1 - stop)));
+    sum += drift(on, other.string, others) - drift(on, n.string, own);
+  }
+  return sum / count;
 }
 
 /**
@@ -200,9 +216,7 @@ function placeByEar(on: Strung, notes: PlannedNote[], bowAt: (time: number) => {
     const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
     let cents = 0;
     if (n.stop > 0 && other) {
-      const { speed, distance } = bowAt(n.start);
-      const contact = contactFor([n, other], distance);
-      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + drift(on, other.string, other.stop, speed, contact) - drift(on, n.string, n.stop, speed, contact);
+      cents = again && off.get(again) ? off.get(again)! : off.get(other)! + pulledApart(on, n, other, bowAt);
       n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
     }
     off.set(n, cents);
@@ -571,6 +585,13 @@ export function planVoices(
     // as they sound, with the lifts; what is only touched in passing does not hurry the arm
     const lasting = unders[k].filter((n) => !n.rolled && !n.grace);
     if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
+    // what of it is on two strings at once, also under or over a note from before
+    const [from, to] = [stroke.notes[0].start, bow[k + 1]?.notes[0].start ?? full[k]];
+    const together = lasting.map((n) => {
+      const beside = bowed.filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
+      return Math.max(0, ...beside.map((o) => Math.min(o.end, n.end, to) - n.start));
+    });
+    stroke.paired = Math.min(1, together.reduce((sum, t) => sum + t, 0) / Math.max(1e-6, full[k] - from));
   });
   // how loud each note comes out, for the bow to even out
   const evenly = unders.map((under) =>
@@ -600,10 +621,21 @@ export function planVoices(
   if (together === "pure") {
     const strokes: Action[] = [];
     const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
-    placeByEar(on, planned, (time) => ({
-      speed: strokes.reduce((speed, a) => (a.time <= time + 1e-6 ? a.speed! : speed), 0),
-      distance: distances.reduce((distance, d) => (d.time <= time + 1e-6 ? d.distance : distance), 1),
-    }));
+    // the last of these by `time`
+    const latest = <T extends { time: number }>(list: T[], time: number): T => {
+      let [lo, hi] = [0, list.length];
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (list[mid].time <= time + 1e-6) lo = mid;
+        else hi = mid;
+      }
+      return list[lo];
+    };
+    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0 }, k) => ({ time, rings, lasts: ends[k] - time }));
+    placeByEar(on, planned, (time) => {
+      const { time: start, rings, lasts } = latest(starts, time);
+      return { speed: latest(strokes, time).speed! * ringingSpeed(rings, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
+    });
   }
 
   // --- hands: at every start and end, what is held
@@ -666,10 +698,14 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
   let further = 1;
   let force: number | undefined; // as planned, for a bow no further out than usual
   let lighter = 1;
+  const inOrder = [...actions].sort((a, b) => a.time - b.time);
+  let first = 0; // of those that are not over
   const planned = new Map(actions.flatMap((a) => (a.force === undefined ? [] : [[a, a.force] as const]))); // two of the times can be one action
   for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...[...planned.keys()].map((a) => a.time)])].sort((a, b) => a - b)) {
     while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1 } = reach[next++]);
-    const now = actions.filter((a) => Math.abs(a.time - time) < 1e-6);
+    while (inOrder[first]?.time <= time - 1e-6) first++;
+    const now: Action[] = [];
+    for (let i = first; inOrder[i]?.time < time + 1e-6; i++) now.push(inOrder[i]);
     const weighted = now.filter((a) => planned.has(a));
     if (weighted.length) force = planned.get(weighted[weighted.length - 1]);
     const held = at(time);

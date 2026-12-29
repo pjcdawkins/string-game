@@ -274,6 +274,8 @@ export interface BowStroke {
   staccato: boolean; // its last note is
   /** Seconds that the shortest note under it lasts, whichever voice has it. */
   quickest?: number;
+  /** The share of it with two strings sounding. */
+  paired?: number;
   /** When the notes under it start, whichever voice has them. */
   starts?: number[];
   /** How far the line goes after it, in semitones, up or down; nowhere if it rests. */
@@ -519,6 +521,7 @@ function bestPlace(stroke: BowStroke, seconds: number, stress: Stress): number {
 /** How much bow. A player measures it out so that slurs and separate notes go at about the same speed, which also lets the bow stay at one distance from the bridge.
  * - A stroke takes up to e ** `broad` times the bow that its loudness needs, a quick one e ** `brisk`, but no more than gives it `speed` (cm of hair a second, for a usual note, and in proportion for one that is softer, off the beat, or held back to come out even), nor than `most` of the hair.
  * - Nor more extra than a long slur next to it that has no hair to spare: a player saves bow to match. An accent or a chord may.
+ * - Two strings leave the bow no room to go out, so it stays heavy, and a string that is pressed too hard for the speed swings two or three times as widely and goes sharp, each by its own amount. So a double stop has `paired` of the weight.
  * - Where there is not enough hair, it gives some of that up, at a price of `clings`, twice on a downbeat, before the bow is lifted.
  * - A faster bow goes further from the bridge, by the power `out`, up to `furthest` times as far: that keeps it from being much louder. Not in loud strokes, which belong
  *   near the bridge: `near` says how soon that ends, in doublings of the loudness.
@@ -526,7 +529,7 @@ function bestPlace(stroke: BowStroke, seconds: number, stress: Stress): number {
  * A cello needs more speed for its separate notes, or they are weaker than its slurs. */
 const FULL = {
   broad: 1, brisk: { violin: 0.5, cello: 0.7 }, speed: { violin: 36, cello: 40 }, most: 0.7,
-  clings: 40, out: 0.8, furthest: 1.35, near: 2, press: 1.4,
+  paired: 0.65, clings: 40, out: 0.8, furthest: 1.35, near: 2, press: 1.4,
 };
 /** Separate strokes shorter than this (seconds) are over before the bow has its speed: they get none of the extra speed and weight at `none`, and all from `all` on. */
 const UP_TO_SPEED_S = { none: 0.08, all: 0.13 };
@@ -878,7 +881,7 @@ export function drawBow(
       const doublings = Math.log2(Math.max(1, loud * strokeWeight(stroke, style.stress)));
       return Math.min(FULL.furthest, Math.max(1, gained) ** (FULL.out * Math.max(0, 1 - FULL.near * doublings))) ** Math.min(1, draw);
     };
-    const followed = FULL.press * Math.max(1, gained);
+    const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired) * (stroke.paired ?? 0));
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));
