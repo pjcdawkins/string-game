@@ -58,7 +58,8 @@ import type { SimState, StringSpec } from "./StringSim";
  * over FINGER_RELAX_S, and is then gone. A slack finger soaks up the string's
  * motion, so the old note fades under it instead of ringing on or being cut
  * off, and the open string is soon free to ring in sympathy.
- * See MODEL_NOTES "The finger left behind by a crossing".
+ * One that the player keeps down (keptFingers) does so only when it is let go.
+ * See MODEL_NOTES "Fingers left down".
  */
 const FINGER_RELAX_S = 0.35;
 const FINGER_RELAX_FROM = 0.6;
@@ -114,6 +115,9 @@ export class ViolinSim {
    * as much as the string gives, so a player has to tilt for it: here the player
    * asks for the share, and the tilt that achieves it is taken as done. */
   bowShare = 0.5;
+  /** The strings whose finger stays firmly down once the bow has left them, so that they ring on: 1 for the
+   * lowest, 2, 4 and 8, added up. When a string is taken out, its finger relaxes and lifts (FINGER_RELAX_S). */
+  keptFingers = 0;
   bodyMix = 1;
   masterGain = 0.9;
 
@@ -257,6 +261,10 @@ export class ViolinSim {
         // string that is merely ringing.
         s.contact = false;
         s.bowOn = false;
+        if ((this.keptFingers >> k) & 1 && this.sinceLeft[k] === 0) {
+          s.beginBlock();
+          continue;
+        }
         const relaxed = this.sinceLeft[k] / FINGER_RELAX_S;
         if (relaxed >= 1) s.fingerOn = false;
         else {

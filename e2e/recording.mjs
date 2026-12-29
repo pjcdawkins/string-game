@@ -50,6 +50,7 @@ const { values: args } = parseArgs({
     shape: { type: "string" },
     draw: { type: "string" },
     slides: { type: "string" },
+    ring: { type: "string" },
     seed: { type: "string", default: "1" },
     seeds: { type: "string", default: "1" },
     out: { type: "string" },
@@ -79,6 +80,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
                       they agree, or fixed, each in its own place (default: pure)
   --draw 1            how freely the bow is drawn: broader quick strokes, light recoveries, emphasis that leans in (default: the score's, or 1; 0 for not at all)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
+  --ring chord        which fingers stay down when the bow leaves their string: chord, all, or off (default: chord)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
   --swell 1           how far the music swells and fades with its tension (default: the score's, or 0)
   --even 0.8          how far the bow evens out notes that the instrument plays louder or softer (default: the score's, or 0.8; 0 for not at all)
@@ -141,6 +143,7 @@ const plan = planPerformance(score, {
   shape: args.shape === undefined ? undefined : Number(args.shape),
   draw: args.draw === undefined ? undefined : Number(args.draw),
   slides: args.slides === undefined ? undefined : Number(args.slides),
+  ring: args.ring,
   bars,
 });
 for (const n of plan.notes) {
@@ -367,6 +370,7 @@ const name = [
   args.shape && `shape${args.shape}`,
   args.draw && `draw${args.draw}`,
   args.slides && `slides${args.slides}`,
+  args.ring && `ring${args.ring}`,
   seed !== 1 && `seed${seed}`,
   seeds !== 1 && `seeds${seeds}`,
   branch,

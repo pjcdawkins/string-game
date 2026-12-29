@@ -33,7 +33,7 @@ export interface Hands {
   state: Pick<PlayerState, "tool" | "stringIdx" | "leftMode" | "fingerOn" | "fingerPos">;
   player: Pick<
     Player,
-    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "grabbed" | "pluckAnim" | "contactDir"
+    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "keptFingers" | "grabbed" | "pluckAnim" | "contactDir"
   >;
 }
 
@@ -188,10 +188,12 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
     }
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
+    if (a.keep) player.keepFingers(a.keep);
   };
 
   let t = 0;
-  for (const a of [...actions, { time: end }]) {
+  // a finger can be left down for longer than that
+  for (const a of [...actions.filter((x) => x.time <= end + 1e-6), { time: end }]) {
     const gap = a.time - t;
     const steps = Math.max(1, Math.ceil(gap * FPS - 1e-6));
     for (let i = 1; i <= steps; i++) {
@@ -203,6 +205,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     t = a.time;
   }
+  showEarly(frames, actions);
   for (const c of catches) c.end = Math.min(c.end, end);
   if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
   if (ringing.length) {
@@ -254,6 +257,22 @@ function drifting(track: Track): (time: number) => number | undefined {
   };
 }
 
+/** Draws the fingers that are down before the bow needs them. */
+function showEarly(frames: Performance["frames"], actions: Action[]): void {
+  let i = 0;
+  for (const { time, early } of actions) {
+    if (!early) continue;
+    while (frames[i] && frames[i].time < time - 0.2) i++;
+    for (const { string, stop, ahead, leaves } of early) {
+      for (let k = i; frames[k]?.time < time - 1e-6; k++) {
+        const { player } = frames[k];
+        if (frames[k].time < time - ahead - 1e-6) continue;
+        frames[k].player = { ...player, keptFingers: [...player.keptFingers.filter((f) => !leaves.includes(f.string) && f.string !== string), { string, fingerPos: stop - FINGER_RADIUS }] };
+      }
+    }
+  }
+}
+
 /** The hands as they are now. */
 function look(state: PlayerState, player: Player): Hands {
   const { tool, stringIdx, leftMode, fingerOn, fingerPos } = state;
@@ -273,6 +292,7 @@ function look(state: PlayerState, player: Player): Hands {
         fingerPos: second.fingerPos,
         fingerPressure: second.fingerPressure,
       },
+      keptFingers: player.keptFingers,
       grabbed: null,
       pluckAnim: null,
       contactDir: 0,

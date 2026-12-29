@@ -17,4 +17,5 @@ export const engineViolin: Violin = {
     else void starting.then(() => engine.selectString(...strings));
   },
   setSecondFinger: (on, position, pressure) => engine.setSecondFinger(on, position, pressure),
+  keepFingers: (strings) => engine.keepFingers(strings),
 };

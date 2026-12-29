@@ -343,6 +343,8 @@ export interface ToolSet {
   leftFinger: THREE.Group;
   /** On the other string of a double stop; made when there first is one. */
   secondFinger?: THREE.Group;
+  /** Left down on strings without the bow; made as they are needed. */
+  keptFingers: THREE.Group[];
 }
 
 export function makeTools(parent: THREE.Group, instrument: InstrumentName): ToolSet {
@@ -354,7 +356,7 @@ export function makeTools(parent: THREE.Group, instrument: InstrumentName): Tool
     t.visible = false;
     parent.add(t);
   }
-  return { bow, pick, rightFinger, leftFinger };
+  return { bow, pick, rightFinger, leftFinger, keptFingers: [] };
 }
 
 /** Fade helper: tools render semi-transparent when hovering, solid when engaged. */

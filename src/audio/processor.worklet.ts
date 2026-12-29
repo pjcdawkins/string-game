@@ -212,6 +212,7 @@ class StringProcessor extends AudioWorkletProcessor {
     sim.secondFingerPosition = parameters.secondFingerPosition[0];
     sim.secondFingerPressure = parameters.secondFingerPressure[0];
     sim.bowShare = parameters.bowShare[0];
+    sim.keptFingers = parameters.keptFingers[0];
   }
 
   private pluckNow({ position, force, contactWidth, angle, at }: Omit<Pluck, "time">): void {
