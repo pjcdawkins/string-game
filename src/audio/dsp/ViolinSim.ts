@@ -297,14 +297,16 @@ export class ViolinSim {
       // gather every string's loss-filtered incoming bridge wave first…
       let sum = 0;
       for (let k = 0; k < n; k++) {
-        r[k] = sims[k].tickBridgeRead();
+        sims[k].tickBridgeRead();
+        r[k] = sims[k].atTheBridge;
         sum += r[k];
       }
       // …then reflect, each string receiving its siblings' transmission,
       // and sum the raw bridge forces into the one top plate
       let force = 0;
       for (let k = 0; k < n; k++) {
-        sims[k].tickComplete(BRIDGE_COUPLING * (sum - r[k]));
+        sims[k].bridgeIn = BRIDGE_COUPLING * (sum - r[k]);
+        sims[k].tickComplete();
         force += sims[k].bridgeForce;
       }
 
@@ -348,7 +350,8 @@ export class ViolinSim {
       let force = s - v * this.zSum;
       bridge.process(force);
       for (let k = 0; k < n; k++) {
-        sims[k].tickComplete(v);
+        sims[k].bridgeIn = v;
+        sims[k].tickComplete();
         force += 2 * z[k] * sims[k].secondForce;
       }
       out[i] = this.output.process(force * toWave);

@@ -209,8 +209,8 @@ describe("ViolinSim (four strings coupled at the bridge)", () => {
       const s = v.strings[string];
       const heard: number[] = [];
       const complete = s.tickComplete.bind(s);
-      s.tickComplete = (x) => {
-        complete(x);
+      s.tickComplete = () => {
+        complete();
         heard.push(s.bridgeForce);
       };
       render(v, seconds);

@@ -28,9 +28,17 @@ export class Tap {
   at = 1;
   next = 0;
   after = 0;
+  /** >= 1, fractional ok. After setting this, `aim()`. */
+  delay = 1;
 
-  /** `delay` >= 1, fractional ok. */
   set(delay: number): this {
+    this.delay = delay;
+    this.aim();
+    return this;
+  }
+
+  aim(): void {
+    const { delay } = this;
     const whole = Math.ceil(delay);
     const t = whole - delay;
     this.whole = whole;
@@ -39,7 +47,7 @@ export class Tap {
       this.before = this.after = 0;
       this.at = 1 - t;
       this.next = t;
-      return this;
+      return;
     }
     const a = t + 1;
     const b = t - 1;
@@ -48,15 +56,14 @@ export class Tap {
     this.at = (a * b * c) / 2;
     this.next = (-a * t * c) / 2;
     this.after = (a * t * b) / 6;
-    return this;
   }
 }
 
 /** Ring-buffer delay line with a fractional read (Tap). */
 export class DelayLine {
-  private buf: Float32Array;
-  private mask: number;
-  private writeIdx = 0;
+  readonly buf: Float32Array;
+  readonly mask: number;
+  writeIdx = 0;
   private tap = new Tap();
 
   constructor(maxDelay: number) {
@@ -111,7 +118,7 @@ export class DelayLine {
 
 /** One-pole lowpass used as the lossy bridge reflection filter, and for a string's own damping. */
 export class OnePoleLP {
-  private y1 = 0;
+  y1 = 0;
   a = 0.3; // 0 = no filtering, ->1 = darker
   gain = 1;
 
@@ -149,7 +156,8 @@ export class AllpassDispersion {
   c = 0; // coefficient in (-1, 1); 0 = bypass
 
   process(x: number): number {
-    const y = this.c * x + this.x1 - this.c * this.y1;
+    // none, as the strings here have it: only a sample late
+    const y = this.c === 0 ? this.x1 : this.c * x + this.x1 - this.c * this.y1;
     this.x1 = x;
     this.y1 = y;
     return y;
@@ -236,7 +244,7 @@ export class DCBlocker {
 /** Per-sample exponential smoother for control parameters. */
 export class Smoother {
   value: number;
-  private coeff: number;
+  coeff: number; // of what is left, the share made up in a sample
 
   constructor(initial: number, timeConstantSamples: number) {
     this.value = initial;

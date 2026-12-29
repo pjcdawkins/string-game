@@ -561,6 +561,11 @@ What did not work:
 
 The string's own report of when it slips counts all three bundles there, as two of them let go for a moment at every ripple while it sticks.
 
+**Crackling on a phone.** "The sound does drop out/crackle on the violin on my phone", after 20 to 30 s of the Allemanda, with the finer hair (10% dearer). Most of the cost was not the model. The two functions that run for every string and sample
+passed numbers to and from small ones, more than the engine takes in line, and each number became an object on the heap: 42 MB for a second of sound before the finer hair, 31 with it, which the audio thread stops to clear away. Now `tickBridgeRead` and `tickComplete` take and return nothing
+and do the usual case themselves: 0.6 MB. With a string that no bow is on spared the work of the hair, the violin takes 2.5% of real time on a server, for 3.4 before the finer hair and 3.7 with it. The sound is the same to the last bit in whole pieces
+(Paganini, La Folia, Sarabanda, and the cello's Courante and Sarabande). `node --trace-gc`, or the heap sampler of the inspector, shows whether a change brings the objects back.
+
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 
 **Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 15.0. La Folia 5.7 and 3.7, Menuets 3.3 and 1.0, Paganini 1.7 and 2.3 (+- 0.3 to 1.2 each). In the Caprice's arpeggios (bars 153 to 155) the open A creaked in most takes with 80% of the hair or all of it, and in none with half,
