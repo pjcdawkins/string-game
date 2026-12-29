@@ -588,6 +588,7 @@ export function planVoices(
     if (lasting.length) stroke.quickest = Math.min(...lasting.map((n) => n.end - n.start));
     // what of it is on two strings at once, also under or over a note from before
     const [from, to] = [stroke.notes[0].start, bow[k + 1]?.notes[0].start ?? full[k]];
+    stroke.onTwo = bowed.filter((o) => !o.rolled && !o.grace && o.start <= from + 1e-6 && o.end > from + 1e-6).length > 1;
     const together = lasting.map((n) => {
       const beside = bowed.filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
       return Math.max(0, ...beside.map((o) => Math.min(o.end, n.end, to) - n.start));
@@ -632,10 +633,10 @@ export function planVoices(
       }
       return list[lo];
     };
-    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0 }, k) => ({ time, rings, lasts: ends[k] - time }));
+    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0, gathers }, k) => ({ time, rings, gathers, lasts: ends[k] - time }));
     placeByEar(on, planned, (time) => {
-      const { time: start, rings, lasts } = latest(starts, time);
-      return { speed: latest(strokes, time).speed! * ringingSpeed(rings, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
+      const { time: start, lasts, ...stroke } = latest(starts, time);
+      return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
     });
   }
 
