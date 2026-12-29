@@ -390,6 +390,21 @@ describe("a bow drawn into a string that is still", () => {
     expect(force).toBeGreaterThan(2.7 * Math.abs(speed));
   });
 
+  it("is over once the same stroke comes to a second string", () => {
+    const turn = { time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1 };
+    const force = (more: { drawsIn?: "violin"; alone?: number }): Curve => giveAtTurns(steady(0.1), steady(1.8), steady(0.1), [{ ...turn, ...more }]).force;
+    const [alone, joined, pressed] = [{ drawsIn: "violin" as const }, { drawsIn: "violin" as const, alone: 1.05 }, {}].map(force);
+    expect(at(joined, 1.03)).toBeCloseTo(at(alone, 1.03), 9);
+    for (const time of [1.05, 1.1]) expect(at(joined, time)).toBeCloseTo(at(pressed, time), 9);
+    // as a plan has it: a new bow on one string, and the next with it
+    const { actions, duration } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | A4/4 G3/8( [G3 D4]/8) A4/2"));
+    const second = actions.find((a) => a.bow === undefined && a.hold)!.time;
+    const start = strokes(actions)[1].time;
+    const early = actions.map((a) => (a.time === second ? { ...a, time: start + 0.05, give: undefined } : a)).sort((a, b) => a.time - b.time);
+    const played = perform(early, duration).track.controls.filter((c) => c.name === "bowForce");
+    expect(at(played, start + 0.06)).toBeGreaterThan(2.5 * at(played, start + 0.04));
+  });
+
   it("is for one new string at a time, if there is time for it", () => {
     const starts = (instrument: "cello" | "violin", notes: string): number => {
       const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${notes}`));

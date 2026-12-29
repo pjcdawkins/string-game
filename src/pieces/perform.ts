@@ -137,6 +137,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       const [low, high] = a.hold.map(({ string, stop }) => ({ string, position: stop ? stop - FINGER_RADIUS : null }));
       player.doubleStop(low, high, a.ready);
     }
+    const turning = turns[turns.length - 1];
+    if (sinceTurn && player.secondString && a.bow === undefined) turning.alone ??= a.time;
     settled.push({ time: a.time, value: state.bowForce * bowed().length });
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);

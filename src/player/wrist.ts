@@ -82,7 +82,8 @@ export interface Turn {
   share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
   gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
-  drawsIn?: InstrumentName; // onto one string that is still, as in DRAWN_IN
+  drawsIn?: InstrumentName; // onto one string that is still, as in DRAWN_IN...
+  alone?: number; // ...until the bow comes to another besides, in the same stroke
 }
 
 /** The bow rolling over to another string in mid-stroke. */
@@ -300,7 +301,7 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
       const since = time - turn.time;
       const heads = aimAt(time).value * keyRamp(turn.end - turn.time); // a stroke shorter than the usual attack gets no further than it would have
       const settledIn = Math.max(0, pressed.time - turn.time);
-      if (turn.drawsIn && turn.end - turn.time > DRAWN_IN.leastS) {
+      if (turn.drawsIn && turn.end - turn.time > DRAWN_IN.leastS && time < (turn.alone ?? Infinity) - 1e-9) {
         const { speed, weight, least } = drawnIn(turn, since, heads);
         if (since < ATTACK_S) v = loosen(v, heads * speed, turn);
         f = Math.max(least, loosen(f, (f / keyBite(settledIn)) * weight, turn));
