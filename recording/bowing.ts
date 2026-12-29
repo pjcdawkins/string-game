@@ -539,9 +539,10 @@ const upToSpeed = (seconds: number): number => Math.max(0, Math.min(1, (seconds 
  * for most of it (`evened`), fewer in baroque playing, whose bows are also light at the point. `gripM`: from the hand to the nearest hair, `hairM` its length. The speed follows half of it (LETS_GO in wrist.ts). */
 const LEVER = { gripM: 0.07, hairM: HAIR_M, evened: { modern: 0.7, baroque: 0.35 } };
 /** The weight at `x` on the hair (-1.1 the heel, 1.1 the point) for the same effort, as a share of that in the middle. */
-export function leverAt(x: number, baroque: boolean): number {
+const ENV = (globalThis as unknown as { process?: { env: Record<string, string> } }).process?.env ?? {};
+export function leverAt(x: number, baroque: boolean, instrument: InstrumentName = "violin"): number {
   const fromHand = (at: number): number => LEVER.gripM + (LEVER.hairM * (at + BOW_LIMIT)) / (2 * BOW_LIMIT);
-  return (fromHand(0) / fromHand(x)) ** (1 - LEVER.evened[baroque ? "baroque" : "modern"]);
+  return (fromHand(0) / fromHand(x)) ** (1 - (instrument === "cello" ? Number(ENV.EV ?? (baroque ? 0.35 : 0.7)) : LEVER.evened[baroque ? "baroque" : "modern"]));
 }
 
 /** One stroke as the bow plays it, wherever on its hair. */
@@ -875,7 +876,7 @@ export function drawBow(
     const { draw = 0, instrument = "violin" } = style;
     const gained = speed / opens;
     const plain = Math.max(1, LIGHTEST * gained);
-    const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
+    const arm = Math.min(DRAW.bears[instrument], leverAt((from + to) / 2, style.baroque, instrument) * DRAW.firm[instrument]) ** upToSpeed(ends[k] - first.start);
     // how much further out the bow goes for being faster; it is lighter there, but only once it is known how far it gets: see placeContact
     const furtherAt = (loud: number): number => {
       const doublings = Math.log2(Math.max(1, loud * strokeWeight(stroke, style.stress)));
@@ -884,10 +885,10 @@ export function drawBow(
     const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired) * (stroke.paired ?? 0));
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
-    const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque));
+    const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque, instrument));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && ENV.BI && !isAccented(stroke) && !first.chord && { bites: Number(ENV.BI) }), ...(instrument === "cello" && ENV.GA && !first.chord && { gathers: Number(ENV.GA) }), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
     for (const r of [{ time: first.start, distance, loud: first.event.loud }, ...changes]) {
       const further = furtherAt(r.loud);
