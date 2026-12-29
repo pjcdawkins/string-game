@@ -914,7 +914,7 @@ export function drawBow(
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     const hairAt = (power: number): number => Math.max(HAIR_ON.least, Math.min(1, HAIR_ON.usual + HAIR_ON.gains * Math.log2(power / HAIR_ON.of) - (style.baroque && dir === -1 ? HAIR_ON.up : 0)));
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, hair: hairAt(power), power, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && !stroke.onTwo && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, hair: hairAt(power), power, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && (stroke.onTwo ? { alone: SINKS_IN } : SINKS_IN)), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer, hair: hairAt(c.power) });
     // with more hair on the string the bow goes nearer the bridge, which gives back the edge and the loudness that the width takes
     const nearer = 1 - ((globalThis as unknown as { LAB?: { near?: number } }).LAB?.near ?? 0) * ((hairAt(power) - HAIR_ON.least) / (1 - HAIR_ON.least));
