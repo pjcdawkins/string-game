@@ -669,8 +669,9 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
   const planned = new Map(actions.flatMap((a) => (a.force === undefined ? [] : [[a, a.force] as const]))); // two of the times can be one action
   for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...[...planned.keys()].map((a) => a.time)])].sort((a, b) => a - b)) {
     while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1 } = reach[next++]);
-    const now = actions.find((a) => Math.abs(a.time - time) < 1e-6);
-    force = (now && planned.get(now)) ?? force;
+    const now = actions.filter((a) => Math.abs(a.time - time) < 1e-6);
+    const weighted = now.filter((a) => planned.has(a));
+    if (weighted.length) force = planned.get(weighted[weighted.length - 1]);
     const held = at(time);
     if (!held.length) continue; // off the string
     const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
@@ -678,13 +679,14 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
     // the least weight goes with 1 / distance squared: as far as it does get further out
     const usual = Math.max(safe, contactFor(held, distance / further));
     const share = ((1 - usual) / (1 - contact)) ** 2;
+    for (const a of weighted) a.force = planned.get(a)! * share;
     const change: Partial<Action> = {};
     if (contact !== before) change.contact = contact;
-    if (force !== undefined && (now?.force !== undefined || Math.abs(share - lighter) > 1e-6)) change.force = force * share;
+    if (force !== undefined && !weighted.length && Math.abs(share - lighter) > 1e-6) change.force = force * share;
     before = contact;
     lighter = share;
     if (!Object.keys(change).length) continue;
-    if (now) Object.assign(now, change);
+    if (now.length) Object.assign(now[0], change);
     else actions.push({ time, ...change });
   }
   actions.sort((a, b) => a.time - b.time);
