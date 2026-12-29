@@ -3182,7 +3182,8 @@ continuous legato playing, only in strokes that start from rest.
 
 Reported right after the bow's hair got its width: during a piece, right at the beginning of the cello Sarabande, the drawn
 bow shook or jumped on a phone. Measured in desktop Chromium on a server, with a dummy sound card and extra work added to the audio
-thread for a slower device, at a phone's window size. **Not yet confirmed on the phone itself.**
+thread for a slower device, at a phone's window size. On the phone itself the user found the bow steady
+with the fix.
 
 - **Not the planned bow.** With a perfect clock the drawn bow is as smooth as before the hair, in all 14 pieces.
 - **Not late frames.** With the page slowed 6 times there were still 29-30 a second, 99% within 52 ms.
