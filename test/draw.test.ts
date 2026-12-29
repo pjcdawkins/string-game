@@ -357,10 +357,10 @@ describe("a strong beat at the top of a swell, on the cello", () => {
   });
 });
 
-describe("a cello's bow drawn into a string that is still", () => {
+describe("a bow drawn into a string that is still", () => {
   const steady = (value: number): Curve => [{ time: 0, value }];
   const turned = (speed: number, weight: number, drawsIn: boolean): ReturnType<typeof giveAtTurns> =>
-    giveAtTurns(steady(speed), steady(weight), steady(speed), [{ time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1, ...(drawsIn && { drawsIn }) }]);
+    giveAtTurns(steady(speed), steady(weight), steady(speed), [{ time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1, ...(drawsIn && { drawsIn: "cello" }) }]);
 
   it("is light as it touches, and as heavy as it is to be once the bow moves", () => {
     const [drawn, pressed] = [true, false].map((drawsIn) => turned(0.3, 1.8, drawsIn).force);
@@ -390,14 +390,16 @@ describe("a cello's bow drawn into a string that is still", () => {
     expect(force).toBeGreaterThan(2.7 * Math.abs(speed));
   });
 
-  it("is for new strings on the cello only", () => {
-    const starts = (instrument: "cello" | "violin", first: string, next: string): number => {
-      const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${first}/4 ${next}/4 ${first}/2`));
+  it("is for one new string at a time, if there is time for it", () => {
+    const starts = (instrument: "cello" | "violin", notes: string): number => {
+      const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${notes}`));
       const force = perform(actions, duration, instrument).track.controls.filter((c) => c.name === "bowForce");
       const { time } = strokes(actions)[1];
-      return at(force, time + 0.005) / at(force, time + 0.15);
+      return at(force, time + 0.005) / at(force, time + 0.09);
     };
-    expect(starts("cello", "D3", "G2")).toBeLessThan(0.6);
-    expect(starts("violin", "A4", "G3")).toBeGreaterThan(1);
+    expect(starts("cello", "D3/4 G2/4 D3/2")).toBeLessThan(0.6);
+    expect(starts("violin", "A4/4 G3/4 A4/2")).toBeLessThan(0.6);
+    expect(starts("violin", "A4/4 [G3 D4]/4 A4/2")).toBeGreaterThan(1);
+    expect(starts("violin", "A4/32t G3/32t A4/32t G3/32t A4/32t G3/32t r/16 r/8 r/4 A4/2")).toBeGreaterThan(0.9);
   });
 });

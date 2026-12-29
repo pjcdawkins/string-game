@@ -204,6 +204,9 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // own share of the weight, its own heat and twist, and its own stretch lengthwise. Tilting the stick takes the
 // weight off the bundles nearest the bridge (`bowHair`). See MODEL_NOTES.md, "The width of the hair".
 const MAX_BUNDLES = 12;
+/** Where the ribbon is narrower than this (samples: the cello's A and the violin's A and E) they are half a sample apart instead, and take two steps a sample. A sample apart there
+ * would be two of them, and a tilted stick leaves the weight on one alone: under a point the string soon slips several times a period, which is harsh. */
+const NARROW = 1.8;
 /** Below this (Hz) the hair's own spring holds a bundle, and above it the bundle gives: sqrt(stiffness / mass) of the hair. */
 const HAIR_SPRING_HZ = 540;
 /** How much less weight the inner edge has than the outer, with the bow half tilted or more. */
@@ -524,6 +527,10 @@ export class StringSim {
   // a row of bundles of hair a sample apart along the string, each of which holds it or slides by itself
   private wide = 1; // as many as the ribbon has
   private bundles = 1; // and as there is room for
+  private steps = 1; // how many of them there are to a sample along the string: see NARROW
+  private lastB = 0; // what arrived at the row from its two sides a sample ago
+  private lastC = 0;
+  private hairReturn = 0; // the share of its stretch that the hair makes up in a step
   private goesOn = new Float64Array(MAX_BUNDLES); // the wave toward the bridge that arrives at each
   private comesBack = new Float64Array(MAX_BUNDLES); // and the one from the bridge
   private twist = new Float64Array(MAX_BUNDLES); // each one's rollSpring
@@ -638,7 +645,12 @@ export class StringSim {
   /** As many as are as wide as the ribbon (rms). */
   private setBundles(): void {
     const { hair, f0 } = this.spec;
-    this.bundles = this.wide = hair ? Math.max(1, Math.min(MAX_BUNDLES, Math.round(Math.hypot(1, (hair.width * this.fs) / (2 * f0))))) : 1;
+    const asWide = (samples: number): number => Math.max(1, Math.min(MAX_BUNDLES, Math.round(Math.hypot(1, samples))));
+    const samples = hair ? (hair.width * this.fs) / (2 * f0) : 0;
+    this.steps = hair && samples < NARROW ? 2 : 1;
+    // an odd number of half samples apart, so that what goes through comes out on a whole sample
+    this.bundles = this.wide = this.steps === 2 ? 1 + 2 * Math.max(1, Math.round((asWide(2 * samples) - 1) / 2)) : asWide(samples);
+    this.hairReturn = 1 - Math.exp((-2 * Math.PI * HAIR_SPRING_HZ) / (this.steps * this.fs));
     this.hairOn = -1;
     this.shareWeight();
   }
@@ -654,15 +666,15 @@ export class StringSim {
     this.dB.jump(dB);
     this.dC.jump(dC);
     for (let i = 0; i < count; i++) {
-      this.goesOn[i] = this.bR.read(dB + i);
-      this.comesBack[i] = this.cL.read(dC + count - 1 - i);
+      this.goesOn[i] = this.bR.read(dB + i / this.steps);
+      this.comesBack[i] = this.cL.read(dC + (count - 1 - i) / this.steps);
     }
     this.shareWeight();
   }
 
   /** The string under the hair lies between the segments to its two sides: half of it (samples), from the contact point. */
   private get across(): number {
-    return (this.bundles - 1) / 2;
+    return (this.bundles - 1) / (2 * this.steps);
   }
 
   /** The weight over the width: even when flat; tilted, less and less toward the bridge, until only the edge is left. */
@@ -844,7 +856,7 @@ export class StringSim {
     load(this.bL, dB, (tau) => -(across + tau), -1);
     load(this.bR, dB, (tau) => -(across + dB - tau), 1);
     for (let i = 0; i < this.bundles && across; i++) {
-      const there = this.pol2.mainShare * profile(i - across);
+      const there = this.pol2.mainShare * profile(i / this.steps - across);
       this.goesOn[i] += there;
       this.comesBack[i] -= there;
     }
@@ -880,6 +892,8 @@ export class StringSim {
     for (const a of [this.goesOn, this.comesBack, this.twist, this.heat, this.hairMoves]) a.fill(0);
     this.material.clear();
     this.pol2.clear();
+    this.lastB = 0;
+    this.lastC = 0;
     this.fleshDc = 0;
     this.amp2 = 0;
     this.ampMean = 0;
@@ -1027,7 +1041,7 @@ export class StringSim {
     // past the fingerboard's end what sounds can be shorter than the hair is wide: then only some of it fits
     const stopped = this.effectiveRf() > 4;
     const room = (stopped ? 1 - pf : 1) * oneWay - (this.material.phaseDelay() + comp) / 2 - 2 * MIN;
-    const fits = Math.max(1, Math.min(this.wide, 1 + Math.floor(room)));
+    const fits = Math.max(1, Math.min(this.wide, 1 + this.steps * Math.floor(room)));
     if (fits !== this.bundles) this.fitHair(fits);
     const { across } = this;
     let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2 - across;
@@ -1280,61 +1294,74 @@ export class StringSim {
     }
   }
 
-  /** The bow junction with a width: the plain one of tickComplete at each bundle, and the string a sample long between them. */
+  /** The bow junction with a width: the plain one of tickComplete at each bundle, and the string a step long between them. */
   private bowAcross(vBow: number, fb: number, fngToB: number, fngToA: number, nutOut: number, bridgeOut: number): void {
     const n = this.bundles;
-    const { goesOn, comesBack, twist, heat, hairMoves, carries } = this;
-    goesOn[0] = this.sBBow;
-    comesBack[n - 1] = this.sCBow;
+    const { goesOn, comesBack, twist, heat, hairMoves, carries, newPull, steps } = this;
     const av = Math.abs(vBow);
     const wedge = av <= WEDGE_V0 ? 0 : av >= WEDGE_V1 ? 1 : (av - WEDGE_V0) / (WEDGE_V1 - WEDGE_V0);
     const roll = wedge * this.roll;
     const hairGives = this.spec.hair!.gives * n; // the fewer the hairs, the more they give
-    const springy = 1 - Math.exp((-2 * Math.PI * HAIR_SPRING_HZ) / this.fs);
-    const twistReturns = this.rollReturn;
+    const g = 1 + roll + hairGives;
+    const springy = this.hairReturn;
+    const twistReturns = this.rollReturn / steps;
+    const cools = this.thermalCool / steps;
+    const heats = (THERMAL_KHEAT * 2 * n * wedge) / steps;
     let slid = 0; // the share of the weight that does
     let force = 0;
     let fastest = 0;
-    for (let i = 0; i < n; i++) {
-      const vh = goesOn[i] + comesBack[i];
-      let e = 0;
-      const k = 0.5 * fb * carries[i];
-      if (k > 1e-5) {
-        const g = 1 + roll + hairGives;
-        const d = vBow - vh + roll * twist[i] + hairGives * hairMoves[i];
-        const ad = Math.abs(d);
-        const muD = this.thermalBeta > 0 ? MU_D / (1 + this.thermalBeta * wedge * heat[i]) : MU_D;
-        if (ad <= k * g * MU_S) e = d / g;
-        else {
-          const B = this.vcKnee - ad + k * g * muD;
-          const C = this.vcKnee * (k * g * MU_S - ad);
-          const s = 0.5 * (-B + Math.sqrt(B * B - 4 * C));
-          e = (Math.sign(d) * (ad - s)) / g;
-          slid += carries[i];
-          if (s > Math.abs(fastest)) fastest = Math.sign(d) * s;
-          // by area, as each has only its own share of the contact to heat
-          if (this.thermalBeta > 0) heat[i] += THERMAL_KHEAT * 2 * Math.abs(e) * n * s * wedge;
+    let bowToB = 0;
+    let bowToC = 0;
+    for (let step = 1; step <= steps; step++) {
+      // half way to this sample, what arrives is half way too
+      const late = 1 - step / steps;
+      goesOn[0] = this.sBBow + late * (this.lastB - this.sBBow);
+      comesBack[n - 1] = this.sCBow + late * (this.lastC - this.sCBow);
+      slid = force = fastest = 0;
+      for (let i = 0; i < n; i++) {
+        const vh = goesOn[i] + comesBack[i];
+        let e = 0;
+        const k = 0.5 * fb * carries[i];
+        if (k > 1e-5) {
+          const d = vBow - vh + roll * twist[i] + hairGives * hairMoves[i];
+          const ad = Math.abs(d);
+          const muD = this.thermalBeta > 0 ? MU_D / (1 + this.thermalBeta * wedge * heat[i]) : MU_D;
+          if (ad <= k * g * MU_S) e = d / g;
+          else {
+            const B = this.vcKnee - ad + k * g * muD;
+            const C = this.vcKnee * (k * g * MU_S - ad);
+            const s = 0.5 * (-B + Math.sqrt(B * B - 4 * C));
+            e = (Math.sign(d) * (ad - s)) / g;
+            slid += carries[i];
+            if (s > Math.abs(fastest)) fastest = Math.sign(d) * s;
+            // by area, as each has only its own share of the contact to heat
+            if (this.thermalBeta > 0) heat[i] += heats * Math.abs(e) * s;
+          }
         }
+        if (this.thermalBeta > 0) heat[i] -= heat[i] * cools;
+        twist[i] += twistReturns * (e - twist[i]);
+        hairMoves[i] += springy * (e - hairMoves[i]);
+        force += e;
+        newPull[i] = e;
       }
-      if (this.thermalBeta > 0) heat[i] -= heat[i] * this.thermalCool;
-      twist[i] += twistReturns * (e - twist[i]);
-      hairMoves[i] += springy * (e - hairMoves[i]);
-      force += e;
-      this.newPull[i] = e;
+      bowToB = comesBack[0] + newPull[0];
+      bowToC = goesOn[n - 1] + newPull[n - 1];
+      for (let i = n - 1; i > 0; i--) goesOn[i] = goesOn[i - 1] + newPull[i - 1];
+      for (let i = 0; i < n - 1; i++) comesBack[i] = comesBack[i + 1] + newPull[i + 1];
     }
-    const bowToB = comesBack[0] + this.newPull[0];
-    const bowToC = goesOn[n - 1] + this.newPull[n - 1];
-    for (let i = n - 1; i > 0; i--) goesOn[i] = goesOn[i - 1] + this.newPull[i - 1];
-    for (let i = 0; i < n - 1; i++) comesBack[i] = comesBack[i + 1] + this.newPull[i + 1];
+    this.lastB = this.sBBow;
+    this.lastC = this.sCBow;
     this.fricLast = 2 * force;
-    this.slipVelLast = slid > 0.5 ? fastest : 0;
+    // half of the hair or more, but of so few bundles all: while the string sticks, two of three let go for a moment at every ripple
+    const slips = slid > (steps > 1 ? 0.99 : 0.5);
+    this.slipVelLast = slips ? fastest : 0;
     this.aR.write(nutOut);
     this.aL.write(fngToA);
     this.bR.write(this.material.process(fngToB));
     this.bL.write(bowToB);
     this.cR.write(bowToC);
     this.cL.write(bridgeOut);
-    this.slipAcc += slid > 0.5 ? 1 : 0;
+    this.slipAcc += slips ? 1 : 0;
     this.slipCount++;
     if (this.slipCount >= 512) {
       this.slipVal = this.slipAcc / this.slipCount;

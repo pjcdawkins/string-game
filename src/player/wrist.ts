@@ -15,6 +15,7 @@
  * planned to do, not live. Measured in MODEL_NOTES.md, "Smoother bow changes".
  */
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
+import type { InstrumentName } from "../instrument";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
@@ -54,20 +55,17 @@ const NEAR_MOST = 2;
 /** Onto another string under a slur: the bow slows to this share of its speed over the last
  * SLOW_S, and is back after `speedUpS`, with no more bite than any new note. */
 const ROLL = { speed: 0.5, speedUpS: 0.1, lean: 0 };
-/** A quick note has no time to be drawn out, and a silent string caught lightly often starts an octave high. So up to `brisk`
- * seconds it gets `lean` times the weight on top at first, and from `broad` on none. */
-const QUICK_ROLL = { lean: 0.5, brisk: 0.16, broad: 0.2 };
 /** Onto two strings each has half the weight, and one is nearer the bridge for its length than suits it. So
  * the bow slows more and for longer, with `lean` times the weight on top at first, gone when it is back at speed. */
 const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 0.5 };
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;
-/** A cello's bow does not press its way into a string that is still, but draws into it, as a sharp knife goes through the skin of a tomato: it is moving a little as it
+/** A bow does not press its way into a string that is still, but draws into it, as a sharp knife goes through the skin of a tomato: it is moving a little as it
  * touches (`speed`, as a share), has its speed after `overS` (at most `most` of the stroke), and of its weight only `weight` at first, more as it goes. There is no bite. But what the speed needs
- * (`needs` times it) is there as soon as it needs it, a little ahead (`aheadS`), until the string swings: `holdsS` more, and gone after another `letsGoS` (from the air `fromAirS`). Weight that came later cost seven times the wrong notes.
- * Strokes shorter than `leastS` have no time for this. */
-const DRAWN_IN = { speed: 0.12, overS: 0.1, most: 0.6, weight: 0.3, needs: 3, aheadS: 0.02, holdsS: 0.03, letsGoS: 0.1, fromAirS: 0.2, leastS: 0.11 };
+ * (`needs` times it, less for a cello's as its strings get more of it for the same setting) is there as soon as it needs it, a little ahead (`aheadS`), until the string swings: `holdsS` more, and gone after another `letsGoS` (from the air `fromAirS`). Weight that came later cost seven times the wrong notes.
+ * Strokes shorter than `leastS` have no time for this, and two strings at once are pressed as before: each has only half of the weight. */
+const DRAWN_IN = { speed: 0.12, overS: 0.1, most: 0.6, weight: 0.3, needs: { violin: 4, cello: 3 }, aheadS: 0.02, holdsS: 0.03, letsGoS: 0.1, fromAirS: 0.2, leastS: 0.12 };
 const BITE_S = 0.25;
 /** How finely the turn is drawn: about an audio block. */
 const STEP_S = 0.0025;
@@ -84,7 +82,7 @@ export interface Turn {
   share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
   gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
-  drawsIn?: boolean; // onto a string that is still, as in DRAWN_IN
+  drawsIn?: InstrumentName; // onto one string that is still, as in DRAWN_IN
 }
 
 /** The bow rolling over to another string in mid-stroke. */
@@ -104,7 +102,7 @@ export interface Ringing {
   rings: number; // how much faster at first, and slower at last, as a share; below 0 the other way round: it gathers
   lifts?: boolean; // the bow leaves the string at the end
   bites?: number; // where it starts from the air: extra weight at first, as a share, instead of KEY_ATTACK's
-  heads?: number; // the speed it is heading for, where the weight is to be what that needs until the string swings: see DRAWN_IN
+  heads?: number; // on a cello, the speed it is heading for, where the weight is to be what that needs until the string swings: see DRAWN_IN
   bitesUntil?: number; // when a finger under the same bow starts a bite of its own
   gathers?: number; // how much it gathers speed once it speaks, and eases at its end
 }
@@ -157,7 +155,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
       if (of === "speed") out.push({ time: t, value: held.value * ringingSpeed({ rings, gathers }, lasts, since) });
       else {
-        const least = heads && floats * needed(heads * keyRamp(lasts), since, KEY_ATTACK.rampS + DRAWN_IN.aheadS, DRAWN_IN.fromAirS);
+        const least = heads && floats * needed("cello", heads * keyRamp(lasts), since, KEY_ATTACK.rampS + DRAWN_IN.aheadS, DRAWN_IN.fromAirS);
         out.push({ time: t, value: atLeast(least, held.value * g * floats * lands * swell ** GATHERS.weight) });
       }
     }
@@ -242,19 +240,19 @@ function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: numb
 }
 
 /** The least weight for a bow that gets up to `speed` in `over` seconds, on a string that is still: see DRAWN_IN. */
-function needed(speed: number, since: number, over: number, letsGoS = DRAWN_IN.letsGoS): number {
+function needed(on: InstrumentName, speed: number, since: number, over: number, letsGoS = DRAWN_IN.letsGoS): number {
   const soon = Math.min(1, Math.max(DRAWN_IN.speed, (since + DRAWN_IN.aheadS) / over));
-  return DRAWN_IN.needs * Math.abs(speed) * soon * passing((since - over - DRAWN_IN.holdsS) / letsGoS);
+  return DRAWN_IN.needs[on] * Math.abs(speed) * soon * passing((since - over - DRAWN_IN.holdsS) / letsGoS);
 }
 
 /** The greater of two weights, but going over from one to the other without a corner. */
 const atLeast = (least: number, weight: number): number => (least > 0 ? Math.hypot(least ** 3, weight ** 3) ** (1 / 3) : weight);
 
 /** Of a stroke that is drawn into its string: the bow's speed and weight as shares of what they come to, and the least weight for heading for a speed of `heads`. */
-function drawnIn({ time, end }: Turn, since: number, heads: number): { speed: number; weight: number; least: number } {
+function drawnIn({ time, end, drawsIn = "violin" }: Turn, since: number, heads: number): { speed: number; weight: number; least: number } {
   const over = Math.min(DRAWN_IN.overS, DRAWN_IN.most * (end - time));
   const went = Math.min(1, since / over);
-  return { speed: Math.max(DRAWN_IN.speed, went), weight: DRAWN_IN.weight + (1 - DRAWN_IN.weight) * went, least: needed(heads, since, over) };
+  return { speed: Math.max(DRAWN_IN.speed, went), weight: DRAWN_IN.weight + (1 - DRAWN_IN.weight) * went, least: needed(drawsIn, heads, since, over) };
 }
 
 /** How many times as long a turn onto another string takes to get up to speed for being near the bridge. */
@@ -326,9 +324,6 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
   return bowed;
 }
 
-/** How quick the note that the bow rolls over to is, 0 to 1. */
-const quickness = ({ time, end }: Roll): number => Math.min(1, Math.max(0, (QUICK_ROLL.broad - (end - time)) / (QUICK_ROLL.broad - QUICK_ROLL.brisk)));
-
 /** The bow's speed and force, drawing out each string that it rolls over to under a slur.
  * `settled` is the force without any bite. */
 export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls: Roll[]): { velocity: Curve; force: Curve } {
@@ -356,7 +351,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     if (roll && time < roll.end - 1e-9) {
       const since = time - roll.time;
       const { speedUpS } = roll.pair ? ROLL_ONTO_TWO : ROLL;
-      const lean = roll.pair ? ROLL_ONTO_TWO.lean : ROLL.lean + (QUICK_ROLL.lean - ROLL.lean) * quickness(roll);
+      const lean = roll.pair ? ROLL_ONTO_TWO.lean : ROLL.lean;
       const back = Math.min(speedUpS, roll.end - roll.time); // before the hands do anything else
       v = loosen(v, v * slowed(since / back, roll), roll);
       // the player's own bite, which this replaces, may last a frame longer
@@ -372,7 +367,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
 
 /** An open string that a slur brings in is caught firmly, with this share of the weight until `holdS`, back to the usual at `overS`, and
  * then drawn out with this share of the speed, so that it is no louder for it. With only the usual bite it takes its time to swing, each time another. */
-const CATCH = { weight: 1.8, holdS: 0.05, overS: 0.07, speed: 0.7 };
+const CATCH = { weight: 1.2, holdS: 0.05, overS: 0.07, speed: 0.7 };
 
 /** The bow's speed and force, where it catches an open string at `time` in mid-stroke, for a note that lasts to `end`. */
 export function giveAtCatches(velocity: Curve, force: Curve, catches: { time: number; end: number }[]): { velocity: Curve; force: Curve } {

@@ -486,7 +486,7 @@ The hair on the string is 8 mm wide on a violin and 10 mm on a cello, a modern b
 before it does at the other, so part of the hair can slip while the rest holds (Pitteroff and Woodhouse).
 
 **The model** (`bowAcross` in `src/audio/dsp/StringSim.ts`). A row of bundles, one sample apart along the string, each a complete bow junction with its share of the weight, its own heat, twist and stretch.
-As many as make a ribbon of the right width (rms) at 48 kHz: 5 on the cello's C, 2 on its A, 3 on the violin's G and 1 on its E. The string under the hair is taken from the segments on both sides, for plucks as well.
+As many as make a ribbon of the right width (rms) at 48 kHz: 5 on the cello's C, 3 on the violin's G and 2 on its D. On the cello's A and the violin's A and E, where the ribbon is under 1.8 samples wide, three of them half a sample apart (see "Too few hairs"). The string under the hair is taken from the segments on both sides, for plucks as well.
 Lengthwise the hair gives a little above 540 Hz (58 kg/s for 10 mm: Matusiak et al. 2025), and the more the fewer bundles share the load. `bowHair` is how much of the hair is on the string: with less, the weight
 goes to the bundles on the fingerboard side, as when the stick is tilted.
 
@@ -533,7 +533,33 @@ What did not work:
 - *Holding back a new bow on a louder note* by up to 3 dB: no less of an accent on average.
 - *Getting up to speed sooner on a new string* (30 ms for 50, and less of a dip under a slur): sooner under a slur, 12 ms for 20, but not more reliable: 10.1.
 
-About a fifth of the new bows on the A still start harshly by that count, as before.
+**Too few hairs** (the cello's A, and the violin). A quarter of the new bows on the cello's A started harshly by that count, and 17% stayed so. In such a note the string slips several times a period: harmonics 5 to 8 are as much as 10 dB over the first.
+That is what a bow with no width does, here at any sample rate. The hair on the A was two bundles a sample apart, and a tilted stick took nearly all of the weight off one of them. With the same strokes on a silent A and half of the hair, 28% started harshly at 48 kHz, 5% at 96 and none at 192.
+So where the ribbon is under 1.8 samples wide the bundles are half a sample apart, and only the bow takes two steps a sample (`steps` in `StringSim.ts`).
+
+| | before | now |
+|---|---|---|
+| harsh starts, new bows: the cello's A | 25% | 10% |
+| all of the violin | 18% | 7% |
+| the violin's E | 33 to 56% | 0 to 2% |
+| wrong notes a run: the violin's 8 pieces, 3 takes | 8.7 | 11.7 |
+| ... of those La Folia, Paganini | 3.0, 1.7 | 4.0, 2.7 |
+| ... the Cello Suite, 4 takes | 3.0 | 4.0 |
+
+The violin is darker for it, by 2 dB from 2.5 to 6 kHz and 4 to 5 above. The violinist: "The darker tone is nice". "Where the main version has squeaks, the finer version has a little scratchy bite as the bow changes."
+
+**The violin's scratch.** Its player still leaned in as the cello's had (see "The knife and the tomato"), and the coarse hair had hidden that. Measured as what does not repeat from one period to the next, 0.7 to 8 kHz, against the note. Now:
+
+- *It is drawn in too* (`DRAWN_IN`), and quick notes with it, down to strokes of 0.12 s. At 15 to 30 ms after a bow change onto a new string, in the Allemanda and the Corrente, 12 dB less than before.
+- *A slur onto a new string is not pressed.* A quick note there had half as much weight again (`QUICK_ROLL`, now gone), and the open A 1.8 times (`CATCH`, now 1.2): with the bite, five times the weight all at once, at half the speed. The scratchiest quarter of them: 3 to 4 dB less.
+
+What did not work:
+
+- *Drawing two strings in at once.* Each has half of the weight, and La Folia had 26 wrong notes a run and the Caprice 14. On the cello too it lost the D of a rolled chord every time. Double stops are pressed as before.
+- *Finer hair on the D strings*, where it is no narrower than two bundles: more notes an octave high (5.0 in La Folia for 2.5, and 14.5 in the Suite for 5.0).
+- *Less bite at bow changes on the same string*: no less scratch.
+
+The string's own report of when it slips counts all three bundles there, as two of them let go for a moment at every ripple while it sticks.
 
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 

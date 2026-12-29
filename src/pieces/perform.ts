@@ -175,7 +175,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       sinceTurn = !!a.give && !starts;
       if (sinceTurn) {
         const crossing = bowed().some((s) => !from.includes(s));
-        turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && instrument === "cello" && { drawsIn: true }) });
+        turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && !player.secondString && { drawsIn: instrument }) });
       }
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;

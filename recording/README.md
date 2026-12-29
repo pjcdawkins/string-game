@@ -280,7 +280,7 @@ sixteenths went from 0.119 to 0.122 s. Now a new bow starts afresh, and the even
 
 *The open A in a slur.* The violin's open A, brought in from another string by a slur, was not reliable, with or without `even`: from take to take it differed by 5.7 dB on average in the Allemanda, at the right pitch, and by 5.1 in the Giga,
 as the string took its time to swing. Less weight is worse, more helps. Now the bow catches it with 1.8 times the weight for 0.05 s and draws it out at 0.7 of the speed (`CATCH` in `wrist.ts`). That leaves 0.8 dB, and 0.6 in the Giga, at the
-same level. 2.5 times is no better, and rasps. The other open strings, and the cello's, differ by some 1 dB as they are, and are not helped by it.
+same level. 2.5 times is no better, and rasps. (Since the finer hair 1.2 times is enough: over 6 takes of the Allemanda they differ by 0.1 dB. See MODEL_NOTES "Too few hairs".) The other open strings, and the cello's, differ by some 1 dB as they are, and are not helped by it.
 
 As all of this now plays (`even: 0.8`, `gentle: 1`, the caught A), wrong notes over 20 seeds: Allemanda 0.5 +- 0.2, Corrente 0.3 +- 0.1, Sarabanda 0.1, the cello's Allemande 0.4 +- 0.2 and Sarabande 0.1 +- 0.1; over 10: Giga 1.1 +- 0.3,
 Allegro assai 2.2 +- 0.5, Prelude 0.6 +- 0.2, Courante 0.1 +- 0.1, Menuets 0.6 +- 0.2, Gigue and God Rest You Merry none, Caprice 4.0 +- 0.9, La Folia 4.1 +- 0.6. Only the Caprice (2.7 +- 0.5) and the Menuets (0.2 +- 0.1) had fewer before.
