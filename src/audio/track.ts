@@ -12,6 +12,7 @@ export const CONTROLS = [
   // room for the hardest string crossing, on two strings: full pressure, fastest bow (3.65 each)
   { name: "bowForce", defaultValue: 0.3, minValue: 0, maxValue: 8, automationRate: "k-rate" },
   { name: "bowPosition", defaultValue: 0.88, minValue: 0, maxValue: 1, automationRate: "k-rate" },
+  { name: "bowTilt", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "bowHairWidth", defaultValue: 0, minValue: 0, maxValue: 0.2, automationRate: "k-rate" },
   { name: "fingerOn", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
   { name: "fingerPosition", defaultValue: 0.3, minValue: -0.1, maxValue: 1, automationRate: "k-rate" },

@@ -220,6 +220,17 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, speed, instrument === "cello").map((e) => ({ ...e, name })));
     track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...leant].sort((x, y) => x.time - y.time);
   }
+  // the fingers roll the stick from one amount of hair to the next, never in a jump
+  const rolls_ = actions.flatMap((a) => (a.hair !== undefined ? [{ time: a.time, value: 1 - a.hair }] : []));
+  if (rolls_.length) {
+    let [now_, k] = [rolls_[0].value, 0];
+    for (let time = 0; time < end; time += 0.02) {
+      while (rolls_[k + 1]?.time <= time + 0.05) k++;
+      now_ += (rolls_[k].value - now_) * (1 - Math.exp(-0.02 / 0.06));
+      track.controls.push({ time, name: "bowTilt", value: now_ });
+    }
+    track.controls.sort((x, y) => x.time - y.time);
+  }
   const place = drifting(track);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };

@@ -127,6 +127,7 @@ export interface Action {
   pluck?: number;
   give?: number; // of the wrist, as the bow turns round into this stroke, or rolls over to this string: 0 to 1, fully elastic
   rings?: number; // how much the stroke lets go once it speaks
+  hair?: number; // how much of its hair is on the string, 0 to 1: the rest is tilted off it
   bites?: number; // extra weight at its start from the air, as a share, for the player's usual
   gathers?: number; // how much a long note gathers speed once it speaks, and eases at its end
   leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
