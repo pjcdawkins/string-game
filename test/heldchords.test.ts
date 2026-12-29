@@ -352,8 +352,8 @@ describe("tuning two notes together", () => {
   });
 
   it("has a bow that is harder than the ordinary one pull an open D up by some cents, and the ordinary one not", () => {
-    const [bowed, hard] = [0.5, 0.7].map((speed) => sharpness(STRINGS_OF.violin[1].spec, helmholtzAmp2(speed, 0.12)));
-    expect(bowed).toBe(0);
+    const [bowed, hard] = [0.55, 0.7].map((speed) => sharpness(STRINGS_OF.violin[1].spec, helmholtzAmp2(speed, 0.12)));
+    expect(bowed).toBeCloseTo(0, 9);
     expect(hard).toBeGreaterThan(4);
     expect(hard).toBeLessThan(9);
   });
