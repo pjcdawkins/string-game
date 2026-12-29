@@ -52,7 +52,7 @@ export function playerOf(onBow: (vel: number, force: number, pos: number) => voi
   return new Player(state, {
     setBow: (_on, vel, force, pos) => onBow(vel, force, pos),
     setBowOn: () => {},
-    setBowHairWidth: () => {},
+    setBowHair: () => {},
     setFinger: () => {},
     setSecondFinger: () => {},
     keepFingers: () => {},
@@ -71,7 +71,7 @@ export function playAutoBow(s: Setup, withAudio = true): Take {
 
   const strings = STRINGS_OF[s.instrument ?? "violin"];
   const sim = new ViolinSim(FS, strings.map((x) => x.spec), s.string, BODY_OF[s.instrument ?? "violin"]);
-  sim.bowHairWidth = s.hair ?? 0;
+  sim.bowHair = s.hair ?? 0.8; // as in the app
   if (stop > 0) {
     sim.fingerOn = true;
     sim.fingerPosition = stop - fingerStop(0);

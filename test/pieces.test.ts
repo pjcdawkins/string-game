@@ -111,7 +111,7 @@ describe("the performer", () => {
       // from the next stroke on it is the same performance
       const next = whole.strokes.find((t) => t > at)! + 1;
       const drifts = ["bowPosition", "bowForce"]; // looks ahead and back over the whole piece, so hardly differs
-      const rest = ({ track }: typeof whole) => track.controls.filter((c) => c.time > next && c.name !== "bowHairWidth" && !drifts.includes(c.name));
+      const rest = ({ track }: typeof whole) => track.controls.filter((c) => c.time > next && c.name !== "bowHair" && !drifts.includes(c.name));
       expect(rest(again)).toEqual(rest(whole));
       const reader = ({ track }: typeof whole, name: string): ((time: number) => number) => {
         const c = track.controls.filter((e) => e.name === name);
@@ -130,7 +130,7 @@ describe("the performer", () => {
 
   it("neither follows nor touches the user's settings", () => {
     const plain = JSON.stringify(preparePiece(corrente));
-    const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHairWidth: 0.05, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
+    const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHair: 0.05, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
     const original = { ...state };
     Object.assign(state, mine);
     const again = JSON.stringify(preparePiece(corrente));

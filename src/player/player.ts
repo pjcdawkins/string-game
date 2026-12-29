@@ -25,19 +25,18 @@ export type LeftMode = "press" | "half" | "touch";
  * HALF_* in audio/dsp/StringSim.ts), and a harmonic touch. */
 export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: 0.13 };
 
-/** UI range for the bow-hair "Hair" control (the `bowHairWidth` slider and the
- * `;` / `'` keys): a fraction of the open-string length. 0 = on the edge of the
- * hair (point contact, the default); the top is where the low strings' patch
- * averaging saturates — see StringSim.MAX_HAIR_SAMPLES. Shared so the slider and
- * the keyboard ramp clamp to the same maximum. */
-export const BOW_HAIR_UI_MAX = 0.08;
+/** How much of the hair the "Hair" slider and the `;` / `'` keys can put on the string: from its edge to all of it. */
+export const BOW_HAIR = { least: 0.1, most: 1 };
+/** Whatever that says, a player rolls onto the edge for a glassy sound right at the bridge, from `near` to `at` (the distance from it, as
+ * a share of the string that sounds), and to bring out a harmonic: no more than `least` is left on the string. */
+const ON_EDGE = { near: 0.08, at: 0.04, least: 0.3 };
 
 /** What the player plays: the controls of the violin model. */
 export interface Violin {
   /** `share` is the part of the force on the second string, when there is one. */
   setBow(on: boolean, velocity: number, force: number, position: number, share?: number): void;
   setBowOn(on: boolean): void;
-  setBowHairWidth(width: number): void;
+  setBowHair(share: number): void;
   setFinger(on: boolean, position: number, pressure: number): void;
   /** `angle` is out of the bowing plane, in radians, and `at` where the string is
    * plucked if not at the bow's `position`: see StringSim.pluck. */
@@ -87,7 +86,7 @@ export interface PlayerState {
   leftMode: LeftMode;
   autoBow: boolean;
   bowForce: number;
-  bowHairWidth: number;
+  bowHair: number;
   autoBowSpeed: number;
   fingerOn: boolean;
   fingerPos: number;
@@ -237,9 +236,8 @@ const KEY_FORCE_RATE = 0.35;
 const FORCE_MIN = 0.05;
 const FORCE_MAX = 1.2;
 
-// ; / ' ramp the bow-hair width (tilt) while held, over the Hair slider's range
-// (a full sweep in ~2.5 s, matching the pressure feel scaled to the range).
-const KEY_HAIR_RATE = 0.03;
+// ; / ' roll the hair off and onto the string while held (a full sweep in ~2.5 s, as for the pressure).
+const KEY_HAIR_RATE = 0.36;
 
 // Portamento (Shift + a finger key): exponential approach rate of the finger
 // toward its target position — fast at first, easing in, like a real slide.
@@ -756,9 +754,8 @@ export class Player {
     }
     this.leavePair();
     this.updateFinger(dt);
-    // bow-hair width / tilt: a bow property, pushed continuously so a slider
-    // move takes effect whether or not a stroke is in progress
-    this.violin.setBowHairWidth(this.state.bowHairWidth);
+    // pushed continuously, so that a slider move takes effect whether or not a stroke is in progress
+    this.violin.setBowHair(this.hairOn());
     this.updateHeldControls(dt);
     this.updateBow(dt);
   }
@@ -819,7 +816,17 @@ export class Player {
     }
   }
 
-  /** The contact point, pressure and hair width, as their keys are held. */
+  /** How much of the hair is on the string: see ON_EDGE. */
+  private hairOn(): number {
+    const { state } = this;
+    const sounding = state.fingerOn ? Math.max(0.05, 1 - state.fingerPos) : 1;
+    const away = (1 - this.contactPoint()) / sounding;
+    const flat = Math.max(0, Math.min(1, (away - ON_EDGE.at) / (ON_EDGE.near - ON_EDGE.at)));
+    const most = state.fingerOn && state.leftMode === "touch" ? ON_EDGE.least : ON_EDGE.least + (1 - ON_EDGE.least) * flat;
+    return Math.min(state.bowHair, most);
+  }
+
+  /** The contact point, pressure and hair, as their keys are held. */
   private updateHeldControls(dt: number): void {
     const { state } = this;
     // a finger sliding up under a held bow/stroke pushes it toward the bridge
@@ -847,11 +854,7 @@ export class Player {
     // tilt the bow-hair flatter / onto the edge — a bow property, so only
     // while bowing (the Hair control greys out in the pluck tools)
     if (this.hairDir !== 0 && state.tool === "bow") {
-      state.bowHairWidth = clamp(
-        state.bowHairWidth + this.hairDir * KEY_HAIR_RATE * dt,
-        0,
-        BOW_HAIR_UI_MAX
-      );
+      state.bowHair = clamp(state.bowHair + this.hairDir * KEY_HAIR_RATE * dt, BOW_HAIR.least, BOW_HAIR.most);
       this.events.changed?.();
     }
   }

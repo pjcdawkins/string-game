@@ -26,7 +26,7 @@ interface Touch {
 }
 
 const initial = { ...state };
-const CALLS = ["ensureStarted", "setBow", "setBowOn", "setBowHairWidth", "setFinger", "setSecondFinger", "pluck", "selectString", "mute"];
+const CALLS = ["ensureStarted", "setBow", "setBowOn", "setBowHair", "setFinger", "setSecondFinger", "pluck", "selectString", "mute"];
 
 /** Codes of keys whose `key` is not worked out from the code. */
 const KEYS: Record<string, string> = {
@@ -121,7 +121,7 @@ export class Rig {
       what: "frame",
       values: [
         ...this.see(),
-        s.tool, s.leftMode, s.stringIdx, s.autoBow, s.bowForce, s.bowHairWidth, s.autoBowSpeed,
+        s.tool, s.leftMode, s.stringIdx, s.autoBow, s.bowForce, s.bowHair, s.autoBowSpeed,
         s.fingerOn, s.fingerPos, s.fingerPressure,
       ],
     });
@@ -197,7 +197,7 @@ export function fullLog(log: Entry[]): string {
   return log.map((e) => [e.what, ...e.values.map(exact)].join(" ")).join("\n") + "\n";
 }
 
-const SHORT: Record<string, string> = { setFinger: "finger", setBowHairWidth: "hair", setBow: "bow", setBowOn: "bowOn" };
+const SHORT: Record<string, string> = { setFinger: "finger", setBowHair: "hair", setBow: "bow", setBowOn: "bowOn" };
 const DRAWN = { x: 0, pull: 10, along: 11, flick: 14 };
 
 /** The engine calls and what is drawn, a frame to a line, rounded to a

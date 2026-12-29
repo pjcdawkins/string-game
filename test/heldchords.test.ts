@@ -91,8 +91,9 @@ describe("holding two strings", () => {
 
   it("changes nothing in the hand when only the bow changes, and nothing in the bow under a held first voice", () => {
     const again = held("1 | [D4 A4]/2 [D4 A4]/2");
-    expect(again.actions[1]).toMatchObject({ bow: -1 });
-    expect(again.actions[1].hold).toBeUndefined();
+    const turn = again.actions.find((a) => a.bow === -1)!;
+    expect(turn.time).toBeCloseTo(2);
+    expect(again.actions.filter((a) => a.hold)).toHaveLength(1);
     const below = held("1 | E5/1\n+ | D5/2 C#5/2");
     expect(below.actions.filter((a) => a.bow)).toHaveLength(1);
   });
@@ -302,11 +303,11 @@ describe("a bar with its own beats", () => {
     expect(easing[0].time).toBeGreaterThan(1.5);
     expect(easing[easing.length - 1].time).toBeCloseTo(2);
     expect(easing[easing.length - 1].speed! / speeds(p)[1]).toBeCloseTo(0.5);
-    expect(plan("1 | A4/2 [D4 A4]/4").actions.filter((a) => a.bow === undefined)).toEqual([]);
+    expect(plan("1 | A4/2 [D4 A4]/4").actions.filter((a) => a.bow === undefined && a.speed !== undefined)).toEqual([]);
   });
 
   it("leaves long notes alone where the score names no weights", () => {
-    expect(plan("1 | A4/4 [D4 A4]/2", "").actions.filter((a) => a.bow === undefined)).toEqual([]);
+    expect(plan("1 | A4/4 [D4 A4]/2", "").actions.filter((a) => a.bow === undefined && a.speed !== undefined)).toEqual([]);
   });
 
   it("plays the Sarabanda so, with the bow staying on its hair", () => {

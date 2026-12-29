@@ -504,7 +504,8 @@ describe("turns, fermatas and marked bows", () => {
     for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));
     expect(down[down.length - 1]).toBeLessThan(down[0]);
     expect(up[up.length - 1]).toBeGreaterThan(up[0]);
-    expect(under(4, 6)).toHaveLength(4);
+    // but for where the bow is, which goes with how much of its hair is on the string
+    expect(actions.filter((a) => a.speed !== undefined && a.time > 4 - 1e-6 && a.time < 6 - 1e-6)).toHaveLength(4);
     // no step just after a finger lands
     expect(actions.filter((a) => a.speed !== undefined && notes.some((n) => a.time > n.start + 1e-6 && a.time < n.start + 0.04))).toEqual([]);
   });

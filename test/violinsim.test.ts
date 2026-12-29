@@ -389,7 +389,7 @@ describe("a still or barely moving bow with the hair laid flat", () => {
    * the level `seconds` later (the bow stays on the string throughout). */
   const levelAfter = (k: number, width: number, node: number, vel: number, seconds: number): number => {
     const v = makeViolin(k);
-    v.bowHairWidth = width;
+    v.bowHair = width;
     if (node > 0) {
       v.fingerOn = true;
       v.fingerPosition = node - FINGER_RADIUS;
@@ -424,7 +424,7 @@ describe("a still or barely moving bow with the hair laid flat", () => {
     // direction, so neither may keep ringing under a still bow.
     const ring = (k: number, node: number, width: number, bow: boolean): number => {
       const v = makeViolin(k);
-      v.bowHairWidth = width;
+      v.bowHair = width;
       if (node > 0) {
         v.fingerOn = true;
         v.fingerPosition = node - FINGER_RADIUS;
@@ -451,7 +451,7 @@ describe("a still or barely moving bow with the hair laid flat", () => {
     // so light a bow that the ringing string keeps breaking away and slipping
     const ring = (width: number, bow: boolean): number => {
       const v = makeViolin(G);
-      v.bowHairWidth = width;
+      v.bowHair = width;
       v.bowForce = 0.004;
       v.pluck(0.7, PLUCK_CONTACT);
       v.bowOn = bow;

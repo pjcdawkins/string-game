@@ -268,10 +268,7 @@ cello's G and violin's G fail to settle. More roll (1.4 times) or less (0.7): th
 same within the scatter, but 1.4 is worse with a fast spring. At 0.7 the cello's C and G have 58% and
 69% of strokes with one slip per period, and noise at -34 and -33 dB. `ROLL_RETURN` 2 or more lets fewer strokes settle.
 
-**The hair's bound** now limits the surface's speed, not the string's centre (see "Finite
-bow-hair width"): the spring may push the centre past the bow's speed for a moment.
-`test/stringsim.test.ts` checks the contact's power there, sample by sample, and pins the
-rasp itself: energy between the 8th and 9th harmonics.
+**The rasp** is pinned in `test/stringsim.test.ts`: energy between the 8th and 9th harmonics.
 
 ## Torsional loss at the bow (replaced: see the section above)
 
@@ -483,120 +480,37 @@ heavier, a truer temperature history, and the route to a still-larger and more
 accurate effect. As with torsion, this is the cheap, safe first cut the note
 anticipated.
 
-## Finite bow-hair width — the "Hair" control (added later than the notes below)
+## The width of the hair
 
-Stabiliser #3 from "Why the model is more capture-prone" below, exposed as a
-player control rather than forced on: the bow can contact the string over a
-*ribbon of hair* instead of a mathematical point (`src/audio/dsp/StringSim.ts`
-bow junction; `RibbonAverager` in `filters.ts`; the "Hair" slider in the HUD is
-the bow's tilt, edge → flat). **It ships OFF (point contact = the original
-model); flattening the hair is opt-in.** Why it's off by default is the
-interesting part — see the trade below.
+The hair on the string is 8 mm wide on a violin and 10 mm on a cello, a modern bow as in the picture (a baroque one has 6 or 7). Under a ribbon the string slides back at one edge
+before it does at the other, so part of the hair can slip while the rest holds (Pitteroff and Woodhouse).
 
-- **What it does.** The friction curve used to react to the string velocity at
-  a single sample, `vh = bBow + cBow`. With hair width it reacts to that
-  velocity *averaged over the contact patch*. Rounding the corner the friction
-  *sees* spreads the moment of slip across the patch, which rounds off the top
-  of the tone. It was added to starve the brief secondary slip-within-a-period
-  that captures the octave (double-slip); see "The trade" for why that credit
-  was withdrawn.
-- **Centre-weighted, not flat.** A real ribbon presses hardest at its middle, so
-  the weighting is a **triangular** (Bartlett) window, not a boxcar —
-  implemented as two cascaded boxcars (a triangle is the convolution of two
-  rectangles), O(1) per sample. Versus a flat window of the same span the
-  triangle rolls off the highs far more gently (no deep sinc notches), so it
-  keeps much more of the bright sul-ponticello top. This mattered: a flat boxcar
-  at the same width gutted the low strings' ponticello sizzle; the triangle
-  roughly halves that loss.
-- **Where the window comes from.** `bowHairWidth` is the ribbon width as a
-  fraction of the OPEN-string length. The patch-crossing time is
-  `w·(2L)/c = w·fs/(2·f0)` samples — constant per string regardless of stopping,
-  because the patch and the wave speed are both fixed. That span is the
-  triangle's base (`2L−1`); the boxcar half-length is `L`. With `bowHairWidth
-  = 0` (`L = 1`) the average is a pass-through, `vhBar = vh`, and the junction is
-  bit-for-bit the original point contact.
-- **How it stays passive (fix: the bow that never let go).** The friction force
-  is computed from the patch-averaged relative velocity `vBow − vhBar` and
-  applied to the *true* point velocity, `vJ = vh + e`. These notes used to claim
-  that was passive because the friction curve still bounded `e`. It wasn't: a
-  bound on the *size* of the force says nothing about its *phase*. With the bow
-  at rest, stick gives `vJ = (1 − W)·vh`, where `W = A(ω)·e^{−jω(L−1)}` is the
-  causal averager (`A` the triangle's magnitude), and the junction absorbs
-  `2|vh|²(Re W − |W|²)`, which is negative wherever `cos ω(L−1) < A(ω)` — at
-  EVERY frequency for `L = 2`, below ~18 kHz for `L = 3` and ~12 kHz for
-  `L = 4`. So a motionless bow drove the string: with the Hair control up it
-  sounded forever at 0.02–0.1 rms (reachable in the app by holding the pointer
-  still). The slip branch had the same flaw, and both ran during ordinary
-  strokes too: at `w = 0.08` they added ~+11 dB of spurious 4–16 kHz to the low
-  strings, *brightening* a control meant to round the tone.
-  - *The bound.* Friction can pull the string point toward the bow's speed,
-    never past it and never away from it. So `vJ − vh` is held between 0 and
-    `vBow − vh`, in stick and slip alike, which makes the contact's power
-    relative to the bow, `2(vJ − vh)·(vJ − vBow)`, ≤ 0 on every sample. No special case
-    for a still bow: a creeping one had the same trouble and gets the same cure.
-    The bound is applied to the friction and again after the low-passed
-    torsional reduction, whose lag could otherwise carry `vJ` slightly outside.
-    That second leak is tiny (≤ 0.005% of the bow's work) and exists at width 0
-    too, where it is left alone to keep the default sound bit-identical.
-    `test/stringsim.test.ts` checks the power sample by sample.
-  - *The centring.* The waves about to reach the bow are already in the delay
-    lines, so the averager reads them early by its own `L − 1` sample delay.
-    `W` is then real, between 0 and 1, and the stick branch passive without
-    help; the bound covers the slip branch and the shortest segments, where
-    there is not room for the full lead. The bound alone, on the lagging
-    average, also stops the pumping, but double-slips the open low strings in
-    ordinary strokes. Taking back only half the lag does weaken the octave
-    partial on high stops (D at 0.7: 48% -> 10%) and takes ~1 dB more off the
-    top, but pulls those notes up to 34 cents flat and costs light, fast strokes
-    (open G at force 0.3, speed 0.25 locks 65% of the time, against 98% centred
-    and 100% at width 0).
-  - *What it does to the sound.* Attacks are about as reliable as at width 0
-    (86% over a wide force/speed/position grid at `w = 0.08`; the pumping
-    junction managed 75%), and strokes on high stops, where it jumped to the
-    octave 17% (G) and 28% (D) of the time, now lock ≥ 99%. The top is rounder:
-    −3 to −5 dB at 4–8 kHz on the G and D at `w = 0.08`, where the pumping
-    junction added 10–16 dB.
-- **The trade, and why it's off by default.** The ribbon trades top for
-  roundness, and mostly on the low strings, whose window is widest: at boxcar
-  half-length 4 (`w ≈ 0.05` up on the G) ponticello darkens. A player who wants
-  the edge should not have to find a control to get it back, so the default is
-  point contact.
-  - *It is not an octave suppressor.* These notes used to say so, on the
-    evidence of 2f's share of the f+2f energy at a firm stop two-thirds up a
-    bare G, bowed over the fingerboard (0.69 -> 0.4–0.55 at half-length 4). That
-    drop came from the lag: it arrived with the pumping, erratic from stroke to
-    stroke and 5–20 cents flat. With the ribbon centred the share hardly moves
-    (shipped G, `w = 0.06`: 0.772 -> 0.763; D: 0.48 -> 0.46), and it was only
-    ever a strong 2nd partial: the string is locked at the fundamental in both.
-    Beware of measuring it at a fixed frequency: a loud G drifts sharp or flat
-    by enough to fake a 0.15 drop, so sum a band around each partial.
-  - `test/stringsim.test.ts` pins what is left: the rounder top, and no jump to
-    the octave on high stops.
-- **Reconciled with thermal friction (now shipped).** The pressure whistle above
-  was the *hard* cost — the one that made flat hair genuinely risky rather than
-  merely a tone change. Thermal friction (added since; per-string, always on)
-  resists exactly that spurious high-mode lock, and it is measurably gone: the
-  heavy near-bridge low-G stroke that whistles ~100% of the time with flat hair
-  and the classic curve holds the fundamental ~100% of the time with thermal
-  engaged. (The bound above has since removed the whistle at its source: it was
-  the junction pumping, and the fundamental now holds ~100% with the classic
-  curve too, which is what `test/stringsim.test.ts` pins.) So the forward reference this
-  section used to carry is confirmed — with thermal in, the pressure whistle is
-  tamed and the width feature is no longer *needed* as a stabiliser. It stays off
-  by default now for the softer reasons: the remaining costs are pure tone
-  (ponticello darkens), and double-slip suppression is the job of thermal and
-  the torsional shunt. The `MAX_HAIR_SAMPLES` cap stays put regardless: the half-length-5
-  pseudo-flautando it guards against is an *averaging* artifact (the window
-  rounding the fundamental's own corner away), not a friction one, so thermal
-  does not touch it.
-- **Guardrail.** `MAX_HAIR_SAMPLES` caps the half-length at 4. Past 5 the
-  over-smoothing becomes pathological on every string (a bright pseudo-flautando,
-  ~0.99 octave), so no slider position, however far, can reach it.
-- **A tone colour, not a stabiliser.** The model's attack choreography (see
-  below) already lands Helmholtz on ordinary strokes, and thermal friction
-  covers the octave-prone corners. The Hair control is a colour (edge =
-  focused/bright, flat = round) that a player dials in, not something the model
-  relies on.
+**The model** (`bowAcross` in `src/audio/dsp/StringSim.ts`). A row of bundles, one sample apart along the string, each a complete bow junction with its share of the weight, its own heat, twist and stretch.
+As many as make a ribbon of the right width (rms) at 48 kHz: 5 on the cello's C, 2 on its A, 3 on the violin's G and 1 on its E. The string under the hair is taken from the segments on both sides, for plucks as well.
+Lengthwise the hair gives a little above 540 Hz (58 kg/s for 10 mm: Matusiak et al. 2025), and the more the fewer bundles share the load. `bowHair` is how much of the hair is on the string: with less, the weight
+goes to the bundles on the fingerboard side, as when the stick is tilted.
+
+**What it replaces.** The first "Hair" control averaged the string's speed over the width. All of the hair then sticks or slides at once. It took a little off the very top and made no attack softer.
+
+**What it does.**
+
+- *Rounder, and gentler starts.* Against a point, with the hair used as below: starts of notes 3 to 5 dB less at 1.5 to 6 kHz on the cello and 1 to 4 on the violin, the middles 2 to 4 and 1 to 2. It is 0.5 to 2 dB quieter in all.
+- *Tilted is brighter.* Schoonderwaldt, Guettler and Askenfelt (SMAC 2003) measured on a bowing machine: half the width, or a tilt of 45 degrees, gives 2 to 4 dB more from the 11th harmonic on at 20 to 30 cm/s and nothing at 10. Here the same
+  strokes (violin D, a tenth of the way along) come out brighter in most cases, by 0 to 5 dB, but not in all, and at 10 cm/s as well. So it goes the right way, not more.
+- *Not in the model:* that a bundle also twists the string for the others. Worked out a sample late, that made them chatter: 8 to 12 dB more noise between the harmonics above 1.5 kHz on the cello, which the violinist heard at once.
+
+**How a player uses it** (`HAIR_ON` in `recording/bowing.ts`). "We should use full hair on most powerful music, something like 80% by default, and lighten to half when needed for light things": up bows in baroque music, a sarabande's third beat.
+It follows the loudness and the weight of the beat, within a stroke too, and the hand takes 0.06 s to roll. In the pieces it is 0.77 to 0.85 in the middle, up to 1, and 0.57 to 0.6 on the third beats of both sarabandes. With more hair the bow goes nearer the bridge,
+by up to 12%, but not in quick notes or in the strongest strokes, which are near it anyway, and with more weight (the power 1.5): without that weight there were 26 wrong notes a run in the 14 pieces. Played by hand, less of it is on the string right at the bridge and under a harmonic (`ON_EDGE` in `src/player/player.ts`).
+
+- *Starting on the edge*, and laying the rest down once the note speaks, is what players say they do. It brought the brightness back at every start and hardly less noise.
+
+**Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
+
+**Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 16.7. La Folia 5.7 and 3.3, Menuets 3.3 and 0.7, Paganini 1.7 and 4.0 (+- 0.3 to 1.2 each). In the Paganini three spots are now rough in every take: 87, 154 and 155, loud and on the A.
+It all comes out 2 dB quieter, peaks 1 to 3 dB lower, so `OUTPUT_LEVEL` stayed. A string under the bow costs 20 to 40% more to compute: 0.04 s for 1 s of sound.
+
+**Quick notes on a bow of their own** still start with a scratch, on both instruments: in their first 60 ms the noise is some 10 dB above that of slurred ones. It was so with a point as well.
 
 ## Half-pressed finger: dry friction, not a damper (added later than the notes below)
 
@@ -1878,7 +1792,7 @@ cello, was 1.4, and by 0.7 on the violin, was 0.8 (5 pieces). So `even` was not 
 both instruments, so it stays. Attack maps, with the noise alone changed: 79 to 80% clean.
 
 *No help*: torsion, thermal friction, loss at the bridge, stiffness, the pitch drift, the second polarisation, a nearer or farther contact point,
-a faster or slower bow. A flat hair (0.05) gains a little on new bows and loses as much under slurs.
+a faster or slower bow. A flat hair (0.05, as first modelled) gains a little on new bows and loses as much under slurs.
 
 **How fast can it go?** Both Allemandes, bars 1-16, at tempos that give sixteenths of each length; % of the time in one slip a period, stiff and elastic
 (2 seeds). 80 ms is 12 notes a second, about the limit of a player's separate bows:
@@ -2110,7 +2024,6 @@ How much bow is in `FULL`. What was learnt, mostly from the violinist:
   - Two strings leave the bow no room to go out, so it stayed heavy, at 3 to 4.5 for 1 to 2, and pressed that hard a string swings two or three times as widely as `helmholtzAmp2` says. A double stop has 0.65 of the weight now (`paired`). At full weight that first D was 9 dB louder than the notes after it, now 5.4, and 0.1 on main; "strong, musically speaking", is what the violinist wants there.
   - `placeByEar` went by the speed at the start of a stroke. It listens to the whole note now, with the speed as `letGo` shapes it.
   Pairs over 5 cents from pure, main, before this and now: Sarabanda 0, 13 and 0%, cello Sarabande 0, 17 and 4%. Single notes on the cello, 6 cents sharp for a while, are at 2.6 for 0.5 on main. The keys bend a string less than they did.
-- *A tilted bow* is not in the model as such: it plays on a point of the hair, as if always on edge, so tilting is only going out and lighter.
 - The ten notes under one bow in bar 5 of the Sarabanda have no hair to spare, and the downbeat after them is 7 dB louder, for 5 before. "Rare for violinists to actually do that."
 
 Pieces are 3 to 6 dB louder with it, so `PIECE_LEVEL` is 0.3. (Clips made in Node went through the safety saturation of `BodyOutput`, which the app does not use for its sound; louder playing was heard there as "a raspy distortion on about 1/3 of the notes".)
@@ -2139,10 +2052,12 @@ lands already moving, and the weight of a downbeat. It was at 1.8 times the weig
 Wrong notes a run in the Suite, 4 takes, before and after (with the corrected body): Prélude 1.8 and 1.0, Allemande 0.8 and 0.3, Courante 4.8 and 0.5, Sarabande none, Menuets 1.8 and 1.5, Gigue 0.3 and 1.3 (+- 0.3 to 0.9
 each); together 9.5 and 4.6.
 
+**Blurting downbeats.** The D was still 4 dB above the piece's typical note, and others up to 10. A cellist: they play that D very lightly and are careful with it. The planner did know that it blooms, and took 1 dB off, but the swell put 4 on: 2.4 times the weight, a third
+nearer the bridge. And at bars 7 and 11 the swell and the strong beat multiplied. So on the cello (`REIN`) a blooming note is also played further out, with less weight and hair, and of what is more than a downbeat at mf a fifth is left (in doublings).
+Against the typical note: bar 3 from 3.9 to 1.4 dB, bar 7 from 8.4 and 8.6 to 4.2 and 6.0, bar 11 from 9.6 to 3.2; third beats -3.1 and -3.3. "They're much better." *Louder with more speed and less weight* (1.5 and 2.2 for twice, not 1.25 and 3.2) made hardly any difference.
+
 - *More of it* does not help. With 0.6 to 0.75 of gathering and less weight than usual at first the D became "a sudden swell", and in the Menuets 4 notes a run were wrong. The rest was the body: see "A D that was always an accent".
-- *Flatter hair* ("I wonder if it's also because we haven't modeled flatter bow hair"). The pieces play on a point. At a cello's true width (10 mm, `bowHairWidth` 0.0145), twice and three times that, the
-  attack of the D is no softer, 0.7 to 3 kHz comes up by a dB or so, and only the top (6 to 12 kHz) goes down, by up to 1.7 dB. No more notes settle. This says little about real hair, which also gives, and sticks and slips
-  unevenly across its width: neither is in the model.
+- *Flatter hair*, asked for next, needed a better model of it: see "The width of the hair".
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 
@@ -3038,15 +2953,9 @@ reliability:
    state that softens the dynamic friction coefficient, gated — like the
    torsional loss — to the slip branch. It widens the attack wedge
    monotonically at the hardest low-string corners, closing octave-flips
-   the velocity curve locks in, and as a bonus tames the finite-hair
-   pressure whistle, so that stabiliser is no longer needed for it.
-3. **Finite bow-hair width.** A ribbon of hair rather than a point contact
-   averages slip timing across the contact patch, which was expected to suppress
-   double-slip.
-   *Implemented as the opt-in "Hair" control* — see "Finite bow-hair width" at
-   the top. The lowest-impact of the three, as ranked: once its junction was
-   made passive it turned out to round the tone rather than suppress the octave,
-   so it ships off, as bow tilt the player dials in.
+   the velocity curve locks in, and tamed a
+   pressure whistle of the first model of flat hair.
+3. **Finite bow-hair width.** **Done** (see "The width of the hair"). It rounds the tone and softens the starts rather than suppress the octave.
 
 ## Cheaper options, short of new physics
 

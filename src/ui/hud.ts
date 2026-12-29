@@ -1,7 +1,7 @@
 /** DOM heads-up display: tool/string pickers, technique controls, tuner. */
 import { STRINGS_OF, fingerStop } from "../instrument";
 import type { InstrumentName } from "../instrument";
-import { BOW_HAIR_UI_MAX, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
+import { BOW_HAIR, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { heldFreq } from "../harmonics";
 import { engine } from "../audio/engine";
@@ -137,7 +137,7 @@ export class Hud {
     <div class="right-station">
       <div class="panel pressure-panel">
         <label>Pressure <input type="range" id="force" min="0.05" max="1.2" step="0.01"></label>
-        <label title="Move left for a brighter sound (hair on edge) or right for a warmer sound (hair flat).">Hair <input type="range" id="hair" min="0" max="${BOW_HAIR_UI_MAX}" step="0.005"></label>
+        <label title="Move left for a brighter sound (hair on edge) or right for a warmer sound (hair flat).">Hair <input type="range" id="hair" min="${BOW_HAIR.least}" max="${BOW_HAIR.most}" step="0.01"></label>
       </div>
       <div class="panel tools-panel">
         <div class="row seg-group" id="tools">
@@ -265,9 +265,9 @@ export class Hud {
     const force = $<HTMLInputElement>("#force");
     force.addEventListener("input", () => (state.bowForce = Number(force.value)));
 
-    // Hair slider = bow tilt (edge ↔ flat), driving the hair-contact width
+    // Hair slider = bow tilt (edge ↔ flat), how much of it is on the string
     const hair = $<HTMLInputElement>("#hair");
-    hair.addEventListener("input", () => (state.bowHairWidth = Number(hair.value)));
+    hair.addEventListener("input", () => (state.bowHair = Number(hair.value)));
 
     const help = $("#help");
     const closeHelp = () => {
@@ -460,7 +460,7 @@ export class Hud {
     (this.root.querySelector("#force") as HTMLInputElement).value = String(state.bowForce);
     // Hair (bow tilt) only applies to the bow, so grey it out in the pluck tools
     const hairInput = this.root.querySelector("#hair") as HTMLInputElement;
-    hairInput.value = String(state.bowHairWidth);
+    hairInput.value = String(state.bowHair);
     const hairOff = state.tool !== "bow";
     hairInput.disabled = hairOff;
     (hairInput.closest("label") as HTMLElement).classList.toggle("disabled", hairOff);

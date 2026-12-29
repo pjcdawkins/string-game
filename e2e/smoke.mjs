@@ -806,15 +806,15 @@ await cdp.send("Input.dispatchTouchEvent", {
 // 13. a piece: it starts, sounds in time, pauses, and a playing key ends it and
 // gives the user's own settings back
 const own = () => page.evaluate(() => {
-  const { tool, stringIdx, leftMode, bowForce, bowHairWidth, autoBowSpeed, fingerOn, fingerPos } = window.__debug.state;
-  return JSON.stringify({ tool, stringIdx, leftMode, bowForce, bowHairWidth, autoBowSpeed, fingerOn, fingerPos, bowPos: window.__debug.player.bowPos });
+  const { tool, stringIdx, leftMode, bowForce, bowHair, autoBowSpeed, fingerOn, fingerPos } = window.__debug.state;
+  return JSON.stringify({ tool, stringIdx, leftMode, bowForce, bowHair, autoBowSpeed, fingerOn, fingerPos, bowPos: window.__debug.player.bowPos });
 });
 const piece = () => page.evaluate(() => {
   const { pieces, engine } = window.__debug;
   return { status: pieces.status, elapsed: pieces.elapsed, rms: engine.meter.rms };
 });
 await page.evaluate(() => {
-  Object.assign(window.__debug.state, { tool: "pick", leftMode: "half", bowForce: 0.7, bowHairWidth: 0.03, autoBowSpeed: 0.3 });
+  Object.assign(window.__debug.state, { tool: "pick", leftMode: "half", bowForce: 0.7, bowHair: 0.03, autoBowSpeed: 0.3 });
   window.__debug.player.bowPos = 0.8;
 });
 await page.waitForTimeout(100);

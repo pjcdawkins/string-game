@@ -54,18 +54,20 @@ interface RealString {
   bendLoss: number; // 1/s at 1 kHz: see StringSpec
 }
 
-const LAB = (globalThis as unknown as { LAB?: { hair?: number } }).LAB;
+/** How hard a metre's width of the hair is to move lengthwise (kg/s): 58 kg/s for 10 mm, for a cello-like string (Matusiak et al. 2025, after Pitteroff and Woodhouse). */
+const HAIR_DAMPING = 5770;
+
 /** What follows from that for an instrument's strings, lowest first. Impedance is T / (2 L f0), and as
  * all are of one length L, that drops out relative to their (geometric) mean. Strings of equal tension,
  * as in many gut sets, would differ more in weight than these: Z goes as 1 / f0 then. */
-function physical(strings: RealString[], lengthM = 0.328, hairM = 0.008): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
+function physical(strings: RealString[], lengthM: number, hairM: number): (Omit<StringSpec, "loss" | "nonlinearity"> & { impedance: number })[] {
   const z = strings.map(({ tension, f0 }) => tension / f0);
   const mean = Math.exp(z.reduce((sum, v) => sum + Math.log(v), 0) / z.length);
   return strings.map(({ f0, bendLoss }, i) => ({
     f0,
     bendLoss,
     impedance: z[i] / mean,
-    ...(LAB?.hair !== undefined && { hair: { width: hairM / lengthM, gives: (2 * (z[i] / (2 * lengthM))) / (57.7 * (hairM / 0.01)), tilt: LAB.hair } }),
+    hair: { width: hairM / lengthM, gives: z[i] / lengthM / (HAIR_DAMPING * hairM) },
     nlAmp2Ref: ORDINARY_AMP2,
     darkness: 0, // stood in for the damping, by hand; what the bridge still takes is in StringSim
     stiffness: 0, // real strings are stiff, but it did not prove itself: see MODEL_NOTES
@@ -101,7 +103,7 @@ const VIOLIN = physical([
   { f0: 440 * (2 / 3), tension: 45, bendLoss: 3.48 },
   { f0: 440, tension: 55, bendLoss: 1.67 },
   { f0: 440 * (3 / 2), tension: 77, bendLoss: 0.12 },
-]);
+], 0.328, 0.008); // a modern bow, as in the picture; a baroque one has 6 or 7 mm
 /** Bow force per unit of Pressure, 1 on the D. The bow is the same on every string, and a lighter one
  * gives way to it more: that is the A and the E. On the G, the heaviest, a player leans in instead. */
 const [G_WEIGHT, D_WEIGHT, A_WEIGHT, E_WEIGHT] = VIOLIN.map(({ impedance }, i) => (i ? VIOLIN[1].impedance / impedance : impedance / VIOLIN[1].impedance));

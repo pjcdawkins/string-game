@@ -44,7 +44,7 @@ beforeEach(() => {
         suspend: change("suspended"), resume: change("running"),
         audioWorklet: { addModule: () => Promise.resolve() },
         createBuffer: () => ({ copyToChannel: () => {} }),
-      }, Object.fromEntries(["Analyser", "DynamicsCompressor", "Convolver", "Gain", "WaveShaper"].map((k) => [`create${k}`, node]))));
+      }, Object.fromEntries(["Analyser", "BiquadFilter", "DynamicsCompressor", "Convolver", "Gain", "WaveShaper"].map((k) => [`create${k}`, node]))));
     },
   });
 });

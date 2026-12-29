@@ -9,7 +9,7 @@
  * glides instead of jumping. The right hand lives on the arrows: → and ← move
  * the bow that way (→ is a down bow on the violin, ← on the cello), ↑/↓ slide the contact point toward the nut/bridge, and
  * holding [ / ] eases off / leans into the string (bow pressure), and ; / '
- * tilt the bow hair onto its edge / flat (bow-hair width). Holding
+ * tilt the bow hair onto its edge / flat (how much is on the string). Holding
  * Space sustains an automatic détaché instead (release to stop); the arrows
  * stay fully manual, and override it while held. In the pick/pizz tools the
  * right hand plucks instead: → and ← each pluck (as does Space), ↑/↓ still
@@ -265,7 +265,7 @@ export class Keyboard {
       this.heldBrackets.add(e.code);
       this.syncBrackets();
     }
-    // ; / ' tilt the bow hair onto the edge / flat (bow-hair width), held-ramp
+    // ; / ' tilt the bow hair onto the edge / flat (how much is on the string), held-ramp
     if (e.code === "Semicolon" || e.code === "Quote") {
       e.preventDefault();
       if (e.repeat) return;

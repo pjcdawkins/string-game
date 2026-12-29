@@ -7,7 +7,7 @@ import { detectPitch } from "../src/audio/pitch";
 import { CONTROLS, packTrack } from "../src/audio/track";
 import { CELLO_STRINGS, STRINGS } from "../src/instrument";
 import { isPlayingKey } from "../src/input/keyboard";
-import { BOW_HAIR_UI_MAX } from "../src/player/player";
+import { BOW_HAIR } from "../src/player/player";
 import { state } from "../src/state";
 
 const FS = 48000;
@@ -43,7 +43,7 @@ describe("under the automatic bow", () => {
   });
 
   it("the open C speaks however flat the hair and whatever the bow's noise", () => {
-    for (const hair of [0, BOW_HAIR_UI_MAX / 2, BOW_HAIR_UI_MAX]) {
+    for (const hair of [BOW_HAIR.least, 0.5, 0.8, BOW_HAIR.most]) {
       for (let n = 0; n < 4; n++) {
         const take = playAutoBow({ instrument: "cello", string: 0, hair, speed: 0.22, seconds: 1.2 });
         for (const t of [0.5, 0.8, 1.1]) expect(regimeAt(take.audio, t, take.f0).regime, `hair ${hair}`).toBe("ok");

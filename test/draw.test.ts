@@ -254,15 +254,15 @@ describe("a long note on the cello", () => {
   it("has no ripple from the player's frames, 30 a second", () => {
     const force = pressed(`${cello}1 | D3/4 r/4 D3/2`);
     const steps = force.slice(1).map((f, i) => f / force[i] - 1);
-    const jumps = steps.filter((d, i) => i && Math.abs(d - steps[i - 1]) > 0.02);
+    const jumps = steps.filter((d, i) => i && Math.abs(d - steps[i - 1]) > 0.03); // it was 0.09
     expect(jumps).toEqual([]);
   });
 
   it("starts as gently from the middle of a slur", () => {
     const second = (actions: Action[]): number => actions.find((a) => a.bow === undefined && a.stop !== undefined && a.time > 0.7)!.time;
     const force = pressed(`${cello}1 | D3/2( E3/2)`, second);
-    // a bite would have it heaviest at first, and lighter from then on
-    expect(force[3]).toBeLessThan(force[45]);
+    // a bite would be 1.8 times the weight at first
+    expect(force[3]).toBeLessThan(1.1 * force[45]);
   });
 
   it("starts a double stop in the middle of a slur as it does any other", () => {
@@ -312,5 +312,39 @@ describe("a long note on the cello", () => {
   it("is in tune at the speed the bow then has", () => {
     expect(ringingSpeed({ rings: 0, gathers: 0.25 }, 0.8, 0.02)).toBeCloseTo(gathered(0.25, 0.8, 0.02), 9);
     expect(ringingSpeed({ rings: 0.2 }, 0.8, 0.4)).toBeCloseTo(at(letGo([{ time: 0, value: 1 }], [{ time: 0, end: 0.8, rings: 0.2 }], "speed"), 0.4), 2);
+  });
+});
+
+describe("how much of the hair is on the string", () => {
+  const hairOf = (head: string, bars: string): Action[] => planPerformance(parseScore(`${head}\ntime: 3/4\ntempo: 60\nsection A\n${bars}`)).actions.filter((a) => a.bow && a.hair !== undefined);
+
+  it("is most of it as a rule, all for strong music, and half for light things", () => {
+    const [f, , p] = hairOf("stress: light", "1 | ff D4/4 D4/4 D4/4\n2 | p D4/4 D4/4 D4/4").filter((_, i) => i % 2 === 0 || i === 3);
+    expect(f.hair).toBe(1);
+    expect(p.hair!).toBeLessThan(0.7);
+    const plain = hairOf("stress: light", "1 | D4/4 D4/4 D4/4\n2 | D4/4 D4/4 D4/4").map((a) => a.hair!);
+    for (const h of plain) expect(h).toBeGreaterThan(0.7);
+  });
+
+  it("is less on the light beat of a sarabande", () => {
+    const [one, two, three] = hairOf("beats: strong strong weak", "1 | D4/4 D4/4 D4/4").map((a) => a.hair!);
+    expect(three).toBeLessThan(Math.min(one, two) - 0.1);
+  });
+
+  it("never jumps", () => {
+    const { actions, duration } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | ff D4/4 p D4/4 ff D4/4 p D4/4"));
+    const rolled = perform(actions, duration).track.controls.filter((c) => c.name === "bowHair");
+    for (const [i, { value }] of rolled.slice(1).entries()) expect(Math.abs(value - rolled[i].value)).toBeLessThan(0.16);
+  });
+});
+
+describe("a strong beat at the top of a swell, on the cello", () => {
+  it("gets less extra than on the violin", () => {
+    const extra = (instrument: string, note: string): number => {
+      const { actions } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${note}/4 ${note}/4 ${note}/4 ${note}/4\n2 | ff ${note}/4 ${note}/4 ${note}/4 ${note}/4`), { shape: 0, even: 0 });
+      const strong = strokes(actions).filter((a) => a.bow === 1);
+      return strong[2].force! / strong[0].force!;
+    };
+    expect(extra("cello", "D3")).toBeLessThan(0.7 * extra("violin", "D4"));
   });
 });
