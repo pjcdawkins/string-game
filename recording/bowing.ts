@@ -871,7 +871,7 @@ export function drawBow(
     const { speed: opens, force, distance, taken, changes } = strokeShape(stroke, ends[k], style, lighter);
     const { from, to, retake } = places[k];
     const speedFor = (landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
-    const landing = retake && k && speedFor(0) >= LANDING.least ? LANDING.share : 0;
+    const landing = retake && k && speedFor(0) >= LANDING.least ? (style.instrument === "cello" ? Number(ENV.LA ?? LANDING.share) : LANDING.share) : 0;
     const speed = speedFor(landing);
     const { draw = 0, instrument = "violin" } = style;
     const gained = speed / opens;

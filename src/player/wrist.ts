@@ -101,12 +101,13 @@ export interface Ringing {
   gathers?: number; // how much it gathers speed once it speaks, and eases at its end
 }
 /** A note that gathers is slowest as it speaks and fullest `fullest` of the way: not at all up to `from` seconds, and wholly from `to` on. The weight follows by the power `weight`. */
-const GATHERS = { from: 0.3, to: 0.6, fullest: 0.45, weight: 0.6 };
+const GATHERS = { from: 0.3, to: 0.6, fullest: 0.45, eases: Number((globalThis as unknown as { process?: { env: Record<string, string> } }).process?.env.EA ?? 1), weight: 0.6 };
 function gathered(gathers: number, lasts: number, since: number): number {
   const depth = gathers * Math.max(0, Math.min(1, (lasts - GATHERS.from) / (GATHERS.to - GATHERS.from)));
   const u = since / lasts;
-  const full = u < GATHERS.fullest ? u / GATHERS.fullest : (1 - u) / (1 - GATHERS.fullest);
-  return 1 + depth * (Math.sin((Math.PI / 2) * Math.max(0, full)) ** 2 - 0.5) * (u < GATHERS.fullest ? 1 : 0.7 + 0.3 * full);
+  const rises = Math.sin((Math.PI / 2) * Math.min(1, u / GATHERS.fullest)) ** 2;
+  const eases = GATHERS.eases * Math.sin((Math.PI / 2) * Math.max(0, (u - GATHERS.fullest) / (1 - GATHERS.fullest))) ** 2;
+  return 1 + depth * (rises - eases - 0.6);
 }
 
 /** How much of its speed such a stroke of `lasts` seconds has, `since` seconds into it. */
