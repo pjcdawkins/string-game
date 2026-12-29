@@ -144,3 +144,30 @@ it.each([
   }
   expect(Math.abs(now - clock.time - HARDWARE_S)).toBeLessThan(0.05);
 });
+
+it.each([0.1, 0.5, 0.9])("does not take a slower output, such as wireless headphones, for a queue (%f s into a second)", (into) => {
+  let output = HARDWARE_S;
+  const ctx = {
+    get outputLatency() { return output; },
+    get currentTime() { return now; },
+    getOutputTimestamp: () => ({ contextTime: now - output, performanceTime: now * 1000 }),
+    playbackStats: {
+      get totalDuration() { return total; },
+      underrunDuration: 0,
+      get averageLatency() { return batch.reduce((a, b) => a + b, 0) / batch.length; },
+      resetLatency: () => void (batch = []),
+    },
+  } as unknown as AudioContext;
+  const clock = new HeardClock(ctx);
+  let latest = 0;
+  for (let i = 0; i < 800; i++) {
+    if (i === 200 + into * 100) output = 0.24;
+    now += 0.01;
+    batch.push(output);
+    if (i % 100 === 99) total = now;
+    clock.measure(now, Date.now());
+    latest = Math.max(latest, now - clock.time);
+  }
+  expect(latest).toBeLessThan(0.24 + 0.03);
+  expect(now - clock.time).toBeCloseTo(0.24);
+});

@@ -79,6 +79,9 @@ export class HeardClock {
   private sum = 0; // of the time being rendered less the reported time
   private total = 0;
   private underrun = 0;
+  private beganAt = 0; // the second now being measured
+  private latency = 0; // of the output, when it last changed
+  private changedAt = -Infinity;
 
   constructor(private ctx: AudioContext) {}
 
@@ -119,16 +122,21 @@ export class HeardClock {
     const late = Math.max(0, Date.now() - sentAt) / 1000;
     const now = performance.now() / 1000;
     this.sum += rendered - (this.reported(now) + now - late);
+    const latency = this.ctx.outputLatency || 0;
+    if (Math.abs(latency - this.latency) > TOLERANCE_S) [this.latency, this.changedAt] = [latency, now];
     const { totalDuration, underrunDuration, averageLatency } = stats;
     if (totalDuration === this.total) return; // nothing new yet
-    // a second with a dropout in it is part before and part after: wait for the next
-    if (underrunDuration === this.underrun && this.readings >= MIN_READINGS) {
+    // a second with a dropout in it is part before and part after: wait for the next. And after the output
+    // itself has changed, as for wireless headphones, wait until the reports are all from since then.
+    const settled = this.beganAt > this.changedAt + REPORTS.overS;
+    if (settled && underrunDuration === this.underrun && this.readings >= MIN_READINGS) {
       const ahead = averageLatency - this.sum / this.readings;
       if (Math.abs(ahead - this.ahead) > TOLERANCE_S) this.ahead = ahead;
     }
     this.total = totalDuration;
     this.underrun = underrunDuration;
     this.readings = this.sum = 0;
+    this.beganAt = now;
     stats.resetLatency();
   }
 }
