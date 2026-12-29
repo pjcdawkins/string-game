@@ -23,30 +23,53 @@ const TOLERANCE_S = 0.03;
 /** Fewer readings than this in a second, and the page was too busy to measure. */
 const MIN_READINGS = 10;
 
-/** The browser's readings are jumpy, on phones above all, and a bow drawn by them would shake.
- * So the picture keeps the page's own steady clock, drawn towards them in about this time... */
+/** The picture keeps the page's own steady clock, drawn towards the browser's reports in about this time... */
 const SETTLE_S = 0.5;
-/** ...unless they are this far apart: then it is no jitter, and it goes there at once. */
+/** ...unless they are this far apart: then it goes there at once. */
 const JUMP_S = 0.3;
 
-/** As the browser has it. It lags currentTime by the output's latency, which on a phone or
- * a wireless speaker can be seen. */
-function reportedTime(ctx: AudioContext): number {
-  const now = ctx.currentTime;
+/** A single report cannot be trusted, and a bow drawn by them would shake. While the audio thread is
+ * still at work on a big buffer, Chrome gives the time it has got to with a moment that lies too far ahead, so the sound seems
+ * late: by a few ms if the thread is quick, by up to a second if it is busy, and rightly again once the buffer is done. So
+ * believe what the reports of the last `overS` seconds say when they put the sound late the least, but for the `most` extreme. */
+const REPORTS = { overS: 1, most: 0.2 };
+
+/** Of the sound over the page's clock, as the browser has it, in seconds. Null if this report is plainly wrong. */
+function reportedLead(ctx: AudioContext, now: number): number | null {
   const stamp = ctx.getOutputTimestamp?.();
-  if (stamp?.contextTime && stamp.performanceTime) {
-    const heard = stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000;
-    // some browsers report nonsense at first, or while suspended
-    // (with a big buffer currentTime waits for the next one, and what is heard may overtake it)
-    if (heard <= now + (ctx.baseLatency || 0) && heard > now - 1) return heard;
+  if (!stamp?.contextTime || !stamp.performanceTime) return null;
+  const at = stamp.performanceTime / 1000;
+  // what is rendered now is heard after the output's latency, so no report can be about a later moment
+  if (ctx.outputLatency && at - now > ctx.outputLatency) return null;
+  const lead = stamp.contextTime - at;
+  const heard = lead + now;
+  // some browsers report nonsense at first, or while suspended
+  // (with a big buffer currentTime waits for the next one, and what is heard may overtake it)
+  return heard <= ctx.currentTime + (ctx.baseLatency || 0) && heard > ctx.currentTime - 1 ? lead : null;
+}
+
+/** The leads reported of late. */
+class Reports {
+  private kept: { at: number; lead: number }[] = [];
+
+  add(at: number, lead: number): void {
+    this.kept.push({ at, lead });
+    while (this.kept[0].at < at - REPORTS.overS) this.kept.shift();
   }
-  return now - (ctx.outputLatency || 0);
+
+  /** The one to believe. */
+  best(now: number): number | null {
+    const leads = this.kept.filter(({ at }) => at >= now - REPORTS.overS).map(({ lead }) => lead).sort((a, b) => b - a);
+    return leads.length ? leads[Math.floor(REPORTS.most * leads.length)] : null;
+  }
 }
 
 export class HeardClock {
   private ahead = 0; // of the sound, by this much, is what the browser reports
   private lead: number | null = null; // of the sound over the page's clock, smoothed
   private readAt = 0;
+  private reports = new Reports();
+  private guesses = new Reports(); // where there are no reports
   private readings = 0;
   private sum = 0; // of the time being rendered less the reported time
   private total = 0;
@@ -54,9 +77,19 @@ export class HeardClock {
 
   constructor(private ctx: AudioContext) {}
 
+  /** Of the sound over the page's clock, by the browser's reports. It lags currentTime by the output's
+   * latency, which on a phone or a wireless speaker can be seen. */
+  private reported(now: number): number {
+    const { ctx } = this;
+    const lead = reportedLead(ctx, now);
+    if (lead !== null) this.reports.add(now, lead);
+    this.guesses.add(now, ctx.currentTime - (ctx.outputLatency || 0) - now);
+    return this.reports.best(now) ?? this.guesses.best(now)!;
+  }
+
   get time(): number {
     const now = performance.now() / 1000;
-    const lead = reportedTime(this.ctx) - this.ahead - now;
+    const lead = this.reported(now) - this.ahead;
     if (this.lead === null || Math.abs(lead - this.lead) > JUMP_S) this.lead = lead;
     else this.lead += (lead - this.lead) * (1 - Math.exp((this.readAt - now) / SETTLE_S));
     this.readAt = now;
@@ -66,6 +99,8 @@ export class HeardClock {
   /** The audio has stopped or started, so its clock and the page's have come apart. */
   restart(): void {
     this.lead = null;
+    this.reports = new Reports();
+    this.guesses = new Reports();
   }
 
   /** Call often while the audio runs, with the context time of a block just rendered.
@@ -76,7 +111,8 @@ export class HeardClock {
     if (!stats) return;
     this.readings++;
     const late = Math.max(0, Date.now() - sentAt) / 1000;
-    this.sum += rendered - (reportedTime(this.ctx) - late);
+    const now = performance.now() / 1000;
+    this.sum += rendered - (this.reported(now) + now - late);
     const { totalDuration, underrunDuration, averageLatency } = stats;
     if (totalDuration === this.total) return; // nothing new yet
     // a second with a dropout in it is part before and part after: wait for the next

@@ -105,3 +105,40 @@ it("runs smoothly though currentTime moves a big buffer at a time and the report
     last = time;
   }
 });
+
+/** As Chrome reports while its audio thread works on a big buffer: the time it has got to, with a moment
+ * that lies the further ahead the longer the thread has been at it. */
+const busyContext = (load: number, outputLatency: number | undefined): AudioContext => {
+  const BUFFER_S = 0.1;
+  const rendered = (): number => now - (now % BUFFER_S) + BUFFER_S * Math.min(1, (now % BUFFER_S) / BUFFER_S / load);
+  return {
+    baseLatency: BUFFER_S,
+    outputLatency,
+    get currentTime() { return rendered(); },
+    getOutputTimestamp() {
+      const into = (now % BUFFER_S) / BUFFER_S;
+      const contextTime = into < load ? rendered() : now - HARDWARE_S;
+      return { contextTime, performanceTime: (into < load ? now + HARDWARE_S + into * 1.2 : now) * 1000 };
+    },
+  } as unknown as AudioContext;
+};
+
+it.each([
+  [0.3, 0.12],
+  [0.8, 0.12],
+  [0.7, undefined], // where the browser does not say how long the sound takes to come out
+])("does not shake while the audio thread is busy for %f of the time", (load, outputLatency) => {
+  const clock = new HeardClock(busyContext(load, outputLatency));
+  for (let i = 0; i < 60; i++) {
+    now += 1 / 30.3;
+    void clock.time;
+  }
+  let last = clock.time;
+  for (let i = 0; i < 300; i++) {
+    now += 1 / 30.3;
+    const { time } = clock;
+    expect(Math.abs(time - last - 1 / 30.3)).toBeLessThan(0.003);
+    last = time;
+  }
+  expect(Math.abs(now - clock.time - HARDWARE_S)).toBeLessThan(0.05);
+});

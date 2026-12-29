@@ -3177,3 +3177,31 @@ continuous legato playing, only in strokes that start from rest.
 - The open G remains the slowest note. The maps say it wants force ≥0.8 at a
   modest acceleration (22 periods at force 1.2), i.e. more bow weight, not a
   different ramp.
+
+## The bow that shook on a phone (the picture's clock)
+
+Reported right after the bow's hair got its width: during a piece, right at the beginning of the cello Sarabande, the drawn
+bow shook or jumped on a phone. Measured in desktop Chromium on a server, with a dummy sound card and extra work added to the audio
+thread for a slower device, at a phone's window size. **Not yet confirmed on the phone itself.**
+
+- **Not the planned bow.** With a perfect clock the drawn bow is as smooth as before the hair, in all 14 pieces.
+- **Not late frames.** With the page slowed 6 times there were still 29-30 a second, 99% within 52 ms.
+- **The clock.** `getOutputTimestamp()` is right only when the audio thread is done with a buffer. While it works on one, it pairs
+  the time it has got to with a moment up to a second ahead. The 100 ms buffer that pieces have makes this
+  stretch long, and the longer it is the worse the report. `HeardClock` smoothed small errors and went at once
+  to one of over 0.3 s, so the bow trembled, then leapt back and forth. There was no dropout to hear.
+
+| extra load on the audio thread | main: error of the clock's step, median / 95% (ms) | fixed |
+| --- | --- | --- |
+| none | 0.1 / 0.4 | 0.0 / 0.1 |
+| 30% | 2.6 / 8.6 | 0.0 / 0.1 |
+| 50% | 399 / 629 | 0.0 / 0.3 |
+| 80% | 2.1 / 582 | 0.0 / 0.4 |
+
+(The Sarabande, but for main at none, 30% and 80%: the Prélude.)
+
+- **Why then.** The build before the hair does the same at the same load. But the hair raised the cost of the strings in the
+  Sarabande's opening from 2.5 to 3.0% of real time here, which on a slow enough phone could reach the point where it shows.
+- **The fix**, in `heardClock.ts`: ignore a report about a moment further off than the output's latency, and of the last second's
+  others believe nearly the latest position (the errors all go the other way). The sound is untouched. With 0.45 s dropouts every few
+  seconds the clock stays steady too, where main's wandered by up to 0.15 s.
