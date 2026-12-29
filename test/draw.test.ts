@@ -277,6 +277,11 @@ describe("a long note on the cello", () => {
     }
   });
 
+  it("starts a single note gently in the middle of a slur that began on two strings", () => {
+    const force = pressed(`${cello}1 | [D3 A3]/2( E3/2)`, (actions) => actions.find((a) => a.bow === undefined && a.stop !== undefined && a.time > 0.7)!.time);
+    expect(force[3]).toBeLessThan(force[45]);
+  });
+
   it("leaves a finger that lands early under the same bow its own attack", () => {
     const stroke = { time: 0, end: 0.7, rings: 0, bites: 0, gathers: 0 };
     const steady: Curve = [{ time: 0, value: 1 }, { time: 0.1, value: 1 }];

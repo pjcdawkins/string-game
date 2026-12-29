@@ -152,11 +152,12 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       sinceTurn = false;
       const leant = leaning[leaning.length - 1];
       if (leant?.end === Infinity) leant.end = a.time;
-      if (drawn?.gathers) {
+      const soft = drawn?.alone ?? drawn;
+      if (drawn && soft?.gathers) {
         // from the air too, and as gently, but for two strings at once
         const rung = ringing[ringing.length - 1];
         if (rung?.end === Infinity) rung.end = a.time;
-        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, ...(!player.secondString && { bites: drawn.bites, gathers: drawn.gathers }) });
+        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, ...(!player.secondString && { bites: soft.bites, gathers: soft.gathers }) });
       }
       again(player.bowDir);
       strokes.push(a.time);

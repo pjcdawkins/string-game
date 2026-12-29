@@ -893,7 +893,7 @@ export function drawBow(
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque, instrument));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && !stroke.onTwo && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && (stroke.onTwo ? { alone: SINKS_IN } : SINKS_IN)), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer });
     for (const r of [{ time: first.start, distance, loud: first.event.loud }, ...changes]) {
       const further = furtherAt(r.loud);
