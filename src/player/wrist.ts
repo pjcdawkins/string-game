@@ -97,11 +97,25 @@ export interface Ringing {
   end: number;
   rings: number; // how much faster at first, and slower at last, as a share; below 0 the other way round: it gathers
   lifts?: boolean; // the bow leaves the string at the end
+  bites?: number; // where it starts from the air: extra weight at first, as a share, instead of KEY_ATTACK's
+  bitesUntil?: number; // when a finger under the same bow starts a bite of its own
+  gathers?: number; // how much it gathers speed once it speaks, and eases at its end
+}
+/** A note that gathers is slowest as it speaks and fullest `fullest` of the way: not at all up to `from` seconds, and wholly from `to` on. It eases
+ * by `eases` as much as it gathered. The weight follows by the power `weight`. The bow gets as far as without it. */
+const GATHERS = { from: 0.3, to: 0.6, fullest: 0.45, eases: 0.5, weight: 0.6 };
+export function gathered(gathers: number, lasts: number, since: number): number {
+  const depth = gathers * Math.max(0, Math.min(1, (lasts - GATHERS.from) / (GATHERS.to - GATHERS.from)));
+  const u = since / lasts;
+  const mean = 1 - GATHERS.fullest / 2 - (GATHERS.eases * (1 - GATHERS.fullest)) / 2;
+  const rises = Math.sin((Math.PI / 2) * Math.min(1, u / GATHERS.fullest)) ** 2;
+  const eases = GATHERS.eases * Math.sin((Math.PI / 2) * Math.max(0, (u - GATHERS.fullest) / (1 - GATHERS.fullest))) ** 2;
+  return 1 + depth * (rises - eases - mean);
 }
 
 /** How much of its speed such a stroke of `lasts` seconds has, `since` seconds into it. */
-export function ringingSpeed(rings: number, lasts: number, since: number): number {
-  return lifeAt(rings, lasts, since) ** LETS_GO.speed;
+export function ringingSpeed({ rings, gathers = 0 }: Pick<Ringing, "rings" | "gathers">, lasts: number, since: number): number {
+  return lifeAt(rings, lasts, since) ** LETS_GO.speed * gathered(gathers, lasts, since);
 }
 function lifeAt(rings: number, lasts: number, since: number): number {
   const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
@@ -116,9 +130,9 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   const at = reader(curve);
   const out: Curve = [];
   let from = 0;
-  for (const { time, end, rings, lifts } of strokes) {
+  for (const { time, end, rings, lifts, bites, bitesUntil = Infinity, gathers = 0 } of strokes) {
     const lasts = end - time;
-    if ((!rings || lasts >= LETS_GO.long) && !lifts) continue;
+    if ((!rings || lasts >= LETS_GO.long) && !lifts && bites === undefined && !gathers) continue;
     const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
     const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
@@ -130,8 +144,11 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
       if (i && t - times[i - 1] < 1e-9) continue;
       const since = Math.max(0, t - time);
       const g = lifeAt(rings, lasts, since);
+      const swell = gathered(gathers, lasts, since);
+      const held = at(t); // since the player's last frame, with the bite of that moment
+      const lands = bites === undefined || t > bitesUntil - 1e-9 ? 1 : keyBite(since, { ...KEY_ATTACK, bite: bites }) / keyBite(Math.max(0, held.time - time));
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
-      out.push({ time: t, value: at(t).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
+      out.push({ time: t, value: held.value * (of === "speed" ? ringingSpeed({ rings, gathers }, lasts, since) : g * floats * lands * swell ** GATHERS.weight) });
     }
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
   }
