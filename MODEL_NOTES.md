@@ -2136,8 +2136,8 @@ but more in the Menuets, and notes that spoke less cleanly. La Folia lifts the b
 lands already moving, and the weight of a downbeat. It was at 1.8 times the weight of its neighbours within 20 ms. On the cello the hand now evens out more of the lever (0.85), the bow lands at half the speed
 (`LANDING`), a note from the air has no bite, and a long one gathers speed once it speaks (`SINKS_IN` in `recording/bowing.ts`, `GATHERS` in `wrist.ts`). Accents and chords keep theirs. The violin is as it was.
 
-Wrong notes a run in the Suite, 4 takes, before and after (with the corrected body): Prélude 1.8 and 0.8, Allemande 0.8 and 0.5, Courante 4.8 and 0.5, Sarabande none, Menuets 1.8 and 2.0, Gigue 0.3 and 1.0 (+- 0.3 to 0.9
-each); together 9.5 and 4.8.
+Wrong notes a run in the Suite, 4 takes, before and after (with the corrected body): Prélude 1.8 and 1.0, Allemande 0.8 and 0.5, Courante 4.8 and 0.5, Sarabande none, Menuets 1.8 and 3.3, Gigue 0.3 and 1.0 (+- 0.3 to 1.4
+each); together 9.5 and 6.3.
 
 - *More of it* does not help. With 0.6 to 0.75 of gathering and less weight than usual at first the D became "a sudden swell", and in the Menuets 4 notes a run were wrong. The rest was the body: see "A D that was always an accent".
 - *Flatter hair* ("I wonder if it's also because we haven't modeled flatter bow hair"). The pieces play on a point. At a cello's true width (10 mm, `bowHairWidth` 0.0145), twice and three times that, the

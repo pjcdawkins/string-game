@@ -105,6 +105,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const ringing: Ringing[] = [];
   const leaning: Leaning[] = [];
   let sinceTurn = false; // the stroke now being drawn started with one
+  let drawn: Action | undefined; // and the action that started it
 
   /** The same direction again: lift for an instant, so it is a new stroke. */
   const again = (dir: Direction): void => {
@@ -151,10 +152,17 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       sinceTurn = false;
       const leant = leaning[leaning.length - 1];
       if (leant?.end === Infinity) leant.end = a.time;
+      if (drawn?.gathers) {
+        // from the air too, and as gently, but for two strings at once
+        const rung = ringing[ringing.length - 1];
+        if (rung?.end === Infinity) rung.end = a.time;
+        ringing.push({ time: a.time, end: Infinity, rings: drawn.rings ?? 0, gathers: drawn.gathers, ...(!player.secondString && { bites: drawn.bites }) });
+      }
       again(player.bowDir);
       strokes.push(a.time);
     }
     if (a.bow !== undefined) {
+      drawn = a.bow ? a : undefined;
       const rung = ringing[ringing.length - 1];
       if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
       const leant = leaning[leaning.length - 1];

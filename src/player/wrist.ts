@@ -113,8 +113,8 @@ export function gathered(gathers: number, lasts: number, since: number): number 
 }
 
 /** How much of its speed such a stroke of `lasts` seconds has, `since` seconds into it. */
-export function ringingSpeed(rings: number, lasts: number, since: number): number {
-  return lifeAt(rings, lasts, since) ** LETS_GO.speed;
+export function ringingSpeed({ rings, gathers = 0 }: Pick<Ringing, "rings" | "gathers">, lasts: number, since: number): number {
+  return lifeAt(rings, lasts, since) ** LETS_GO.speed * gathered(gathers, lasts, since);
 }
 function lifeAt(rings: number, lasts: number, since: number): number {
   const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
@@ -144,9 +144,10 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
       const since = Math.max(0, t - time);
       const g = lifeAt(rings, lasts, since);
       const swell = gathered(gathers, lasts, since);
-      const lands = bites === undefined ? 1 : keyBite(since, { ...KEY_ATTACK, bite: bites }) / keyBite(since);
+      const held = at(t); // since the player's last frame, with the bite of that moment
+      const lands = bites === undefined ? 1 : keyBite(since, { ...KEY_ATTACK, bite: bites }) / keyBite(Math.max(0, held.time - time));
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
-      out.push({ time: t, value: at(t).value * (of === "speed" ? g ** LETS_GO.speed * swell : g * floats * lands * swell ** GATHERS.weight) });
+      out.push({ time: t, value: held.value * (of === "speed" ? ringingSpeed({ rings, gathers }, lasts, since) : g * floats * lands * swell ** GATHERS.weight) });
     }
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
   }

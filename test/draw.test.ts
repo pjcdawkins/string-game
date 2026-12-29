@@ -6,7 +6,7 @@ import { placeContact } from "../recording/doublestops";
 import type { Action, PlannedNote } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { perform, prepare } from "../src/pieces/perform";
-import { gathered, leanInto, letGo } from "../src/player/wrist";
+import { gathered, leanInto, letGo, ringingSpeed } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 
 const at = (curve: Curve, time: number): number => curve.filter((e) => e.time <= time + 1e-9).pop()!.value;
@@ -239,5 +239,34 @@ describe("a long note on the cello", () => {
     const steady: Curve = [{ time: 0, value: 1 }];
     const stroke = { time: 0, end: 0.7, rings: 0 };
     expect(at(letGo(steady, [{ ...stroke, bites: 0, gathers: 0.25 }], "force"), 0.03)).toBeLessThan(0.65);
+  });
+
+  /** The force of a stroke on the cello as the pieces play it, every 5 ms. */
+  const pressed = (score: string, from?: (a: Action[]) => number): number[] => {
+    const { actions, duration } = planPerformance(parseScore(score));
+    const start = from?.(actions) ?? strokes(actions)[1].time;
+    const { track } = from ? prepare(actions, [], duration, "cello").startingAt(start) : perform(actions, duration, "cello");
+    const force = track.controls.filter((c) => c.name === "bowForce");
+    return Array.from({ length: 50 }, (_, i) => at(force, start + 0.005 + i * 0.005));
+  };
+  const cello = "instrument: cello\ntime: 4/4\nshape: 0\nsection A\n";
+
+  it("has no ripple from the player's frames, 30 a second", () => {
+    const force = pressed(`${cello}1 | D3/4 r/4 D3/2`);
+    const steps = force.slice(1).map((f, i) => f / force[i] - 1);
+    const jumps = steps.filter((d, i) => i && Math.abs(d - steps[i - 1]) > 0.02);
+    expect(jumps).toEqual([]);
+  });
+
+  it("starts as gently from the middle of a slur", () => {
+    const second = (actions: Action[]): number => actions.find((a) => a.bow === undefined && a.stop !== undefined && a.time > 0.7)!.time;
+    const force = pressed(`${cello}1 | D3/2( E3/2)`, second);
+    // a bite would have it heaviest at first, and lighter from then on
+    expect(force[3]).toBeLessThan(force[45]);
+  });
+
+  it("is in tune at the speed the bow then has", () => {
+    expect(ringingSpeed({ rings: 0, gathers: 0.25 }, 0.8, 0.02)).toBeCloseTo(gathered(0.25, 0.8, 0.02), 9);
+    expect(ringingSpeed({ rings: 0.2 }, 0.8, 0.4)).toBeCloseTo(at(letGo([{ time: 0, value: 1 }], [{ time: 0, end: 0.8, rings: 0.2 }], "speed"), 0.4), 2);
   });
 });

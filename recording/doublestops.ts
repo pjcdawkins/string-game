@@ -632,10 +632,10 @@ export function planVoices(
       }
       return list[lo];
     };
-    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0 }, k) => ({ time, rings, lasts: ends[k] - time }));
+    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0, gathers }, k) => ({ time, rings, gathers, lasts: ends[k] - time }));
     placeByEar(on, planned, (time) => {
-      const { time: start, rings, lasts } = latest(starts, time);
-      return { speed: latest(strokes, time).speed! * ringingSpeed(rings, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
+      const { time: start, lasts, ...stroke } = latest(starts, time);
+      return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
     });
   }
 
