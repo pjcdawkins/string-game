@@ -6,7 +6,7 @@ import { placeContact } from "../recording/doublestops";
 import type { Action, PlannedNote } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { perform, prepare } from "../src/pieces/perform";
-import { leanInto, letGo } from "../src/player/wrist";
+import { gathered, leanInto, letGo } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 
 const at = (curve: Curve, time: number): number => curve.filter((e) => e.time <= time + 1e-9).pop()!.value;
@@ -210,5 +210,34 @@ describe("the end of a stroke", () => {
     const { track, strokes: starts } = perform(actions, duration);
     const speed = track.controls.filter((c) => c.name === "bowVelocity");
     for (const turn of starts.slice(1)) expect(Math.abs(at(speed, turn - 0.02))).toBeGreaterThan(0.8 * Math.abs(at(speed, turn - 0.2)));
+  });
+});
+
+describe("a long note on the cello", () => {
+  it("gathers speed once it speaks, and gets as far along the bow", () => {
+    const through = Array.from({ length: 1001 }, (_, i) => gathered(0.25, 0.8, (0.8 * i) / 1000));
+    expect(through.reduce((sum, v) => sum + v, 0) / through.length).toBeCloseTo(1, 2);
+    expect(through[0]).toBeLessThan(0.9);
+    expect(Math.max(...through) / through[0]).toBeGreaterThan(1.2);
+    expect(through[1000]).toBeGreaterThan(through[0]);
+    expect(gathered(0.25, 0.3, 0.1)).toBe(1); // not a short one
+  });
+
+  const bars = (instrument: string, last: string): Action[] => {
+    const notes = instrument === "cello" ? "D3" : "D4";
+    return strokes(planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\nsection A\n1 | ${notes}/4 r/4 ${notes}/2${last}`)).actions);
+  };
+
+  it("has no bite from the air there, but for an accent, and is as it was on the violin", () => {
+    const [cello, accented, violin] = [bars("cello", ""), bars("cello", ">"), bars("violin", "")].map((all) => all[1]);
+    expect([cello.bites, cello.gathers]).toEqual([0, 0.25]);
+    expect(accented.bites).toBeUndefined();
+    expect([violin.bites, violin.gathers]).toEqual([undefined, undefined]);
+  });
+
+  it("starts with less weight for that", () => {
+    const steady: Curve = [{ time: 0, value: 1 }];
+    const stroke = { time: 0, end: 0.7, rings: 0 };
+    expect(at(letGo(steady, [{ ...stroke, bites: 0, gathers: 0.25 }], "force"), 0.03)).toBeLessThan(0.65);
   });
 });

@@ -2040,6 +2040,12 @@ lower strings of both, under 1 on the top one.
 
 Not done: another room, on purpose, for now. The user still hears something of a trumpet, most in Var. 10; next are the bow's speed and distribution, and noise from the hair.
 
+**A D that was always an accent.** The user heard one in bar 3 of the cello's Sarabande, whatever the bow did there: "It might be a particular difficulty with this D". It was. The fit corrected the strength
+of each mode by itself until the third octave around it was right, and so could take one away altogether: the measured mode at 293.3 Hz, on D4's fundamental, went from 1.25 to 0.07. What was left of the note was
+its 5th to 7th harmonics. On the cello neighbours are now corrected together (`TOGETHER` in `scripts/body/wood.py`, 0.2 octaves), which leaves that mode 0.97. The balance is as close to the recordings
+(within 0.8 dB from 100 Hz to 4 kHz, 0.9 before), and the notes are as even (sd 2.2 dB from A2 to A4, 2.1 before). Wider (0.35, 0.6) it is up to 4 and 6 dB off near 1 kHz. The violin has the same flaw at 752 Hz (F#5), not
+changed, as the user likes its sound.
+
 ## How the bow is drawn
 
 What a violinist asked for after the wooden body: more bow, distributed as a player does; no accents that the music does not ask for. All of it is `draw` (`DRAW` in `recording/bowing.ts`), 1 by default,
@@ -2123,6 +2129,20 @@ Pieces are 3 to 6 dB louder with it, so `PIECE_LEVEL` is 0.3. (Clips made in Nod
 
 In all 21.5 for 14.8: without La Folia and the cello Courante 10.2 for 9.1, which is within the scatter. In the Courante the A2 at bar 11 beat 3 (6 takes of 6) and the G2s of bar 37 scratch: 0.12 s long, under a heavy bow that has hardly begun to move. A lighter cello (`press` 1.05) had 1.0 there,
 but more in the Menuets, and notes that spoke less cleanly. La Folia lifts the bow 52 times for 19, 9 of them outside rests.
+
+### How a cello's notes start
+
+"I think the cello needs better bow control (attack + decay, or acceleration)." On the Sarabande's first D4 four things came together at once: the heel (`LEVER`), the bite of a stroke from the air, a bow that
+lands already moving, and the weight of a downbeat. It was at 1.8 times the weight of its neighbours within 20 ms. On the cello the hand now evens out more of the lever (0.85), the bow lands at half the speed
+(`LANDING`), a note from the air has no bite, and a long one gathers speed once it speaks (`SINKS_IN` in `recording/bowing.ts`, `GATHERS` in `wrist.ts`). Accents and chords keep theirs. The violin is as it was.
+
+Wrong notes a run in the Suite, 4 takes, before and after (with the corrected body): Prélude 1.8 and 0.8, Allemande 0.8 and 0.5, Courante 4.8 and 0.5, Sarabande none, Menuets 1.8 and 2.0, Gigue 0.3 and 1.0 (+- 0.3 to 0.9
+each); together 9.5 and 4.8.
+
+- *More of it* does not help. With 0.6 to 0.75 of gathering and less weight than usual at first the D became "a sudden swell", and in the Menuets 4 notes a run were wrong. The rest was the body: see "A D that was always an accent".
+- *Flatter hair* ("I wonder if it's also because we haven't modeled flatter bow hair"). The pieces play on a point. At a cello's true width (10 mm, `bowHairWidth` 0.0145), twice and three times that, the
+  attack of the D is no softer, 0.7 to 3 kHz comes up by a dB or so, and only the top (6 to 12 kHz) goes down, by up to 1.7 dB. No more notes settle. This says little about real hair, which also gives, and sticks and slips
+  unevenly across its width: neither is in the model.
 
 ## Sympathetic strings: the coupled bridge (added later than the notes below)
 

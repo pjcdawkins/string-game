@@ -71,3 +71,9 @@ describe.each(["violin", "cello"] as const)("the wooden body of a %s", (instrume
     expect(high.reduce((a, b) => a + b, 0) / high.length).toBeGreaterThan(3);
   });
 });
+
+it("keeps the resonances that were measured, each about as strong beside its neighbours: D4 on the cello is one", () => {
+  const strong = (hz: number): number => Math.abs(BODY_OF.cello.modes.find(([f]) => Math.abs(f - hz) < 0.1)![2]);
+  // measured: 1.25 between 1.79 and 2.08
+  expect(strong(293.3) / Math.sqrt(strong(266.5) * strong(308.8))).toBeGreaterThan(0.45);
+});
