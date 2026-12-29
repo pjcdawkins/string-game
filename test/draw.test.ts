@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { drawBow, leverAt, planBow } from "../recording/bowing";
-import type { BowStroke, BowStyle, LineNote } from "../recording/bowing";
+import type { BowDistance, BowStroke, BowStyle, LineNote } from "../recording/bowing";
 import { planPerformance } from "../recording/plan";
-import type { Action } from "../recording/plan";
+import { placeContact } from "../recording/doublestops";
+import type { Action, PlannedNote } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { perform, prepare } from "../src/pieces/perform";
 import { leanInto, letGo } from "../src/player/wrist";
@@ -94,16 +95,35 @@ describe("a freely drawn bow", () => {
   it("goes further from the bridge with a faster bow, and lighter for it, but not where it is loud", () => {
     const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
     const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
-    const drawn = (to: number, loud: number): { force: number; distance: number } => {
-      const stroke: BowStroke = { notes: [{ midi: 69, start: 0, end: 0.75, slurred: false, chord: false, event: { ...event, loud } }], dir: 1, apart: true, staccato: false, quickest: 0.75 };
+    const drawn = (to: number, loud: number, wins = false): BowDistance => {
+      const stroke: BowStroke = { wins, notes: [{ midi: 69, start: 0, end: 0.75, slurred: false, chord: false, event: { ...event, loud } }], dir: 1, apart: true, staccato: false, quickest: 0.75 };
       const actions: Action[] = [];
       const { distances } = drawBow(actions, [stroke], [0.75], style, [], [{ from: -to, to, retake: false, takes: 0 }]);
-      return { force: actions[0].force!, distance: distances[0].distance };
+      return distances[0];
     };
     const [slow, fast] = [drawn(0.2, 1), drawn(0.6, 1)];
     expect(fast.distance / slow.distance).toBeGreaterThan(1.3);
-    expect(fast.force / slow.force).toBeLessThan(0.75 * 3); // three times the speed
+    expect(fast.further! / slow.further!).toBeCloseTo(fast.distance / slow.distance, 9);
+    expect(drawn(0.6, 1, true)).toEqual(fast); // one that wins its hair back too
+    // as far as it gets: two strings leave it less room, and there it keeps its weight
+    const weight = (stops: number[]): number => {
+      const actions: Action[] = [{ time: 0, bow: 1, speed: 0.3, force: 1 }];
+      placeContact(actions, [0], [fast], () => stops.map((stop) => ({ stop, start: 0, end: 1 })) as PlannedNote[], "violin");
+      return actions[0].force!;
+    };
+    expect(weight([0.3])).toBeLessThan(0.6);
+    expect(weight([0, 0.5])).toBeCloseTo(1, 6);
     expect(drawn(0.6, 2).distance).toBeCloseTo(drawn(0.2, 2).distance, 6);
+  });
+
+  it("comes in again where a slur gets loud on the way", () => {
+    const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
+    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [{ tick: 0.5, loud: 2 }], draw: 1 };
+    const stroke: BowStroke = { notes: [{ midi: 69, start: 0, end: 1, slurred: false, chord: false, event }], dir: 1, apart: true, staccato: false, quickest: 0.5 };
+    const { distances } = drawBow([], [stroke], [1], style, [], [{ from: -1, to: 1, retake: false, takes: 0 }]);
+    expect(distances.map((d) => d.time)).toEqual([0, 0.5]);
+    expect(distances[0].further).toBeGreaterThan(1.2);
+    expect(distances[1].further).toBeCloseTo(1, 6);
   });
 
   it("keeps loud and soft, and strong and weak, apart for all that", () => {

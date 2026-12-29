@@ -2096,7 +2096,7 @@ How much bow is in `FULL`. What was learnt, mostly from the violinist:
   So the power of a quick stroke is 0.1 now, not 0.4.
 - *One speed for notes that are to be equally loud*, that is. With the same cap for all, p to f shrank from 7 dB to 3, and the stress of the beats and the evening out of the line were gone. In proportion to what is asked, it is 6 dB.
 - *Weight does not simply follow speed.* It was tried: "I think we should often be lightening at higher speed, and moving away from the bridge". The least weight goes with speed / distance squared, the loudness with speed / distance. So the bow goes out by speed ** 0.8, up to 1.35 times, and the
-  weight is what that asks for. With less than that, the notes whose weight * distance ** 2 / speed was in the lowest 7% jumped an octave. How fast it can go out is still up to `contact.ts`.
+  weight is what that asks for, as far as the bow does get out: two strings, a short string and a cello's quick notes keep it in (`placeContact`). While that was overlooked, the cello seemed to need 1.3 times the violin's weight; now both have the same `press`. With less than that, the notes whose weight * distance ** 2 / speed was in the lowest 7% jumped an octave. How fast it can go out is still up to `contact.ts`.
 - *Not in loud strokes.* La Folia's fast variations had 7 wrong notes for 3 when they went out as well.
 - *Hair is spared before the bow is lifted.* With a fixed amount, La Folia had ten lifts outside rests for two.
 - *A tilted bow* is not in the model as such: it plays on a point of the hair, as if always on edge, so tilting is only going out and lighter.

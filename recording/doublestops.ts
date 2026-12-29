@@ -645,22 +645,34 @@ export function planVoices(
 const RECOVERS_S = 0.25;
 
 /** Adds the contact point to the actions, where it changes: what the notes held at a time want, and
- * how loud they are. `times` are the notes' starts and ends, and `reach` how far out the bow is. */
-function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[], instrument: InstrumentName): void {
+ * how loud they are, and lightens the bow where it goes further out for being faster. `times` are the notes' starts and ends, and `reach` how far out the bow is. */
+export function placeContact(actions: Action[], times: number[], reach: BowDistance[], at: (time: number) => PlannedNote[], instrument: InstrumentName): void {
   let before: number | undefined;
   let next = 0;
   let distance = 1;
-  for (const time of [...new Set([...times, ...reach.map((r) => r.time)])].sort((a, b) => a - b)) {
-    while (reach[next]?.time <= time + 1e-6) distance = reach[next++].distance;
+  let further = 1;
+  let force: number | undefined; // as planned, for a bow no further out than usual
+  let lighter = 1;
+  const forced = actions.filter((a) => a.force !== undefined).map((a) => a.time);
+  for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...forced])].sort((a, b) => a - b)) {
+    while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1 } = reach[next++]);
+    const now = actions.find((a) => Math.abs(a.time - time) < 1e-6);
+    force = now?.force ?? force;
     const held = at(time);
     if (!held.length) continue; // off the string
     const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - BRIDGE_SHARE * (1 - held[0].stop) : 0;
     const contact = Math.max(safe, contactFor(held, distance));
-    if (contact === before) continue;
+    // the least weight goes with 1 / distance squared: as far as it does get further out
+    const usual = Math.max(safe, contactFor(held, distance / further));
+    const share = ((1 - usual) / (1 - contact)) ** 2;
+    const change: Partial<Action> = {};
+    if (contact !== before) change.contact = contact;
+    if (force !== undefined && (now?.force !== undefined || Math.abs(share - lighter) > 1e-6)) change.force = force * share;
     before = contact;
-    const there = actions.find((a) => Math.abs(a.time - time) < 1e-6);
-    if (there) there.contact = contact;
-    else actions.push({ time, contact });
+    lighter = share;
+    if (!Object.keys(change).length) continue;
+    if (now) Object.assign(now, change);
+    else actions.push({ time, ...change });
   }
   actions.sort((a, b) => a.time - b.time);
 }
