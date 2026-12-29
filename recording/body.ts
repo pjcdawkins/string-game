@@ -173,7 +173,7 @@ export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
  * one: the next stroke takes 0.05 to 0.1 s more to speak, and the ear counts that in. */
 const RETAKE_S = 0.02;
 const ARM_ACCEL = 700; // m/s2
-const HAIR_M = 0.65;
+export const HAIR_M = 0.65;
 /** ...to a place this share of the hair away. */
 export const retakeTime = (share: number): number => RETAKE_S + 2 * Math.sqrt((share * HAIR_M) / ARM_ACCEL);
 

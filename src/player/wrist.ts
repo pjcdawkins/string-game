@@ -99,6 +99,17 @@ export interface Ringing {
   lifts?: boolean; // the bow leaves the string at the end
 }
 
+/** How much of its speed such a stroke of `lasts` seconds has, `since` seconds into it. */
+export function ringingSpeed(rings: number, lasts: number, since: number): number {
+  return lifeAt(rings, lasts, since) ** LETS_GO.speed;
+}
+function lifeAt(rings: number, lasts: number, since: number): number {
+  const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
+  const u = Math.max(0, since - LETS_GO.speaksS) / Math.max(1e-6, lasts - LETS_GO.speaksS);
+  // as it was at the start, for the string to speak
+  return 1 + deep * Math.min(1, since / LETS_GO.speaksS) * Math.cos(Math.PI * u);
+}
+
 /** Reshapes the speed or, by a little less, the force of each such stroke. */
 export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): Curve {
   if (!curve.length || !strokes.length) return curve;
@@ -107,8 +118,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   let from = 0;
   for (const { time, end, rings, lifts } of strokes) {
     const lasts = end - time;
-    const deep = rings * Math.max(0, Math.min(1, (LETS_GO.long - lasts) / (LETS_GO.long - LETS_GO.short)));
-    if (!deep && !lifts) continue;
+    if ((!rings || lasts >= LETS_GO.long) && !lifts) continue;
     const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
     for (; curve[from]?.time < time - 1e-9; from++) out.push(curve[from]);
     const steps = Math.max(1, Math.round(lasts / LETS_GO.stepS));
@@ -119,10 +129,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
     for (const [i, t] of times.entries()) {
       if (i && t - times[i - 1] < 1e-9) continue;
       const since = Math.max(0, t - time);
-      const u = Math.max(0, since - LETS_GO.speaksS) / Math.max(1e-6, lasts - LETS_GO.speaksS);
-      // as it was at the start, for the string to speak
-      const speaks = Math.min(1, since / LETS_GO.speaksS);
-      const g = 1 + deep * speaks * Math.cos(Math.PI * u);
+      const g = lifeAt(rings, lasts, since);
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
       out.push({ time: t, value: at(t).value * (of === "speed" ? g ** LETS_GO.speed : g * floats) });
     }
