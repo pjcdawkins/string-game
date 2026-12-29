@@ -130,7 +130,7 @@ export interface StringSpec {
   impedance?: number;
   /** The bow's hair: how wide the ribbon is, as a fraction of the open string (0, or omitted, for a point),
    * and how much the whole of it gives lengthwise, as a share of the string's own give. See MAX_BUNDLES. */
-  hair?: { width: number; gives: number; most?: number }; // and the most of it that this string takes, as a share
+  hair?: { width: number; gives: number };
   /** Bow force on the string per unit of `bowForce`: 1, or omitted, for a violin's bow. */
   bowWeight?: number;
 }
@@ -668,7 +668,7 @@ export class StringSim {
   /** The weight over the width: even when flat; tilted, less and less toward the bridge, until only the edge is left. */
   private shareWeight(): void {
     const n = this.bundles;
-    const bowHair = Math.min(this.bowHair, this.spec.hair?.most ?? 1);
+    const { bowHair } = this;
     if (this.hairOn < 0 || Math.abs(bowHair - this.hairOn) < 1e-3) this.hairOn = bowHair;
     else this.hairOn += (bowHair - this.hairOn) * (1 - Math.exp(-BLOCK / (HAIR_ROLLS_S * this.fs)));
     const tilt = 1 - Math.max(0, Math.min(1, this.hairOn));

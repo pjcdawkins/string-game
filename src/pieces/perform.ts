@@ -170,10 +170,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (leant?.end === Infinity) leant.end = a.time;
       if (a.leans && a.give && a.bow && !starts) leaning.push({ time: a.time, end: Infinity, leans: a.leans, crossing: bowed().some((s) => !from.includes(s)) });
       const fromAir = a.bites !== undefined && !(a.give && !starts);
-      if (a.rings || fromAir || a.gathers) ringing.push({ time: a.time, end: Infinity, rings: a.rings ?? 0, ...(fromAir && { bites: a.bites }), ...(a.gathers && { gathers: a.gathers }) });
+      if (a.rings || fromAir || a.gathers) ringing.push({ time: a.time, end: Infinity, rings: a.rings ?? 0, ...(fromAir && { bites: a.bites, heads: steadySpeed(state.autoBowSpeed) }), ...(a.gathers && { gathers: a.gathers }) });
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = !!a.give && !starts;
-      if (sinceTurn) turns.push({ time: a.time, end: Infinity, crossing: bowed().some((s) => !from.includes(s)), period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }) });
+      if (sinceTurn) {
+        const crossing = bowed().some((s) => !from.includes(s));
+        turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && instrument === "cello" && { drawsIn: true }) });
+      }
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {

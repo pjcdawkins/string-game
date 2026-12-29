@@ -505,12 +505,35 @@ by up to 12%, but always by 7% in quick notes, and not in the strongest strokes,
 
 - *Starting on the edge*, and laying the rest down once the note speaks, is what players say they do. It brought the brightness back at every start and hardly less noise.
 
-**The cello's low strings take less of it**: half on the G and 35% on the C (`most` in `instrument.ts`). "In interactive mode, the bow pressure seems ok on most strings but a bit too heavy on the cello C", and in the pieces "the cello strings are not speaking very well on changing strings". With 80% the C was flat by 72 cents and rough at a pressure of 0.9 and
-6 cm/s; the D and the A hold to 1.2. And the light touch for blooming notes (`REIN`) had taken 15 to 30% of the weight and the speed off the low notes, which bloom most: a heavy string needs them to speak, so there it hardly applies. New bows onto the G that start badly (an octave high, late or weak, on the bowed string by itself): 14% before the hair,
-16% with it and 8% now. C notes that settle late: 12 of 45 and now 2. Wrong notes a run in the Suite 4.4 and 4.1 (4 takes).
+**The knife and the tomato** (the cello's low strings). "In interactive mode, the bow pressure seems ok on most strings but a bit too heavy on the cello C", and in the pieces "the cello strings are not speaking very well on changing strings".
 
-- *Getting up to speed sooner on a new string* (30 ms for 50, and less of a dip under a slur) made notes speak sooner, 12 ms for 20 under a slur, but not more reliably: 10.1 wrong notes a run. "Was the aim to make them speak faster, or, more reliably?"
-- *A lighter bow on the C* (0.85): 8.3 wrong notes a run for 5.7, in five movements.
+A first answer was wrong: less of the hair on the G (half) and the C (35%). Fewer notes started late, but the C got 4 dB louder and brighter, and the user heard "very heavy accents when changing to the C string" and "an overly acute attack" at every down bow.
+Pitch alone did not show it: 44% of the down bows onto the C, and 21% onto the G, started in a motion with the right pitch and the 7th and 9th harmonics as strong as the first (counted as harsh: harmonics 5 to 14 against 1 to 4, 6 dB over a sawtooth, 30 to 110 ms in). With the whole hair it is 0 to 5%.
+
+The user: "I can get any string of a violin or cello to speak with very light bow weight, and it's really about the hair, point of contact, and the attack. Sometimes there's weight in a tiny initial ictus on the string, or sometimes it comes in very gently and then accelerates"; it is "like cutting the skin of a fresh tomato with a sharp chef's knife", with the weight "available immediately when needed".
+The model agrees. A string that swings goes on with next to no weight. Only the start needs it, and how much goes with the speed of the bow and falls with its distance from the bridge: for the open C at 25 cm/s 1.4 at 9% of the string, 0.7 at 12% and 0.5 at 16%, and at 9 cm/s half of that. The player did the opposite: it leaned in with up to three times the weight while the bow hardly moved, and let go over 0.25 s. So on the cello:
+
+- *It is drawn in* (`DRAWN_IN` in `wrist.ts`). Onto a string that is still the bow moves a little as it touches, and the weight comes with the speed, with no bite. What the speed needs is there 20 ms before it does, until the string swings. From the air too.
+- *The bow is further out*, by a quarter (`STANDS_OUT` in `plan.ts`), and *lighter* by a fifth.
+- *The weight for each string* goes as its impedance to the power 1.3, not 1.5 (`CELLO_BOW_WEIGHT`): the C had three times the D's. By hand too: it now holds its note under a slow heavy bow with all of the hair.
+- The light touch for blooming notes (`REIN`) hardly applies on the C and the G.
+
+| the Suite (wrong notes over 4 takes, the rest in one) | before | now |
+|---|---|---|
+| harsh down bows onto the C, G | 44, 21% | 0, 8% |
+| the Courante's C: louder than the note before by | 6.4 dB | 1.9 dB |
+| ... and above 1.5 kHz | 8.9 dB | -0.3 dB |
+| wrong notes a run, all six | 4.1 | 3.0 |
+
+What did not work:
+
+- *A lighter bow or less bite by themselves*, with the bow setting off as fast: 11 to 33 wrong notes a run. The weight has to be enough for the speed at every moment. Coming in on its own time, a little late, it had 21.5; following the speed 3.0.
+- *The weight building up while the hair gives*, over 15 to 60 ms from nothing: late for the speed in the same way.
+- *Smoother corners* in the weight at changes of string (a sine, and 0.14 s to let go): 6.5. The quick G's get too much of it.
+- *Holding back a new bow on a louder note* by up to 3 dB: no less of an accent on average.
+- *Getting up to speed sooner on a new string* (30 ms for 50, and less of a dip under a slur): sooner under a slur, 12 ms for 20, but not more reliable: 10.1.
+
+About a fifth of the new bows on the A still start harshly by that count, as before.
 
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 

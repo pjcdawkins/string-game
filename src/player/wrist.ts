@@ -63,6 +63,11 @@ const ROLL_ONTO_TWO = { speed: 0.35, speedUpS: 0.25, lean: 0.5 };
 /** The attack this replaces is over by now: its ramp, and one more of the player's frames,
  * 30 a second, as each speed holds until the next. */
 const ATTACK_S = KEY_ATTACK.rampS + 0.04;
+/** A cello's bow does not press its way into a string that is still, but draws into it, as a sharp knife goes through the skin of a tomato: it is moving a little as it
+ * touches (`speed`, as a share), has its speed after `overS` (at most `most` of the stroke), and of its weight only `weight` at first, more as it goes. There is no bite. But what the speed needs
+ * (`needs` times it) is there as soon as it needs it, a little ahead (`aheadS`), until the string swings: `holdsS` more, and gone after another `letsGoS` (from the air `fromAirS`). Weight that came later cost seven times the wrong notes.
+ * Strokes shorter than `leastS` have no time for this. */
+const DRAWN_IN = { speed: 0.12, overS: 0.1, most: 0.6, weight: 0.3, needs: 3, aheadS: 0.02, holdsS: 0.03, letsGoS: 0.1, fromAirS: 0.2, leastS: 0.11 };
 const BITE_S = 0.25;
 /** How finely the turn is drawn: about an audio block. */
 const STEP_S = 0.0025;
@@ -79,6 +84,7 @@ export interface Turn {
   share: number; // of the string left to sound that lies between the bow and the bridge (of two, the longer), or 1 if that does not matter
   give: number; // of the wrist: 0 is stiff, 1 fully elastic
   gentle?: number; // how gently the note is let in, for being a loud one: 0 to 1
+  drawsIn?: boolean; // onto a string that is still, as in DRAWN_IN
 }
 
 /** The bow rolling over to another string in mid-stroke. */
@@ -98,6 +104,7 @@ export interface Ringing {
   rings: number; // how much faster at first, and slower at last, as a share; below 0 the other way round: it gathers
   lifts?: boolean; // the bow leaves the string at the end
   bites?: number; // where it starts from the air: extra weight at first, as a share, instead of KEY_ATTACK's
+  heads?: number; // the speed it is heading for, where the weight is to be what that needs until the string swings: see DRAWN_IN
   bitesUntil?: number; // when a finger under the same bow starts a bite of its own
   gathers?: number; // how much it gathers speed once it speaks, and eases at its end
 }
@@ -130,7 +137,7 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
   const at = reader(curve);
   const out: Curve = [];
   let from = 0;
-  for (const { time, end, rings, lifts, bites, bitesUntil = Infinity, gathers = 0 } of strokes) {
+  for (const { time, end, rings, lifts, bites, bitesUntil = Infinity, gathers = 0, heads = 0 } of strokes) {
     const lasts = end - time;
     if ((!rings || lasts >= LETS_GO.long) && !lifts && bites === undefined && !gathers) continue;
     const off = Math.max(1e-6, Math.min(LETS_GO.offS, LETS_GO.offShare * (lasts - LETS_GO.heldS)));
@@ -148,7 +155,11 @@ export function letGo(curve: Curve, strokes: Ringing[], of: "speed" | "force"): 
       const held = at(t); // since the player's last frame, with the bite of that moment
       const lands = bites === undefined || t > bitesUntil - 1e-9 ? 1 : keyBite(since, { ...KEY_ATTACK, bite: bites }) / keyBite(Math.max(0, held.time - time));
       const floats = lifts ? LETS_GO.left + (1 - LETS_GO.left) * passing(1 - (lasts - since) / off) : 1;
-      out.push({ time: t, value: held.value * (of === "speed" ? ringingSpeed({ rings, gathers }, lasts, since) : g * floats * lands * swell ** GATHERS.weight) });
+      if (of === "speed") out.push({ time: t, value: held.value * ringingSpeed({ rings, gathers }, lasts, since) });
+      else {
+        const least = heads && floats * needed(heads * keyRamp(lasts), since, KEY_ATTACK.rampS + DRAWN_IN.aheadS, DRAWN_IN.fromAirS);
+        out.push({ time: t, value: atLeast(least, held.value * g * floats * lands * swell ** GATHERS.weight) });
+      }
     }
     if (curve[from]?.time > end + 1e-9 || !curve[from]) out.push({ time: end, value: at(end).value });
   }
@@ -230,6 +241,22 @@ function wayOut(turn: Turn): { speedUpS: number; bite: number; crossWeight: numb
   };
 }
 
+/** The least weight for a bow that gets up to `speed` in `over` seconds, on a string that is still: see DRAWN_IN. */
+function needed(speed: number, since: number, over: number, letsGoS = DRAWN_IN.letsGoS): number {
+  const soon = Math.min(1, Math.max(DRAWN_IN.speed, (since + DRAWN_IN.aheadS) / over));
+  return DRAWN_IN.needs * Math.abs(speed) * soon * passing((since - over - DRAWN_IN.holdsS) / letsGoS);
+}
+
+/** The greater of two weights, but going over from one to the other without a corner. */
+const atLeast = (least: number, weight: number): number => (least > 0 ? Math.hypot(least ** 3, weight ** 3) ** (1 / 3) : weight);
+
+/** Of a stroke that is drawn into its string: the bow's speed and weight as shares of what they come to, and the least weight for heading for a speed of `heads`. */
+function drawnIn({ time, end }: Turn, since: number, heads: number): { speed: number; weight: number; least: number } {
+  const over = Math.min(DRAWN_IN.overS, DRAWN_IN.most * (end - time));
+  const went = Math.min(1, since / over);
+  return { speed: Math.max(DRAWN_IN.speed, went), weight: DRAWN_IN.weight + (1 - DRAWN_IN.weight) * went, least: needed(heads, since, over) };
+}
+
 /** How many times as long a turn onto another string takes to get up to speed for being near the bridge. */
 const nearness = ({ crossing, share }: Turn): number => (crossing ? Math.min(NEAR_MOST, Math.max(1, (NEAR_SHARE / share) ** 2)) : 1);
 
@@ -273,12 +300,18 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
     const turn = turns[next - 1];
     if (turn && time < turn.end - 1e-9) {
       const since = time - turn.time;
-      const { speedUpS, bite: firmest, crossWeight, leanS } = wayOut(turn);
-      // a stroke shorter than the usual attack gets no further than it would have
-      const swung = aimAt(time).value * keyRamp(turn.end - turn.time) * Math.sin((Math.PI / 2) * Math.min(1, since / speedUpS));
-      if (since < ATTACK_S) v = loosen(v, swung, turn);
-      const bite = keyBite(since, { ...KEY_ATTACK, bite: firmest }) / keyBite(Math.max(0, pressed.time - turn.time));
-      f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / leanS)), turn);
+      const heads = aimAt(time).value * keyRamp(turn.end - turn.time); // a stroke shorter than the usual attack gets no further than it would have
+      const settledIn = Math.max(0, pressed.time - turn.time);
+      if (turn.drawsIn && turn.end - turn.time > DRAWN_IN.leastS) {
+        const { speed, weight, least } = drawnIn(turn, since, heads);
+        if (since < ATTACK_S) v = loosen(v, heads * speed, turn);
+        f = Math.max(least, loosen(f, (f / keyBite(settledIn)) * weight, turn));
+      } else {
+        const { speedUpS, bite: firmest, crossWeight, leanS } = wayOut(turn);
+        if (since < ATTACK_S) v = loosen(v, heads * Math.sin((Math.PI / 2) * Math.min(1, since / speedUpS)), turn);
+        const bite = keyBite(since, { ...KEY_ATTACK, bite: firmest }) / keyBite(settledIn);
+        f = loosen(f, f * bite * (turn.crossing ? 1 + crossWeight * passing(since / CROSS_S) : 1 - LIGHTENED * passing(since / leanS)), turn);
+      }
     }
     const coming = turns[next];
     if (coming) {

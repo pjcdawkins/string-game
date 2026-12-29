@@ -166,10 +166,12 @@ export const BRIDGE_SHARE = 0.135;
 /** Under two notes it follows the lower finger, as a heavier bow is needed nearer the bridge, but is
  * no further away than this share of the shorter string. */
 const SHORTER_SHARE = 0.18;
+/** A cello's bow is this much further out than that. A string at rest speaks there with half of the weight, and the starts are less harsh: MODEL_NOTES "The knife and the tomato". */
+export const STANDS_OUT: Record<InstrumentName, number> = { violin: 1, cello: 1.25 };
 /** Where the bow meets the string; `reach` is how far from the bridge it is meant to be, as a share of the usual. */
-export const contactFor = (held: { stop: number }[], reach = 1): number => {
+export const contactFor = (held: { stop: number }[], reach = 1, instrument: InstrumentName = "violin"): number => {
   const left = held.map((n) => 1 - n.stop);
-  return 1 - Math.min(reach * Math.min(1 - CONTACT, BRIDGE_SHARE * Math.max(...left)), SHORTER_SHARE * Math.min(...left));
+  return 1 - STANDS_OUT[instrument] * Math.min(reach * Math.min(1 - CONTACT, BRIDGE_SHARE * Math.max(...left)), SHORTER_SHARE * Math.min(...left));
 };
 /** The shape of a trill (recording/README.md "Trills"): it leans on the note above, if it
  * starts there, for a share of its time; the beats begin slower than they end; and it

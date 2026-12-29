@@ -516,15 +516,14 @@ Only the Sarabande has `ease: 1` and `rubato: 1`, as the user suggested. It then
 20 seeds each).
 
 Compared with the Mutopia Project's encoding, bars and note lengths agree but for one ornament in the
-Sarabande. Five slips in the source break the pattern around them and are corrected as Mutopia has them
-(`changes` in the import script): Prélude bar 5 (second note E3, not G3) and bar 11 (last note D3, not F3),
+Sarabande. Six slips in the source are corrected as Mutopia has them, five as they break the pattern around them
+(`changes` in the import script): Prélude bar 5 (second note E3, not G3), bar 11 (last note D3, not F3) and bar 22 (beat 2 starts on A3, not B3: the user heard it),
 Allemande bar 29 (G2, not A2, under the chord), Courante bar 27 (four notes a step low), and Menuet I bar 19
 (second note E3, not D3; also where it returns, bar 67). Other differences could be either's, so the source is
 kept. Nobody has looked these up in a manuscript:
 
 | | here | Mutopia |
 |---|---|---|
-| Prélude bar 22, beat 2 | B3 | A3 |
 | Allemande bar 29, the two notes before beat 3 | G3 F#3 | F#3 D3 |
 | Courante bar 7, beat 2.5 | D3 | B2 |
 | Sarabande bar 2, second and third notes | G3 A3 | A3 B3 |

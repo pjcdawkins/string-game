@@ -6,7 +6,7 @@ import { placeContact } from "../recording/doublestops";
 import type { Action, PlannedNote } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { perform, prepare } from "../src/pieces/perform";
-import { gathered, leanInto, letGo, ringingSpeed } from "../src/player/wrist";
+import { gathered, giveAtTurns, leanInto, letGo, ringingSpeed } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 
 const at = (curve: Curve, time: number): number => curve.filter((e) => e.time <= time + 1e-9).pop()!.value;
@@ -255,7 +255,7 @@ describe("a long note on the cello", () => {
   it("has no ripple from the player's frames, 30 a second", () => {
     const force = pressed(`${cello}1 | D3/4 r/4 D3/2`);
     const steps = force.slice(1).map((f, i) => f / force[i] - 1);
-    const jumps = steps.filter((d, i) => i && Math.abs(d - steps[i - 1]) > 0.03); // it was 0.09
+    const jumps = steps.filter((d, i) => i && Math.abs(d - steps[i - 1]) > 0.04); // it was 0.09; the bow going further out, in steps of 50 ms, makes 0.033
     expect(jumps).toEqual([]);
   });
 
@@ -354,5 +354,42 @@ describe("a strong beat at the top of a swell, on the cello", () => {
       return strong[2].force! / strong[0].force!;
     };
     expect(extra("cello", "D3")).toBeLessThan(0.7 * extra("violin", "D4"));
+  });
+});
+
+describe("a cello's bow drawn into a string that is still", () => {
+  const steady = (value: number): Curve => [{ time: 0, value }];
+  const turned = (speed: number, weight: number, drawsIn: boolean): ReturnType<typeof giveAtTurns> =>
+    giveAtTurns(steady(speed), steady(weight), steady(speed), [{ time: 1, end: 1.5, crossing: true, period: 0.01, share: 1, give: 1, ...(drawsIn && { drawsIn }) }]);
+
+  it("is light as it touches, and as heavy as it is to be once the bow moves", () => {
+    const [drawn, pressed] = [true, false].map((drawsIn) => turned(0.3, 1.8, drawsIn).force);
+    expect(at(drawn, 1)).toBeLessThan(0.4 * at(pressed, 1));
+    expect(at(drawn, 1.12)).toBeCloseTo(1, 1); // 1.8 with the player's own bite, which it does without
+    // already moving as it touches, either way
+    for (const speed of [0.3, -0.3]) expect(at(turned(speed, 1.8, true).velocity, 1) / speed).toBeCloseTo(0.12, 6);
+  });
+
+  it("has the weight that its speed needs, when it needs it, and no longer", () => {
+    const { force } = turned(-0.4, 0.5, true);
+    expect(at(force, 1.09)).toBeGreaterThan(1.1);
+    expect(at(force, 1.4)).toBeLessThan(0.5);
+  });
+
+  it("does so from the air too, up bow or down", () => {
+    const stroke = { time: 0, end: 0.7, rings: 0, bites: 0, heads: 0.4 };
+    expect(at(letGo(steady(0.5), [stroke], "force"), 0.14)).toBeGreaterThan(1.1);
+    for (const speed of [0.4, -0.4]) expect(at(letGo(steady(speed), [stroke], "speed"), 0.3)).toBeCloseTo(speed, 6);
+  });
+
+  it("is for new strings on the cello only", () => {
+    const starts = (instrument: "cello" | "violin", first: string, next: string): number => {
+      const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${first}/4 ${next}/4 ${first}/2`));
+      const force = perform(actions, duration, instrument).track.controls.filter((c) => c.name === "bowForce");
+      const { time } = strokes(actions)[1];
+      return at(force, time + 0.005) / at(force, time + 0.15);
+    };
+    expect(starts("cello", "D3", "G2")).toBeLessThan(0.6);
+    expect(starts("violin", "A4", "G3")).toBeGreaterThan(1);
   });
 });

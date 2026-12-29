@@ -124,20 +124,20 @@ const CELLO = physical([
   { f0: 220, tension: 171, bendLoss: 1.3 * ON_A_CELLO },
 ], 0.69, 0.01);
 
-/** Bow force per unit of Pressure on each of the cello's strings, 2 on the D: a cello bow is heavier than a violin's,
- * and its player leans on it more. The least force that holds a note grows as the square of the string's
- * impedance and the most as the impedance (Schelleng), so the middle between them, on a log scale, grows as its
- * power 1.5. That is its square root here, as force acts on a string relative to its impedance. */
-const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 2 * Math.sqrt(impedance / CELLO[2].impedance));
+/** Bow force per unit of Pressure on each of the cello's strings, 1.6 on the D: a cello bow is heavier than a violin's,
+ * and its player leans on it more. The most force that a string takes before it chokes grows as its impedance, and the
+ * least that holds a note as the square of that (Schelleng). A player keeps nearer to the first: in newtons this grows as the impedance to the
+ * power 1.3, and it is without the 1 here, as force acts on a string relative to its impedance. With 1.5, the middle between the two, the C was
+ * pressed three times as hard as the D, and started harshly: see MODEL_NOTES "The cello's low strings". */
+const CELLO_BOW_WEIGHT = CELLO.map(({ impedance }) => 1.6 * (impedance / CELLO[2].impedance) ** 0.3);
 
 /** A cello's strings: C2 to A3, in pure fifths from the A an octave below the violin's.
  * The model's `loss` acts once per period, and a cello's periods are three times as long, so
  * with the violin's values its strings would ring for three times as long. It may well be
  * above 1 for that reason. The rest follows the violin's grading. See MODEL_NOTES.md, "Cello". */
 export const CELLO_STRINGS: InstrumentString[] = [
-  // a slow string has the whole width of the hair under each slip: with much of it the C and the G speak late, and the C goes flat and rough under a slow heavy bow
-  { name: "C2", numeral: "IV", spec: { ...CELLO[0], hair: { ...CELLO[0].hair!, most: 0.35 }, loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[0] } },
-  { name: "G2", numeral: "III", spec: { ...CELLO[1], hair: { ...CELLO[1].hair!, most: 0.5 }, loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[1] } },
+  { name: "C2", numeral: "IV", spec: { ...CELLO[0], loss: 1.6, nonlinearity: 0.35, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[0] } },
+  { name: "G2", numeral: "III", spec: { ...CELLO[1], loss: 1.4, nonlinearity: 0.3, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[1] } },
   { name: "D3", numeral: "II", spec: { ...CELLO[2], loss: 1.2, nonlinearity: 0.25, tension: STRING_TENSION, torsional: 0.55, thermal: 0.4, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[2] } },
   { name: "A3", numeral: "I", spec: { ...CELLO[3], loss: 1, nonlinearity: 0.2, tension: STRING_TENSION, torsional: 0.5, thermal: 0.35, polarisation: PLUCK_POLARISATION, bowWeight: CELLO_BOW_WEIGHT[3] } },
 ];

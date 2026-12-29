@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
-import { contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
+import { STANDS_OUT, contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
 import { evenLine, LOUDNESS, shapeAt } from "../recording/bowing";
 import type { PlannedNote } from "../recording/plan";
 import { checkPlayer, judgeNotes, judgeRun, reportSeeds } from "../recording/report";
@@ -377,7 +377,7 @@ describe("turns, fermatas and marked bows", () => {
       return notes.slice(0, 4).map((n) => (1 - actions.filter((x) => x.contact && x.time <= n.start + 1e-6).pop()!.contact!) / (1 - n.stop));
     };
     expect(Math.max(...shares("4"))).toBeGreaterThan(0.14);
-    expect(Math.max(...shares("16"))).toBeLessThan(0.1351);
+    expect(Math.max(...shares("16"))).toBeLessThan(0.1351 * STANDS_OUT.cello);
   });
 
   it("closes only lightly before a repeat", () => {
