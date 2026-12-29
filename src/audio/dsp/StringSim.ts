@@ -563,7 +563,6 @@ export class StringSim {
   private bundles = 1;
   private goesOn = new Float64Array(MAX_BUNDLES); // the wave toward the bridge that arrives at each
   private comesBack = new Float64Array(MAX_BUNDLES); // and the one from the bridge
-  private pull = new Float64Array(MAX_BUNDLES); // what each does to the string's speed
   private twist = new Float64Array(MAX_BUNDLES); // each one's rollSpring
   private heat = new Float64Array(MAX_BUNDLES);
   private hairMoves = new Float64Array(MAX_BUNDLES); // the hair's stretch, as rollSpring is the twist's
@@ -896,7 +895,7 @@ export class StringSim {
     this.bridgeLP.clear();
     this.disp1.clear();
     this.disp2.clear();
-    for (const a of [this.goesOn, this.comesBack, this.pull, this.twist, this.heat, this.hairMoves]) a.fill(0);
+    for (const a of [this.goesOn, this.comesBack, this.twist, this.heat, this.hairMoves]) a.fill(0);
     this.ribbon.clear();
     this.material.clear();
     this.pol2.clear();
@@ -1329,7 +1328,7 @@ export class StringSim {
   /** The bow junction, with a width. */
   private bowAcross(vBow: number, fb: number, fngToB: number, fngToA: number, nutOut: number, bridgeOut: number): void {
     const n = this.bundles;
-    const { goesOn, comesBack, pull, twist, heat, hairMoves, carries } = this;
+    const { goesOn, comesBack, twist, heat, hairMoves, carries } = this;
     goesOn[0] = this.sBBow;
     comesBack[n - 1] = this.sCBow;
     const av = Math.abs(vBow);
@@ -1338,8 +1337,6 @@ export class StringSim {
     const hairGives = this.spec.hair!.gives * n; // the fewer the hairs, the more they give
     const springy = 1 - Math.exp((-2 * Math.PI * HAIR_SPRING_HZ) / this.fs);
     const twistReturns = this.rollReturn;
-    let before = 0; // what all the others did a sample ago also twists the string here
-    for (let i = 0; i < n; i++) before += pull[i];
     let slid = 0;
     let force = 0;
     let fastest = 0;
@@ -1350,7 +1347,7 @@ export class StringSim {
       const k = 0.5 * fb * carries[i];
       if (k > 1e-5) {
         const g = 1 + roll + hairGives;
-        const d = vBow - vh + roll * (twist[i] - (before - pull[i])) + hairGives * hairMoves[i];
+        const d = vBow - vh + roll * twist[i] + hairGives * hairMoves[i];
         const ad = Math.abs(d);
         const muD = this.thermalBeta > 0 ? MU_D / (1 + this.thermalBeta * wedge * heat[i]) : MU_D;
         if (ad <= k * g * MU_S) e = d / g;
@@ -1366,7 +1363,7 @@ export class StringSim {
         }
       }
       if (this.thermalBeta > 0) heat[i] -= heat[i] * this.thermalCool;
-      twist[i] += twistReturns * (e + (before - pull[i]) - twist[i]);
+      twist[i] += twistReturns * (e - twist[i]);
       hairMoves[i] += springy * (e - hairMoves[i]);
       force += e;
       this.newPull[i] = e;
@@ -1375,7 +1372,6 @@ export class StringSim {
     const bowToC = goesOn[n - 1] + this.newPull[n - 1];
     for (let i = n - 1; i > 0; i--) goesOn[i] = goesOn[i - 1] + this.newPull[i - 1];
     for (let i = 0; i < n - 1; i++) comesBack[i] = comesBack[i + 1] + this.newPull[i + 1];
-    pull.set(this.newPull);
     this.fricLast = 2 * force;
     this.slipVelLast = slid > 0.5 ? fastest : 0;
     this.aR.write(nutOut);
@@ -1393,6 +1389,7 @@ export class StringSim {
       this.flush();
     }
   }
+  /** What each bundle does to the string's speed. That they also twist it for one another is left out: worked out a sample late, it made them chatter. */
   private newPull = new Float64Array(MAX_BUNDLES);
 
   /** The raw wave that arrived at the bridge this sample, plus the second
