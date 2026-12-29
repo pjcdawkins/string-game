@@ -34,18 +34,21 @@ const JUMP_S = 0.3;
  * believe what the reports of the last `overS` seconds say when they put the sound late the least, but for the `most` extreme. */
 const REPORTS = { overS: 1, most: 0.2 };
 
-/** Of the sound over the page's clock, as the browser has it, in seconds. Null if this report is plainly wrong. */
-function reportedLead(ctx: AudioContext, now: number): number | null {
+/** Of the sound over the page's clock, as the browser has it, in seconds. Null if this report is plainly wrong,
+ * and `doubtful` if it may be. */
+function reportedLead(ctx: AudioContext, now: number): { lead: number; doubtful: boolean } | null {
   const stamp = ctx.getOutputTimestamp?.();
   if (!stamp?.contextTime || !stamp.performanceTime) return null;
   const at = stamp.performanceTime / 1000;
   // what is rendered now is heard after the output's latency, so no report can be about a later moment
   if (ctx.outputLatency && at - now > ctx.outputLatency) return null;
+  // where that is not known, only one about a moment that has come is safe (but for rounding)
+  const doubtful = !ctx.outputLatency && at - now > 0.001;
   const lead = stamp.contextTime - at;
   const heard = lead + now;
   // some browsers report nonsense at first, or while suspended
   // (with a big buffer currentTime waits for the next one, and what is heard may overtake it)
-  return heard <= ctx.currentTime + (ctx.baseLatency || 0) && heard > ctx.currentTime - 1 ? lead : null;
+  return heard <= ctx.currentTime + (ctx.baseLatency || 0) && heard > ctx.currentTime - 1 ? { lead, doubtful } : null;
 }
 
 /** The leads reported of late. */
@@ -57,9 +60,10 @@ class Reports {
     while (this.kept[0].at < at - REPORTS.overS) this.kept.shift();
   }
 
-  /** The one to believe. */
-  best(now: number): number | null {
-    const leads = this.kept.filter(({ at }) => at >= now - REPORTS.overS).map(({ lead }) => lead).sort((a, b) => b - a);
+  /** The one to believe. If none came lately, still the last ones: a busy thread may give no good one for
+   * seconds, and until it does the sound goes on as it was. */
+  best(): number | null {
+    const leads = this.kept.map(({ lead }) => lead).sort((a, b) => b - a);
     return leads.length ? leads[Math.floor(REPORTS.most * leads.length)] : null;
   }
 }
@@ -69,6 +73,7 @@ export class HeardClock {
   private lead: number | null = null; // of the sound over the page's clock, smoothed
   private readAt = 0;
   private reports = new Reports();
+  private doubtful = new Reports(); // for want of better ones
   private guesses = new Reports(); // where there are no reports
   private readings = 0;
   private sum = 0; // of the time being rendered less the reported time
@@ -81,10 +86,10 @@ export class HeardClock {
    * latency, which on a phone or a wireless speaker can be seen. */
   private reported(now: number): number {
     const { ctx } = this;
-    const lead = reportedLead(ctx, now);
-    if (lead !== null) this.reports.add(now, lead);
+    const report = reportedLead(ctx, now);
+    if (report) (report.doubtful ? this.doubtful : this.reports).add(now, report.lead);
     this.guesses.add(now, ctx.currentTime - (ctx.outputLatency || 0) - now);
-    return this.reports.best(now) ?? this.guesses.best(now)!;
+    return this.reports.best() ?? this.doubtful.best() ?? this.guesses.best()!;
   }
 
   get time(): number {
@@ -100,6 +105,7 @@ export class HeardClock {
   restart(): void {
     this.lead = null;
     this.reports = new Reports();
+    this.doubtful = new Reports();
     this.guesses = new Reports();
   }
 

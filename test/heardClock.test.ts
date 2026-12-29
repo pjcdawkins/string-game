@@ -126,7 +126,9 @@ const busyContext = (load: number, outputLatency: number | undefined): AudioCont
 it.each([
   [0.3, 0.12],
   [0.8, 0.12],
-  [0.7, undefined], // where the browser does not say how long the sound takes to come out
+  [0.3, undefined], // where the browser does not say how long the sound takes to come out
+  [0.8, undefined],
+  [0.9, undefined],
 ])("does not shake while the audio thread is busy for %f of the time", (load, outputLatency) => {
   const clock = new HeardClock(busyContext(load, outputLatency));
   for (let i = 0; i < 60; i++) {
