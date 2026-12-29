@@ -290,3 +290,16 @@ it("rolls onto the edge of the hair for a harmonic on either string, as one bow 
   expect(hairWith("touch", null, 0.5)).toBeCloseTo(0.3, 6);
   expect(hairWith("touch", 0.5, null)).toBeCloseTo(0.3, 6);
 });
+
+it("has as much of the hair near the bridge whichever of the two strings is the first", () => {
+  const hairFrom = (stringIdx: number): number => {
+    const sim = new ViolinSim(48000, STRINGS.map((s) => s.spec), stringIdx);
+    const hands = new Player({ ...PLAYER_DEFAULTS, tool: "bow", leftMode: "press", stringIdx }, simViolin(sim));
+    hands.bowPos = 0.95;
+    hands.doubleStop({ string: 1, position: null }, { string: 2, position: 0.5 });
+    hands.update(1 / 60);
+    return sim.bowHair;
+  };
+  expect(hairFrom(1)).toBeLessThan(0.6);
+  expect(hairFrom(2)).toBeCloseTo(hairFrom(1), 6);
+});
