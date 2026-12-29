@@ -201,12 +201,18 @@ const WEDGE_V1 = 0.02; // at/above this: full torsional + thermal wedge
 // The bow's hair has a width: 8 to 10 mm of the string. While the string slides back under it, the two edges
 // see the corner of its motion at different times, so one edge may slip while the other still holds. So the
 // hair is a row of bundles, a sample apart along the string, each of which sticks or slides by itself, with its
-// own share of the weight, its own heat and twist, and its own stretch lengthwise. Tilting the stick takes the
+// own share of the weight, its own heat and twist, and its own stretch lengthwise. Under a narrow
+// ribbon part of the twist is one for them all, as there the string rolls largely as one piece (ROLLS_AS_ONE). Tilting the stick takes the
 // weight off the bundles nearest the bridge (`bowHair`). See MODEL_NOTES.md, "The width of the hair".
 const MAX_BUNDLES = 12;
 /** Where the ribbon is narrower than this (samples: the cello's A and the violin's A and E) they are half a sample apart instead, and take two steps a sample. A sample apart there
  * would be two of them, and a tilted stick leaves the weight on one alone: under a point the string soon slips several times a period, which is harsh. */
 const NARROW = 1.8;
+/** How much of the string's twist is the same for all of the hair that touches it, where the ribbon is that narrow: the twist runs across it in no time. With none
+ * the bundles fight one another, which hisses, most on the E. More of it is no better there, and shared under a wide ribbon too it costs right notes. */
+const ROLLS_AS_ONE = 0.3;
+/** Of the two steps a sample, how much of what leaves the hair at the first goes into the sample besides the second: with none of it what the hair does in between folds back as noise. */
+const BETWEEN = 0.25;
 /** Below this (Hz) the hair's own spring holds a bundle, and above it the bundle gives: sqrt(stiffness / mass) of the hair. */
 const HAIR_SPRING_HZ = 540;
 /** How much less weight the inner edge has than the outer, with the bow half tilted or more. */
@@ -540,6 +546,7 @@ export class StringSim {
   private goesOn = new Float64Array(MAX_BUNDLES); // the wave toward the bridge that arrives at each
   private comesBack = new Float64Array(MAX_BUNDLES); // and the one from the bridge
   private twist = new Float64Array(MAX_BUNDLES); // each one's rollSpring
+  private touching = 1; // how many of them the tilt leaves on the string
   private heat = new Float64Array(MAX_BUNDLES);
   private hairMoves = new Float64Array(MAX_BUNDLES); // the hair's stretch, as rollSpring is the twist's
   private carries = new Float64Array(MAX_BUNDLES).fill(1); // the share of the weight
@@ -682,7 +689,8 @@ export class StringSim {
 
   /** The string under the hair lies between the segments to its two sides: half of it (samples), from the contact point. */
   private get across(): number {
-    return (this.bundles - 1) / (2 * this.steps);
+    // what comes out half a sample late counts too
+    return (this.bundles - 1) / (2 * this.steps) + (this.bundles > 1 && this.steps > 1 ? BETWEEN / 4 : 0);
   }
 
   /** The weight over the width: even when flat; tilted, less and less toward the bridge, until only the edge is left. */
@@ -696,6 +704,7 @@ export class StringSim {
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const on = Math.max(0, Math.min(1, reach - i));
+      if (on > 0) this.touching = i + 1;
       const w = on * (1 - Math.min(1, 2 * tilt) * ((i + 0.5) / n) * TILTED);
       this.carries[i] = w;
       sum += w;
@@ -1375,18 +1384,24 @@ export class StringSim {
     let slid = 0; // the share of the weight that does
     let force = 0;
     let fastest = 0;
+    const asOne = steps > 1 ? ROLLS_AS_ONE : 0;
+    const own = roll * (1 - asOne);
+    const { touching } = this;
     for (let step = 1; step <= steps; step++) {
       // half way to this sample, what arrives is half way too
       const late = 1 - step / steps;
       goesOn[0] = this.sBBow + late * (this.lastB - this.sBBow);
       comesBack[n - 1] = this.sCBow + late * (this.lastC - this.sCBow);
       slid = force = fastest = 0;
+      let twists = 0;
+      for (let i = 0; i < touching; i++) twists += twist[i];
+      const shared = (roll * asOne * twists) / touching;
       for (let i = 0; i < n; i++) {
         const vh = goesOn[i] + comesBack[i];
         let e = 0;
         const k = half * carries[i];
         if (k > 1e-5) {
-          const d = vBow - vh + roll * twist[i] + hairGives * hairMoves[i];
+          const d = vBow - vh + shared + own * twist[i] + hairGives * hairMoves[i];
           const ad = Math.abs(d);
           const kg = k * g;
           if (ad <= kg * MU_S) e = d / g;
@@ -1408,8 +1423,10 @@ export class StringSim {
         force += e;
         newPull[i] = e;
       }
-      this.bowToB = comesBack[0] + newPull[0];
-      this.bowToC = goesOn[n - 1] + newPull[n - 1];
+      const toB = comesBack[0] + newPull[0];
+      const toC = goesOn[n - 1] + newPull[n - 1];
+      this.bowToB = step === 1 ? toB : toB + BETWEEN * (this.bowToB - toB);
+      this.bowToC = step === 1 ? toC : toC + BETWEEN * (this.bowToC - toC);
       for (let i = n - 1; i > 0; i--) goesOn[i] = goesOn[i - 1] + newPull[i - 1];
       for (let i = 0; i < n - 1; i++) comesBack[i] = comesBack[i + 1] + newPull[i + 1];
     }
@@ -1428,8 +1445,8 @@ export class StringSim {
       const late = 1 - step / steps;
       goesOn[0] = this.sBBow + late * (this.lastB - this.sBBow);
       comesBack[last] = this.sCBow + late * (this.lastC - this.sCBow);
-      this.bowToB = comesBack[0];
-      this.bowToC = goesOn[last];
+      this.bowToB = step === 1 ? comesBack[0] : comesBack[0] + BETWEEN * (this.bowToB - comesBack[0]);
+      this.bowToC = step === 1 ? goesOn[last] : goesOn[last] + BETWEEN * (this.bowToC - goesOn[last]);
       for (let i = last; i > 0; i--) goesOn[i] = goesOn[i - 1];
       for (let i = 0; i < last; i++) comesBack[i] = comesBack[i + 1];
     }

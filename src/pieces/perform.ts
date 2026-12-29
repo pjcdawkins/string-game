@@ -16,7 +16,7 @@ import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
 import { drift, leanIn } from "../player/contact";
-import { giveAtCatches, giveAtRolls, giveAtTurns, leanInto, letGo } from "../player/wrist";
+import { carried, giveAtCatches, giveAtRolls, giveAtTurns, leanInto, letGo } from "../player/wrist";
 import type { Curve, Leaning, Ringing, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
 
@@ -148,7 +148,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const caught = catches[catches.length - 1];
     if (caught?.end === Infinity && (starts || handsMove(a))) caught.end = a.time;
     if (a.catches && !starts) catches.push({ time: a.time, end: Infinity });
-    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give });
+    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give, length: 1 });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
@@ -204,6 +204,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       // a cello's bow is heavy enough for its speed there: a slower one only chokes the string
       if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
     }
+    const roll = rolls[rolls.length - 1];
+    if (roll && same(roll.time, a.time)) roll.length = Math.max(...sounding().map(({ length }) => length));
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
     if (a.keep) player.keepFingers(a.keep);
   };
@@ -241,7 +243,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   if (hair.length) {
     track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
   }
-  const place = drifting(track);
+  const place = drifting(track, rolls);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
@@ -274,7 +276,7 @@ function rolled(wanted: Curve, end: number): Curve {
 
 /** Has the bow drift along the string in the track instead of jumping, and says where it then is
  * at times that only go forward. */
-function drifting(track: Track): (time: number) => number | undefined {
+function drifting(track: Track, rolls: Roll[]): (time: number) => number | undefined {
   const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
   const wanted = curve("bowPosition");
   const { stringMm } = HANDS[track.instrument ?? "violin"];
@@ -283,7 +285,7 @@ function drifting(track: Track): (time: number) => number | undefined {
   track.controls = [
     ...track.controls.filter(({ name }) => name !== "bowPosition" && name !== "bowForce"),
     ...place.map((e) => ({ ...e, name: "bowPosition" as const })),
-    ...leanIn(curve("bowForce"), wanted, place).map((e) => ({ ...e, name: "bowForce" as const })),
+    ...carried(leanIn(curve("bowForce"), wanted, place), curve("bowVelocity"), place, rolls).map((e) => ({ ...e, name: "bowForce" as const })),
   ].sort((a, b) => a.time - b.time);
   let i = 0;
   return (time) => {

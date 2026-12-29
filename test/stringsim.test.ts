@@ -526,6 +526,24 @@ describe("StringSim", () => {
       for (let i = 1; i < slips.length; i++) expect(Math.abs((slips[i] - slips[i - 1]) / period - 1)).toBeLessThan(0.05);
     });
 
+    it("does not hiss on a high note, as the string rolls largely as one under the hair", () => {
+      const { spec } = STRINGS[3];
+      const out = stroke({ ...spec, f0: spec.f0 * 2 ** (7 / 12) }, 1, 3, { speed: 0.4, force: 3.1, at: 0.87 });
+      // what does not come again a period later
+      const from = Math.round(0.3 * FS);
+      let least = Infinity;
+      for (let period = 46; period < 52; period += 0.02) {
+        const [whole, part] = [Math.floor(period), period % 1];
+        let [differs, all] = [0, 0];
+        for (let i = from; i < from + 2400; i++) {
+          differs += (out[i] - (out[i - whole] * (1 - part) + out[i - whole - 1] * part)) ** 2 / 2;
+          all += out[i] ** 2;
+        }
+        least = Math.min(least, differs / all);
+      }
+      expect(10 * Math.log10(least)).toBeLessThan(-23); // -18 with only a roll for each bundle
+    });
+
     it("is a point where it has no width", () => {
       const { spec } = STRINGS[3];
       const [none, point] = [{ width: 0, gives: 0.01 }, undefined].map((hair) => stroke({ ...spec, hair }, 0.8, 1, { speed: 0.3, force: 0.8, at: 0.86 }));

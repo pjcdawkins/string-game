@@ -561,10 +561,34 @@ What did not work:
 
 The string's own report of when it slips counts all three bundles there, as two of them let go for a moment at every ripple while it sticks.
 
-**Crackling on a phone.** "The sound does drop out/crackle on the violin on my phone", after 20 to 30 s of the Allemanda, with the finer hair (10% dearer). Most of the cost was not the model. The two functions that run for every string and sample
+**Less to compute.** "The sound does drop out/crackle on the violin on my phone", after 20 to 30 s of the Allemanda. This was not why, as it did the same on a fast laptop: see below. But most of the cost was not the model. The two functions that run for every string and sample
 passed numbers to and from small ones, more than the engine takes in line, and each number became an object on the heap: 42 MB for a second of sound before the finer hair, 31 with it, which the audio thread stops to clear away. Now `tickBridgeRead` and `tickComplete` take and return nothing
 and do the usual case themselves: 0.6 MB. With a string that no bow is on spared the work of the hair, the violin takes 2.5% of real time on a server, for 3.4 before the finer hair and 3.7 with it. The sound is the same to the last bit in whole pieces
 (Paganini, La Folia, Sarabanda, and the cello's Courante and Sarabande). `node --trace-gc`, or the heap sampler of the inspector, shows whether a change brings the objects back.
+
+**The crackle was in the playing.** "In that first long slur of the Allemanda", bar 9: the open A that the slur brings in after beat 4. The string went silent for 20 ms, then slipped at random for 130. The bow slows to half as it rolls over (`ROLL`), was slowed again for the open A (`CATCH`),
+and in the same instant got five times the weight. Part of that weight was for a place half as far from the bridge, as planned, which the slow bow had no time to drift to. Weight times distance over speed told the bad ones apart, on all 85 such slurs of the Allemanda, Corrente and Giga: 4 to 11 where
+an open A crackled, 1.6 to 3 where it was clean. So now there is a ceiling (`CARRIES`, 2), by the bow's own speed and by where it is (`carried` in `wrist.ts`): the weight comes as the bow gathers speed. The part that does not repeat, at that A over 2 takes: 34 before, 0.6 now, and half
+of what it was over all open strings so reached. They are as loud as before. The same ceiling by the planned place left the crackle as it was, and so did 4 for 2.
+Wrong notes a run, 4 takes: 11.2 in the eight violin pieces and 4.0 in the suite, with and without it.
+What did not work: the usual weight and no bite cured that A, but the lighter ones then swung late, 5 to 9 dB softer; and less slowing down (0.75) with a ceiling of 3 was no better.
+
+**The E sounded pressed** (bar 10). "It sounds like a lot of pressure when changing onto the E string." The weight there is light. It was a hiss between the harmonics, through every note of the slur: 18 to 24 dB under the note from 2 to 14 kHz, and quieter with the old, coarse hair. Each bundle had a twist of the string to itself,
+so that neighbours a third of a millimetre apart could roll it different ways and fought. On steady notes it is there with three bundles or more at 48, 96 and 192 kHz, and not with two at 96, so it is not the sample rate. Now 0.3 of the twist is one for all of the hair that touches, where the ribbon is narrow (`ROLLS_AS_ONE`), and some of what leaves the hair
+between two samples counts too (`BETWEEN`), where it was thrown away and folded back as noise. The same slur: 25 to 37 dB under the note.
+Harsh starts in 7 violin pieces: 5% of 2409 new bows, 6% before. Wrong notes, 4 takes: violin 13.0 and suite 4.0, for 11.2 and 4.0 before, within the error. The Giga has more of them (4.2 for 1.5) and La Folia fewer (3.5 for 4.0).
+
+| Roll shared, narrow / wide ribbon | `BETWEEN` | Hiss at the A5 | Harsh starts | Wrong notes, violin | Suite |
+|---|---|---|---|---|---|
+| none | 0 | -19 | 6% | 11.2 | 4.0 |
+| all | 0 | -32 | 12% | 74 | 4.2 |
+| 0.6 / 0.3 | 0.25 | -41 | 5% | 12.8 | 6.8 |
+| 0.45 / 0.45 | 0.25 | | 6% | 13.2 | 4.5 |
+| 0.6 / 0 | 0.25 | -41 | 6% | 13.5 | 4.8 |
+| 0.75 / 0 | 0.25 | -34 | 6% | 14.5 | 5.0 |
+| **0.3 / 0** | 0.25 | -28 | 5% | 13.0 | 4.0 |
+
+On single takes `BETWEEN` alone (0.5) got the A5 to -24, and the shared roll alone (0.6) made 13% of the starts harsh. With all of the roll shared soft notes with half of the hair did not speak on the lower strings: 45 wrong notes in the Giga. The hair's stretch, its spring, the tilt and the heat made next to no difference. What leaves the hair half a sample late is taken off the length of the string, or a high A would be 8 cents flat.
 
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 
@@ -575,7 +599,7 @@ It all comes out 2 dB quieter, peaks 1 to 3 dB lower, so `OUTPUT_LEVEL` stayed. 
 **Quick notes on a bow of their own** sound noisier at first than slurred ones, but most of that is the string before, which rings on. The bowed string by itself settles in some 20 ms on the violin and 28 on the cello.
 
 - *Letting the weight sink in with the speed* on a new string. On a still string it is the thing to do: 5 ms to settle, not 10 to 25. In the pieces it brought the violin's crossings from 20 to 8 ms, but La Folia had 9.0 wrong notes a run for 3.3, and the Allemanda 4.5 for 1.0.
-- *A ceiling on the weight*, by speed over distance (Schelleng). The catch of the open A (`CATCH`) reaches ten times what other notes have for their speed. Held to 2.2 to 4 times, nothing got better.
+- *A ceiling on the weight*, by speed over distance (Schelleng). The catch of the open A (`CATCH`) reaches ten times what other notes have for their speed. Held to 2.2 to 4 times, nothing got better. (It was right after all, for slurs, with the place where the bow really is: "The crackle was in the playing".)
 
 ## Half-pressed finger: dry friction, not a damper (added later than the notes below)
 

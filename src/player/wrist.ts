@@ -92,6 +92,7 @@ export interface Roll {
   end: number; // when the hands next do something
   pair: boolean; // onto two strings, one or both of them new
   give: number;
+  length: number; // of the string left to sound, as a share of the open one
 }
 
 /** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
@@ -364,6 +365,32 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
     add(bowed.force, time, f);
   }
   return bowed;
+}
+
+/** The most weight a string takes that a slur brings in, for the bow's speed over its distance from the bridge (as a share of what sounds).
+ * Under more it does not swing: it creaks, and sticks and lets go at random, which crackles. A roll slows the bow just where the weight comes on. */
+const CARRIES = 2;
+
+/** The bow's force, with no more of it on a string it rolls over to than it can carry there: by where the bow is, not where it was meant to be.
+ * So the weight comes as the bow gathers speed. Two strings at once are left alone, as each has only its share. */
+export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll[]): Curve {
+  if (!rolls.length || !force.length || !velocity.length || !place.length) return force;
+  const [forceAt, speedAt, placeAt] = [force, velocity, place].map(reader);
+  const times = [...new Set([...force, ...velocity, ...place].map((e) => e.time))].sort((a, b) => a - b);
+  const out: Curve = [];
+  let next = 0; // the first still to come
+  for (const time of times) {
+    while (rolls[next]?.time <= time + 1e-9) next++;
+    if (time < force[0].time) continue;
+    const roll = rolls[next - 1];
+    let f = forceAt(time).value;
+    if (roll && !roll.pair && time < Math.min(roll.end, roll.time + BITE_S + 0.04) - 1e-9) {
+      const most = (CARRIES * Math.abs(speedAt(time).value) * roll.length) / (1 - placeAt(time).value);
+      f = loosen(f, Math.min(f, most), roll);
+    }
+    add(out, time, f);
+  }
+  return out;
 }
 
 /** An open string that a slur brings in is caught firmly, with this share of the weight until `holdS`, back to the usual at `overS`, and
