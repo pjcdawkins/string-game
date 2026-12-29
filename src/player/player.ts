@@ -822,7 +822,8 @@ export class Player {
     const sounding = state.fingerOn ? Math.max(0.05, 1 - state.fingerPos) : 1;
     const away = (1 - this.contactPoint()) / sounding;
     const flat = Math.max(0, Math.min(1, (away - ON_EDGE.at) / (ON_EDGE.near - ON_EDGE.at)));
-    const most = state.fingerOn && state.leftMode === "touch" ? ON_EDGE.least : ON_EDGE.least + (1 - ON_EDGE.least) * flat;
+    const touched = state.leftMode === "touch" && (state.fingerOn || !!this.second?.fingerOn); // one bow for both
+    const most = touched ? ON_EDGE.least : ON_EDGE.least + (1 - ON_EDGE.least) * flat;
     return Math.min(state.bowHair, most);
   }
 

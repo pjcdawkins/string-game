@@ -406,6 +406,23 @@ describe("StringSim", () => {
       }
   });
 
+  it("is in tune past the fingerboard too, as far as with a point, where the hair is wider than what sounds", () => {
+    for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
+      for (const stop of [0.84, 0.9, 0.93]) {
+        const [hair, point] = [spec, { ...spec, hair: undefined }].map((of) => {
+          const sim = new StringSim(FS, 30);
+          sim.setString({ ...of, nonlinearity: 0 });
+          sim.fingerOn = true;
+          sim.fingerPosition = stop - FINGER_RADIUS;
+          sim.fingerPressure = 1;
+          sim.bowPosition = 1 - 0.13 * (1 - stop);
+          render(sim, 0.2);
+          return sim.getState().freq;
+        });
+        expect(Math.abs(1200 * Math.log2(hair / point)), `${spec.f0} Hz, stop ${stop}`).toBeLessThan(5);
+      }
+  });
+
   it("the hair takes energy from a ringing string when the bow is still, and adds none", () => {
     for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
       for (const share of [0.3, 0.8, 1])

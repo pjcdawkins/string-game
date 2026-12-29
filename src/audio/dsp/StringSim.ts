@@ -522,7 +522,8 @@ export class StringSim {
   private output: BodyOutput;
 
   // a row of bundles of hair a sample apart along the string, each of which holds it or slides by itself
-  private bundles = 1;
+  private wide = 1; // as many as the ribbon has
+  private bundles = 1; // and as there is room for
   private goesOn = new Float64Array(MAX_BUNDLES); // the wave toward the bridge that arrives at each
   private comesBack = new Float64Array(MAX_BUNDLES); // and the one from the bridge
   private twist = new Float64Array(MAX_BUNDLES); // each one's rollSpring
@@ -637,7 +638,7 @@ export class StringSim {
   /** As many as are as wide as the ribbon (rms). */
   private setBundles(): void {
     const { hair, f0 } = this.spec;
-    this.bundles = hair ? Math.max(1, Math.min(MAX_BUNDLES, Math.round(Math.hypot(1, (hair.width * this.fs) / (2 * f0))))) : 1;
+    this.bundles = this.wide = hair ? Math.max(1, Math.min(MAX_BUNDLES, Math.round(Math.hypot(1, (hair.width * this.fs) / (2 * f0))))) : 1;
     this.hairOn = -1;
     this.shareWeight();
   }
@@ -990,6 +991,7 @@ export class StringSim {
 
   private delayTargets(): [number, number, number] {
     const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    const MIN = 2; // samples in each segment
     // tension modulation: vibration amplitude stretches the string slightly,
     // raising the pitch — shorten all segments by the same factor. The detune is
     // referenced to the string's ORDINARY-playing amplitude (nlAmp2Ref), so the
@@ -1005,6 +1007,14 @@ export class StringSim {
     // the reflection filters live at the bridge, so their delay is taken
     // entirely out of segment C — tuning then stays exact for stopped notes
     let dA = pf * oneWay;
+    // past the fingerboard's end what sounds can be shorter than the hair is wide: then only some of it fits
+    const stopped = this.effectiveRf() > 4;
+    const room = (stopped ? 1 - pf : 1) * oneWay - (this.material.phaseDelay() + comp) / 2 - 2 * MIN;
+    const fits = Math.max(1, Math.min(this.wide, 1 + Math.floor(room)));
+    if (fits !== this.bundles) {
+      this.bundles = fits;
+      this.shareWeight();
+    }
     const { across } = this;
     let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2 - across;
     let dC = (1 - pb) * oneWay - comp / 2 - across;
@@ -1012,7 +1022,6 @@ export class StringSim {
     // short segment up, then recover the added delay from segments that still
     // have slack — otherwise bowing near the bridge (tiny C) or a finger near
     // the nut (tiny A) would lengthen the loop and play flat
-    const MIN = 2;
     let deficit = 0;
     if (dA < MIN) {
       deficit += MIN - dA;
