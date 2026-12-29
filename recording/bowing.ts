@@ -626,22 +626,33 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const { stress } = style;
   const [first] = stroke.notes;
   const shares = style.shares?.filter(({ time }) => time > first.start - 1e-6 && time < end - 1e-6) ?? [];
-  const opens = shares[0]?.share ?? 1;
+  // less bow for a note that blooms is a lighter touch altogether: also further from the bridge, and with less hair
+  const care = ((globalThis as unknown as { LAB?: { care?: number } }).LAB?.care ?? 0) * (style.instrument === "cello" ? 1 : 0);
+  const heard = shares[0]?.share ?? 1;
+  const touch = (share: number): number => (care ? Math.min(1, share) : 1);
+  const opens = heard / touch(heard);
   const weight = strokeWeight(stroke, stress) * opens;
 
   // what changes on the way: a p or f under a slur, the shape of the bow, and weaker beats
   const marked = style.dynamics.map(({ tick, loud }) => ({ time: style.seconds(tick), loud })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
   const shaped = shapeUnder(stroke, end, style);
-  const opening = { loud: first.event.loud, weight: shaped?.[0].weight ?? 1, light: 1, share: 1, level: shaped?.[0].level ?? 1 };
+  const opening = { loud: first.event.loud, weight: shaped?.[0].weight ?? 1, light: 1, share: 1, level: shaped?.[0].level ?? 1, touch: touch(heard) };
   let now = opening;
   const lightened = lighter.filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
-  const evened = shares.slice(1).map(({ time, share }) => ({ time, share: share / opens })).filter(({ share }, i, all) => share !== (all[i - 1]?.share ?? 1));
+  const evened = shares.slice(1).map(({ time, share }) => ({ time, share: share / touch(share) / opens, touch: touch(share) })).filter((c, i, all) => c.share !== (all[i - 1]?.share ?? 1) || c.touch !== (all[i - 1]?.touch ?? touch(heard)));
   const changes = [...marked, ...lightened, ...evened, ...(shaped ? shaped.slice(1) : easing(stroke, end, style))]
     .sort((a, b) => a.time - b.time)
     .map(({ time, ...change }) => ({ time, ...(now = { ...now, ...change }) }));
   // the quickest note decides: the arm does not change its ways within a stroke
   const { quickest = end - first.start, slur } = stroke;
-  const bowAt = ({ loud, level }: typeof now): DynamicBow => bowFor(loud * level, quickest, slur);
+  // a swell and a strong beat do not add up in full: what is more than a downbeat at mf counts for less
+  const tops = (globalThis as unknown as { LAB?: { tops?: number } }).LAB?.tops ?? 1;
+  const reined = (c: typeof now): number => {
+    const asked = c.touch ** care;
+    const power = weight * c.weight * c.loud * c.level * asked;
+    return asked * (style.instrument === "cello" && power > 1 ? power ** (tops - 1) : 1);
+  };
+  const bowAt = (c: typeof now): DynamicBow => bowFor(c.loud * c.level * reined(c), quickest, slur);
   const speedAt = (c: typeof now): number => c.light * c.share * c.weight * bowAt(c).speed;
   const forceAt = (c: typeof now): number => FORCE * c.light * c.share * (stress === "plain" ? opens : weight * c.weight) * bowAt(c).pressure;
   // the bow this takes, as seconds at the opening speed
@@ -656,8 +667,8 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
     force: quick * forceAt(opening),
     distance: bowAt(opening).distance,
     taken,
-    power: weight * opening.weight * opening.loud * opening.level,
-    changes: changes.map((c) => ({ time: c.time, power: weight * c.weight * c.loud * c.level, speed: speedAt(c) / speedAt(opening), force: quick * forceAt(c), distance: bowAt(c).distance, loud: c.loud })),
+    power: weight * opening.weight * opening.loud * opening.level * reined(opening),
+    changes: changes.map((c) => ({ time: c.time, power: weight * c.weight * c.loud * c.level * reined(c), speed: speedAt(c) / speedAt(opening), force: quick * forceAt(c), distance: bowAt(c).distance, loud: c.loud * reined(c) })),
   };
 }
 
@@ -728,7 +739,10 @@ function moreBow(strokes: BowStroke[], ends: number[], joins: Join[], style: Bow
     const planned = strokeTravel(taken, speed);
     const room = roomy(lasts);
     const share = shares?.find(({ time }) => time > first.start - 1e-6 && time < ends[k] - 1e-6)?.share ?? 1;
-    const asked = bowFor(first.event.loud, stroke.quickest ?? lasts, stroke.slur).speed * strokeWeight(stroke, stress) * share;
+    const lab = (globalThis as unknown as { LAB?: { tops?: number; care?: number; widest?: number } }).LAB ?? {};
+    const power = first.event.loud * strokeWeight(stroke, stress) * share;
+    const reins = instrument === "cello" && lab.tops && lab.widest && power > 1 ? power ** (lab.widest * (lab.tops - 1)) : 1;
+    const asked = bowFor(first.event.loud, stroke.quickest ?? lasts, stroke.slur).speed * strokeWeight(stroke, stress) * share * reins;
     const cmPerSecond = (100 * HAIR_M * planned) / (2 * BOW_LIMIT) / lasts;
     const extra = draw * (FULL.broad * room + FULL.brisk[instrument] * (1 - room));
     const wanted = Math.min(extra, Math.log((FULL.speed[instrument] * asked) / cmPerSecond));
@@ -900,7 +914,7 @@ export function drawBow(
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     const hairAt = (power: number): number => Math.max(HAIR_ON.least, Math.min(1, HAIR_ON.usual + HAIR_ON.gains * Math.log2(power / HAIR_ON.of) - (style.baroque && dir === -1 ? HAIR_ON.up : 0)));
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, hair: hairAt(power), ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && !stroke.onTwo && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer, bowX: from, hair: hairAt(power), power, ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && !stroke.onTwo && SINKS_IN), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer, hair: hairAt(c.power) });
     // with more hair on the string the bow goes nearer the bridge, which gives back the edge and the loudness that the width takes
     const nearer = 1 - ((globalThis as unknown as { LAB?: { near?: number } }).LAB?.near ?? 0) * ((hairAt(power) - HAIR_ON.least) / (1 - HAIR_ON.least));
