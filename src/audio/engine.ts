@@ -368,6 +368,7 @@ export class Engine {
       };
       ctx.onstatechange = () => {
         this.clockLead = Infinity;
+        this.heard?.restart();
       };
       this.node = node;
       this.level = level.gain;

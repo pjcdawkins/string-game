@@ -157,7 +157,8 @@ it("is awake for pieces only while there is one, and shows the level as it is he
   port.onmessage!({ data: { type: "state", time: 3, rms: 1, slipRatio: 0, freq: 440, bowing: true } });
   ctx.currentTime = 2.9;
   expect(engine.heardMeter.bowing).toBe(false);
-  ctx.currentTime = 3;
+  ctx.currentTime += 0.2;
+  vi.advanceTimersByTime(200);
   expect(engine.heardMeter.bowing).toBe(true);
   engine.releaseTrack(0);
   expect(calls).not.toContain("suspended"); // it rings on

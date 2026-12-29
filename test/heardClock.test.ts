@@ -30,6 +30,7 @@ const context = (withStats = true): AudioContext => {
 };
 /** The browser's figures come once a second. */
 const second = (clock: HeardClock): void => {
+  void clock.time;
   for (let i = 0; i < 100; i++) {
     now += 0.01;
     batch.push(HARDWARE_S + queue);
@@ -55,6 +56,8 @@ it("follows the sound when a dropout has left it later, and later still", () => 
     second(clock);
     expect(now - clock.time).toBeCloseTo(before); // a mixed second says nothing
     second(clock);
+    void clock.time;
+    now += 3; // it eases into the new place
     expect(now - clock.time).toBeCloseTo(HARDWARE_S + longer);
   }
 });
@@ -64,4 +67,23 @@ it("makes do with the timestamp where there are no figures", () => {
   queue = 0.1;
   second(clock);
   expect(now - clock.time).toBeCloseTo(HARDWARE_S);
+});
+
+it("runs smoothly though currentTime moves a big buffer at a time and the reports jump", () => {
+  const begin = now;
+  const ctx = {
+    baseLatency: 0.1,
+    get currentTime() { return Math.floor(now * 10) / 10; },
+    // now and then a report is far out, and it is always ahead of currentTime at the end of a buffer
+    getOutputTimestamp: () => ({ contextTime: now - (Math.round(now * 60) % 7 ? 0.02 : 0.15), performanceTime: now * 1000 }),
+    outputLatency: 0.12,
+  } as unknown as AudioContext;
+  const clock = new HeardClock(ctx);
+  let last = clock.time;
+  while (now < begin + 5) {
+    now += 1 / 60;
+    const { time } = clock;
+    expect(Math.abs(time - last - 1 / 60)).toBeLessThan(0.006);
+    last = time;
+  }
 });
