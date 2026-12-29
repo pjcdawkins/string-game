@@ -382,6 +382,14 @@ describe("a cello's bow drawn into a string that is still", () => {
     for (const speed of [0.4, -0.4]) expect(at(letGo(steady(speed), [stroke], "speed"), 0.3)).toBeCloseTo(speed, 6);
   });
 
+  it("does so from the middle of a slur, where playing starts there", () => {
+    const { actions, duration } = planPerformance(parseScore("instrument: cello\ntime: 4/4\nshape: 0\nsection A\n1 | p D3/2( E3/2)"));
+    const start = actions.find((a) => a.bow === undefined && a.stop !== undefined && a.time > 0.7)!.time;
+    const { controls } = prepare(actions, [], duration, "cello").startingAt(start).track;
+    const [force, speed] = ["bowForce", "bowVelocity"].map((name) => at(controls.filter((c) => c.name === name), start + 0.15));
+    expect(force).toBeGreaterThan(2.7 * Math.abs(speed));
+  });
+
   it("is for new strings on the cello only", () => {
     const starts = (instrument: "cello" | "violin", first: string, next: string): number => {
       const { actions, duration } = planPerformance(parseScore(`instrument: ${instrument}\ntime: 4/4\ntempo: 60\nsection A\n1 | ${first}/4 ${next}/4 ${first}/2`));
