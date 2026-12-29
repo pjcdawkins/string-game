@@ -164,9 +164,33 @@ it("is awake for pieces only while there is one, and shows the level as it is he
   expect(calls).not.toContain("suspended"); // it rings on
   vi.advanceTimersByTime(3000);
   expect(calls.pop()).toBe("suspended");
-  void engine.ensureStarted(); // a tap, but the piece was given up
+  await engine.ensureStarted(); // a tap, but the piece was given up
   expect(calls.pop()).toBe("running");
   vi.advanceTimersByTime(20000);
   vi.useRealTimers();
   expect(calls.pop()).toBe("suspended");
+});
+
+it("does not fall asleep while a piece waits for it to load", async () => {
+  let loaded = (): void => {};
+  const whole = window.AudioContext;
+  vi.stubGlobal("window", {
+    ...window,
+    AudioContext: function (this: unknown, ...args: unknown[]) {
+      const made = new (whole as unknown as new (...a: unknown[]) => object)(...args);
+      return Object.assign(made, { audioWorklet: { addModule: () => new Promise<void>((r) => (loaded = r)) } });
+    },
+  });
+  const engine = new Engine(true);
+  vi.useFakeTimers();
+  const ready = engine.ensureStarted();
+  vi.advanceTimersByTime(30000);
+  expect(engine.isAside).toBe(false);
+  loaded();
+  await ready;
+  engine.playTrack(track, 0);
+  vi.advanceTimersByTime(30000);
+  vi.useRealTimers();
+  expect(engine.isAside).toBe(false);
+  expect(calls).not.toContain("suspended");
 });

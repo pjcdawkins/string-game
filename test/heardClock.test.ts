@@ -13,7 +13,10 @@ beforeEach(() => {
   batch = [];
   vi.stubGlobal("performance", { now: () => now * 1000 });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const context = (withStats = true): AudioContext => {
   const stats = {
@@ -35,7 +38,7 @@ const second = (clock: HeardClock): void => {
     now += 0.01;
     batch.push(HARDWARE_S + queue);
     if (i === 99) total = now;
-    clock.measure(now);
+    clock.measure(now, Date.now());
   }
 };
 
@@ -60,6 +63,21 @@ it("follows the sound when a dropout has left it later, and later still", () => 
     now += 3; // it eases into the new place
     expect(now - clock.time).toBeCloseTo(HARDWARE_S + longer);
   }
+});
+
+it("is not misled when a busy page hears of the blocks late", () => {
+  vi.spyOn(Date, "now").mockImplementation(() => now * 1000);
+  const clock = new HeardClock(context());
+  second(clock);
+  const rendered = Array.from({ length: 100 }, (_, i) => now + i / 100);
+  now += 1.3; // held up, then all at once
+  batch.push(HARDWARE_S);
+  total = now;
+  rendered.forEach((time) => clock.measure(time, time * 1000));
+  second(clock);
+  void clock.time;
+  now += 3;
+  expect(now - clock.time).toBeCloseTo(HARDWARE_S);
 });
 
 it("makes do with the timestamp where there are no figures", () => {

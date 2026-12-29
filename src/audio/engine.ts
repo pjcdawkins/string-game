@@ -135,10 +135,13 @@ export class Engine {
   }
 
   async ensureStarted(): Promise<void> {
-    if (this.forPieces) {
-      this.takeUp();
-      if (!this.piece) this.sleepIn(NO_PIECE_MS);
-    }
+    if (this.forPieces) this.takeUp();
+    await this.wake();
+    // only now, as loading may take longer than that
+    if (this.forPieces && !this.piece) this.sleepIn(NO_PIECE_MS);
+  }
+
+  private async wake(): Promise<void> {
     if (this.node) {
       // Already built. Safari/iOS suspends the context (e.g. after the tab is
       // backgrounded, or if the very first resume lost its gesture), so make
@@ -352,7 +355,7 @@ export class Engine {
           this.onTrack?.("ended");
         } else if (e.data?.type === "state") {
           this.compareClocks();
-          this.heard?.measure(e.data.time);
+          this.heard?.measure(e.data.time, e.data.sentAt);
           const meter = {
             rms: e.data.rms * STRINGS_LEVEL,
             slipRatio: e.data.slipRatio,

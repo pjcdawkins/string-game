@@ -69,12 +69,14 @@ export class HeardClock {
   }
 
   /** Call often while the audio runs, with the context time of a block just rendered.
-   * (With a big buffer currentTime moves in big steps, and reading that would be biased.) */
-  measure(rendered: number): void {
+   * (With a big buffer currentTime moves in big steps, and reading that would be biased.)
+   * `sentAt` is when, by Date.now(): a busy page hears of it late. */
+  measure(rendered: number, sentAt: number): void {
     const stats = (this.ctx as AudioContext & { playbackStats?: PlaybackStats }).playbackStats;
     if (!stats) return;
     this.readings++;
-    this.sum += rendered - reportedTime(this.ctx);
+    const late = Math.max(0, Date.now() - sentAt) / 1000;
+    this.sum += rendered - (reportedTime(this.ctx) - late);
     const { totalDuration, underrunDuration, averageLatency } = stats;
     if (totalDuration === this.total) return; // nothing new yet
     // a second with a dropout in it is part before and part after: wait for the next
