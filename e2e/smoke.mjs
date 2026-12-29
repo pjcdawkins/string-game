@@ -810,8 +810,8 @@ const own = () => page.evaluate(() => {
   return JSON.stringify({ tool, stringIdx, leftMode, bowForce, bowHairWidth, autoBowSpeed, fingerOn, fingerPos, bowPos: window.__debug.player.bowPos });
 });
 const piece = () => page.evaluate(() => {
-  const { pieces, engine } = window.__debug;
-  return { status: pieces.status, elapsed: pieces.elapsed, rms: engine.meter.rms };
+  const { pieces, pieceEngine } = window.__debug;
+  return { status: pieces.status, elapsed: pieces.elapsed, rms: pieceEngine.meter.rms };
 });
 await page.evaluate(() => {
   Object.assign(window.__debug.state, { tool: "pick", leftMode: "half", bowForce: 0.7, bowHairWidth: 0.03, autoBowSpeed: 0.3 });
@@ -1026,7 +1026,7 @@ else ok("and it sounds");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Prélude");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 1, null, { timeout: 5000 });
-const suite = { bow: await bowScale(), rms: await page.evaluate(() => window.__debug.engine.meter.rms) };
+const suite = { bow: await bowScale(), rms: await page.evaluate(() => window.__debug.pieceEngine.meter.rms) };
 await page.screenshot({ path: "e2e/suite.png" });
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);

@@ -92,7 +92,9 @@ to show the motion at a speed you can follow.
 A piece is played by the same player and violin. The [performer](src/pieces/perform.ts)
 runs the player over the whole [plan](recording/plan.ts) in advance, on a clock of its
 own, and notes every control with its time. The worklet then plays that track, so the
-rhythm does not depend on how fast the page draws, and the picture follows the sound.
+rhythm does not depend on how fast the page draws, and the picture follows the sound. Pieces have an audio engine of
+their own, with a bigger buffer: it rides out a busy moment on a phone, where your own playing
+needs a quick answer instead. Only one of the two is awake.
 The pieces are the [scores](recording/scores) that `npm run recording` also uses. To add
 one, add its file there.
 

@@ -125,3 +125,72 @@ it("can be told that a piece is over though the audio failed to start", async ()
   await expect(engine.ensureStarted()).rejects.toThrow("no shaper");
   expect(() => engine.releaseTrack(0)).not.toThrow();
 });
+
+it("sleeps while put aside, whatever is touched, and wakes when taken up", async () => {
+  const engine = await started();
+  vi.useFakeTimers();
+  engine.putAside();
+  vi.advanceTimersByTime(1000);
+  void engine.ensureStarted();
+  hide(true);
+  hide(false);
+  expect(calls).not.toContain("running");
+  expect(calls[0]).toBe("suspended");
+  calls = [];
+  engine.takeUp();
+  vi.advanceTimersByTime(60000);
+  vi.useRealTimers();
+  expect(calls).toEqual(["running"]);
+});
+
+it("is awake for pieces only while there is one, and shows the level as it is heard", async () => {
+  const engine = new Engine(true);
+  engine.prewarm();
+  await settle();
+  expect(calls).toEqual(["suspended"]);
+  vi.useFakeTimers();
+  void engine.ensureStarted(); // the tap
+  expect(calls.pop()).toBe("running");
+  calls = [];
+  engine.playTrack(track, 0);
+  vi.advanceTimersByTime(60000);
+  port.onmessage!({ data: { type: "state", time: 3, rms: 1, slipRatio: 0, freq: 440, bowing: true } });
+  ctx.currentTime = 2.9;
+  expect(engine.heardMeter.bowing).toBe(false);
+  ctx.currentTime += 0.2;
+  vi.advanceTimersByTime(200);
+  expect(engine.heardMeter.bowing).toBe(true);
+  engine.releaseTrack(0);
+  expect(calls).not.toContain("suspended"); // it rings on
+  vi.advanceTimersByTime(3000);
+  expect(calls.pop()).toBe("suspended");
+  await engine.ensureStarted(); // a tap, but the piece was given up
+  expect(calls.pop()).toBe("running");
+  vi.advanceTimersByTime(20000);
+  vi.useRealTimers();
+  expect(calls.pop()).toBe("suspended");
+});
+
+it("does not fall asleep while a piece waits for it to load", async () => {
+  let loaded = (): void => {};
+  const whole = window.AudioContext;
+  vi.stubGlobal("window", {
+    ...window,
+    AudioContext: function (this: unknown, ...args: unknown[]) {
+      const made = new (whole as unknown as new (...a: unknown[]) => object)(...args);
+      return Object.assign(made, { audioWorklet: { addModule: () => new Promise<void>((r) => (loaded = r)) } });
+    },
+  });
+  const engine = new Engine(true);
+  vi.useFakeTimers();
+  const ready = engine.ensureStarted();
+  vi.advanceTimersByTime(30000);
+  expect(engine.isAside).toBe(false);
+  loaded();
+  await ready;
+  engine.playTrack(track, 0);
+  vi.advanceTimersByTime(30000);
+  vi.useRealTimers();
+  expect(engine.isAside).toBe(false);
+  expect(calls).not.toContain("suspended");
+});
