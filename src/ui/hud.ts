@@ -4,7 +4,7 @@ import type { InstrumentName } from "../instrument";
 import { BOW_HAIR, LEFT_PRESSURE, Tool, LeftMode, PlayerState } from "../player/player";
 import { state, notify, subscribe, freqToNote, GuideMode, MarkersMode } from "../state";
 import { heldFreq } from "../harmonics";
-import { engine } from "../audio/engine";
+import { engine, shownEngine } from "../audio/engine";
 
 /** localStorage flag: the intro help has been dismissed once already. */
 const HELP_SEEN_KEY = "stringGame.helpSeen";
@@ -496,7 +496,8 @@ export class Hud {
     // stays muted until the first user gesture (autoplay policy) — and on a
     // slow first visit the worklet itself may still be loading. Say which,
     // rather than letting a responsive-but-silent string read as broken.
-    const hint = engine.running ? "" : engine.started ? "🔇 Tap for sound" : "🔇 Sound loading…";
+    const { running, started } = shownEngine();
+    const hint = running ? "" : started ? "🔇 Tap for sound" : "🔇 Sound loading…";
     if (hint !== this.soundHintText) {
       this.soundHintText = hint;
       if (hint) this.soundHintEl.textContent = hint;

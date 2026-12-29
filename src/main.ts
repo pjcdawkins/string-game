@@ -4,7 +4,7 @@ import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
 import { Keyboard } from "./input/keyboard";
-import { engine } from "./audio/engine";
+import { engine, pieceEngine, shownEngine } from "./audio/engine";
 import { engineViolin } from "./audio/engineViolin";
 import { detectPitch } from "./audio/pitch";
 import { Hud, sawHelp } from "./ui/hud";
@@ -68,16 +68,24 @@ const pieceChanged = (status: Status): void => {
   if (status === "playing" && pieceWas === "stopped") {
     choseInstrument(pieces.instrument, listen.pieceId);
     setInstrument(pieces.instrument); // the user's strings and fingers wait as they are
+    pieceEngine.setInstrument(pieces.instrument); // so that it rings on at the end
+    engine.putAside();
+  } else if (status === "stopped") {
+    engine.takeUp();
+    engine.selectString(state.stringIdx, player.secondString?.string);
   }
   pieceWas = status;
 };
 const nowPlaying = new NowPlaying();
 const unlockAudio = (): void => {
-  void engine.ensureStarted().catch(() => {});
+  void pieceEngine.ensureStarted().catch(() => {});
   nowPlaying.unlock();
 };
-const pieces: PiecePlayer = new PiecePlayer(engine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), nowPlaying);
-const listen = new Listen(uiRoot, canvas, pieces, loadPieces, unlockAudio);
+const pieces: PiecePlayer = new PiecePlayer(pieceEngine, () => [state.stringIdx, player.secondString?.string], pieceChanged, (p, dx, stoppedAt) => view.visual.pluckVisual(p, dx, stoppedAt), nowPlaying);
+const listen = new Listen(uiRoot, canvas, pieces, () => {
+  pieceEngine.prewarm();
+  return loadPieces();
+}, unlockAudio);
 
 // a link to a piece offers to play it, and explains the app afterwards; else that comes first
 const linked = pieceAt(location.pathname);
@@ -136,7 +144,7 @@ function frame(now: number): void {
   const instrument = piece ? pieces.instrument : state.instrument;
   view.setInstrument(instrument);
   view.setActiveString(hand.stringIdx);
-  state.meter = engine.meter;
+  state.meter = shownEngine().heardMeter;
   if (engine.analyser) {
     // of two notes at once it would find neither, and a piece hides the tuner
     state.detectedFreq = piece || played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate);
@@ -338,4 +346,4 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
 requestAnimationFrame(frame);
 
 // debug/automation hook (used by e2e checks)
-(window as unknown as Record<string, unknown>).__debug = { state, engine, view, player, pieces, loadPieces, FINGER_RADIUS };
+(window as unknown as Record<string, unknown>).__debug = { state, engine, pieceEngine, view, player, pieces, loadPieces, FINGER_RADIUS };
