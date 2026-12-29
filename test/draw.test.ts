@@ -36,7 +36,8 @@ describe("a freely drawn bow", () => {
       return [short.speed! / long.speed!, short.force! / long.force!];
     };
     const [slower, faster] = [quicker("16", 60), quicker("16", 200)];
-    for (const ratio of slower) expect(ratio).toBeGreaterThan(1.03);
+    expect(slower[0]).toBeGreaterThan(1.03);
+    expect(slower[1]).toBeGreaterThan(1.03);
     expect(faster[0]).toBeLessThan(slower[0]);
   });
 
@@ -329,6 +330,13 @@ describe("how much of the hair is on the string", () => {
   it("is less on the light beat of a sarabande", () => {
     const [one, two, three] = hairOf("beats: strong strong weak", "1 | D4/4 D4/4 D4/4").map((a) => a.hair!);
     expect(three).toBeLessThan(Math.min(one, two) - 0.1);
+  });
+
+  it("is less in very quick notes", () => {
+    const run = (value: string): string => `1 | ff ${Array.from({ length: Number(value) }, () => `D4/${value}`).join(" ")}`;
+    const [quick, slow] = ["32", "4"].map((v) => planPerformance(parseScore(`time: 4/4\ntempo: 96\nsection A\n${run(v)}`), { stress: "plain" }).actions.filter((a) => a.bow && a.hair !== undefined));
+    expect(Math.max(...quick.map((a) => a.hair!))).toBeLessThan(0.65); // of 0.08 s
+    expect(Math.min(...slow.map((a) => a.hair!))).toBe(1);
   });
 
   it("never jumps", () => {

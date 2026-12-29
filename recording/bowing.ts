@@ -549,9 +549,10 @@ export function leverAt(x: number, baroque: boolean, instrument: InstrumentName 
 
 /** How much of the hair is on the string: the player rolls the stick between the fingers. Most of it (`usual`) for a stroke of the power `of` (its loudness and the weight of its beat, 1 for a downbeat
  * at mf), all of it for strong music, no less than `least` for light things, `gains` for each doubling. An up bow in baroque style has `up` less. With all
- * of it the bow is `nearer` the bridge by that share, and with the least not at all: so in notes of `slow` seconds or more, and always as usual in `quick` ones. Strong strokes
+ * of it the bow is `nearer` the bridge by that share, and with the least not at all: so in notes of `slow` seconds or more, and always as usual in `quick` ones (with none at all for them there were 22 wrong notes a run in the 14 pieces, not 17). Those as short as `agile`
+ * have the least hair, as a player tilts for quick arpeggios: with more of it the open A creaked in the Caprice's. Not on two strings, one of which then goes up an octave. Strong strokes
  * are near it anyway, and go no nearer from twice a downbeat at mf on. A string needs more weight there: the power `leans`. */
-const HAIR_ON = { usual: 0.8, of: 0.7, gains: 0.25, least: 0.5, up: 0.12, nearer: 0.12, leans: 1.5, quick: 0.15, slow: 0.4 };
+const HAIR_ON = { usual: 0.8, of: 0.7, gains: 0.25, least: 0.5, up: 0.12, nearer: 0.12, leans: 1.5, agile: 0.08, quick: 0.15, slow: 0.4 };
 
 /** One stroke as the bow plays it, wherever on its hair. */
 interface Drawn {
@@ -559,6 +560,7 @@ interface Drawn {
   force: number;
   distance: number; // from the bridge, as a share of the usual
   taken: number; // the bow it takes, as seconds at that speed
+  loud: number; // as it is marked, less what the player holds back
   power: number; // how strong it is as music, 1 for a downbeat at mf
   changes: { time: number; power: number; speed: number; force: number; distance: number; loud: number }[]; // on the way, speed as a share of the opening one, and how loud it is marked
 }
@@ -672,6 +674,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
     force: quick * forceAt(opening),
     distance: bowAt(opening).distance,
     taken,
+    loud: opening.loud * reined(opening),
     power: weight * opening.weight * opening.loud * opening.level * reined(opening),
     changes: changes.map((c) => ({ time: c.time, power: weight * c.weight * c.loud * c.level * reined(c), speed: speedAt(c) / speedAt(opening), force: quick * forceAt(c), distance: bowAt(c).distance, loud: c.loud * reined(c) })),
   };
@@ -897,7 +900,7 @@ export function drawBow(
   };
   strokes.forEach((stroke, k) => {
     const { dir, notes: [first] } = stroke;
-    const { speed: opens, force, distance, taken, power, changes } = strokeShape(stroke, ends[k], style, lighter);
+    const { speed: opens, force, distance, taken, loud, power, changes } = strokeShape(stroke, ends[k], style, lighter);
     const { from, to, retake } = places[k];
     const { draw = 0, instrument = "violin" } = style;
     const speedFor = (landing: number): number => (opens * Math.abs(to - from)) / strokeTravel(taken, opens, landing);
@@ -917,9 +920,10 @@ export function drawBow(
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque, instrument));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     const flatness = (power: number): number => HAIR_ON.usual + HAIR_ON.gains * Math.log2(power / HAIR_ON.of);
-    const hairAt = (power: number): number => Math.max(HAIR_ON.least, Math.min(1, flatness(power) - (style.baroque && dir === -1 ? HAIR_ON.up : 0)));
-    // with more hair on the string the bow goes nearer the bridge, which gives back the edge and the loudness that the width takes. Quick strokes stay where usual ones are
     const { quickest = ends[k] - first.start } = stroke;
+    const agile = stroke.paired ? 1 : HAIR_ON.least + (1 - HAIR_ON.least) * Math.max(0, (quickest - HAIR_ON.agile) / (HAIR_ON.quick - HAIR_ON.agile));
+    const hairAt = (power: number): number => Math.max(HAIR_ON.least, Math.min(1, agile, flatness(power) - (style.baroque && dir === -1 ? HAIR_ON.up : 0)));
+    // with more hair on the string the bow goes nearer the bridge, which gives back the edge and the loudness that the width takes. Quick strokes have no time to move for it, and stay where the usual amount has it
     const flat = Math.max(HAIR_ON.least, Math.min(1, flatness(power)));
     const moved = HAIR_ON.usual + (flat - HAIR_ON.usual) * Math.max(0, Math.min(1, (quickest - HAIR_ON.quick) / (HAIR_ON.slow - HAIR_ON.quick)));
     const near = Math.max(0, Math.min(1, 1 - Math.log2(power)));
@@ -928,7 +932,7 @@ export function drawBow(
     if (retake && k) retakes++; // it is set down somewhere to begin with
     move(first.start, { bow: dir, retake, speed, force: force * firmer * leaned, bowX: from, hair: hairAt(power), ...(landing && { landing }), ...(rings && { rings }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && (stroke.onTwo ? { alone: SINKS_IN } : SINKS_IN)), ...(draw && !isAccented(stroke) && !first.chord && { leans: Math.min(1, draw) }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer * leaned, hair: hairAt(c.power) });
-    for (const r of [{ time: first.start, distance, loud: first.event.loud }, ...changes]) {
+    for (const r of [{ time: first.start, distance, loud }, ...changes]) {
       const further = furtherAt(r.loud);
       const before = last(distances);
       if (before?.distance !== r.distance * further * nearer || before.further !== further) distances.push({ time: r.time, distance: r.distance * further * nearer, further });

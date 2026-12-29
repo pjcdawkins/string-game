@@ -501,16 +501,20 @@ goes to the bundles on the fingerboard side, as when the stick is tilted.
 
 **How a player uses it** (`HAIR_ON` in `recording/bowing.ts`). "We should use full hair on most powerful music, something like 80% by default, and lighten to half when needed for light things": up bows in baroque music, a sarabande's third beat.
 It follows the loudness and the weight of the beat, within a stroke too, and the hand takes 0.06 s to roll. In the pieces it is 0.77 to 0.85 in the middle, up to 1, and 0.57 to 0.6 on the third beats of both sarabandes. With more hair the bow goes nearer the bridge,
-by up to 12%, but not in quick notes or in the strongest strokes, which are near it anyway, and with more weight (the power 1.5): without that weight there were 26 wrong notes a run in the 14 pieces. Played by hand, less of it is on the string right at the bridge and under a harmonic (`ON_EDGE` in `src/player/player.ts`).
+by up to 12%, but always by 7% in quick notes, and not in the strongest strokes, which are near it anyway, and with more weight (the power 1.5): without that weight there were 26 wrong notes a run in the 14 pieces. Played by hand, less of it is on the string right at the bridge and under a harmonic (`ON_EDGE` in `src/player/player.ts`).
 
 - *Starting on the edge*, and laying the rest down once the note speaks, is what players say they do. It brought the brightness back at every start and hardly less noise.
 
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 
-**Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 16.7. La Folia 5.7 and 3.3, Menuets 3.3 and 0.7, Paganini 1.7 and 4.0 (+- 0.3 to 1.2 each). In the Paganini three spots are now rough in every take: 87, 154 and 155, loud and on the A.
+**Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 15.0. La Folia 5.7 and 3.7, Menuets 3.3 and 1.0, Paganini 1.7 and 2.3 (+- 0.3 to 1.2 each). In the Caprice's arpeggios (bars 153 to 155) the open A creaked in most takes with 80% of the hair or all of it, and in none with half,
+so quick single notes have down to half. Fast double stops need theirs: with half of it La Folia's thirds went up an octave (7.0 a run). One spot is left, bar 87, a quick note after a long one: the hand has not rolled over yet.
 It all comes out 2 dB quieter, peaks 1 to 3 dB lower, so `OUTPUT_LEVEL` stayed. A string under the bow costs 20 to 40% more to compute: 0.04 s for 1 s of sound.
 
-**Quick notes on a bow of their own** still start with a scratch, on both instruments: in their first 60 ms the noise is some 10 dB above that of slurred ones. It was so with a point as well.
+**Quick notes on a bow of their own** sound noisier at first than slurred ones, but most of that is the string before, which rings on. The bowed string by itself settles in some 20 ms on the violin and 28 on the cello.
+
+- *Letting the weight sink in with the speed* on a new string. On a still string it is the thing to do: 5 ms to settle, not 10 to 25. In the pieces it brought the violin's crossings from 20 to 8 ms, but La Folia had 9.0 wrong notes a run for 3.3, and the Allemanda 4.5 for 1.0.
+- *A ceiling on the weight*, by speed over distance (Schelleng). The catch of the open A (`CATCH`) reaches ten times what other notes have for their speed. Held to 2.2 to 4 times, nothing got better.
 
 ## Half-pressed finger: dry friction, not a damper (added later than the notes below)
 

@@ -130,7 +130,7 @@ describe("the performer", () => {
 
   it("neither follows nor touches the user's settings", () => {
     const plain = JSON.stringify(preparePiece(corrente));
-    const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHair: 0.05, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
+    const mine = { tool: "pick", leftMode: "touch", bowForce: 1.1, bowHair: 0.5, autoBowSpeed: 0.5, stringIdx: 0, fingerOn: true, fingerPos: 0.2 } as const;
     const original = { ...state };
     Object.assign(state, mine);
     const again = JSON.stringify(preparePiece(corrente));

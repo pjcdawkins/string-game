@@ -885,7 +885,7 @@ export class StringSim {
   getState(): SimState {
     const total = this.dA.value + this.dB.value + this.dC.value;
     const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
-    const vibLen = (this.effectiveRf() > 4 ? this.dB.value + this.dC.value : total) + this.material.phaseDelay() / 2;
+    const vibLen = (this.effectiveRf() > 4 ? this.dB.value + this.dC.value : total) + 2 * this.across + this.material.phaseDelay() / 2;
     const roundTrip = 2 * vibLen + comp;
     return {
       rms: this.output.rms,

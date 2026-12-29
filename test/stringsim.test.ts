@@ -393,6 +393,19 @@ describe("StringSim", () => {
     expect(edgeOf(0.1) - edgeOf(1)).toBeGreaterThan(0.5);
   }, 30000);
 
+  it("says what it sounds, with the string under the hair counted", () => {
+    for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
+      for (const stop of [0, 0.5]) {
+        const sim = new StringSim(FS, 30);
+        sim.setString({ ...spec, nonlinearity: 0 });
+        sim.fingerOn = stop > 0;
+        sim.fingerPosition = stop - FINGER_RADIUS;
+        sim.fingerPressure = 1;
+        render(sim, 0.2);
+        expect(Math.abs(1200 * Math.log2(sim.getState().freq / (spec.f0 / (1 - stop)))), `${spec.f0} Hz, stop ${stop}`).toBeLessThan(5);
+      }
+  });
+
   it("the hair takes energy from a ringing string when the bow is still, and adds none", () => {
     for (const { spec } of [...STRINGS, ...CELLO_STRINGS])
       for (const share of [0.3, 0.8, 1])
@@ -803,7 +816,7 @@ describe("StringSim", () => {
         let ok = 0;
         for (let k = 0; k < trials; k++) {
           const sim = new StringSim(FS);
-          sim.setString({ ...base, thermal });
+          sim.setString({ ...base, thermal, hair: STRINGS[0].spec.hair });
           sim.bodyMix = 0;
           sim.bowHair = 1;
           sim.bowOn = true;
