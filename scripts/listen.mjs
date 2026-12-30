@@ -10,8 +10,8 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
-import { availableParallelism, tmpdir } from "node:os";
+import { mkdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { availableParallelism, homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import path from "node:path";
@@ -84,7 +84,12 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
       git("fetch", "--quiet", "origin", ref); // what a pull request had before it was squashed is on GitHub alone
       sha = String(git("rev-parse", "FETCH_HEAD")).trim();
     }
-    const dir = path.join(tmpdir(), "string-game-listen", sha);
+    // its code will be run, so not where another user of the computer could have put it
+    const kept = path.join(process.env.XDG_CACHE_HOME || path.join(homedir(), ".cache"), "string-game-listen");
+    await mkdir(kept, { recursive: true, mode: 0o700 });
+    const { uid, mode } = await stat(kept);
+    if (process.getuid && (uid !== process.getuid() || mode & 0o022)) throw new Error(`${kept} can be written by others`);
+    const dir = path.join(kept, sha);
     if (!existsSync(dir)) {
       const fresh = `${dir}.${process.pid}`;
       await mkdir(fresh, { recursive: true });
