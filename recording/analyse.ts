@@ -70,19 +70,19 @@ export function framePitch(x: Float32Array, centre: number, rate: number, expect
   };
   const d = new Float64Array(maxLag + 2);
   let running = 0;
-  const norm = new Float64Array(maxLag + 2).fill(1);
-  for (let lag = 1; lag <= maxLag + 1; lag++) {
-    d[lag] = diff(lag);
-    running += d[lag];
-    norm[lag] = running > 0 ? (d[lag] * lag) / running : 1;
-  }
+  let before = 1; // of the lag before, against the mean up to there
   let lag = -1;
-  for (let l = minLag; l <= maxLag; l++) {
-    if (norm[l] < 0.15) {
-      while (l < maxLag && norm[l + 1] < norm[l]) l++;
-      lag = l;
+  for (let l = 1; l <= maxLag + 1; l++) {
+    d[l] = diff(l);
+    running += d[l];
+    const norm = running > 0 ? (d[l] * l) / running : 1;
+    // the first dip that is deep enough, at its lowest: what comes after it does not matter
+    if (l > minLag && before < 0.15 && !(norm < before)) {
+      lag = l - 1;
       break;
     }
+    if (l === maxLag + 1 && before < 0.15) lag = maxLag;
+    before = norm;
   }
   if (lag < 0) return 0;
   const [a, b, c] = [d[lag - 1], d[lag], d[lag + 1]];

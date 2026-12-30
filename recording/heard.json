@@ -1,0 +1,17 @@
+[
+  { "score": "bwv1004-1-allemanda", "from": [9, 4.25], "to": [9, 4.25], "kind": "crackle", "version": "146ef65f5c7b2ef68a6390aec19d024de5b56f1c", "good": false, "heard": "It still crackles unfortunately, in that first long slur of the Allemanda" },
+  { "score": "bwv1004-1-allemanda", "from": [9, 4.25], "to": [9, 4.25], "kind": "crackle", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "That fixed it" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3.25], "to": [10, 4.5], "kind": "hiss", "version": "146ef65f5c7b2ef68a6390aec19d024de5b56f1c", "good": false, "heard": "It sounds like a lot of pressure when changing onto the E string" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3.25], "to": [10, 4.5], "kind": "hiss", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "It sounds right" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3], "to": [10, 3], "kind": "loud", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "Musically it's too loud" },
+  { "score": "bwv1004-3-sarabanda", "kind": "loud", "version": "949e2fb1fa6833a3d9d58170406cb2a733e994d2", "good": true, "heard": "The Sarabandes' downbeats are good" },
+  { "score": "bwv1004-2-corrente", "kind": "harsh", "version": "146ef65f5c7b2ef68a6390aec19d024de5b56f1c", "than": "38afb0dea837da196b5a4f2858adad37d0006ebd", "heard": "Where the main version has squeaks (at bow changes I think), the finer version has a little scratchy bite" },
+  { "score": "bwv1007-3-courante", "kind": "harsh", "version": "38afb0dea837da196b5a4f2858adad37d0006ebd", "than": "1c43e5c52801bf84a6cecbc04b052b6c74a5a0b3", "heard": "Courante has very heavy accents when changing to the C string. I kind of have the impression that every downbow has an overly acute attack" },
+  { "score": "bwv1007-4-sarabande", "kind": "accent", "version": "1c43e5c52801bf84a6cecbc04b052b6c74a5a0b3", "than": "31af2d88716dfdd92eaf03d97ab419a065196769", "heard": "Many of the other downbeats/downbows in this Sarabande are quite blurt-y too. [After:] Yes they're much better" },
+  { "score": "la-folia", "from": [176, 2], "to": [176, 2], "kind": "crackle", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "[Of a clip that ended there:] crackles at beginning and end" },
+  { "score": "bwv1007-2-allemande", "from": [19, 3], "to": [19, 3], "kind": "crackle", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "A bite onto the open C string, but it's quite realistic so didn't offend me" },
+  { "score": "bwv1007-1-prelude", "from": [21, 1], "to": [21, 1], "kind": "crackle", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "Basically fine, maybe a slight misspeak" },
+  { "score": "bwv1007-5-menuets", "from": [40, 1], "to": [40, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "A bow misspeaking" },
+  { "score": "bwv1007-5-menuets", "from": [26, 1], "to": [26, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "The rest are ok I think" },
+  { "score": "bwv1004-2-corrente", "from": [45, 1], "to": [45, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "I hear an excessive accent on a G4" }
+]

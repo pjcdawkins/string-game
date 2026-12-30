@@ -571,6 +571,8 @@ and in the same instant got five times the weight. Part of that weight was for a
 an open A crackled, 1.6 to 3 where it was clean. So now there is a ceiling (`CARRIES`, 2), by the bow's own speed and by where it is (`carried` in `wrist.ts`): the weight comes as the bow gathers speed. The part that does not repeat, at that A over 2 takes: 34 before, 0.6 now, and half
 of what it was over all open strings so reached. They are as loud as before. The same ceiling by the planned place left the crackle as it was, and so did 4 for 2.
 Wrong notes a run, 4 takes: 11.2 in the eight violin pieces and 4.0 in the suite, with and without it.
+Slurs onto two strings had been left out. With no more for either than it would take alone, by its share of the weight, La Folia crackles in 1.3 notes a run and not 6.0, and bar 108's E5 no longer jumps an octave in every take (`npm run listen -- --against`).
+With the weight for both together, whatever each had of it, 1.7, and the Paganini in 4.0 and not 2.0.
 What did not work: the usual weight and no bite cured that A, but the lighter ones then swung late, 5 to 9 dB softer; and less slowing down (0.75) with a ceiling of 3 was no better.
 
 **The E sounded pressed** (bar 10). "It sounds like a lot of pressure when changing onto the E string." The weight there is light. It was a hiss between the harmonics, through every note of the slur: 18 to 24 dB under the note from 2 to 14 kHz, and quieter with the old, coarse hair. Each bundle had a twist of the string to itself,

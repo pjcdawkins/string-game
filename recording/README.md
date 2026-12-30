@@ -30,6 +30,39 @@ gets a WAV, a browser-to-Node check and a check of the level after the limiter.
 In the report's `Level` line, heard is about 6 dB below dry: a 5 dB step down before
 the limiter, and what the limiter takes off the loudest notes.
 
+## Listening without ears
+
+`npm run listen` plays every piece in Node, three takes each, and says where a note is the right one but sounds wrong. It takes some 4 minutes for all, or 10 to 20 s for a piece.
+
+```bash
+npm run listen                                    # totals, and the worst spots of each piece
+npm run listen -- --score bwv1004-1-allemanda
+npm run listen -- --against main                  # what got better and worse, by bar and beat
+npm run listen -- --heard                         # do the measures agree with a violinist?
+```
+
+`listen.ts` has the measures, each for something that a violinist heard in the pieces and described:
+
+| | What it is | Heard as |
+|---|---|---|
+| crackle | the string slips at random | "it still crackles" |
+| hiss | noise between the harmonics of a settled note | "a lot of pressure" on the E |
+| harsh | a new bow slips several times a period at first | "squeaks", "an overly acute attack" |
+| accent | the start stands out above the rest of the note | "blurt-y" |
+| loud | a slurred line is louder than what led up to it | "musically it's too loud" |
+| pitch | the wrong note (`report.ts`) | |
+
+`heard.json` has those verdicts, with the version of the code that each was about. `--heard` plays these versions again and checks that the measures say the same, good and bad: all 15 do, though the accents by little (6% of the notes, then 4%). The limits in `listen.ts` were set on
+the same verdicts, so this shows that they fit, not that they will hold for the next one. When something new is heard, add it there first: a measure that misses it is not yet good enough.
+Without knowing where to listen, `--against` found both faults of #142 as it first was, the crackling A in bar 9 of the Allemanda and the E in bar 10, among 547 notes.
+Then nine excerpts were judged blind, six of them with a flaw. Three of those sounded wrong to the violinist, and one had an accent on the note after. The other two, both low notes of the cello, were fine: crackle was counted in milliseconds,
+and is now in periods. Two others had a "harsh bow change" that no measure caught, and that is still so (cello Allemande
+bar 4, end; Corrente bars 18 to 19). Crackles heard at the end of two excerpts were first put down to the cutting, but were on two more notes that had been flagged.
+
+There are two grades. A flaw would rule out a take. A blemish is what "a good player on a good cello wouldn't have most of the time. But if I had to select takes for a recording, that bite wouldn't make me exclude it": it is listed only if it is in every take, as then it is the instrument and not chance.
+
+It cannot tell whether a passage is well played, or whether the tone is beautiful. A flaw in the list is a place to listen, not always a fault: slurs in a crescendo are louder on purpose.
+
 ## How it works
 
 1. `score.ts` reads a small text score from `scores/`.
