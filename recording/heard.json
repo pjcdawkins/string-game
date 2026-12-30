@@ -7,5 +7,11 @@
   { "score": "bwv1004-3-sarabanda", "kind": "loud", "version": "949e2fb", "good": true, "heard": "The Sarabandes' downbeats are good" },
   { "score": "bwv1004-2-corrente", "kind": "harsh", "version": "146ef65", "than": "38afb0d", "heard": "Where the main version has squeaks (at bow changes I think), the finer version has a little scratchy bite" },
   { "score": "bwv1007-3-courante", "kind": "harsh", "version": "38afb0d", "than": "1c43e5c", "heard": "Courante has very heavy accents when changing to the C string. I kind of have the impression that every downbow has an overly acute attack" },
-  { "score": "bwv1007-4-sarabande", "kind": "accent", "version": "1c43e5c", "than": "31af2d8", "heard": "Many of the other downbeats/downbows in this Sarabande are quite blurt-y too. [After:] Yes they're much better" }
+  { "score": "bwv1007-4-sarabande", "kind": "accent", "version": "1c43e5c", "than": "31af2d8", "heard": "Many of the other downbeats/downbows in this Sarabande are quite blurt-y too. [After:] Yes they're much better" },
+  { "score": "la-folia", "from": [176, 2], "to": [176, 2], "kind": "crackle", "version": "09e2a62", "good": false, "heard": "[Of a clip that ended there:] crackles at beginning and end" },
+  { "score": "bwv1007-2-allemande", "from": [19, 3], "to": [19, 3], "kind": "crackle", "version": "09e2a62", "good": true, "heard": "A bite onto the open C string, but it's quite realistic so didn't offend me" },
+  { "score": "bwv1007-1-prelude", "from": [21, 1], "to": [21, 1], "kind": "crackle", "version": "09e2a62", "good": true, "heard": "Basically fine, maybe a slight misspeak" },
+  { "score": "bwv1007-5-menuets", "from": [40, 1], "to": [40, 1], "kind": "harsh", "version": "09e2a62", "good": false, "heard": "A bow misspeaking" },
+  { "score": "bwv1007-5-menuets", "from": [26, 1], "to": [26, 1], "kind": "harsh", "version": "09e2a62", "good": true, "heard": "The rest are ok I think" },
+  { "score": "bwv1004-2-corrente", "from": [45, 1], "to": [45, 1], "kind": "harsh", "version": "09e2a62", "good": false, "heard": "I hear an excessive accent on a G4" }
 ]

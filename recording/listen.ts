@@ -11,9 +11,10 @@ import type { PlannedNote } from "./plan";
 
 export type Flaw = "crackle" | "hiss" | "harsh" | "accent" | "loud";
 
-/** How each is listed, and from where on it is one. The limits were set between what was heard as a fault and what was not. */
-export const FLAWS: Record<Flaw, { from: number; unit: string; what: string }> = {
-  crackle: { from: 8, unit: "ms", what: "slips at random: how much of the note does not repeat from one period to the next, as time at full level" },
+/** How each is listed, and from where on it is one: a take with it would not do for a recording. The limits were set between what was heard as a fault and what was not.
+ * From `mild` on it is a blemish, which a good player has now and then. Only one that comes back in every take says anything about the instrument. */
+export const FLAWS: Record<Flaw, { from: number; mild?: number; unit: string; what: string }> = {
+  crackle: { from: 5, mild: 2, unit: "periods", what: "slips at random: how much of the note does not repeat from one period to the next, as periods at full level" },
   hiss: { from: -25, unit: "dB", what: "noise between the harmonics of a settled note, 2 to 14 kHz, against all of it" },
   harsh: { from: 6, unit: "dB", what: "a new bow that slips several times a period at first: harmonics 5 to 14 against 1 to 4, over those of a sawtooth" },
   accent: { from: 5, unit: "dB", what: "how far the start of a new bow stands out above the rest of the note" },
@@ -53,7 +54,8 @@ function unrepeated(x: Float32Array, from: number, length: number, period: numbe
   return least / length / 2;
 }
 
-/** From its first sound on, how long the string slips at random (ms). A weak start counts for little, as it is hardly heard. */
+/** From its first sound on, how long the string slips at random (periods of the note: a low string needs longer to find its motion, and is not heard to crackle for it).
+ * A weak start counts for little, as it is hardly heard. */
 export function crackle(x: Float32Array, rate: number, { start, end, freq }: Pick<PlannedNote, "start" | "end" | "freq">): number {
   const period = rate / freq;
   const window = Math.round(Math.max(0.01 * rate, 1.6 * period));
@@ -69,7 +71,7 @@ export function crackle(x: Float32Array, rate: number, { start, end, freq }: Pic
   if (powers.length < 4) return 0;
   const usual = [...powers].sort((a, b) => a - b)[Math.floor(0.75 * powers.length)];
   // a trace of it is in every bowed note
-  return (odd.reduce((sum, p, i) => sum + (p > 0.1 * powers[i] ? p : 0), 0) / Math.max(usual, 1e-12)) * 5;
+  return (odd.reduce((sum, p, i) => sum + (p > 0.1 * powers[i] ? p : 0), 0) / Math.max(usual, 1e-12)) * (hop / period);
 }
 
 /** Second-order Butterworth, one way. */
@@ -182,3 +184,4 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
 
 /** What is wrong with a note: each flaw that is past its limit, and by how much. */
 export const flawsOf = (heard: Heard): Flaw[] => (Object.keys(FLAWS) as Flaw[]).filter((f) => (heard[f] ?? -Infinity) > FLAWS[f].from);
+export const blemishesOf = (heard: Heard): Flaw[] => (Object.keys(FLAWS) as Flaw[]).filter((f) => (heard[f] ?? -Infinity) > (FLAWS[f].mild ?? Infinity) && heard[f]! <= FLAWS[f].from);

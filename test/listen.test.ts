@@ -19,7 +19,7 @@ describe("Listening to how a note sounds", () => {
     for (const freq of [196, 440, 987.7, 1567.9]) {
       const x = saw(0.6, freq);
       const n = note(0.05, 0.5, freq * 1.002); // a little out of tune
-      expect(crackle(x, RATE, n)).toBeLessThan(3); // of 8 for a flaw
+      expect(crackle(x, RATE, n)).toBeLessThan(3); // of 5 for a flaw
       expect(hiss(x, upper(x, RATE), RATE, n)).toBeLessThan(-40);
       expect(Math.abs(harshness(x, RATE, n))).toBeLessThan(2);
     }
@@ -30,8 +30,8 @@ describe("Listening to how a note sounds", () => {
     const rand = random(5);
     for (let i = Math.round(0.1 * RATE); i < 0.18 * RATE; i++) x[i] = 0.25 * rand();
     const heard = crackle(x, RATE, note(0.05, 0.5, 440));
-    expect(heard).toBeGreaterThan(30); // of 80 ms, not quite as loud as the tone
-    expect(heard).toBeLessThan(80);
+    expect(heard).toBeGreaterThan(13); // of 35, not quite as loud as the tone
+    expect(heard).toBeLessThan(35);
     // before the note it is not its own
     expect(crackle(x, RATE, note(0.25, 0.5, 440))).toBeLessThan(1);
   });

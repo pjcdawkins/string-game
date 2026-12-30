@@ -69,7 +69,7 @@ if (!isMainThread) {
   --json FILE      keep every measure of every note`);
     process.exit(0);
   }
-  const { FLAWS, flawsOf } = await load("recording/listen.ts");
+  const { FLAWS, blemishesOf, flawsOf } = await load("recording/listen.ts");
 
   /** The code of another revision, in a folder of its own that is kept for next time. */
   const checkout = async (ref) => {
@@ -122,7 +122,7 @@ if (!isMainThread) {
   const totals = (takes) => Object.fromEntries(KINDS.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => flawed(h).includes(k)).length))]));
   const place = ({ bar, beat, name }) => `bar ${String(bar).padStart(3)} beat ${beat.toFixed(2)} ${name.padEnd(3)}`;
   /** Past its limit by how much, in steps that are about as bad for each. */
-  const STEP = { crackle: 10, hiss: 4, harsh: 4, accent: 3, loud: 2 };
+  const STEP = { crackle: 5, hiss: 4, harsh: 4, accent: 3, loud: 2 };
   const how = (kind, heards) => {
     if (kind === "pitch") return [...new Set(heards.flatMap((h) => h.pitch ?? []))].join(", ");
     const values = heards.flatMap((h) => h[kind] ?? []).filter(Number.isFinite);
@@ -173,6 +173,13 @@ if (!isMainThread) {
     process.exit(agree === verdicts.length ? 0 : 1);
   }
 
+  /** Notes that are blemished, no more, but in every take. */
+  const always = (takes) =>
+    takes[0].notes.flatMap((note, i) => Object.keys(FLAWS).flatMap((kind) => {
+      const heards = takes.map((t) => t.heard[i]);
+      return heards.every((h) => [...blemishesOf(h), ...flawsOf(h)].includes(kind)) && !heards.some((h) => flawsOf(h).includes(kind)) ? [`${place(note)} ${how(kind, heards)}`] : [];
+    }));
+
   const scores = args.score ?? readdirSync(path.join(root, "recording/scores")).filter((f) => f.endsWith(".txt") && f !== "double-stops.txt").map((f) => f.slice(0, -4));
   const versions = [...(args.against ? [{ name: args.against, dir: await checkout(args.against) }] : []), { name: "here", dir: root }];
   const jobs = scores.flatMap((score) => versions.flatMap(({ dir, name }) => seeds.map((seed) => ({ score, dir, name, seed }))));
@@ -206,6 +213,8 @@ if (!isMainThread) {
     const shown = args.against ? ["worse ", "better"].flatMap((sign) => listed.filter((s) => s.sign === sign).slice(0, Number(args.worst))) : listed.slice(0, Number(args.worst));
     if (shown.length) console.log(`\n${score}${args.against ? "" : ", the worst:"}`);
     for (const { note, often, text, sign } of shown) console.log(`  ${sign}${sign && " "}${place(note)} ${note.slurred ? "slur" : "bow "}  ${text}, ${often} of ${seeds.length}`);
+    const mild = seeds.length > 1 ? always(takesOf(score, "here")) : [];
+    if (mild.length) console.log(`${shown.length ? "" : `\n${score}\n`}  ${mild.length} with a blemish in every take${args.against ? ` (${always(takesOf(score, args.against)).length} before)` : ""}: ${mild.slice(0, Number(args.worst)).map((m) => m.replace(/ +/g, " ")).join("; ")}`);
   }
   console.log(`\n${((Date.now() - started) / 1000).toFixed(0)} s`);
   process.exit(0);
