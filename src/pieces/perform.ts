@@ -114,6 +114,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     player.bowDir = dir;
   };
 
+  /** A new stroke without the give of the wrist. A cello's has a landing of its own. */
+  const lands = (time: number): void => {
+    if (instrument === "violin") rolls.push({ time, end: Infinity, lands: true, pair: !!player.secondString, give: 1, lengths: [1] });
+  };
+
   /** The string, or two, under the bow. */
   const bowed = (): number[] => [state.stringIdx, ...(player.secondString ? [player.secondString.string] : [])];
 
@@ -163,6 +168,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       }
       again(player.bowDir);
       strokes.push(a.time);
+      lands(a.time);
     }
     if (a.bow !== undefined) {
       drawn = a.bow ? a : undefined;
@@ -179,11 +185,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
         const crossing = bowed().some((s) => !from.includes(s));
         turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && !player.secondString && { drawsIn: instrument }) });
       }
-      if (a.bow && !sinceTurn && instrument === "violin") {
-        const last = rolls[rolls.length - 1];
-        if (last?.end === Infinity) last.end = a.time;
-        rolls.push({ time: a.time, end: Infinity, lands: true, pair: !!player.secondString, give: 1, lengths: [1] });
-      }
+      if (a.bow && !sinceTurn) lands(a.time);
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {

@@ -239,7 +239,14 @@ describe("an elastic wrist", () => {
       return { most: Math.max(...[0.005, 0.02, 0.05, 0.1].map(ratio)), settled: ratio(0.4) };
     })();
     expect(violin.most).toBeLessThan(1.51);
+    expect(violin.most).toBeGreaterThan(1.3); // but as much as that
     expect(violin.settled).toBeLessThan(1); // which is not held down
+    // and so where playing starts in the middle of a slur, on a stroke of its own
+    const { actions, duration, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4( B4/4 C5/4 B4/4)"), { shape: 0, even: 0, gentle: 0, draw: 0 });
+    const { start: from, stop } = notes[2];
+    const again = perform(actions, duration, "violin", from);
+    const [force, speed, place] = (["bowForce", "bowVelocity", "bowPosition"] as const).map((name) => curve(again, name));
+    for (const t of [0.005, 0.02, 0.05]) expect((at(force, from + t) * (1 - at(place, from + t))) / (1 - stop) / Math.abs(at(speed, from + t))).toBeLessThan(1.55);
   });
 
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
