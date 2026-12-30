@@ -10,7 +10,7 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { availableParallelism, tmpdir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -59,6 +59,7 @@ if (!isMainThread) {
       help: { type: "boolean", default: false },
     },
   });
+  const { FLAWS, blemishesOf, flawsOf } = await load("recording/listen.ts");
   if (args.help) {
     console.log(`npm run listen -- [options]
   --score NAME     a file in recording/scores; can be given more than once (default: all pieces)
@@ -66,10 +67,12 @@ if (!isMainThread) {
   --worst 8        how many spots to list for each piece
   --against REF    also play them as a branch or commit has them, and say what changed
   --heard          play the versions that recording/heard.json is about, and compare with what was heard
-  --json FILE      keep every measure of every note`);
+  --json FILE      keep every measure of every note
+
+${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.from} ${f.unit}`).join("\n")}
+  pitch    the wrong note, or none`);
     process.exit(0);
   }
-  const { FLAWS, blemishesOf, flawsOf } = await load("recording/listen.ts");
 
   /** The code of another revision, in a folder of its own that is kept for next time. */
   const checkout = async (ref) => {
@@ -87,7 +90,10 @@ if (!isMainThread) {
       await mkdir(fresh, { recursive: true });
       execFileSync("tar", ["-xf", "-", "-C", fresh], { input: git("archive", sha) });
       await symlink(path.join(root, "node_modules"), path.join(fresh, "node_modules"), "dir");
-      await rename(fresh, dir);
+      await rename(fresh, dir).catch(async (error) => {
+        if (!existsSync(dir)) throw error;
+        await rm(fresh, { recursive: true }); // another run was first
+      });
     }
     return dir;
   };
@@ -160,12 +166,13 @@ if (!isMainThread) {
           })
         );
         const values = all.map((h) => h[v.kind]).filter(Number.isFinite).sort((a, b) => a - b);
-        return { share: mean(all.map((h) => (flawed(h).includes(v.kind) ? 1 : 0))), middle: values[values.length >> 1] };
+        return { of: all.length, share: mean(all.map((h) => (flawed(h).includes(v.kind) ? 1 : 0))), middle: values[values.length >> 1] };
       };
       const [here, there] = [share(v.version), v.than && share(v.than)];
-      const ok = v.than ? here.share < 0.75 * there.share : v.good ? here.share < 0.34 : here.share > 0.66;
+      // a verdict on nothing that was measured is no agreement
+      const ok = !here.of || there?.of === 0 ? false : v.than ? here.share < 0.75 * there.share : v.good ? here.share < 0.34 : here.share > 0.66;
       agree += ok ? 1 : 0;
-      const say = (s) => `${(100 * s.share).toFixed(0)}% (middle ${s.middle?.toFixed(1)} ${FLAWS[v.kind]?.unit ?? ""})`;
+      const say = (s) => !s.of ? "no note there was measured" : `${(100 * s.share).toFixed(0)}% (middle ${s.middle?.toFixed(1)} ${FLAWS[v.kind]?.unit ?? ""})`;
       const where = v.from ? ` bars ${v.from.join(":")} to ${v.to.join(":")}` : "";
       console.log(`${ok ? "agrees " : "DIFFERS"} ${v.score}${where}, ${v.kind}: ${say(here)}${there ? `, for ${say(there)} before` : ""}\n        heard: ${v.than ? "better" : v.good ? "good" : "bad"}, "${v.heard}"`);
     }
