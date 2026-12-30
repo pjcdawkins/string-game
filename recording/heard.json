@@ -13,5 +13,6 @@
   { "score": "bwv1007-1-prelude", "from": [21, 1], "to": [21, 1], "kind": "crackle", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "Basically fine, maybe a slight misspeak" },
   { "score": "bwv1007-5-menuets", "from": [40, 1], "to": [40, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "A bow misspeaking" },
   { "score": "bwv1007-5-menuets", "from": [26, 1], "to": [26, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": true, "heard": "The rest are ok I think" },
-  { "score": "bwv1004-2-corrente", "from": [45, 1], "to": [45, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "I hear an excessive accent on a G4" }
+  { "score": "bwv1004-2-corrente", "from": [45, 1], "to": [45, 1], "kind": "harsh", "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "I hear an excessive accent on a G4" },
+  { "score": "bwv1004-2-corrente", "from": [18, 3], "to": [18, 3], "kind": "crackle", "mild": true, "version": "09e2a62b6048adbe2c5046a37d693de5b4092dbc", "good": false, "heard": "There's a harsh violin B4" }
 ]

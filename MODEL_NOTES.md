@@ -592,6 +592,21 @@ Harsh starts in 7 violin pieces: 5% of 2409 new bows, 6% before. Wrong notes, 4 
 
 On single takes `BETWEEN` alone (0.5) got the A5 to -24, and the shared roll alone (0.6) made 13% of the starts harsh. With all of the roll shared soft notes with half of the hair did not speak on the lower strings: 45 wrong notes in the Giga. The hair's stretch, its spring, the tilt and the heat made next to no difference. What leaves the hair half a sample late is taken off the length of the string, or a high A would be 8 cents flat.
 
+**The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
+3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:
+
+| | Blemishes | Harsh starts | Wrong notes |
+|---|---|---|---|
+| Corrente | 14.5, 0 | 13, 2 | 0, 1.0 |
+| Giga | 16.7, 0 | 57, 37 | 4.0, 2.7 |
+| Allegro assai | 16.5, 0 | 33, 17 | 5.0, 1.0 |
+| Caprice | 15.3, 8.0 | 6.3, 6.3 | 2.3, 2.3 |
+| La Folia | 16.0, 6.3 | 17, 9 | 6.3, 3.0 |
+| God Rest You Merry | 0, 0 | 11, 2.7 | 0.3, 0 |
+
+The Allemanda and the Sarabanda, which hardly lift, are as they were. With 2 the harsh starts stay (Giga 50, Corrente 8.5), and the G4 with them; with 2.5 more so. The speed drawn finely, and not in the player's 30 frames a second, made the Giga harsher (66).
+On the cello, which sinks in from the air (`SINKS_IN`), 2 and 3 brought nothing: Courante and Menuets had two or three more wrong notes at one or the other.
+
 **Heard from a step back** (`HEARD` in `engine.ts`). "It is picking up a lot of hair noise, which is sometimes nice but sometimes too much." So 3.5 dB less treble, around 2.5 kHz, and 8 dB more of the room (`REVERB_WET` 0.275).
 
 **Wrong notes a run**, all 14 pieces, 3 takes each, with a point and then with this: 18.3 and 15.0. La Folia 5.7 and 3.7, Menuets 3.3 and 1.0, Paganini 1.7 and 2.3 (+- 0.3 to 1.2 each). In the Caprice's arpeggios (bars 153 to 155) the open A creaked in most takes with 80% of the hair or all of it, and in none with half,
