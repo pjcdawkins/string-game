@@ -70,7 +70,8 @@ if (!isMainThread) {
   --json FILE      keep every measure of every note
 
 ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.from} ${f.unit}`).join("\n")}
-  pitch    the wrong note, or none`);
+  pitch    the wrong note, or none
+  blemish  a trace of one of these (${Object.entries(FLAWS).filter(([, f]) => f.mild).map(([k, f]) => `${k} over ${f.mild} ${f.unit}`).join(", ")}): listed only where every take has it`);
     process.exit(0);
   }
 
