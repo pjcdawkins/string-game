@@ -223,7 +223,9 @@ describe("an elastic wrist", () => {
     expect(at(carried(force, velocity, steady(0.95), [roll]), 1.03)).toBeCloseTo(2 * at(held, 1.03), 6);
     expect(at(held, 1.3)).toBeCloseTo(2, 6); // and is over on time, though nothing else changes then
     expect(at(held, 1.41)).toBe(at(force, 1.41)); // the next note is its own affair
-    for (const alone of [{ ...roll, pair: true }, { ...roll, give: 0 }]) expect(at(carried(force, velocity, steady(0.9), [alone]), 1.03)).toBe(at(force, 1.03));
+    expect(at(carried(force, velocity, steady(0.9), [{ ...roll, give: 0 }]), 1.03)).toBe(at(force, 1.03));
+    // of two strings each takes as much as alone
+    expect(at(carried(force, velocity, steady(0.9), [{ ...roll, pair: true, length: 1.2 }]), 1.03)).toBeCloseTo(1.5 * at(held, 1.03), 6);
   });
 
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {

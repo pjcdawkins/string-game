@@ -92,7 +92,7 @@ export interface Roll {
   end: number; // when the hands next do something
   pair: boolean; // onto two strings, one or both of them new
   give: number;
-  length: number; // of the string left to sound, as a share of the open one
+  length: number; // of the string left to sound, as a share of the open one; of two, both together
 }
 
 /** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
@@ -372,7 +372,7 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
 const CARRIES = 2;
 
 /** The bow's force, with no more of it on a string it rolls over to than it can carry there: by where the bow is, not where it was meant to be.
- * So the weight comes as the bow gathers speed. Two strings at once are left alone, as each has only its share. */
+ * So the weight comes as the bow gathers speed. Two strings at once take as much as each would alone. */
 export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll[]): Curve {
   if (!rolls.length || !force.length || !velocity.length || !place.length) return force;
   const [forceAt, speedAt, placeAt] = [force, velocity, place].map(reader);
@@ -385,7 +385,7 @@ export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll
     if (time < force[0].time) continue;
     const roll = rolls[next - 1];
     let f = forceAt(time).value;
-    if (roll && !roll.pair && time < until(roll) - 1e-9) {
+    if (roll && time < until(roll) - 1e-9) {
       const most = (CARRIES * Math.abs(speedAt(time).value) * roll.length) / (1 - placeAt(time).value);
       f = loosen(f, Math.min(f, most), roll);
     }

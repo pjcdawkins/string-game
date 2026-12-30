@@ -205,7 +205,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
     }
     const roll = rolls[rolls.length - 1];
-    if (roll && same(roll.time, a.time)) roll.length = Math.max(...sounding().map(({ length }) => length));
+    if (roll && same(roll.time, a.time)) roll.length = sounding().reduce((sum, { length }) => sum + length, 0);
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
     if (a.keep) player.keepFingers(a.keep);
   };
