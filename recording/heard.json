@@ -1,0 +1,11 @@
+[
+  { "score": "bwv1004-1-allemanda", "from": [9, 4.25], "to": [9, 4.25], "kind": "crackle", "version": "146ef65", "good": false, "heard": "It still crackles unfortunately, in that first long slur of the Allemanda" },
+  { "score": "bwv1004-1-allemanda", "from": [9, 4.25], "to": [9, 4.25], "kind": "crackle", "version": "09e2a62", "good": true, "heard": "That fixed it" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3.25], "to": [10, 4.5], "kind": "hiss", "version": "146ef65", "good": false, "heard": "It sounds like a lot of pressure when changing onto the E string" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3.25], "to": [10, 4.5], "kind": "hiss", "version": "09e2a62", "good": true, "heard": "It sounds right" },
+  { "score": "bwv1004-1-allemanda", "from": [10, 3], "to": [10, 3], "kind": "loud", "version": "09e2a62", "good": false, "heard": "Musically it's too loud" },
+  { "score": "bwv1004-3-sarabanda", "kind": "loud", "version": "949e2fb", "good": true, "heard": "The Sarabandes' downbeats are good" },
+  { "score": "bwv1004-2-corrente", "kind": "harsh", "version": "146ef65", "than": "38afb0d", "heard": "Where the main version has squeaks (at bow changes I think), the finer version has a little scratchy bite" },
+  { "score": "bwv1007-3-courante", "kind": "harsh", "version": "38afb0d", "than": "1c43e5c", "heard": "Courante has very heavy accents when changing to the C string. I kind of have the impression that every downbow has an overly acute attack" },
+  { "score": "bwv1007-4-sarabande", "kind": "accent", "version": "1c43e5c", "than": "31af2d8", "heard": "Many of the other downbeats/downbows in this Sarabande are quite blurt-y too. [After:] Yes they're much better" }
+]

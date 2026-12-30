@@ -1,0 +1,212 @@
+/**
+ * Plays the pieces and listens to how each note sounds (recording/listen.ts): which crackle, hiss, start harshly or
+ * with an accent, come out too loud, or at the wrong pitch, and where. No browser and no ears are needed.
+ *
+ *   npm run listen                                   # all pieces: totals, and the worst spots of each
+ *   npm run listen -- --score bwv1004-1-allemanda
+ *   npm run listen -- --against main                 # what got better and worse since
+ *   npm run listen -- --heard                        # do the measures agree with what was heard?
+ */
+import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
+import { execFileSync } from "node:child_process";
+import { existsSync, readdirSync } from "node:fs";
+import { mkdir, readFile, rename, symlink, writeFile } from "node:fs/promises";
+import { availableParallelism, tmpdir } from "node:os";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
+import path from "node:path";
+import { load } from "../e2e/recording-replay.mjs";
+
+const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
+
+/** Plays one take of a piece as the code in `dir` has it, and listens to it as the code here does. */
+async function take({ dir, score, seed }) {
+  const theirs = await import(pathToFileURL(path.join(dir, "e2e/recording-replay.mjs")).href);
+  const { planPerformance } = await theirs.load("recording/plan.ts");
+  const { parseScore } = await theirs.load("recording/score.ts");
+  const { perform } = await theirs.load("src/pieces/perform.ts");
+  const plan = planPerformance(parseScore(await readFile(path.join(dir, "recording/scores", `${score}.txt`), "utf8")), {});
+  const { RATE, QUANTUM } = theirs;
+  const frames = Math.ceil(((plan.duration + 0.5) * RATE) / QUANTUM) * QUANTUM;
+  const { track, strokes } = perform(plan.actions, frames / RATE, plan.instrument);
+  const block = (time) => Math.round((time * RATE) / QUANTUM);
+  const log = {
+    params: track.controls.map(({ time, name, value }) => ({ block: block(time), name, value: Math.fround(value) })),
+    messages: track.strings.map(({ time, ...string }) => ({ block: block(time), data: { type: "selectString", ...string } })),
+    plucks: track.plucks.map(({ time, ...pluck }) => ({ block: block(time), ...pluck })),
+  };
+  const { out, ...taps } = await theirs.replay(log, seed, frames, plan.instrument);
+  const { listen } = await load("recording/listen.ts");
+  const { analyseNotes } = await load("recording/analyse.ts");
+  const { judgeNotes } = await load("recording/report.ts");
+  const heard = listen({ dry: out, ...taps }, RATE, plan.notes, strokes);
+  const at = new Map(plan.notes.map((n, i) => [n, i]));
+  for (const { result: r } of judgeNotes(analyseNotes({ dry: out, ...taps }, RATE, plan.notes), plan.instrument)) heard[at.get(r.note)].pitch = r.verdict === "ok" ? "silent" : r.verdict;
+  return { heard, notes: plan.notes.map(({ bar, beat, name, start, slurred }) => ({ bar, beat, name, start, slurred })) };
+}
+
+if (!isMainThread) {
+  parentPort.postMessage(await take(workerData));
+} else {
+  const { values: args } = parseArgs({
+    options: {
+      score: { type: "string", multiple: true },
+      seeds: { type: "string", default: "3" },
+      worst: { type: "string", default: "8" },
+      against: { type: "string" },
+      heard: { type: "boolean", default: false },
+      json: { type: "string" },
+      help: { type: "boolean", default: false },
+    },
+  });
+  if (args.help) {
+    console.log(`npm run listen -- [options]
+  --score NAME     a file in recording/scores; can be given more than once (default: all pieces)
+  --seeds 3        takes of each: they differ, as a bow's noise does
+  --worst 8        how many spots to list for each piece
+  --against REF    also play them as a branch or commit has them, and say what changed
+  --heard          play the versions that recording/heard.json is about, and compare with what was heard
+  --json FILE      keep every measure of every note`);
+    process.exit(0);
+  }
+  const { FLAWS, flawsOf } = await load("recording/listen.ts");
+
+  /** The code of another revision, in a folder of its own that is kept for next time. */
+  const checkout = async (ref) => {
+    const git = (...a) => execFileSync("git", a, { cwd: root, maxBuffer: 2 ** 28 });
+    let sha;
+    try {
+      sha = String(git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`)).trim();
+    } catch {
+      git("fetch", "--quiet", "origin", ref); // what a pull request had before it was squashed is on GitHub alone
+      sha = String(git("rev-parse", "FETCH_HEAD")).trim();
+    }
+    const dir = path.join(tmpdir(), "string-game-listen", sha);
+    if (!existsSync(dir)) {
+      const fresh = `${dir}.${process.pid}`;
+      await mkdir(fresh, { recursive: true });
+      execFileSync("tar", ["-xf", "-", "-C", fresh], { input: git("archive", sha) });
+      await symlink(path.join(root, "node_modules"), path.join(fresh, "node_modules"), "dir");
+      await rename(fresh, dir);
+    }
+    return dir;
+  };
+
+  /** All takes of all jobs, side by side. */
+  const play = async (jobs) => {
+    const results = [];
+    let next = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(jobs.length, availableParallelism()) }, async () => {
+        while (next < jobs.length) {
+          const i = next++;
+          // a new one for each: two versions of the code in one got in each other's way
+          results[i] = await new Promise((done, fail) => {
+            const worker = new Worker(fileURLToPath(import.meta.url), { workerData: jobs[i] });
+            worker.once("message", done);
+            worker.once("error", fail);
+            worker.once("exit", (code) => fail(new Error(`a take of ${jobs[i].score} ended without a result (${code})`)));
+          });
+        }
+      })
+    );
+    return results;
+  };
+
+  const KINDS = [...Object.keys(FLAWS), "pitch"];
+  const seeds = Array.from({ length: Number(args.seeds) }, (_, i) => i + 1);
+  if (!seeds.length) throw new Error("--seeds needs a whole number");
+  const flawed = (heard) => [...flawsOf(heard), ...(heard.pitch ? ["pitch"] : [])];
+  const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
+  /** How many notes of a take have each flaw, on average. */
+  const totals = (takes) => Object.fromEntries(KINDS.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => flawed(h).includes(k)).length))]));
+  const place = ({ bar, beat, name }) => `bar ${String(bar).padStart(3)} beat ${beat.toFixed(2)} ${name.padEnd(3)}`;
+  /** Past its limit by how much, in steps that are about as bad for each. */
+  const STEP = { crackle: 10, hiss: 4, harsh: 4, accent: 3, loud: 2 };
+  const how = (kind, heards) => {
+    if (kind === "pitch") return [...new Set(heards.flatMap((h) => h.pitch ?? []))].join(", ");
+    const values = heards.flatMap((h) => h[kind] ?? []).filter(Number.isFinite);
+    return `${kind} ${mean(values).toFixed(0)} ${FLAWS[kind].unit}`;
+  };
+  const spots = (takes) =>
+    takes[0].notes
+      .flatMap((note, i) =>
+        KINDS.flatMap((kind) => {
+          const heards = takes.map((t) => t.heard[i]);
+          const often = heards.filter((h) => flawed(h).includes(kind)).length;
+          if (!often) return [];
+          const bad = kind === "pitch" ? 3 : mean(heards.map((h) => Math.min(3, Math.max(0, ((h[kind] ?? -Infinity) - FLAWS[kind].from) / STEP[kind]))));
+          return [{ note, kind, often, bad: (bad * often) / takes.length + often / takes.length, text: how(kind, heards) }];
+        })
+      )
+      .sort((a, b) => b.bad - a.bad);
+
+  if (args.heard) {
+    const verdicts = JSON.parse(await readFile(path.join(root, "recording/heard.json"), "utf8"));
+    const jobs = new Map();
+    for (const v of verdicts) for (const rev of [v.version, v.than].filter(Boolean)) for (const seed of seeds) jobs.set(`${rev} ${v.score} ${seed}`, { rev, score: v.score, seed });
+    const dirs = new Map();
+    for (const { rev } of jobs.values()) if (!dirs.has(rev)) dirs.set(rev, await checkout(rev));
+    const list = [...jobs.values()];
+    const played = await play(list.map(({ rev, ...job }) => ({ ...job, dir: dirs.get(rev) })));
+    const takesOf = (rev, score) => played.filter((_, i) => list[i].rev === rev && list[i].score === score);
+    let agree = 0;
+    for (const v of verdicts) {
+      const share = (rev) => {
+        const all = takesOf(rev, v.score).flatMap((t) =>
+          t.heard.filter((h, i) => {
+            const { bar, beat } = t.notes[i];
+            return (v.kind === "pitch" || h[v.kind] !== undefined) && (!v.from || bar + beat / 100 >= v.from[0] + v.from[1] / 100 - 1e-6) && (!v.to || bar + beat / 100 <= v.to[0] + v.to[1] / 100 + 1e-6);
+          })
+        );
+        const values = all.map((h) => h[v.kind]).filter(Number.isFinite).sort((a, b) => a - b);
+        return { share: mean(all.map((h) => (flawed(h).includes(v.kind) ? 1 : 0))), middle: values[values.length >> 1] };
+      };
+      const [here, there] = [share(v.version), v.than && share(v.than)];
+      const ok = v.than ? here.share < 0.75 * there.share : v.good ? here.share < 0.34 : here.share > 0.66;
+      agree += ok ? 1 : 0;
+      const say = (s) => `${(100 * s.share).toFixed(0)}% (middle ${s.middle?.toFixed(1)} ${FLAWS[v.kind]?.unit ?? ""})`;
+      const where = v.from ? ` bars ${v.from.join(":")} to ${v.to.join(":")}` : "";
+      console.log(`${ok ? "agrees " : "DIFFERS"} ${v.score}${where}, ${v.kind}: ${say(here)}${there ? `, for ${say(there)} before` : ""}\n        heard: ${v.than ? "better" : v.good ? "good" : "bad"}, "${v.heard}"`);
+    }
+    console.log(`\n${agree} of ${verdicts.length} agree`);
+    process.exit(agree === verdicts.length ? 0 : 1);
+  }
+
+  const scores = args.score ?? readdirSync(path.join(root, "recording/scores")).filter((f) => f.endsWith(".txt") && f !== "double-stops.txt").map((f) => f.slice(0, -4));
+  const versions = [...(args.against ? [{ name: args.against, dir: await checkout(args.against) }] : []), { name: "here", dir: root }];
+  const jobs = scores.flatMap((score) => versions.flatMap(({ dir, name }) => seeds.map((seed) => ({ score, dir, name, seed }))));
+  const started = Date.now();
+  const played = await play(jobs);
+  if (args.json) await writeFile(args.json, JSON.stringify(jobs.map(({ score, name, seed }, i) => ({ score, name, seed, ...played[i] }))));
+  const takesOf = (score, name) => played.filter((_, i) => jobs[i].score === score && jobs[i].name === name);
+  const row = (label, cells) => `${label.padEnd(26)}${cells.map((c) => String(c).padStart(args.against ? 15 : 9)).join("")}`;
+  console.log(`Notes with each flaw, a take (mean of ${seeds.length})${args.against ? `: ${args.against} -> here` : ""}`);
+  console.log(row("", [...KINDS, "of"]));
+  const sums = versions.map(() => Object.fromEntries(KINDS.map((k) => [k, 0])));
+  const cells = (each) => KINDS.map((k) => each.map((t) => t[k].toFixed(1)).join(" -> "));
+  for (const score of scores) {
+    const each = versions.map(({ name }) => totals(takesOf(score, name)));
+    each.forEach((t, v) => KINDS.forEach((k) => (sums[v][k] += t[k])));
+    console.log(row(score, [...cells(each), takesOf(score, "here")[0].notes.length]));
+  }
+  console.log(row("all", cells(sums)));
+  for (const score of scores) {
+    const now = spots(takesOf(score, "here"));
+    const before = args.against ? spots(takesOf(score, args.against)) : [];
+    const key = ({ note, kind }) => `${kind} ${note.bar} ${note.beat} ${note.name}`;
+    const badness = (list) => new Map(list.map((s) => [key(s), s.bad]));
+    const [was, is] = [badness(before), badness(now)];
+    const listed = args.against
+      ? [
+          ...now.map((s) => ({ ...s, change: s.bad - (was.get(key(s)) ?? 0) })).filter((s) => s.change > 1).map((s) => ({ ...s, sign: "worse " })),
+          ...before.map((s) => ({ ...s, change: s.bad - (is.get(key(s)) ?? 0) })).filter((s) => s.change > 1).map((s) => ({ ...s, sign: "better" })),
+        ].sort((a, b) => b.sign.localeCompare(a.sign) || b.change - a.change)
+      : now.map((s) => ({ ...s, sign: "" }));
+    const shown = args.against ? ["worse ", "better"].flatMap((sign) => listed.filter((s) => s.sign === sign).slice(0, Number(args.worst))) : listed.slice(0, Number(args.worst));
+    if (shown.length) console.log(`\n${score}${args.against ? "" : ", the worst:"}`);
+    for (const { note, often, text, sign } of shown) console.log(`  ${sign}${sign && " "}${place(note)} ${note.slurred ? "slur" : "bow "}  ${text}, ${often} of ${seeds.length}`);
+  }
+  console.log(`\n${((Date.now() - started) / 1000).toFixed(0)} s`);
+  process.exit(0);
+}

@@ -17,6 +17,7 @@
     "reference": "node scripts/reference.mjs",
     "attack-maps": "node scripts/attack-maps.mjs",
     "loudness-chart": "node scripts/loudness-chart.mjs",
+    "listen": "node scripts/listen.mjs",
     "speed-chart": "node scripts/speed-chart.mjs",
     "before-after": "node scripts/before-after.mjs",
     "e2e": "vite build && node e2e/smoke.mjs",
