@@ -98,7 +98,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   let maxDrift = 0;
   let outOfBow = 0;
   const turns: Turn[] = [];
-  const rolls: Roll[] = []; // onto another string in mid-stroke
+  const rolls: Roll[] = []; // onto another string in mid-stroke, or landings
   const catches: { time: number; end: number }[] = []; // onto an open one
   const settled: Curve = []; // the bow's force without any bite, on all the strings under it
   const aim: Curve = []; // the speed the bow is heading for
@@ -179,6 +179,11 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
         const crossing = bowed().some((s) => !from.includes(s));
         turns.push({ time: a.time, end: Infinity, crossing, period: 0, share: 1, give: a.give!, ...(a.gentle && { gentle: a.gentle }), ...(crossing && !player.secondString && { drawsIn: instrument }) });
       }
+      if (a.bow && !sinceTurn && instrument === "violin") {
+        const last = rolls[rolls.length - 1];
+        if (last?.end === Infinity) last.end = a.time;
+        rolls.push({ time: a.time, end: Infinity, lands: true, pair: !!player.secondString, give: 1, lengths: [1] });
+      }
       if (a.bow === player.bowDir) again(a.bow);
       player.bowDir = a.bow;
       if (a.bow !== 0) {
@@ -252,7 +257,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
 function withGive(controls: Track["controls"], { aim, turns, settled, rolls, catches }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[]; catches: { time: number; end: number }[] }): Track["controls"] {
   const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
   const turned = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
-  const rolled = giveAtRolls(turned.velocity, turned.force, settled, rolls);
+  const rolled = giveAtRolls(turned.velocity, turned.force, settled, rolls.filter((r) => !r.lands));
   const { velocity, force } = giveAtCatches(rolled.velocity, rolled.force, catches);
   return [
     ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),

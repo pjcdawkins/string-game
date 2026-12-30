@@ -141,12 +141,13 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
   };
 
   const KINDS = [...Object.keys(FLAWS), "pitch"];
+  const COLUMNS = [...KINDS, "blemish"];
   const seeds = Array.from({ length: Number(args.seeds) }, (_, i) => i + 1);
   if (!seeds.length) throw new Error("--seeds needs a whole number");
   const flawed = (heard) => [...flawsOf(heard), ...(heard.pitch ? ["pitch"] : [])];
   const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
   /** How many notes of a take have each flaw, on average. */
-  const totals = (takes) => Object.fromEntries(KINDS.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => flawed(h).includes(k)).length))]));
+  const totals = (takes) => Object.fromEntries(COLUMNS.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => (k === "blemish" ? blemishesOf(h).length : flawed(h).includes(k))).length))]));
   const place = ({ bar, beat, name }) => `bar ${String(bar).padStart(3)} beat ${beat.toFixed(2)} ${name.padEnd(3)}`;
   /** Past its limit by how much, in steps that are about as bad for each. */
   const STEP = { crackle: 5, hiss: 4, harsh: 4, accent: 3, loud: 2 };
@@ -187,7 +188,7 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
           })
         );
         const values = all.map((h) => h[v.kind]).filter(Number.isFinite).sort((a, b) => a - b);
-        return { of: all.length, share: mean(all.map((h) => (flawed(h).includes(v.kind) ? 1 : 0))), middle: values[values.length >> 1] };
+        return { of: all.length, share: mean(all.map((h) => ([...flawed(h), ...(v.mild ? blemishesOf(h) : [])].includes(v.kind) ? 1 : 0))), middle: values[values.length >> 1] };
       };
       const [here, there] = [share(v.version), v.than && share(v.than)];
       // a verdict on nothing that was measured is no agreement
@@ -217,12 +218,12 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
   const takesOf = (score, name) => played.filter((_, i) => jobs[i].score === score && jobs[i].name === name);
   const row = (label, cells) => `${label.padEnd(26)}${cells.map((c) => String(c).padStart(args.against ? 15 : 9)).join("")}`;
   console.log(`Notes with each flaw, a take (mean of ${seeds.length})${args.against ? `: ${args.against} -> here` : ""}`);
-  console.log(row("", [...KINDS, "of"]));
-  const sums = versions.map(() => Object.fromEntries(KINDS.map((k) => [k, 0])));
-  const cells = (each) => KINDS.map((k) => each.map((t) => t[k].toFixed(1)).join(" -> "));
+  console.log(row("", [...COLUMNS, "of"]));
+  const sums = versions.map(() => Object.fromEntries(COLUMNS.map((k) => [k, 0])));
+  const cells = (each) => COLUMNS.map((k) => each.map((t) => t[k].toFixed(1)).join(" -> "));
   for (const score of scores) {
     const each = versions.map(({ name }) => totals(takesOf(score, name)));
-    each.forEach((t, v) => KINDS.forEach((k) => (sums[v][k] += t[k])));
+    each.forEach((t, v) => COLUMNS.forEach((k) => (sums[v][k] += t[k])));
     console.log(row(score, [...cells(each), takesOf(score, "here")[0].notes.length]));
   }
   console.log(row("all", cells(sums)));

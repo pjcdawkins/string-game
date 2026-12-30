@@ -86,10 +86,11 @@ export interface Turn {
   alone?: number; // ...until the bow comes to another besides, in the same stroke
 }
 
-/** The bow rolling over to another string in mid-stroke. */
+/** The bow with a string that has to find its motion under it: one it rolls over to in mid-stroke, or one it lands on. */
 export interface Roll {
   time: number;
   end: number; // when the hands next do something
+  lands?: boolean; // with a new stroke, and no give of the wrist
   pair: boolean; // onto two strings, one or both of them new
   give: number;
   lengths: number[]; // of each string under it, what is left to sound, as a share of the open one: the second as in the `bowShare` control
@@ -370,8 +371,10 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
 /** The most weight a string takes that a slur brings in, for the bow's speed over its distance from the bridge (as a share of what sounds).
  * Under more it does not swing: it creaks, and sticks and lets go at random, which crackles. A roll slows the bow just where the weight comes on. */
 const CARRIES = 2;
+/** The same for a violin's string that a new stroke meets from the air, or straight from the arm: the bow is only setting off, and more than this gives it an accent. A cello's is let in in its own way (see Ringing). */
+const CARRIES_AT_FIRST = 1.5;
 
-/** The bow's force, with no more of it on a string it rolls over to than it can carry there: by where the bow is, not where it was meant to be.
+/** The bow's force, with no more of it on a string it rolls over to or lands on than it can carry there: by where the bow is, not where it was meant to be.
  * So the weight comes as the bow gathers speed. Of two strings neither gets more than it would take alone; `share` is what the second has of the weight. */
 export function carried(force: Curve, velocity: Curve, place: Curve, share: Curve, rolls: Roll[]): Curve {
   if (!rolls.length || !force.length || !velocity.length || !place.length) return force;
@@ -390,7 +393,7 @@ export function carried(force: Curve, velocity: Curve, place: Curve, share: Curv
       const [one, two] = roll.lengths;
       const second = two === undefined ? 0 : (shareAt?.(time).value ?? 0.5);
       const least = Math.min(one / Math.max(1e-6, 1 - second), two === undefined ? Infinity : two / Math.max(1e-6, second));
-      const most = (CARRIES * Math.abs(speedAt(time).value) * least) / (1 - placeAt(time).value);
+      const most = ((roll.lands ? CARRIES_AT_FIRST : CARRIES) * Math.abs(speedAt(time).value) * least) / (1 - placeAt(time).value);
       f = loosen(f, Math.min(f, most), roll);
     }
     add(out, time, f);

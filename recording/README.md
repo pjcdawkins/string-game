@@ -52,12 +52,11 @@ npm run listen -- --heard                         # do the measures agree with a
 | loud | a slurred line is louder than what led up to it | "musically it's too loud" |
 | pitch | the wrong note (`report.ts`) | |
 
-`heard.json` has those verdicts, with the version of the code that each was about. `--heard` plays these versions again and checks that the measures say the same, good and bad: all 15 do, though the accents by little (6% of the notes, then 4%). The limits in `listen.ts` were set on
+`heard.json` has those verdicts, with the version of the code that each was about. `--heard` plays these versions again and checks that the measures say the same, good and bad: all 16 do, though the accents by little (6% of the notes, then 4%). The limits in `listen.ts` were set on
 the same verdicts, so this shows that they fit, not that they will hold for the next one. When something new is heard, add it there first: a measure that misses it is not yet good enough.
 Without knowing where to listen, `--against` found both faults of #142 as it first was, the crackling A in bar 9 of the Allemanda and the E in bar 10, among 547 notes.
 Then nine excerpts were judged blind, six of them with a flaw. Three of those sounded wrong to the violinist, and one had an accent on the note after. The other two, both low notes of the cello, were fine: crackle was counted in milliseconds,
-and is now in periods. Two others had a "harsh bow change" that no measure caught, and that is still so (cello Allemande
-bar 4, end; Corrente bars 18 to 19). Crackles heard at the end of two excerpts were first put down to the cutting, but were on two more notes that had been flagged.
+and is now in periods. Two others had a "harsh bow change" where nothing was listed. One turned out to be a blemish of 2.1 periods, in every take (Corrente bar 18, B4). The other, an open G of the cello, "slightly harsh", is still not caught (Allemande bar 4). Crackles heard at the end of two excerpts were first put down to the cutting, but were on two more notes that had been flagged.
 
 There are two grades. A flaw would rule out a take. A blemish is what "a good player on a good cello wouldn't have most of the time. But if I had to select takes for a recording, that bite wouldn't make me exclude it": it is listed only if it is in every take, as then it is the instrument and not chance.
 

@@ -229,6 +229,19 @@ describe("an elastic wrist", () => {
       expect(at(carried(force, velocity, steady(0.9), steady(second), [{ ...roll, pair: true, lengths: [0.8, 0.4] }]), 1.03)).toBeCloseTo((least / 0.8) * at(held, 1.03), 6);
   });
 
+  it("lands on a violin's string from the air with no more weight than it can carry as it sets off: that scratched", () => {
+    const violin = ((): { most: number; settled: number } => {
+      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | A4/4 A4/4 A4/4 A4/4"), { articulation: "lifted", shape: 0, even: 0, gentle: 0, draw: 0 });
+      const bow = perform(plan.actions, plan.duration);
+      const [force, speed, place] = (["bowForce", "bowVelocity", "bowPosition"] as const).map((name) => curve(bow, name));
+      // weight for speed over distance from the bridge, on an open string
+      const ratio = (t: number): number => (at(force, bow.strokes[1] + t) * (1 - at(place, bow.strokes[1] + t))) / Math.abs(at(speed, bow.strokes[1] + t));
+      return { most: Math.max(...[0.005, 0.02, 0.05, 0.1].map(ratio)), settled: ratio(0.4) };
+    })();
+    expect(violin.most).toBeLessThan(1.51);
+    expect(violin.settled).toBeLessThan(1); // which is not held down
+  });
+
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
     const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1, lengths: [1] }]);
