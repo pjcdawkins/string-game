@@ -11,7 +11,7 @@ import { Worker, isMainThread, parentPort, workerData } from "node:worker_thread
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { mkdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
-import { availableParallelism, homedir } from "node:os";
+import { availableParallelism, homedir, totalmem } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import path from "node:path";
@@ -110,12 +110,14 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
     return dir;
   };
 
+  /** The longest piece needs 1.7 GB for a take; the rest is for everything else on the computer. */
+  const TAKE_BYTES = 3 * 2 ** 30;
   /** All takes of all jobs, side by side. */
   const play = async (jobs) => {
     const results = [];
     let next = 0;
     await Promise.all(
-      Array.from({ length: Math.min(jobs.length, availableParallelism()) }, async () => {
+      Array.from({ length: Math.min(jobs.length, availableParallelism(), Math.max(1, Math.floor(totalmem() / TAKE_BYTES))) }, async () => {
         while (next < jobs.length) {
           const i = next++;
           // a new one for each: two versions of the code in one got in each other's way

@@ -182,7 +182,8 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
       until = Math.min(from, n.end);
     }
     if (under.length < LINE_NOTES || sounded < 0.8 * BEFORE_S) return;
-    const end = Math.max(...under.map((n) => n.end));
+    // a note can be held on into the next bow
+    const end = Math.min(strokes[i + 1] ?? Infinity, Math.max(...under.map((n) => n.end)));
     heard[notes.indexOf(under[0])].loud = db10(rms(dry, from * rate, end * rate) ** 2) - db10(rms(dry, (from - BEFORE_S) * rate, from * rate) ** 2);
   });
   return heard;
