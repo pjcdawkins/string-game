@@ -82,6 +82,9 @@ describe("Listening to how a note sounds", () => {
     expect(alone[8].accent).toBeGreaterThan(5);
     const shifted = line.map((n) => ({ ...n, start: n.start + 2, end: n.end + 2 }));
     expect(hear([[0, 2, 0.4], [4, 5, 1]], [...before, ...shifted], [...bows, 4])[8].loud).toBeUndefined();
+    // nor after a double stop and a rest, though its two notes last as long together as what leads up to a line
+    const pair = [note(2.5, 3.25, 440), note(2.5, 3.25, 660)];
+    expect(hear([[2.5, 3.25, 0.4], [4, 5, 1]], [...before, ...pair, ...shifted], [...bows, 2.5, 4])[10].loud).toBeUndefined();
   });
 
   it("leaves out what is only touched in passing, and what is too short to judge", () => {

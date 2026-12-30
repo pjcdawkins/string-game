@@ -205,7 +205,7 @@ describe("an elastic wrist", () => {
   it("leans in no more as it rolls over to a quick note than to a longer one: that scratched", () => {
     const steady: Curve = [{ time: 0, value: 0.2 }];
     const heaviest = (seconds: number): number => {
-      const { force } = giveAtRolls(steady, steady, steady, [{ time: 1, end: 1 + seconds, pair: false, give: 1, length: 1 }]);
+      const { force } = giveAtRolls(steady, steady, steady, [{ time: 1, end: 1 + seconds, pair: false, give: 1, lengths: [1] }]);
       return Math.max(...force.map((e) => e.value)) / 0.2;
     };
     for (const quick of [0.12, 0.16]) expect(heaviest(quick)).toBeCloseTo(heaviest(0.4), 6);
@@ -213,24 +213,25 @@ describe("an elastic wrist", () => {
 
   it("puts no more weight on a string it rolls over to than the slow bow can carry where it really is: that crackled", () => {
     const steady = (value: number): Curve => [{ time: 0, value }];
-    const roll = { time: 1, end: 1.4, pair: false, give: 1, length: 0.8 };
+    const roll = { time: 1, end: 1.4, pair: false, give: 1, lengths: [0.8] };
     const { velocity, force } = giveAtRolls(steady(0.1), steady(2), steady(2), [roll]);
-    const most = (place: number, t: number): number => (2 * at(velocity, t) * roll.length) / (1 - place);
-    const held = carried(force, velocity, steady(0.9), [roll]);
+    const most = (place: number, t: number): number => (2 * at(velocity, t) * roll.lengths[0]) / (1 - place);
+    const held = carried(force, velocity, steady(0.9), [], [roll]);
     expect(at(held, 0.9)).toBe(2);
     for (const t of [1, 1.03, 1.06, 1.2]) expect(at(held, t)).toBeCloseTo(Math.min(at(force, t), most(0.9, t)), 6);
     expect(at(held, 1)).toBeLessThan(0.6 * at(held, 1.1)); // it comes with the speed
-    expect(at(carried(force, velocity, steady(0.95), [roll]), 1.03)).toBeCloseTo(2 * at(held, 1.03), 6);
+    expect(at(carried(force, velocity, steady(0.95), [], [roll]), 1.03)).toBeCloseTo(2 * at(held, 1.03), 6);
     expect(at(held, 1.3)).toBeCloseTo(2, 6); // and is over on time, though nothing else changes then
     expect(at(held, 1.41)).toBe(at(force, 1.41)); // the next note is its own affair
-    expect(at(carried(force, velocity, steady(0.9), [{ ...roll, give: 0 }]), 1.03)).toBe(at(force, 1.03));
-    // of two strings each takes as much as alone
-    expect(at(carried(force, velocity, steady(0.9), [{ ...roll, pair: true, length: 1.2 }]), 1.03)).toBeCloseTo(1.5 * at(held, 1.03), 6);
+    expect(at(carried(force, velocity, steady(0.9), [], [{ ...roll, give: 0 }]), 1.03)).toBe(at(force, 1.03));
+    // of two strings the one that takes less for its share of the weight decides
+    for (const [second, least] of [[0.5, 0.4 / 0.5], [0.2, 0.8 / 0.8]])
+      expect(at(carried(force, velocity, steady(0.9), steady(second), [{ ...roll, pair: true, lengths: [0.8, 0.4] }]), 1.03)).toBeCloseTo((least / 0.8) * at(held, 1.03), 6);
   });
 
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
-    const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1, length: 1 }]);
+    const roll = (pair: boolean): ReturnType<typeof giveAtRolls> => giveAtRolls(speed, force, force, [{ time: 1, end: 2, pair, give: 1, lengths: [1] }]);
     const [one, two] = [roll(false), roll(true)];
     expect(at(two.velocity, 1)).toBeLessThan(0.8 * at(one.velocity, 1));
     expect(at(one.velocity, 1.12)).toBeCloseTo(0.3, 6);
@@ -247,7 +248,7 @@ describe("an elastic wrist", () => {
 
   it("is back at speed by the end of a short double stop", () => {
     const [speed, force] = [0.3, 0.4].map((value) => [{ time: 0, value }]);
-    const { velocity } = giveAtRolls(speed, force, force, [{ time: 1, end: 1.2, pair: true, give: 1, length: 1 }]);
+    const { velocity } = giveAtRolls(speed, force, force, [{ time: 1, end: 1.2, pair: true, give: 1, lengths: [1] }]);
     expect(at(velocity, 1.1)).toBeLessThan(0.25);
     expect(at(velocity, 1.199)).toBeGreaterThan(0.99 * 0.3);
     expect(at(velocity, 1.2)).toBe(0.3);

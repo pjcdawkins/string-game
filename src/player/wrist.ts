@@ -92,7 +92,7 @@ export interface Roll {
   end: number; // when the hands next do something
   pair: boolean; // onto two strings, one or both of them new
   give: number;
-  length: number; // of the string left to sound, as a share of the open one; of two, both together
+  lengths: number[]; // of each string under it, what is left to sound, as a share of the open one: the second as in the `bowShare` control
 }
 
 /** Strokes with their life early: a note speaks, is at its fullest, and eases a little, but for those that are long. Where the bow is
@@ -372,12 +372,13 @@ export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls
 const CARRIES = 2;
 
 /** The bow's force, with no more of it on a string it rolls over to than it can carry there: by where the bow is, not where it was meant to be.
- * So the weight comes as the bow gathers speed. Two strings at once take as much as each would alone. */
-export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll[]): Curve {
+ * So the weight comes as the bow gathers speed. Of two strings neither gets more than it would take alone; `share` is what the second has of the weight. */
+export function carried(force: Curve, velocity: Curve, place: Curve, share: Curve, rolls: Roll[]): Curve {
   if (!rolls.length || !force.length || !velocity.length || !place.length) return force;
   const [forceAt, speedAt, placeAt] = [force, velocity, place].map(reader);
+  const shareAt = share.length ? reader(share) : null;
   const until = ({ time, end }: Roll): number => Math.min(end, time + BITE_S + 0.04);
-  const times = [...new Set([...[...force, ...velocity, ...place].map((e) => e.time), ...rolls.flatMap((r) => [r.time, until(r)])])].sort((a, b) => a - b);
+  const times = [...new Set([...[...force, ...velocity, ...place, ...share].map((e) => e.time), ...rolls.flatMap((r) => [r.time, until(r)])])].sort((a, b) => a - b);
   const out: Curve = [];
   let next = 0; // the first still to come
   for (const time of times) {
@@ -386,7 +387,10 @@ export function carried(force: Curve, velocity: Curve, place: Curve, rolls: Roll
     const roll = rolls[next - 1];
     let f = forceAt(time).value;
     if (roll && time < until(roll) - 1e-9) {
-      const most = (CARRIES * Math.abs(speedAt(time).value) * roll.length) / (1 - placeAt(time).value);
+      const [one, two] = roll.lengths;
+      const second = two === undefined ? 0 : (shareAt?.(time).value ?? 0.5);
+      const least = Math.min(one / Math.max(1e-6, 1 - second), two === undefined ? Infinity : two / Math.max(1e-6, second));
+      const most = (CARRIES * Math.abs(speedAt(time).value) * least) / (1 - placeAt(time).value);
       f = loosen(f, Math.min(f, most), roll);
     }
     add(out, time, f);

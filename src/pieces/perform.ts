@@ -148,7 +148,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const caught = catches[catches.length - 1];
     if (caught?.end === Infinity && (starts || handsMove(a))) caught.end = a.time;
     if (a.catches && !starts) catches.push({ time: a.time, end: Infinity });
-    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give, length: 1 });
+    if (a.give && a.bow === undefined && !starts) rolls.push({ time: a.time, end: Infinity, pair: !!player.secondString, give: a.give, lengths: [1] });
     if (a.bow === undefined && starts && player.bowDir !== 0) {
       if (sinceTurn) turns[turns.length - 1].end = a.time;
       sinceTurn = false;
@@ -205,7 +205,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (instrument === "violin") turn.share = (1 - player.bowPos) / Math.max(...sounding().map(({ length }) => length));
     }
     const roll = rolls[rolls.length - 1];
-    if (roll && same(roll.time, a.time)) roll.length = sounding().reduce((sum, { length }) => sum + length, 0);
+    if (roll && same(roll.time, a.time)) roll.lengths = sounding().map(({ length }) => length);
     if (a.pluck !== undefined) player.pluckLeftHand(a.pluck);
     if (a.keep) player.keepFingers(a.keep);
   };
@@ -285,7 +285,7 @@ function drifting(track: Track, rolls: Roll[]): (time: number) => number | undef
   track.controls = [
     ...track.controls.filter(({ name }) => name !== "bowPosition" && name !== "bowForce"),
     ...place.map((e) => ({ ...e, name: "bowPosition" as const })),
-    ...carried(leanIn(curve("bowForce"), wanted, place), curve("bowVelocity"), place, rolls).map((e) => ({ ...e, name: "bowForce" as const })),
+    ...carried(leanIn(curve("bowForce"), wanted, place), curve("bowVelocity"), place, curve("bowShare"), rolls).map((e) => ({ ...e, name: "bowForce" as const })),
   ].sort((a, b) => a.time - b.time);
   let i = 0;
   return (time) => {

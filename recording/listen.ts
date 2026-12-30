@@ -96,7 +96,7 @@ function filtered(x: Float32Array, rate: number, cut: number, high: boolean): Fl
 export const upper = (x: Float32Array, rate: number): Float32Array =>
   filtered(filtered(filtered(filtered(x, rate, 2000, true), rate, 2000, true), rate, 14000, false), rate, 14000, false);
 
-/** The noise between the harmonics in the second half of the note (dB against all of it). `high` is `upper` of the same string. */
+/** The noise between the harmonics in the second half of the note (dB against all of it), NaN if it hardly sounds. `high` is `upper` of the same string. */
 export function hiss(x: Float32Array, high: Float32Array, rate: number, { start, end, freq }: Pick<PlannedNote, "start" | "end" | "freq">): number {
   const window = Math.round(0.02 * rate);
   const levels = [0.5, 0.62, 0.74].flatMap((share) => {
@@ -162,9 +162,10 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
     const x = strings[note.string];
     const alone = !together || !notes.some((n) => n !== note && n.start < note.end - 0.01 && n.end > note.start + 0.01);
     const newBow = strokes.some((t) => Math.abs(t - note.start) < 0.003);
+    const noise = hiss(x, highs[note.string], rate, note);
     return {
       crackle: crackle(x, rate, note),
-      hiss: hiss(x, highs[note.string], rate, note),
+      ...(Number.isFinite(noise) && { hiss: noise }), // there is none to measure where the string hardly sounds
       ...(alone && newBow && { harsh: harshness(x, rate, note) }),
       ...(alone && newBow && note.end - note.start > GOES_ON_S && { accent: startsAbove(bowed, rate, note.start, note.end) }),
     };
@@ -172,12 +173,17 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
   // each such line against the 1.5 s before it, listed under its first note
   strokes.forEach((from, i) => {
     const under = notes.filter((n) => n.start > from - 0.003 && n.start < (strokes[i + 1] ?? Infinity) - 0.003 && !n.rolled && !n.grace);
-    const led = notes.filter((n) => n.end > from - BEFORE_S && n.start < from - 0.003);
-    // after a rest nothing leads up to it
-    const sounded = led.reduce((sum, n) => sum + Math.min(from, n.end) - Math.max(from - BEFORE_S, n.start), 0);
+    // after a rest nothing leads up to it; two notes at once are no more sound than one
+    let sounded = 0;
+    let until = from - BEFORE_S;
+    for (const n of [...notes].sort((a, b) => a.start - b.start)) {
+      if (n.start >= from - 0.003 || n.end <= until) continue;
+      sounded += Math.min(from, n.end) - Math.max(until, n.start);
+      until = Math.min(from, n.end);
+    }
     if (under.length < LINE_NOTES || sounded < 0.8 * BEFORE_S) return;
-    const until = Math.max(...under.map((n) => n.end));
-    heard[notes.indexOf(under[0])].loud = db10(rms(dry, from * rate, until * rate) ** 2) - db10(rms(dry, (from - BEFORE_S) * rate, from * rate) ** 2);
+    const end = Math.max(...under.map((n) => n.end));
+    heard[notes.indexOf(under[0])].loud = db10(rms(dry, from * rate, end * rate) ** 2) - db10(rms(dry, (from - BEFORE_S) * rate, from * rate) ** 2);
   });
   return heard;
 }

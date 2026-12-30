@@ -208,7 +208,17 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
   for (const score of scores) {
     const now = spots(takesOf(score, "here"));
     const before = args.against ? spots(takesOf(score, args.against)) : [];
-    const key = ({ note, kind }) => `${kind} ${note.bar} ${note.beat} ${note.name}`;
+    // the same written note comes again in a repeat: which time it is
+    const times = (takes) => {
+      const seen = new Map();
+      return new Map(takes[0].notes.map((note) => {
+        const written = `${note.bar} ${note.beat} ${note.name}`;
+        seen.set(written, (seen.get(written) ?? 0) + 1);
+        return [note, `${written} ${seen.get(written)}`];
+      }));
+    };
+    const which = new Map([...times(takesOf(score, "here")), ...(args.against ? times(takesOf(score, args.against)) : [])]);
+    const key = ({ note, kind }) => `${kind} ${which.get(note)}`;
     const badness = (list) => new Map(list.map((s) => [key(s), s.bad]));
     const [was, is] = [badness(before), badness(now)];
     const listed = args.against
