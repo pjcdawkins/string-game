@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannedNote } from "../recording/plan";
-import { crackle, flawsOf, harshness, hiss, listen, upper } from "../recording/listen";
+import { blemishesOf, crackle, flawsOf, harshness, hiss, listen, upper } from "../recording/listen";
 
 const RATE = 48000;
 const note = (start: number, end: number, freq: number, more: Partial<PlannedNote> = {}): PlannedNote => ({ bar: 1, beat: 1, name: "A4", freq, string: 0, stop: 0, start, end, slurred: false, rolled: false, ...more });
@@ -89,6 +89,31 @@ describe("Listening to how a note sounds", () => {
     // nor after a double stop and a rest, though its two notes last as long together as what leads up to a line
     const pair = [note(2.5, 3.25, 440), note(2.5, 3.25, 660)];
     expect(hear([[2.5, 3.25, 0.4], [4, 5, 1]], [...before, ...pair, ...shifted], [...bows, 2.5, 4])[10].loud).toBeUndefined();
+  });
+
+  it("hears a note that swells late and beyond those around it, but not a stress, nor a late one no louder than the rest", () => {
+    const tone = saw(3, 440);
+    const notes = Array.from({ length: 8 }, (_, i) => note(i * 0.3, (i + 1) * 0.3, 440));
+    const hear = (early: number, rest: number): ReturnType<typeof listen>[number] => {
+      const x = tone.map((v, i) => v * (i < 1.2 * RATE || i >= 1.5 * RATE ? 0.3 : i < 1.3 * RATE ? early : rest));
+      return listen({ dry: x, bowed: x, strings: [x] }, RATE, notes, notes.map((n) => n.start))[4];
+    };
+    expect(hear(0.3, 0.3).blurt).toBeCloseTo(0, 0);
+    expect(blemishesOf(hear(0.2, 0.75))).toContain("blurt");
+    expect(blemishesOf(hear(0.75, 0.6))).not.toContain("blurt");
+    expect(blemishesOf(hear(0.1, 0.3))).not.toContain("blurt");
+    // with too little around it there is no telling
+    const x = tone.map((v) => v * 0.5);
+    expect(listen({ dry: x, bowed: x, strings: [x] }, RATE, notes.slice(0, 3), [0, 0.3, 0.6])[1].blurt).toBeUndefined();
+  });
+
+  it("asks whether a note speaks at each new bow and where a slur crosses to another string, not on the same one", () => {
+    const x = saw(1.5, 440, (h) => (h > 4 ? 3 : 1));
+    const strings = [x, x];
+    const notes = [note(0, 0.3, 440), note(0.3, 0.6, 440, { slurred: true }), note(0.6, 0.9, 440, { slurred: true, string: 1 })];
+    const heard = listen({ dry: x, bowed: x, strings }, RATE, notes, [0]);
+    expect(heard.map((h) => h.misspeak !== undefined)).toEqual([true, false, true]);
+    expect(blemishesOf(heard[2])).toContain("misspeak");
   });
 
   it("leaves out what is only touched in passing, and what is too short to judge", () => {

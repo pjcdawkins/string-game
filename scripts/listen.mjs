@@ -1,6 +1,6 @@
 /**
- * Plays the pieces and listens to how each note sounds (recording/listen.ts): which crackle, hiss, start harshly or
- * with an accent, come out too loud, or at the wrong pitch, and where. No browser and no ears are needed.
+ * Plays the pieces and listens to how each note sounds (recording/listen.ts): which crackle, hiss, do not speak, start
+ * with an accent, blurt out, come too loud or at the wrong pitch, and where. No browser and no ears are needed.
  *
  *   npm run listen                                   # all pieces: totals, and the worst spots of each
  *   npm run listen -- --score bwv1004-1-allemanda
@@ -25,9 +25,16 @@ async function take({ dir, score, seed }) {
   const { planPerformance } = await theirs.load("recording/plan.ts");
   const { parseScore } = await theirs.load("recording/score.ts");
   const { perform } = await theirs.load("src/pieces/perform.ts");
+  const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
   const plan = planPerformance(parseScore(await readFile(path.join(dir, "recording/scores", `${score}.txt`), "utf8")), {});
   const { RATE, QUANTUM } = theirs;
-  const frames = Math.ceil(((plan.duration + 0.5) * RATE) / QUANTUM) * QUANTUM;
+  // as in a recording, so that the same seed gives the same take: a bow's noise depends on when it starts
+  for (const n of plan.notes) {
+    n.start += LEAD_S;
+    n.end += LEAD_S;
+  }
+  for (const a of plan.actions) a.time += LEAD_S;
+  const frames = Math.ceil(((LEAD_S + plan.duration + TAIL_S) * RATE) / QUANTUM) * QUANTUM;
   const { track, strokes } = perform(plan.actions, frames / RATE, plan.instrument);
   const block = (time) => Math.round((time * RATE) / QUANTUM);
   const log = {
@@ -66,12 +73,13 @@ if (!isMainThread) {
   --seeds 3        takes of each: they differ, as a bow's noise does
   --worst 8        how many spots to list for each piece
   --against REF    also play them as a branch or commit has them, and say what changed
-  --heard          play the versions that recording/heard.json is about, and compare with what was heard
+  --heard          play the versions that recording/heard.json and marks.json are about, and compare with what was heard
   --json FILE      keep every measure of every note
 
 ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.from} ${f.unit}`).join("\n")}
   pitch    the wrong note, or none
-  blemish  a trace of one of these (${Object.entries(FLAWS).filter(([, f]) => f.mild).map(([k, f]) => `${k} over ${f.mild} ${f.unit}`).join(", ")}): listed only where every take has it`);
+
+A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map(([k, f]) => `${k} over ${f.mild} ${f.unit}`).join(", ")}. All are counted, but only those that come back in every take are listed.`);
     process.exit(0);
   }
 
@@ -142,16 +150,16 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
   };
 
   const KINDS = [...Object.keys(FLAWS), "pitch"];
-  const COLUMNS = [...KINDS, "blemish"];
+  const MILD = Object.keys(FLAWS).filter((k) => FLAWS[k].mild);
   const seeds = Array.from({ length: Number(args.seeds) }, (_, i) => i + 1);
   if (!seeds.length) throw new Error("--seeds needs a whole number");
   const flawed = (heard) => [...flawsOf(heard), ...(heard.pitch ? ["pitch"] : [])];
   const mean = (list) => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
-  /** How many notes of a take have each flaw, on average. */
-  const totals = (takes) => Object.fromEntries(COLUMNS.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => (k === "blemish" ? blemishesOf(h).length : flawed(h).includes(k))).length))]));
+  /** How many notes of a take have each of these flaws or blemishes, on average. */
+  const totals = (takes, kinds, of) => Object.fromEntries(kinds.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => of(h).includes(k)).length))]));
   const place = ({ bar, beat, name }) => `bar ${String(bar).padStart(3)} beat ${beat.toFixed(2)} ${name.padEnd(3)}`;
   /** Past its limit by how much, in steps that are about as bad for each. */
-  const STEP = { crackle: 5, hiss: 4, harsh: 4, accent: 3, loud: 2 };
+  const STEP = { crackle: 5, hiss: 4, misspeak: 4, accent: 3, blurt: 3, loud: 2 };
   const how = (kind, heards) => {
     if (kind === "pitch") return [...new Set(heards.flatMap((h) => h.pitch ?? []))].join(", ");
     const values = heards.flatMap((h) => h[kind] ?? []).filter(Number.isFinite);
@@ -172,13 +180,15 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
 
   if (args.heard) {
     const verdicts = JSON.parse(await readFile(path.join(root, "recording/heard.json"), "utf8"));
+    const marked = JSON.parse(await readFile(path.join(root, "recording/marks.json"), "utf8"));
     const jobs = new Map();
+    for (const { version: rev, score, seed } of marked) jobs.set(`${rev} ${score} ${seed}`, { rev, score, seed });
     for (const v of verdicts) for (const rev of [v.version, v.than].filter(Boolean)) for (const seed of seeds) jobs.set(`${rev} ${v.score} ${seed}`, { rev, score: v.score, seed });
     const dirs = new Map();
     for (const { rev } of jobs.values()) if (!dirs.has(rev)) dirs.set(rev, await checkout(rev));
     const list = [...jobs.values()];
     const played = await play(list.map(({ rev, ...job }) => ({ ...job, dir: dirs.get(rev) })));
-    const takesOf = (rev, score) => played.filter((_, i) => list[i].rev === rev && list[i].score === score);
+    const takesOf = (rev, score) => played.filter((_, i) => list[i].rev === rev && list[i].score === score && seeds.includes(list[i].seed));
     let agree = 0;
     for (const v of verdicts) {
       const share = (rev) => {
@@ -200,15 +210,51 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
       console.log(`${ok ? "agrees " : "DIFFERS"} ${v.score}${where}, ${v.kind}: ${say(here)}${there ? `, for ${say(there)} before` : ""}\n        heard: ${v.than ? "better" : v.good ? "good" : "bad"}, "${v.heard}"`);
     }
     console.log(`\n${agree} of ${verdicts.length} agree`);
-    process.exit(agree === verdicts.length ? 0 : 1);
+    // pieces that were marked note by note: there the unmarked ones were heard too, and are cleaner
+    let fit = true;
+    for (const kind of [...new Set(marked.flatMap((m) => Object.keys(m.marks)))]) {
+      const count = { found: 0, marked: 0, other: 0, extra: 0, clean: 0 };
+      const missed = [];
+      for (const m of marked) {
+        const { heard, notes } = played[list.findIndex((j) => j.rev === m.version && j.score === m.score && j.seed === m.seed)];
+        const indexes = (names) => names.map((name) => {
+          const i = parseInt(name);
+          const n = notes[i];
+          if (name !== `${i} ${n?.bar}:${n?.beat.toFixed(2)} ${n?.name}`) throw new Error(`${m.score}: "${name}" is not a note of ${m.version}`);
+          return i;
+        });
+        const these = new Set(indexes(m.marks[kind] ?? []));
+        const any = new Set(indexes(Object.values(m.marks).flat()));
+        heard.forEach((h, i) => {
+          if (!these.has(i) && h.crackle === undefined) return; // not listened to
+          const listed = [...flawed(h), ...blemishesOf(h)].includes(kind);
+          if (these.has(i)) {
+            count.marked++;
+            if (listed) count.found++;
+            else missed.push(`${m.score} ${place(notes[i]).replace(/ +/g, " ")}`);
+          } else if (any.has(i)) count.other += listed ? 1 : 0;
+          else {
+            count.clean++;
+            if (listed) count.extra++;
+          }
+        });
+      }
+      const { found, marked: of, other, extra, clean } = count;
+      // what is listed should be marked many times as often as the rest
+      const ok = found / of > 5 * (extra / clean);
+      fit &&= ok;
+      console.log(`${ok ? "fits   " : "DIFFERS"} ${kind}: ${found} of the ${of} notes marked for it are listed, ${other} marked for something else, and ${extra} of ${clean} unmarked`);
+      console.log(`        not listed: ${missed.join("; ") || "none"}`);
+    }
+    process.exit(agree === verdicts.length && fit ? 0 : 1);
   }
 
   /** Notes that are blemished, no more, but in every take. */
   const always = (takes) =>
     takes[0].notes.flatMap((note, i) => Object.keys(FLAWS).flatMap((kind) => {
       const heards = takes.map((t) => t.heard[i]);
-      return heards.every((h) => [...blemishesOf(h), ...flawsOf(h)].includes(kind)) && !heards.some((h) => flawsOf(h).includes(kind)) ? [`${place(note)} ${how(kind, heards)}`] : [];
-    }));
+      return heards.every((h) => [...blemishesOf(h), ...flawsOf(h)].includes(kind)) && !heards.some((h) => flawsOf(h).includes(kind)) ? [{ text: `${place(note)} ${how(kind, heards)}`, over: (mean(heards.map((h) => h[kind])) - FLAWS[kind].mild) / STEP[kind] }] : [];
+    })).sort((a, b) => b.over - a.over);
 
   const scores = args.score ?? readdirSync(path.join(root, "recording/scores")).filter((f) => f.endsWith(".txt") && f !== "double-stops.txt").map((f) => f.slice(0, -4));
   const versions = [...(args.against ? [{ name: args.against, dir: await checkout(args.against) }] : []), { name: "here", dir: root }];
@@ -218,16 +264,18 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
   if (args.json) await writeFile(args.json, JSON.stringify(jobs.map(({ score, name, seed }, i) => ({ score, name, seed, ...played[i] }))));
   const takesOf = (score, name) => played.filter((_, i) => jobs[i].score === score && jobs[i].name === name);
   const row = (label, cells) => `${label.padEnd(26)}${cells.map((c) => String(c).padStart(args.against ? 15 : 9)).join("")}`;
-  console.log(`Notes with each flaw, a take (mean of ${seeds.length})${args.against ? `: ${args.against} -> here` : ""}`);
-  console.log(row("", [...COLUMNS, "of"]));
-  const sums = versions.map(() => Object.fromEntries(COLUMNS.map((k) => [k, 0])));
-  const cells = (each) => COLUMNS.map((k) => each.map((t) => t[k].toFixed(1)).join(" -> "));
-  for (const score of scores) {
-    const each = versions.map(({ name }) => totals(takesOf(score, name)));
-    each.forEach((t, v) => COLUMNS.forEach((k) => (sums[v][k] += t[k])));
-    console.log(row(score, [...cells(each), takesOf(score, "here")[0].notes.length]));
+  for (const [title, columns, of] of [["flaw", KINDS, flawed], ["blemish", MILD, blemishesOf]]) {
+    console.log(`${title === "flaw" ? "" : "\n"}Notes with each ${title}, a take (mean of ${seeds.length})${args.against ? `: ${args.against} -> here` : ""}`);
+    console.log(row("", [...columns, "of"]));
+    const sums = versions.map(() => Object.fromEntries(columns.map((k) => [k, 0])));
+    const cells = (each) => columns.map((k) => each.map((t) => t[k].toFixed(1)).join(" -> "));
+    for (const score of scores) {
+      const each = versions.map(({ name }) => totals(takesOf(score, name), columns, of));
+      each.forEach((t, v) => columns.forEach((k) => (sums[v][k] += t[k])));
+      console.log(row(score, [...cells(each), takesOf(score, "here")[0].notes.length]));
+    }
+    console.log(row("all", cells(sums)));
   }
-  console.log(row("all", cells(sums)));
   for (const score of scores) {
     const now = spots(takesOf(score, "here"));
     const before = args.against ? spots(takesOf(score, args.against)) : [];
@@ -254,7 +302,7 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
     if (shown.length) console.log(`\n${score}${args.against ? "" : ", the worst:"}`);
     for (const { note, often, text, sign } of shown) console.log(`  ${sign}${sign && " "}${place(note)} ${note.slurred ? "slur" : "bow "}  ${text}, ${often} of ${seeds.length}`);
     const mild = seeds.length > 1 ? always(takesOf(score, "here")) : [];
-    if (mild.length) console.log(`${shown.length ? "" : `\n${score}\n`}  ${mild.length} with a blemish in every take${args.against ? ` (${always(takesOf(score, args.against)).length} before)` : ""}: ${mild.slice(0, Number(args.worst)).map((m) => m.replace(/ +/g, " ")).join("; ")}`);
+    if (mild.length) console.log(`${shown.length ? "" : `\n${score}\n`}  ${mild.length} with a blemish in every take${args.against ? ` (${always(takesOf(score, args.against)).length} before)` : ""}: ${mild.slice(0, Number(args.worst)).map((m) => m.text.replace(/ +/g, " ")).join("; ")}`);
   }
   console.log(`\n${((Date.now() - started) / 1000).toFixed(0)} s`);
   process.exit(0);

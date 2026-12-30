@@ -1,7 +1,7 @@
 /**
  * Listens to how each note sounds, where analyse.ts asks only whether it is the right one. Each measure stands
- * for a fault that a violinist heard in the pieces and described; recording/heard.json has what they said, and
- * `npm run listen -- --heard` checks that these measures say the same of the versions they heard.
+ * for a fault that a violinist heard in the pieces and described; recording/heard.json and marks.json have what they
+ * said, and `npm run listen -- --heard` checks that these measures say the same of the versions they heard.
  *
  * They find what is wrong with a note. Whether the music is well played they cannot tell.
  */
@@ -9,15 +9,16 @@ import { median, overlaps, rms } from "./analyse";
 import type { Signals } from "./analyse";
 import type { PlannedNote } from "./plan";
 
-export type Flaw = "crackle" | "hiss" | "harsh" | "accent" | "loud";
+export type Flaw = "crackle" | "hiss" | "misspeak" | "accent" | "blurt" | "loud";
 
 /** How each is listed, and from where on it is one: a take with it would not do for a recording. The limits were set between what was heard as a fault and what was not.
  * From `mild` on it is a blemish, which a good player has now and then. Only one that comes back in every take says anything about the instrument. */
 export const FLAWS: Record<Flaw, { from: number; mild?: number; unit: string; what: string }> = {
   crackle: { from: 5, mild: 2, unit: "periods", what: "slips at random: how much of the note does not repeat from one period to the next, as periods at full level" },
   hiss: { from: -25, unit: "dB", what: "noise between the harmonics of a settled note, 2 to 14 kHz, against all of it" },
-  harsh: { from: 6, unit: "dB", what: "a new bow that slips several times a period at first: harmonics 5 to 14 against 1 to 4, over those of a sawtooth" },
+  misspeak: { from: 14, mild: 5, unit: "dB", what: "a bow, or a string it crosses to, that does not speak: it slips several times a period, and harmonics 5 to 14 stand out over 1 to 4" },
   accent: { from: 5, unit: "dB", what: "how far the start of a new bow stands out above the rest of the note" },
+  blurt: { from: 20, mild: 11, unit: "dB", what: "a new bow whose note swells late and too far: its level over that of the notes around it, and how far below that it starts" },
   loud: { from: 6, unit: "dB", what: "how much louder a line of notes on one bow is than what led up to it: one long note may well be a stress" },
 };
 
@@ -145,6 +146,24 @@ function startsAbove(x: Float32Array, rate: number, start: number, end: number):
   return Math.max(...first) - median(rest);
 }
 
+/** How far from a note its neighbours are looked for, start to start (seconds), and how many it needs: fewer say nothing of what is usual there. */
+const NEAR_S = 1.3;
+const NEIGHBOURS = 3;
+/** Small speakers give little below this (Hz), and the ear hears it as softer than it is. */
+const HEARD_HZ = 150;
+
+/** How far each note stands out from those around it, and how far below its own level it starts, 20 to 80 ms in: the sum of both (dB), NaN with too few notes around.
+ * Neither alone is heard as a fault: a stress starts at once, and a quiet note may well swell. */
+function swells(dry: Float32Array, rate: number, notes: PlannedNote[]): number[] {
+  const x = filtered(dry, rate, HEARD_HZ, true);
+  const level = (from: number, to: number): number => db10(rms(x, from * rate, to * rate) ** 2);
+  const levels = notes.map((n) => level(n.start + 0.02, n.end));
+  return notes.map((note, i) => {
+    const near = notes.flatMap((n, j) => (Math.abs(n.start - note.start) > 0.02 && Math.abs(n.start - note.start) < NEAR_S && !n.rolled && !n.grace ? [levels[j]] : []));
+    return near.length < NEIGHBOURS ? NaN : levels[i] - median(near) + levels[i] - level(note.start + 0.02, note.start + 0.08);
+  });
+}
+
 /** Notes shorter than this (seconds) are over before they could be judged. */
 const SHORTEST_S = 0.11;
 /** The start of a note can stand out only from one that goes on after it. */
@@ -157,16 +176,20 @@ const BEFORE_S = 1.5;
 export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | "strings">, rate: number, notes: PlannedNote[], strokes: number[]): Heard[] {
   const together = overlaps(notes);
   const highs = strings.map((x) => upper(x, rate));
-  const heard = notes.map((note): Heard => {
+  const swell = swells(dry, rate, notes);
+  const heard = notes.map((note, i): Heard => {
     if (note.rolled || note.grace || note.plucked || note.slide || note.end - note.start < SHORTEST_S) return {};
     const x = strings[note.string];
     const alone = !together || !notes.some((n) => n !== note && n.start < note.end - 0.01 && n.end > note.start + 0.01);
     const newBow = strokes.some((t) => Math.abs(t - note.start) < 0.003);
     const noise = hiss(x, highs[note.string], rate, note);
+    // the string a slur comes from, to tell whether it crosses
+    const crosses = i > 0 && notes[i - 1].string !== note.string;
     return {
       crackle: crackle(x, rate, note),
+      ...(newBow && Number.isFinite(swell[i]) && { blurt: swell[i] }),
       ...(Number.isFinite(noise) && { hiss: noise }), // there is none to measure where the string hardly sounds
-      ...(alone && newBow && { harsh: harshness(x, rate, note) }),
+      ...(alone && (newBow || crosses) && { misspeak: harshness(x, rate, note) }),
       ...(alone && newBow && note.end - note.start > GOES_ON_S && { accent: startsAbove(bowed, rate, note.start, note.end) }),
     };
   });

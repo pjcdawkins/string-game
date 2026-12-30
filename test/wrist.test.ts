@@ -246,7 +246,11 @@ describe("an elastic wrist", () => {
     const { start: from, stop } = notes[2];
     const again = perform(actions, duration, "violin", from);
     const [force, speed, place] = (["bowForce", "bowVelocity", "bowPosition"] as const).map((name) => curve(again, name));
-    for (const t of [0.005, 0.02, 0.05]) expect((at(force, from + t) * (1 - at(place, from + t))) / (1 - stop) / Math.abs(at(speed, from + t))).toBeLessThan(1.55);
+    for (const t of [0.005, 0.02, 0.05]) {
+      const ratio = (at(force, from + t) * (1 - at(place, from + t))) / (1 - stop) / Math.abs(at(speed, from + t));
+      expect(ratio).toBeLessThan(1.55);
+      expect(ratio).toBeGreaterThan(0.8); // nor much lighter than planned, which is less than the ceiling here
+    }
   });
 
   it("slows more, and leans in, as the bow rolls over to two strings under a slur", () => {
