@@ -76,6 +76,10 @@ describe("Listening to how a note sounds", () => {
     expect(louder[8].loud).toBeCloseTo(20 * Math.log10(2.5), 0);
     expect(flawsOf(louder[8])).toContain("loud");
     expect(louder.filter((h) => h.loud !== undefined)).toHaveLength(1);
+    // it is over when the next bow starts, though its last note is held on under a loud one
+    const held = [...line.slice(0, 3), note(2.75, 4, 440, { slurred: true })];
+    const next = hear([[0, 2, 0.4], [2, 3, 1], [3, 4, 4]], [...before, ...held, note(3, 4, 660)], [...bows, 2, 3]);
+    expect(next[8].loud).toBeCloseTo(louder[8].loud!, 1);
     const single = note(2, 3, 440);
     const alone = hear([[0, 2, 0.4], [2, 2.1, 2], [2.1, 3, 1]], [...before, single], [...bows, 2]);
     expect(alone[8].loud).toBeUndefined();

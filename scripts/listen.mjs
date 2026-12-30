@@ -106,18 +106,25 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
         await rm(fresh, { recursive: true }); // another run was first
       });
     }
+    const modules = path.join(dir, "node_modules");
+    if (!existsSync(modules)) {
+      // it was another copy of the project that linked it, and has gone since
+      await rm(modules, { force: true });
+      await symlink(path.join(root, "node_modules"), modules, "dir");
+    }
     await utimes(dir, new Date(), new Date());
     return dir;
   };
 
   /** The longest piece needs 1.7 GB for a take; the rest is for everything else on the computer. */
   const TAKE_BYTES = 3 * 2 ** 30;
+  const memory = Math.min(totalmem(), process.constrainedMemory() || Infinity); // a container can have less than the computer
   /** All takes of all jobs, side by side. */
   const play = async (jobs) => {
     const results = [];
     let next = 0;
     await Promise.all(
-      Array.from({ length: Math.min(jobs.length, availableParallelism(), Math.max(1, Math.floor(totalmem() / TAKE_BYTES))) }, async () => {
+      Array.from({ length: Math.min(jobs.length, availableParallelism(), Math.max(1, Math.floor(memory / TAKE_BYTES))) }, async () => {
         while (next < jobs.length) {
           const i = next++;
           // a new one for each: two versions of the code in one got in each other's way
