@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlannedNote } from "../recording/plan";
-import { blemishesOf, crackle, flawsOf, harshness, hiss, listen, upper } from "../recording/listen";
+import { blemishesOf, crackle, flawsOf, gathers, harshness, hiss, listen, placesOf, upper } from "../recording/listen";
 
 const RATE = 48000;
 const note = (start: number, end: number, freq: number, more: Partial<PlannedNote> = {}): PlannedNote => ({ bar: 1, beat: 1, name: "A4", freq, string: 0, stop: 0, start, end, slurred: false, rolled: false, ...more });
@@ -121,5 +121,19 @@ describe("Listening to how a note sounds", () => {
     const [rolled, short] = listen({ dry: x, bowed: x, strings: [x] }, RATE, [note(0, 0.2, 440, { rolled: true }), note(0.3, 0.38, 440)], [0, 0.3]);
     expect(rolled).toEqual({});
     expect(short).toEqual({});
+  });
+
+  it("tells where each note stands, and where a fault gathers", () => {
+    // three to a bow and one to the next, sixteen beats
+    const notes = Array.from({ length: 64 }, (_, i) => note(i * 0.25, (i + 1) * 0.25, 440, { beat: 1 + i / 4, slurred: i % 4 === 1 || i % 4 === 2, string: i % 4 === 2 ? 2 : 1 }));
+    const places = placesOf(notes, notes.filter((n) => !n.slurred).map((n) => n.start));
+    expect(places.slice(0, 4)).toEqual([["beat"], [], ["crossing"], ["back", "light"]]);
+    const share = notes.map((n, i) => (n.slurred ? undefined : i % 8 === 3 ? 1 : 0));
+    const found = gathers(places, share);
+    // no beat follows the last note, so it is not a light one
+    expect(found).toMatchObject([{ place: "light", of: 15 }, { place: "back", of: 16, faults: 8, elsewhere: 0 }]);
+    // as often everywhere is no pattern, nor is a single note
+    expect(gathers(places, notes.map(() => 0.5))).toEqual([]);
+    expect(gathers(places, notes.map((_, i) => (i === 3 ? 1 : 0)))).toEqual([]);
   });
 });

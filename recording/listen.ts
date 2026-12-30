@@ -215,3 +215,52 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
 /** What is wrong with a note: each flaw that is past its limit, and by how much. */
 export const flawsOf = (heard: Heard): Flaw[] => (Object.keys(FLAWS) as Flaw[]).filter((f) => (heard[f] ?? -Infinity) > FLAWS[f].from);
 export const blemishesOf = (heard: Heard): Flaw[] => (Object.keys(FLAWS) as Flaw[]).filter((f) => (heard[f] ?? -Infinity) > (FLAWS[f].mild ?? Infinity) && heard[f]! <= FLAWS[f].from);
+
+/** Where a note can stand that says why it sounds as it does. */
+export const PLACES = {
+  back: "a short bow after one at least twice as long",
+  light: "a light note, the last before a beat, on a bow of its own",
+  beat: "a new bow on a beat",
+  crossing: "a slur onto another string",
+  low: "a new bow on the lowest string",
+} as const;
+export type Place = keyof typeof PLACES;
+
+/** All places that each note stands in. `strokes` as in `listen`. */
+export function placesOf(notes: Pick<PlannedNote, "start" | "end" | "beat" | "string">[], strokes: number[]): Place[][] {
+  const last = Math.max(...notes.map((n) => n.end));
+  const onBeat = (beat: number): boolean => Math.abs(beat - Math.round(beat)) < 0.02;
+  return notes.map((note, i) => {
+    const k = strokes.findIndex((t) => Math.abs(t - note.start) < 0.003);
+    if (k < 0) return i > 0 && notes[i - 1].string !== note.string ? ["crossing"] : [];
+    const end = strokes[k + 1] ?? last;
+    const after = notes.slice(i + 1).find((n) => n.start > note.start + 0.003);
+    const light = !onBeat(note.beat) && after && onBeat(after.beat) && after.start > end - 0.003;
+    const is: Record<Place, boolean> = {
+      back: k > 0 && note.start - strokes[k - 1] >= 1.95 * (end - note.start),
+      light: Boolean(light),
+      beat: onBeat(note.beat),
+      crossing: false,
+      low: note.string === 0,
+    };
+    return (Object.keys(is) as Place[]).filter((p) => is[p]);
+  });
+}
+
+/** Fewer notes than this in a place, or with the fault there, could be chance. */
+const ENOUGH = { notes: 12, faults: 4 };
+/** So many times the share elsewhere is a pattern. */
+const GATHERS = 3;
+
+/** The places in which a fault gathers, the clearest first. `share` is how many of the takes have it at each note, 0 to 1, or undefined where it was not measured. */
+export function gathers(places: Place[][], share: (number | undefined)[]): { place: Place; of: number; faults: number; elsewhere: number }[] {
+  const mean = (list: number[]): number => list.reduce((a, b) => a + b, 0) / Math.max(1, list.length);
+  const measured = share.flatMap((v, i) => (v === undefined ? [] : [{ v, at: places[i] }]));
+  return (Object.keys(PLACES) as Place[])
+    .map((place) => {
+      const here = measured.filter((m) => m.at.includes(place)).map((m) => m.v);
+      return { place, of: here.length, faults: mean(here) * here.length, elsewhere: mean(measured.filter((m) => !m.at.includes(place)).map((m) => m.v)) };
+    })
+    .filter(({ of, faults, elsewhere }) => of >= ENOUGH.notes && faults >= ENOUGH.faults && faults / of > GATHERS * elsewhere)
+    .sort((a, b) => b.faults / b.of - b.elsewhere - (a.faults / a.of - a.elsewhere));
+}
