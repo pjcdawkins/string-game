@@ -32,13 +32,14 @@ the limiter, and what the limiter takes off the loudest notes.
 
 ## Listening without ears
 
-`npm run listen` plays every piece in Node, three takes each, and says where a note is the right one but sounds wrong. It takes some 5 minutes for all, or 10 to 20 s for a piece.
+`npm run listen` plays every piece in Node, three takes each, and says where a note is the right one but sounds wrong. It takes some 6 minutes for all, or 10 to 20 s for a piece.
 
 ```bash
 npm run listen                                    # totals, and the worst spots of each piece
 npm run listen -- --score bwv1004-1-allemanda
 npm run listen -- --against main                  # what got better and worse, by bar and beat
 npm run listen -- --heard                         # do the measures agree with a violinist?
+npm run listen -- --marks                         # the same, with the marked pieces alone
 ```
 
 `listen.ts` has the measures, each for something that a violinist heard in the pieces and described, not all of it in the files below:
@@ -61,17 +62,20 @@ and is now in periods. Two others had a "harsh bow change" where nothing was lis
 
 There are two grades. A flaw would rule out a take. A blemish is what "a good player on a good cello wouldn't have most of the time. But if I had to select takes for a recording, that bite wouldn't make me exclude it": it is listed only if it is in every take, as then it is the instrument and not chance.
 
-Then the Menuets and the Gigue of the first cello suite were marked note by note: 56 of 593 as minor faults, with the rest cleaner than those (`marks.json`, with the version and the seed, as each take is different). `--heard` plays those takes again and counts what the measures list:
+Then four dances were marked note by note, all as minor faults, with the rest cleaner than those (`marks.json`, with the version and the seed, as each take is different). `--marks` plays those takes again, in a minute, and counts what the measures list; `--heard` does so too:
 
-| Marked | Of the marked | Of the 537 left clean |
-|---|---|---|
-| "Doesn't speak" or "harsh" | 37 of 46 | 47 |
-| "Too loud" | 5 of 10 | 5 |
+| | "Doesn't speak" | Left clean | "Too loud" | Left clean |
+|---|---|---|---|---|
+| Menuets, cello | 25 of 30 | 27 of 345 | 5 of 6 | 4 of 345 |
+| Gigue, cello | 12 of 16 | 20 of 192 | 0 of 4 | 1 of 192 |
+| Allemanda, violin | 4 of 6 | 4 of 502 | 16 of 34 | 6 of 502 |
+| Corrente, violin | 1 of 1 | 3 of 329 | 2 of 7 | 12 of 329 |
 
-"Harsh" and "doesn't speak" turned out to be one fault, so there is one measure, `misspeak`. The four loud notes of the Gigue that are missed (bars 9 and 10) are no louder than those around them. "Too quiet" could be marked too and never was, though some notes are 5 to 8 dB under the rest, so nothing checks for that.
+The limits were set on the two cello dances, and tried on the violin's without a change. "Harsh" and "doesn't speak" turned out to be one fault, so there is one measure, `misspeak`. "Too quiet" could be marked too and never was, though some notes are 5 to 8 dB under the rest, so nothing checks for that.
+Half of the notes that are too loud are still not listed. 28 of the 34 in the Allemanda are the fourth semiquaver of a beat on a bow of its own, "which should be light musically speaking": 2 to 5 dB is too much there, and passes elsewhere. A lower limit for such notes found one more for every three that had been left clean, so there is none.
 A marked note of the Menuets misspeaks again in only half of the other takes: chance has a large part in it. So compare counts over several takes, not single notes. A take has the lead-in of a recording, so `--seed 2` of `npm run recording` is the second one here.
 
-Those limits come from two cello dances alone. In the violin's pieces nobody has yet said whether what is listed as a `blurt` (22 notes a take in the Allemanda, 14 in the Corrente) is one or a stress, and no `blurt` has been called a flaw anywhere: 20 dB is above all that were marked.
+After the worst spots comes where a fault gathers, if it does so three times as often there as elsewhere: that points to its cause. The blurts are on short bows after one at least twice as long: 28% of those in the Allemanda, for 2% of the other new bows, and in the Corrente, the Allegro assai and the cello's Prelude, Courante and Menuets too.
 
 It cannot tell whether a passage is well played, or whether the tone is beautiful. A flaw in the list is a place to listen, not always a fault: slurs in a crescendo are louder on purpose.
 

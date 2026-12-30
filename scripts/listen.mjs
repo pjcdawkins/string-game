@@ -6,6 +6,7 @@
  *   npm run listen -- --score bwv1004-1-allemanda
  *   npm run listen -- --against main                 # what got better and worse since
  *   npm run listen -- --heard                        # do the measures agree with what was heard?
+ *   npm run listen -- --marks                        # with the pieces that were marked note by note alone
  */
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { execFileSync } from "node:child_process";
@@ -43,13 +44,13 @@ async function take({ dir, score, seed }) {
     plucks: track.plucks.map(({ time, ...pluck }) => ({ block: block(time), ...pluck })),
   };
   const { out, ...taps } = await theirs.replay(log, seed, frames, plan.instrument);
-  const { listen } = await load("recording/listen.ts");
+  const { listen, placesOf } = await load("recording/listen.ts");
   const { analyseNotes } = await load("recording/analyse.ts");
   const { judgeNotes } = await load("recording/report.ts");
   const heard = listen({ dry: out, ...taps }, RATE, plan.notes, strokes);
   const at = new Map(plan.notes.map((n, i) => [n, i]));
   for (const { result: r } of judgeNotes(analyseNotes({ dry: out, ...taps }, RATE, plan.notes), plan.instrument)) heard[at.get(r.note)].pitch = r.verdict === "ok" ? "silent" : r.verdict;
-  return { heard, notes: plan.notes.map(({ bar, beat, name, start, slurred }) => ({ bar, beat, name, start, slurred })) };
+  return { heard, places: placesOf(plan.notes, strokes), notes: plan.notes.map(({ bar, beat, name, start, slurred }) => ({ bar, beat, name, start, slurred })) };
 }
 
 if (!isMainThread) {
@@ -62,11 +63,12 @@ if (!isMainThread) {
       worst: { type: "string", default: "8" },
       against: { type: "string" },
       heard: { type: "boolean", default: false },
+      marks: { type: "boolean", default: false },
       json: { type: "string" },
       help: { type: "boolean", default: false },
     },
   });
-  const { FLAWS, blemishesOf, flawsOf } = await load("recording/listen.ts");
+  const { FLAWS, PLACES, blemishesOf, flawsOf, gathers } = await load("recording/listen.ts");
   if (args.help) {
     console.log(`npm run listen -- [options]
   --score NAME     a file in recording/scores; can be given more than once (default: all pieces)
@@ -74,6 +76,7 @@ if (!isMainThread) {
   --worst 8        how many spots to list for each piece
   --against REF    also play them as a branch or commit has them, and say what changed
   --heard          play the versions that recording/heard.json and marks.json are about, and compare with what was heard
+  --marks          only those of marks.json, which takes a minute
   --json FILE      keep every measure of every note
 
 ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.from} ${f.unit}`).join("\n")}
@@ -178,8 +181,8 @@ A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map
       )
       .sort((a, b) => b.bad - a.bad);
 
-  if (args.heard) {
-    const verdicts = JSON.parse(await readFile(path.join(root, "recording/heard.json"), "utf8"));
+  if (args.heard || args.marks) {
+    const verdicts = args.heard ? JSON.parse(await readFile(path.join(root, "recording/heard.json"), "utf8")) : [];
     const marked = JSON.parse(await readFile(path.join(root, "recording/marks.json"), "utf8"));
     const jobs = new Map();
     for (const { version: rev, score, seed } of marked) jobs.set(`${rev} ${score} ${seed}`, { rev, score, seed });
@@ -209,13 +212,12 @@ A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map
       const where = v.from ? ` bars ${v.from.join(":")} to ${v.to.join(":")}` : "";
       console.log(`${ok ? "agrees " : "DIFFERS"} ${v.score}${where}, ${v.kind}: ${say(here)}${there ? `, for ${say(there)} before` : ""}\n        heard: ${v.than ? "better" : v.good ? "good" : "bad"}, "${v.heard}"`);
     }
-    console.log(`\n${agree} of ${verdicts.length} agree`);
+    if (args.heard) console.log(`\n${agree} of ${verdicts.length} agree\n`);
     // pieces that were marked note by note: there the unmarked ones were heard too, and are cleaner
     let fit = true;
-    for (const kind of [...new Set(marked.flatMap((m) => Object.keys(m.marks)))]) {
-      const count = { found: 0, marked: 0, other: 0, extra: 0, clean: 0 };
-      const missed = [];
-      for (const m of marked) {
+    for (const kind of Object.keys(FLAWS).filter((k) => marked.some((m) => m.marks[k]?.length))) {
+      const all = { found: 0, of: 0, extra: 0, clean: 0 };
+      const lines = marked.map((m) => {
         const { heard, notes } = played[list.findIndex((j) => j.rev === m.version && j.score === m.score && j.seed === m.seed)];
         const indexes = (names) => names.map((name) => {
           const i = parseInt(name);
@@ -225,26 +227,22 @@ A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map
         });
         const these = new Set(indexes(m.marks[kind] ?? []));
         const any = new Set(indexes(Object.values(m.marks).flat()));
-        heard.forEach((h, i) => {
-          if (!these.has(i) && h.crackle === undefined) return; // not listened to
-          const listed = [...flawed(h), ...blemishesOf(h)].includes(kind);
-          if (these.has(i)) {
-            count.marked++;
-            if (listed) count.found++;
-            else missed.push(`${m.score} ${place(notes[i]).replace(/ +/g, " ")}`);
-          } else if (any.has(i)) count.other += listed ? 1 : 0;
-          else {
-            count.clean++;
-            if (listed) count.extra++;
-          }
-        });
-      }
-      const { found, marked: of, other, extra, clean } = count;
-      // what is listed should be marked many times as often as the rest
-      const ok = found / of > 5 * (extra / clean);
-      fit &&= ok;
-      console.log(`${ok ? "fits   " : "DIFFERS"} ${kind}: ${found} of the ${of} notes marked for it are listed, ${other} marked for something else, and ${extra} of ${clean} unmarked`);
-      console.log(`        not listed: ${missed.join("; ") || "none"}`);
+        const listed = heard.map((h) => [...flawed(h), ...blemishesOf(h)].includes(kind));
+        const clean = heard.flatMap((h, i) => (h.crackle === undefined || any.has(i) ? [] : [listed[i]])); // what was too short is not listened to
+        const missed = [...these].filter((i) => !listed[i]).map((i) => `${notes[i].bar}:${+notes[i].beat.toFixed(2)} ${notes[i].name}`);
+        const [found, extra] = [these.size - missed.length, clean.filter(Boolean).length];
+        all.found += found;
+        all.of += these.size;
+        all.extra += extra;
+        all.clean += clean.length;
+        return `        ${m.score}: ${found} of ${these.size}, and ${extra} of ${clean.length} left clean${missed.length ? `; not ${missed.join(", ")}` : ""}`;
+      });
+      // what is marked should be listed many times as often as the rest
+      const ok = all.found / all.of > 5 * (all.extra / all.clean);
+      // a few marks say little either way
+      const few = all.of < 5;
+      fit &&= ok || few;
+      console.log(`${few ? "too few" : ok ? "fits   " : "DIFFERS"} ${kind}: lists ${all.found} of the ${all.of} notes marked for it, and ${all.extra} of ${all.clean} left clean\n${lines.join("\n")}`);
     }
     process.exit(agree === verdicts.length && fit ? 0 : 1);
   }
@@ -302,7 +300,16 @@ A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map
     if (shown.length) console.log(`\n${score}${args.against ? "" : ", the worst:"}`);
     for (const { note, often, text, sign } of shown) console.log(`  ${sign}${sign && " "}${place(note)} ${note.slurred ? "slur" : "bow "}  ${text}, ${often} of ${seeds.length}`);
     const mild = seeds.length > 1 ? always(takesOf(score, "here")) : [];
+    const takes = takesOf(score, "here");
+    const patterns = Object.keys(FLAWS).flatMap((kind) =>
+      gathers(takes[0].places, takes[0].notes.map((_, i) => {
+        const heards = takes.map((t) => t.heard[i]);
+        return heards.some((h) => h[kind] !== undefined) ? mean(heards.map((h) => ([...flawsOf(h), ...blemishesOf(h)].includes(kind) ? 1 : 0))) : undefined;
+      })).map(({ place: p, of, faults, elsewhere }) => `  ${kind} gathers on ${PLACES[p]}: ${faults.toFixed(0)} of ${of} (${((100 * faults) / of).toFixed(0)}%), ${(100 * elsewhere).toFixed(0)}% elsewhere`)
+    );
+    if (!shown.length && !mild.length && patterns.length) console.log(`\n${score}`);
     if (mild.length) console.log(`${shown.length ? "" : `\n${score}\n`}  ${mild.length} with a blemish in every take${args.against ? ` (${always(takesOf(score, args.against)).length} before)` : ""}: ${mild.slice(0, Number(args.worst)).map((m) => m.text.replace(/ +/g, " ")).join("; ")}`);
+    for (const p of patterns) console.log(p);
   }
   console.log(`\n${((Date.now() - started) / 1000).toFixed(0)} s`);
   process.exit(0);
