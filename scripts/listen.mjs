@@ -10,7 +10,7 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { mkdir, readFile, rename, rm, stat, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, symlink, utimes, writeFile } from "node:fs/promises";
 import { availableParallelism, homedir } from "node:os";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
@@ -90,6 +90,12 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
     const { uid, mode } = await stat(kept);
     if (process.getuid && (uid !== process.getuid() || mode & 0o022)) throw new Error(`${kept} can be written by others`);
     const dir = path.join(kept, sha);
+    // what has not been used for a month, or was left half done a day ago
+    const now = Date.now() / 86400e3;
+    for (const name of readdirSync(kept)) {
+      const old = now - (await stat(path.join(kept, name)).catch(() => ({ mtimeMs: Infinity }))).mtimeMs / 86400e3;
+      if (name !== sha && old > (name.includes(".") ? 1 : 30)) await rm(path.join(kept, name), { recursive: true, force: true });
+    }
     if (!existsSync(dir)) {
       const fresh = `${dir}.${process.pid}`;
       await mkdir(fresh, { recursive: true });
@@ -100,6 +106,7 @@ ${Object.entries(FLAWS).map(([k, f]) => `  ${k.padEnd(9)}${f.what}; over ${f.fro
         await rm(fresh, { recursive: true }); // another run was first
       });
     }
+    await utimes(dir, new Date(), new Date());
     return dir;
   };
 
