@@ -48,6 +48,7 @@ describe("score format", () => {
   it("reports bad bars, low notes and loose slurs", () => {
     expect(validateScore(tiny("1 | D4/4 D4/4 D4/4"))[0]).toMatch(/bar 1: 3024 ticks/);
     expect(validateScore(tiny("1 | F3/1"))[0]).toMatch(/below G3/);
+    expect(["E4/1trb", "B4/1trb", "F4/1tr#", "E4/1tr#", "E4/1tr=", "B4/1tr#", "Bb4/1trb"].map((n) => validateScore(tiny(`1 | ${n}`)).length)).toEqual([1, 1, 1, 0, 0, 0, 0]);
     expect(validateScore(tiny("1 | D4/2( E4/2"))[0]).toMatch(/never ends/);
     expect(() => tiny("1 | H4/1")).toThrow(/bad pitch/);
   });

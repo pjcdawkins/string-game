@@ -281,6 +281,13 @@ export function validateScore(score: Score): string[] {
       const want = b.upbeat ? upbeat : b === last(bars) ? full - upbeat : full;
       if (ticks(b) !== want) problems.push(`bar ${b.number}: ${ticks(b)} ticks, expected ${want}`);
       if (b.chords && b.chords.length !== metre(score, s).beats) problems.push(`bar ${b.number}: ${b.chords.length} chords for ${metre(score, s).beats} beats`);
+      for (const { pitches, trillSign } of [b.items, ...(b.voices ?? [])].flat()) {
+        const top = pitches.length && trillSign ? pitches.reduce((a, c) => (midi(c) > midi(a) ? c : a)) : undefined;
+        if (!top) continue;
+        const letter = "DEFGABC"["CDEFGAB".indexOf(top.letter)];
+        const up = midi({ letter, alter: trillSign === "#" ? 1 : trillSign === "b" ? -1 : 0, octave: top.octave + (letter === "C" ? 1 : 0) }) - midi(top);
+        if (up !== 1 && up !== 2) problems.push(`bar ${b.number}: tr${trillSign} on ${pitchName(top)} is not a semitone or a tone`);
+      }
       for (const voice of b.voices ?? []) {
         if (length(voice) !== want) problems.push(`bar ${b.number}: a voice has ${length(voice)} ticks, expected ${want}`);
         for (const it of voice) {
