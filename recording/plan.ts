@@ -593,7 +593,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
-    above: (p: Pitch, key: Key): Pitch => neighbour(p, 1, key),
+    above: (p: Pitch, key: Key, sign?: Turn): Pitch => neighbour(p, 1, key, sign),
     below: (p: Pitch, key: Key, turn?: Turn): Pitch => neighbour(p, -1, key, turn),
     baroque,
   };

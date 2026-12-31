@@ -261,7 +261,7 @@ export function planVoices(
   extra: Event[],
   frequency: (p: Pitch, string: number, key: Key) => { freq: number; avoidOpen: boolean },
   style: BowStyle,
-  trills: { above: (p: Pitch, key: Key) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
+  trills: { above: (p: Pitch, key: Key, sign?: Turn) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
   passages: Passage[] = [],
   slides = 0,
@@ -303,7 +303,7 @@ export function planVoices(
     if (item.trill || item.turn !== undefined || item.mordent) {
       const top = notes.filter((n) => n.event === event).sort((a, b) => b.midi - a.midi)[0];
       if (top && top.midi === Math.max(...item.pitches.map(midi))) {
-        const pitch = (item.mordent ? trills.below : trills.above)(top.pitch, event.key);
+        const pitch = item.mordent ? trills.below(top.pitch, event.key) : trills.above(top.pitch, event.key, item.trillSign);
         const below = item.turn === undefined ? undefined : trills.below(top.pitch, event.key, item.turn);
         top.trill = { pitch, midi: midi(pitch), until: end, ...(item.mordent && { mordent: true }), ...(below && { below: { pitch: below, midi: midi(below) } }) };
       } else if (!notes.some((n) => n.trill?.until === end)) compromises.push(`${where(event)}: trill on a note tied to the one before, played plain`);
