@@ -14,7 +14,7 @@ const GRIP = { weight: 0.7, most: 1.6, high: 520, power: 0.87, least: 0.28, ahea
 /** The speed a stroke is heading for is its greatest in this time (seconds), or in this share of it. */
 const HEADS = { from: 0.02, to: 0.2, share: 0.75 };
 /** It is up to that in no more than `most` of the stroke, and `blend` after that, or after `leastS`, is as it was planned. The last `left` are for the turn. */
-const UP = { most: 1.6, leastS: 0.12, blend: 0.08, left: 0.012 };
+const UP = { most: 0.4, leastS: 0.12, blend: 0.08, left: 0.012 };
 /** All of the hair is on the string for `flat` seconds, and `rolls` later no less than `least` of it. The fingers begin to roll it back `before` the next stroke.
  * That is for notes up to `high` (Hz), and not at all from so many `octaves` above: there flat hair hisses, and the bow is tilted as it was planned. */
 const HAIR = { flat: 0.1, rolls: 0.3, least: 0.92, before: 0.08, high: 500, octaves: 0.7 };

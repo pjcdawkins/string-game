@@ -414,6 +414,9 @@ Project's from the 1879 Bach-Gesellschaft edition: all 32 bars are the same.
 The slurs differ in nine bars (7, 9, 10, 12, 18, 19, 20, 22 and 26); the ones
 here are the MuseScore file's.
 
+In the cello's Allemande the trill in bar 19 has a natural that the file leaves out: E with F, as in the bar before and the C major around it. The user heard the F#. No other trill or mordent
+has a note that contradicts the ones around it.
+
 `scores/bwv1004-2-corrente.txt` and `scores/bwv1004-4-giga.txt` come from the same
 file. Against the Mutopia Project's encodings (also from the 1879 edition), every
 rhythm, tie and trill is the same and four pitches differ. Nobody has looked these up

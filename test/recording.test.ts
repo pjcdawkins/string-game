@@ -252,6 +252,10 @@ describe("turns, fermatas and marked bows", () => {
     expect(names("C#5/16tu r/8.")).toBe("D5 C#5 B4 C#5");
     expect(names("C5/16tu r/8.")).toBe("D5 C5 Bb4 C5");
     expect(names("E5/16tu r/8.")).toBe("F5 E5 D5 E5");
+    const above = (tr: string): string[] => [...new Set(plan(`1 | E4/4${tr} r/2.`, "G major").notes.map((n) => n.name))].sort();
+    expect(above("tr")).toEqual(["E4", "F#4"]);
+    expect(above("tr=")).toEqual(["E4", "F4"]);
+    expect(formatScore(parseScore("time: 4/4\nsection A\n1 | E4/4tr=( D4/2.)"))).toContain("E4/4tr=(");
     expect(plan("1 | E5/16tu r/8. r/2.").notes.every((n) => n.string === 2)).toBe(true); // D5 is not on the E string
   });
 
@@ -370,6 +374,7 @@ describe("turns, fermatas and marked bows", () => {
     // A4 is one of the violin's loudest
     const loud = (from: number[]): number => (from[1] + from[3]) / (from[0] + from[2]);
     expect(loud(evened)).toBeLessThan(0.9 * loud(plain));
+    for (const b of [0, 2]) expect(evened[b + 1] / evened[b]).toBeLessThan(plain[b + 1] / plain[b]); // each of them, if not as much: the hair is shared out over all four
   });
 
   it("keeps the bow of a soft quick note on the cello near enough to the bridge", () => {
