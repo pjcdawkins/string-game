@@ -27,8 +27,8 @@ import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
-import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
+import { SHORT, noteLevel } from "./loudness";
+import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -598,10 +598,17 @@ export function planVoices(
     stroke.paired = Math.min(1, together.reduce((sum, t) => sum + t, 0) / Math.max(1e-6, full[k] - from));
   });
   // how loud each note comes out, for the bow to even out
+  const loudAt = (notes: PlannedNote[]): number => {
+    const contact = contactFor(notes, 1, on.instrument);
+    return 10 * Math.log10(notes.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, contact) / 10), 0));
+  };
   const evenly = unders.map((under) =>
     under.map((n, i) => {
-      const alone = !planned.some((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
-      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n], 1, on.instrument)) : undefined };
+      const others = planned.filter((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
+      // two that are held together for most of the note are as loud as both; what else there is, chords spread out and passing notes, is left alone
+      const beside = n.rolled || n.grace ? undefined : others.find((o) => !o.rolled && !o.grace && o.string !== n.string && Math.min(o.end, n.end) - Math.max(o.start, n.start) > 0.5 * (n.end - n.start));
+      const level = !others.length ? loudAt([n]) : beside && loudAt([n, beside]);
+      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level, high: n.freq > SHORT.from, own: undefined as number | undefined };
     })
   );
   if (style.even) {
@@ -610,6 +617,13 @@ export function planVoices(
       if (own) Object.assign(line[i], { own, level: line[i].level! + own });
     });
   }
+  if (style.even && style.baroque) leanOnBass(bow, unders, evenly);
+  // and each stroke as a whole, with an even bow: the plan for the bow goes by it
+  bow.forEach((stroke, k) => {
+    const known = evenly[k].filter((n) => n.level !== undefined);
+    const time = known.reduce((sum, n) => sum + n.seconds, 0);
+    stroke.level = time ? known.reduce((sum, n) => sum + n.seconds * (n.level! - (n.own ?? 0)), 0) / time : undefined;
+  });
   markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
   // the bow is planned ahead, and a retake takes time from the note before it

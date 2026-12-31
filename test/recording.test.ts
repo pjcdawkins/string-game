@@ -368,7 +368,8 @@ describe("turns, fermatas and marked bows", () => {
     expect(speeds()).toEqual(speeds(0.8)); // the default
     expect((evened[0] + evened[2]) / (plain[0] + plain[2])).toBeGreaterThan(1.05); // B4 is dull
     // A4 is one of the violin's loudest
-    for (const b of [0, 2]) expect(evened[b + 1] / evened[b]).toBeLessThan(0.95 * (plain[b + 1] / plain[b]));
+    const loud = (from: number[]): number => (from[1] + from[3]) / (from[0] + from[2]);
+    expect(loud(evened)).toBeLessThan(0.9 * loud(plain));
   });
 
   it("keeps the bow of a soft quick note on the cello near enough to the bridge", () => {

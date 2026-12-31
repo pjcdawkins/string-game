@@ -8,16 +8,19 @@ import type { Curve } from "./wrist";
 /**
  * The bow grips the string if its weight is at least `weight` times speed over distance from the bridge (as a share of the string that sounds), all through the
  * stroke and from its first moment: with less, the string slips a second time in each period, which sounds like too little rosin. That is a law of the string, so it is not varied.
- * Above `high` (Hz) it takes less, by that `power` of the pitch, down to `least`: more only hisses there. Lighter notes are slower ones. At first the weight is there `ahead` of the speed, for that share of the speed to come, until `aheadS`, and no longer after `fadesS` more.
+ * More than `most` crackles. Above `high` (Hz) it takes less, by that `power` of the pitch, down to `least`: more only hisses there. Lighter notes are slower ones. At first the weight is there `ahead` of the speed, for that share of the speed to come, until `aheadS`, and no longer after `fadesS` more.
  */
-const GRIP = { weight: 0.7, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
+const GRIP = { weight: 0.7, most: 1.6, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
 /** The speed a stroke is heading for is its greatest in this time (seconds), or in this share of it. */
 const HEADS = { from: 0.02, to: 0.2, share: 0.75 };
 /** It is up to that in no more than `most` of the stroke, and `blend` after that, or after `leastS`, is as it was planned. The last `left` are for the turn. */
-const UP = { most: 0.4, leastS: 0.12, blend: 0.08, left: 0.012 };
+const UP = { most: 1.6, leastS: 0.12, blend: 0.08, left: 0.012 };
 /** All of the hair is on the string for `flat` seconds, and `rolls` later no less than `least` of it. The fingers begin to roll it back `before` the next stroke.
  * That is for notes up to `high` (Hz), and not at all from so many `octaves` above: there flat hair hisses, and the bow is tilted as it was planned. */
 const HAIR = { flat: 0.1, rolls: 0.3, least: 0.92, before: 0.08, high: 500, octaves: 0.7 };
+/** Two strings are gripped alike, each with its share of the weight, but only until they sound, and then the weight is as planned: they leave the bow no room to go further out, and so much for long pulls them
+ * sharp, each by its own amount. The one with less of the weight counts as having the share `least`: the other would be crushed for one that is only brushed. */
+const PAIRED = { untilS: 0.1, fadesS: 0.12, least: 0.35 };
 const STEP_S = 0.004;
 const HAIR_STEP_S = 0.02;
 
@@ -59,13 +62,17 @@ function under(curve: Curve, strokes: Gripping[], own: Curve): Curve {
   return [...kept, ...own, ...after].sort((a, b) => a.time - b.time);
 }
 
-/** The bow's speed and weight, for strokes that grip. `length` is how much of the string sounds, at each time, and `freq` the note it sounds. `off` is how unsteady the arm is, as shares: the weight never wanders to less than it takes to grip. */
+/** The bow's speed and weight, for strokes that grip. `length` is how much of the string sounds, at each time, and `freq` the note it sounds. On two `strings` the weight is shared, `share` of it on the second. `off` is how unsteady the arm is, as shares: the weight never wanders to less than it takes to grip. */
 export function grip(
-  { velocity, force, place, length, freq }: Record<"velocity" | "force" | "place" | "length" | "freq", Curve>,
+  { velocity, force, place, length, freq, strings = [], share: shared = [] }: Record<"velocity" | "force" | "place" | "length" | "freq", Curve> & { strings?: Curve; share?: Curve },
   strokes: Gripping[],
   off: { speed: (time: number) => number; weight: (time: number) => number } = { speed: () => 0, weight: () => 0 }
 ): { velocity: Curve; force: Curve } {
   const [speedAt, weightAt, placeAt, lengthAt, freqAt] = [velocity, force, place, length, freq].map(valueAt);
+  const [stringsAt, sharedAt] = [strings, shared].map(valueAt);
+  /** How much more weight it takes on two strings, `u` seconds into the stroke, for the one with less of it to have enough. */
+  const forBoth = (time: number, u: number): number =>
+    stringsAt(time) > 1 ? (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time))) : 1;
   const speeds: Curve = [];
   const weights: Curve = [];
   for (const { time: from, end, upS } of strokes) {
@@ -87,7 +94,8 @@ export function grip(
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
       const least = (gripFor(freqAt(time)) * Math.max(GRIP.ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
-      weights.push({ time, value: Math.max(weightAt(time) * (1 + off.weight(time)), least) });
+      const most = (GRIP.most * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
+      weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
   }
   const wandered = (curve: Curve, by: (time: number) => number): Curve => curve.map(({ time, value }) => ({ time, value: value * (1 + by(time)) }));

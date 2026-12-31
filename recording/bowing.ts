@@ -265,7 +265,7 @@ export interface BowStroke {
   /** One note next to a slur that goes the other way: it wins its hair back. */
   wins?: boolean;
   /** One note off the beat next to a longer slur: it is played lightly, wherever the bow is (see LIGHT). */
-  light?: boolean;
+  light?: number;
   /** Seconds, before a retake cuts it short: it is drawn at the speed of a stroke this long. */
   whole?: number;
   notes: LineNote[];
@@ -277,6 +277,8 @@ export interface BowStroke {
   quickest?: number;
   /** The share of it with two strings sounding. */
   paired?: number;
+  /** How loud it comes out with an even bow (dB, only good for comparing): see loudness.ts. */
+  level?: number;
   /** The share of it on the lower two strings. */
   low?: number;
   /** It starts on two strings at once. */
@@ -384,16 +386,16 @@ const EVENED = { less: -6, more: 3 };
 const NOTICED_S = 0.08;
 
 /** How much more bow (dB) each note gets for that, in order: `even` is 0 for none, and 1 for as much as it takes. Notes
- * that are too short to be weighed go as the one before under the same bow; one that has a bow of its own (`turns`) is left alone. */
-export function evenLine(notes: { seconds: number; level?: number; turns?: boolean }[], even: number): number[] {
+ * that are too short to be weighed go as the one before under the same bow; one that has a bow of its own (`turns`) is left alone. A very `high` one is soft by nature, and gets no more for it: with a faster bow it hisses. */
+export function evenLine(notes: { seconds: number; level?: number; turns?: boolean; high?: boolean }[], even: number): number[] {
   const weighs = (seconds: number): number => Math.max(0, Math.min(1, (seconds - NOTICED_S) / (WEIGHED_S - NOTICED_S)));
   const weighed = notes.filter((n) => n.level !== undefined);
   const time = weighed.reduce((sum, n) => sum + weighs(n.seconds) * n.seconds, 0);
   const usual = time && weighed.reduce((sum, n) => sum + weighs(n.seconds) * n.seconds * n.level!, 0) / time;
   let own = 0;
-  return notes.map(({ seconds, level, turns }) => {
+  return notes.map(({ seconds, level, turns, high }) => {
     if (level === undefined || turns) own = 0;
-    if (level !== undefined) own += weighs(seconds) * (Math.max(EVENED.less, Math.min(EVENED.more, even * (usual - level))) - own);
+    if (level !== undefined) own += weighs(seconds) * (Math.max(EVENED.less, Math.min(high ? 0 : EVENED.more, even * (usual - level))) - own);
     return own;
   });
 }
@@ -443,12 +445,25 @@ export function evenOut(strokes: BowStroke[], ends: number[], under: { time: num
     if (stroke.light) {
       for (const s of own) s.share = Math.min(1, s.share);
       if (joined[k] && around !== undefined && levels.length === 1 && own.length === 1) {
-        const over = under[k][0].level! - (under[k][0].own ?? 0) + db(own[0].share * weight * LIGHT.bow) - (around - LIGHT.under);
+        const over = under[k][0].level! - (under[k][0].own ?? 0) + db(own[0].share * weight * LIGHT.bow ** stroke.light) - (around - LIGHT.under * stroke.light);
         if (over > 0) own[0].share = Math.max(LIGHT.least, own[0].share * 10 ** (-over / 20));
       }
     } else around = levels.length ? levels.reduce((a, b) => a + b, 0) / levels.length + db(weight) + db(eased) / 2 : undefined;
   });
   return shares;
+}
+
+/** The bass of a broken chord carries it. Where it goes by quickly, in under `quick` seconds, the note after it is taken for the beat, so the first note of a slur on a beat gets so much more bow (dB) if the line leaps up from it by this much
+ * (semitones) or more. A slower one is heard anyway, and accents do not add up. */
+const BASS = { more: 2.5, leap: 5, quick: 0.3 };
+export function leanOnBass(strokes: BowStroke[], under: { freq: number; rolled?: boolean }[][], heard: { seconds: number; level?: number; own?: number }[][]): void {
+  strokes.forEach(({ notes: [{ event }] }, k) => {
+    const [bass, next] = under[k];
+    const own = heard[k][0];
+    if (!next || bass.rolled || own.level === undefined || own.seconds > BASS.quick || !Number.isInteger(event.beat) || 12 * Math.log2(next.freq / bass.freq) < BASS.leap - 0.5) return;
+    own.own = (own.own ?? 0) + BASS.more;
+    own.level += BASS.more;
+  });
 }
 
 /** A note counts as loud from so many dB over the usual one on, and wholly so from there. */
@@ -597,6 +612,19 @@ const SHAPE = { from: 0.5, opens: 0.75, sung: 2, leans: 0.03, most: 0.2, heel: 0
  * it lies `under` the slur before it (dB), with no less than `least` of its bow; and it is hardly `free` to be faster. In a modern style a slur takes so much bow that it would have to be lifted, and
  * a cello's notes do not speak so easily: both are as before. See MODEL_NOTES "The note alone after a slur". */
 const LIGHT = { bow: 0.6, hand: 0.8, under: 6, least: 0.2, free: 0.1, shorter: 0.6 };
+/** Among several separate quick strokes (under `quick` seconds) the way back is shared: with more than `lone` of them in a row one is only this much of that `light`, or the ones between would have to win back all
+ * of the hair, and one of them blurted out at three times the speed of the rest. And one that is this much (of e) faster than it should be costs as much as `faster` does elsewhere, since a faster bow is a louder one. In a modern style, where slurs take more bow, there is too much to win back for that. */
+const RUN = { quick: 0.33, joined: 0.1, lone: 2, light: 0.6, faster: 0.2 };
+/** How many separate quick strokes in a row this one is among: 0 if it is not one. */
+function runLength(strokes: BowStroke[], ends: number[], k: number): number {
+  const quick = (i: number): boolean => strokes[i]?.notes.length === 1 && !strokes[i].notes[0].chord && ends[i] - strokes[i].notes[0].start < RUN.quick;
+  const joined = (i: number): boolean => quick(i) && quick(i + 1) && strokes[i + 1].notes[0].start - ends[i] < RUN.joined;
+  if (!quick(k)) return 0;
+  let [from, to] = [k, k];
+  while (joined(from - 1)) from--;
+  while (joined(to)) to++;
+  return to - from + 1;
+}
 /** How soon a bow is up to speed (seconds), in strokes of `least` or more: quicker on a `downbeat` and a `beat` than off them, a little slower in a line, and no two alike, by up to `varies`. All alike they sounded like accents. */
 const SPEEDS_UP = { downbeat: 0.045, beat: 0.07, off: 0.095, line: 1.25, varies: 0.3, least: 0.14 };
 /** From -1 to 1, the same for the same stroke. */
@@ -611,7 +639,8 @@ export function markLight(strokes: BowStroke[], ends: number[], { draw, baroque 
   strokes.forEach((stroke, k) => {
     const [first] = stroke.notes;
     const longer = (i: number): boolean => strokes[i]?.notes.length > 1 && strokes[i].dir !== stroke.dir && lasts(k) < LIGHT.shorter * lasts(i);
-    stroke.light = stroke.notes.length === 1 && !Number.isInteger(first.event.beat) && !first.chord && !isAccented(stroke) && !first.event.item.accent && (longer(k - 1) || longer(k + 1));
+    const light = stroke.notes.length === 1 && !Number.isInteger(first.event.beat) && !first.chord && !isAccented(stroke) && !first.event.item.accent && (longer(k - 1) || longer(k + 1));
+    stroke.light = !light ? 0 : runLength(strokes, ends, k) > RUN.lone ? RUN.light : 1;
   });
 }
 
@@ -678,7 +707,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const heard = shares[0]?.share ?? 1;
   const touch = (share: number): number => (cello ? Math.min(1, share) : 1);
   const opens = heard / touch(heard);
-  const weight = strokeWeight(stroke, stress) * opens * (stroke.light ? LIGHT.bow : 1);
+  const weight = strokeWeight(stroke, stress) * opens * LIGHT.bow ** (stroke.light ?? 0);
 
   // what changes on the way: a p or f under a slur, the shape of the bow, and weaker beats
   const marked = style.dynamics.map(({ tick, loud }) => ({ time: style.seconds(tick), loud })).filter(({ time }) => time > first.start + 1e-6 && time < end - 1e-6);
@@ -799,6 +828,11 @@ function moreBow(strokes: BowStroke[], ends: number[], joins: Join[], style: Bow
   return alone.map(({ wide }, k) => (stands(k) ? wide : Math.min(wide, beside(k - 1, k - 1), beside(k + 1, k))));
 }
 
+/** A player hears each stroke against the line around it, and not against what it would be by itself. So the bow is planned, listened to in the mind (how fast it goes, and how loud each note comes out for that), and planned again, `passes` times:
+ * a stroke that is this much (`even`, of e) louder than the line within some `near` seconds costs 2, and more than that soon far more, and one that is up to `softer` costs nothing. A light note is meant to be `light` softer. What a stroke would be by itself counts only for its `own` share, but in full from `long` seconds on: a long slur needs its hair, and what comes before has to leave it some.
+ * Without that the up bows that bring back the hair stood out by 6 to 8 dB, and were what a violinist marked as blurting. A slur that is drawn more slowly leaves less to bring back. In a modern style slurs take too much of the bow for that. */
+const LINE = { passes: 3, near: 0.9, even: 0.05, softer: 0.4, light: 0.35, own: 0.3, long: 2 };
+
 /**
  * Plans the bow ahead, over the whole piece: how much of it each stroke gets, and where it
  * is taken back. Many strokes a little faster or slower than they should be do instead
@@ -809,6 +843,52 @@ function moreBow(strokes: BowStroke[], ends: number[], joins: Join[], style: Bow
  * each stroke and the next. Returns the new ends too.
  */
 export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle): { places: BowPlace[]; ends: number[] } {
+  strokes.forEach((stroke, k) => {
+    if (style.draw && stroke.notes.length === 1 && [k - 1, k + 1].some((i) => strokes[i] && strokes[i].dir !== stroke.dir && strokes[i].notes.length > 1)) stroke.wins = true;
+    stroke.whole = ends[k] - stroke.notes[0].start;
+  });
+  const planned = strokes.map((stroke, k) => {
+    const { speed, taken } = strokeShape(stroke, ends[k], style, []);
+    return strokeTravel(taken, speed);
+  });
+  const sizes = { planned, wides: moreBow(strokes, ends, joins, style) };
+  let plan = planOnce(strokes, ends, joins, style, sizes);
+  if (!style.baroque || !style.draw) return plan;
+  const known = strokes.flatMap(({ level }) => (level === undefined ? [] : [level]));
+  const usual = known.reduce((a, b) => a + b, 0) / Math.max(1, known.length);
+  const louder = strokes.map(({ level = usual }) => ((level - usual) * Math.LN10) / 20);
+  const lasts = strokes.map((stroke, k) => Math.max(0.05, ends[k] - stroke.notes[0].start));
+  const middle = strokes.map((stroke, k) => stroke.notes[0].start + lasts[k] / 2);
+  let speeds: number[] | undefined;
+  for (let pass = 0; pass < LINE.passes; pass++) {
+    const now = plan.places.map(({ from, to }, k) => Math.log(Math.max(1e-3, Math.abs(to - from)) / lasts[k]));
+    const before = speeds;
+    speeds = before ? now.map((speed, k) => (speed + before[k]) / 2) : now; // half way, or it goes to and fro
+    const heard = speeds.map((speed, k) => speed + louder[k]);
+    let from = 0;
+    const inLine = strokes.map((stroke, k) => {
+      while (middle[from] < middle[k] - 4 * LINE.near) from++;
+      let [sum, weights] = [0, 0];
+      for (let i = from; i < strokes.length && middle[i] < middle[k] + 4 * LINE.near; i++) {
+        const weight = Math.min(lasts[i], LINE.long / 2) * Math.exp(-0.5 * ((middle[i] - middle[k]) / LINE.near) ** 2);
+        sum += weight * heard[i];
+        weights += weight;
+      }
+      return sum / weights - louder[k] - LINE.light * (stroke.light ?? 0);
+    });
+    plan = planOnce(strokes, ends, joins, style, sizes, inLine);
+  }
+  return plan;
+}
+
+/** How much hair each stroke needs for its loudness, and how much more it is to have (in powers of e). */
+interface Sizes {
+  planned: number[];
+  wides: number[];
+}
+
+/** `inLine`: for each stroke the speed (its logarithm) at which it would be as loud as the line around it. */
+function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle, { planned: planneds, wides }: Sizes, inLine?: number[]): { places: BowPlace[]; ends: number[] } {
   interface Way {
     cost: number;
     from: number;
@@ -816,30 +896,28 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
     retake: boolean;
     before: Way | null;
   }
-  const keep = (ways: Map<number, Way>, x: number, way: Way): void => {
-    const cell = Math.round(x / HAIR.compare);
-    if (way.cost < (ways.get(cell)?.cost ?? Infinity)) ways.set(cell, way);
+  /** Of all ways to a place on the hair, the cheapest is kept. `way` makes it, if it is that: there are many. */
+  const cells = 2 * Math.ceil(BOW_LIMIT / HAIR.compare) + 3;
+  const none = (): (Way | undefined)[] => Array.from({ length: cells }, () => undefined);
+  const keep = (ways: (Way | undefined)[], x: number, cost: number, way: () => Way): void => {
+    const cell = Math.round(x / HAIR.compare) + (cells >> 1);
+    const there = ways[cell];
+    if (!there || cost < there.cost) ways[cell] = way();
   };
+  const found = (ways: (Way | undefined)[]): Way[] => ways.filter((way) => way !== undefined);
   const spots = Array.from({ length: Math.round((2 * BOW_LIMIT) / HAIR.set) + 1 }, (_, i) => i * HAIR.set - BOW_LIMIT);
   let ways: Way[] = [];
   strokes.forEach((stroke, k) => {
-    if (style.draw && stroke.notes.length === 1 && [k - 1, k + 1].some((i) => strokes[i] && strokes[i].dir !== stroke.dir && strokes[i].notes.length > 1)) stroke.wins = true;
-    stroke.whole = ends[k] - stroke.notes[0].start;
-  });
-  const wides = moreBow(strokes, ends, joins, style);
-  strokes.forEach((stroke, k) => {
     const { dir, notes: [first] } = stroke;
     const chord = dir === 1 && first.chord;
-    const { speed, taken } = strokeShape(stroke, ends[k], style, []);
-    const planned = strokeTravel(taken, speed);
-    const travel = Math.min(planned, 2 * BOW_LIMIT); // a slur longer than the whole bow has to be slower
+    const travel = Math.min(planneds[k], 2 * BOW_LIMIT); // a slur longer than the whole bow has to be slower
 
     // where it can start: where the bow is, or where it is set down
-    const starts = new Map<number, Way>();
+    const starts = none();
     const twice = k > 0 && dir === 1 && strokes[k - 1].dir === 1 && !first.again;
     const carriedOn = twice && style.baroque ? PLANNING.stopped : 0;
-    for (const w of ways) keep(starts, w.to, { ...w, cost: w.cost + carriedOn, from: w.to, retake: false, before: w });
-    if (!k) for (const x of spots) keep(starts, x, { cost: 0, from: x, to: x, retake: true, before: null });
+    for (const w of ways) keep(starts, w.to, w.cost + carriedOn, () => ({ to: w.to, cost: w.cost + carriedOn, from: w.to, retake: false, before: w }));
+    if (!k) for (const x of spots) keep(starts, x, 0, () => ({ cost: 0, from: x, to: x, retake: true, before: null }));
     else if (!joins[k - 1].tied) {
       const { gap, last: sounds } = joins[k - 1];
       const beat = first.event.beat;
@@ -848,14 +926,16 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
       const leads = first.chord || beat === 1 || beat === 1 + first.event.beats / 2;
       const breath = !strokes[k - 1].apart ? PLANNING.retake : leads ? PLANNING.breath : PLANNING.smallBreath;
       const most = Math.max(0, Math.min(GIVEN_UP * sounds, sounds - LEFT_S));
-      for (const w of ways) {
+      // there is often no time for any
+      const inTime = breathes || Math.max(0, retakeTime(0) - gap) <= (first.again ? 0 : most);
+      for (const w of inTime ? ways : []) {
         for (const x of spots) {
           const takes = retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
           const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
           if (missing > (first.again ? 0 : most)) continue;
           const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.baroque && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
           const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0) + (breathes ? PLANNING.air * Math.max(0, takes - gap) : 0);
-          keep(starts, x, { cost, from: x, to: x, retake: true, before: w });
+          keep(starts, x, cost, () => ({ cost, from: x, to: x, retake: true, before: w }));
         }
       }
     }
@@ -874,24 +954,43 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
       draw * ((stroke.light ? 0 : holds) * (((from + to) / 2 - spot) / BOW_LIMIT) ** 2 + PLACES.end * Math.max(0, Math.abs(to) / BOW_LIMIT - PLACES.near) ** 2);
     const quickest = draw && !free && !wins ? Math.max(faster, PLANNING.faster + 0.4 * room) : faster;
     const clings = FULL.clings * (first.event.beat === 1 ? 2 : 1);
+    const shares = draw > 0 && style.baroque && runLength(strokes, ends, k) >= 2;
     const strain = (power: number): number => {
+      if (shares && power > 0) return unevenness(power, RUN.faster);
       if (power >= 0 || !wide) return unevenness(power, quickest);
       return power > -wide ? clings * (power / wide) ** 2 : clings + unevenness(power + wide, quickest);
     };
+    /** What it costs to use so much of the hair, if that makes the stroke louder than the line, or far softer. */
+    const standsOut = (hair: number): number => {
+      if (!inLine || chord || isAccented(stroke)) return 0;
+      const over = (Math.log(hair / lasts) - inLine[k]) / LINE.even;
+      return over > 0 ? over ** 2 + over ** 4 : Math.max(0, -over - LINE.softer / LINE.even) ** 2;
+    };
     const powers = draw ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS;
+    // the same wherever it starts
+    const own = inLine ? LINE.own + (1 - LINE.own) * Math.max(0, Math.min(1, lasts / (LINE.long / 2) - 1)) : 1;
+    const uses = powers.map((power) => {
+      const hair = travel * Math.exp(power + wide);
+      return { hair, cost: own * strain(power) + standsOut(hair) };
+    });
     const slowest = travel * Math.exp(Math.max(Math.min(...SPEEDS), Math.min(...powers) + wide));
-    const next = new Map<number, Way>();
-    for (const s of starts.values()) {
+    const next = none();
+    for (const s of found(starts)) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const power of powers) {
-        const to = s.from + dir * travel * Math.exp(power + wide);
-        if (Math.abs(to) <= BOW_LIMIT + 1e-9) keep(next, to, { ...s, to, cost: s.cost + heel + strain(power) + misplaced(s.from, to) });
+      for (const { hair, cost } of uses) {
+        const to = s.from + dir * hair;
+        if (Math.abs(to) > BOW_LIMIT + 1e-9) continue;
+        const total = s.cost + heel + cost + misplaced(s.from, to);
+        keep(next, to, total, () => ({ from: s.from, to, retake: s.retake, before: s.before, cost: total }));
       }
       // or all that is left of the hair, if that is too little even so
       const left = dir * (dir * BOW_LIMIT - s.from);
-      if (left > 0.02 && left < slowest) keep(next, dir * BOW_LIMIT, { ...s, to: dir * BOW_LIMIT, cost: s.cost + heel + unevenness(Math.log(left / travel)) });
+      if (left > 0.02 && left < slowest) {
+        const total = s.cost + heel + unevenness(Math.log(left / travel));
+        keep(next, dir * BOW_LIMIT, total, () => ({ from: s.from, to: dir * BOW_LIMIT, retake: s.retake, before: s.before, cost: total }));
+      }
     }
-    ways = [...next.values()];
+    ways = found(next);
     if (!ways.length) throw new Error(`bar ${first.event.bar}, beat ${+first.event.beat.toFixed(2)}: no bow left`);
   });
   const places: BowPlace[] = [];
@@ -951,7 +1050,7 @@ export function drawBow(
       const doublings = Math.log2(Math.max(1, loud * strokeWeight(stroke, style.stress)));
       return Math.min(FULL.furthest, Math.max(1, gained) ** (FULL.out * Math.max(0, 1 - FULL.near * doublings))) ** Math.min(1, draw);
     };
-    const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired) * (stroke.paired ?? 0)) * (stroke.light ? LIGHT.hand : 1);
+    const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired) * (stroke.paired ?? 0)) * LIGHT.hand ** (stroke.light ?? 0);
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.baroque, instrument));
@@ -972,7 +1071,7 @@ export function drawBow(
     // a light note does not swell, and the beat after it does not start from it
     const leans = stroke.light || strokes[k - 1]?.light ? 0 : Math.min(1, draw);
     if (retake && k) retakes++; // it is set down somewhere to begin with
-    move(first.start, { bow: dir, retake, speed, force: force * firmer * leaned, bowX: from, hair: hairAt(power), ...(landing && { landing }), ...(rings && { rings }), ...(draw && !stroke.onTwo && !first.chord && ends[k] - first.start > SPEEDS_UP.least && { speedsUp }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && (stroke.onTwo ? { alone: SINKS_IN } : SINKS_IN)), ...(leans && !isAccented(stroke) && !first.chord && { leans }) });
+    move(first.start, { bow: dir, retake, speed, force: force * firmer * leaned, bowX: from, hair: hairAt(power), ...(landing && { landing }), ...(rings && { rings }), ...(draw && ends[k] - first.start > SPEEDS_UP.least && { speedsUp }), ...(instrument === "cello" && !isAccented(stroke) && !first.chord && (stroke.onTwo ? { alone: SINKS_IN } : SINKS_IN)), ...(leans && !isAccented(stroke) && !first.chord && { leans }) });
     for (const c of changes) move(c.time, { speed: speed * c.speed, force: c.force * firmer * leaned, hair: hairAt(c.power) });
     for (const r of [{ time: first.start, distance, loud }, ...changes]) {
       const further = furtherAt(r.loud);

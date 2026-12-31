@@ -658,6 +658,19 @@ The Menuets, worst before: 53.5 that did not speak and now 15.5, and 69 with a s
 Not solved: the Allegro assai has more small second slips than before, in quick notes (34.5, 42). The top notes of the cello's Sarabande are "not quite light enough", which is for a session on its musical structure.
 
 
+**An even line** (`LINE`, `RUN`, `BASS` in `bowing.ts`). "I hear a lot of blurt", and later, of the Prelude's bar 17, "it sounds like the emphasis is on the second semiquaver of each beat, which makes it sound like unfamiliar music". Four causes:
+- *Up bows that bring back the hair.* The notes marked as blurting were nearly all these, single or slurred in threes, 5 to 8 dB over the notes around them: with a bow that grips, a faster one is a louder one. The bow was planned stroke by stroke, against what each would be by itself. Now it is planned, listened to in the mind and planned again, three times, and a stroke that comes out louder than the line within a second or so costs dear. A slur that is drawn more slowly leaves less to win back. The marked ones are 0 to 4 dB over now, one or two up to 6. A slur of over 1 to 2 s keeps its claim to the hair.
+- *The player misjudged its own instrument.* `noteLevel` weighed what it hears as the ear does faint sounds (A), in which a cello's low notes hardly count. With the curve of broadcast loudness (K), the app's own shelf, and a fall of 5.7 dB an octave above 850 Hz as measured, it is within 0.5 dB (rms) of each instrument played note by note, over more than two octaves of every string; it was 1.7 over the first one. Two notes held together are as loud as both, and were left out. High notes, though soft, get no more bow: that made them hiss (31 to 44 notes in the Caprice, for 20).
+- *Two strings started slowly.* Chords and double stops had been left out of the start that grips, and swelled into their beat 0.1 s late. Now both strings are gripped until they sound (`PAIRED`), and then the weight is as before: kept up, it pulled the Allemanda's double D 4.5 cents apart.
+- *Quick basses were too weak.* "Maybe the open Gs are just too quiet?" The first of a slur on a beat, if the line leaps up from it and it goes by in under 0.3 s, gets 2.5 dB more. On slower ones it added up with the stress of the beat.
+
+A string also has a most that it bears: planned weights of up to 2.7 times speed over distance crackled in the Allemanda's longest slur (0.7 grips). It is 1.6 at most now (`GRIP.most`).
+
+All 14 pieces, notes a take, 2 takes, main and with all of this: blurts 144 and 20, lines too loud 44 and 14, second slips 228 and 190, hiss 60 and 50, wrong 20.5 and 17.5, not speaking 87 and 86.
+
+*Tried:* an earlier measure of blurts put the first of these fixes at half of them, and the user still heard "a lot": it counted from 11 dB of swell and excess, where 5 dB over the line is heard. Leaning by the metre as well: the double stops of the violin's Sarabanda came out too loud again.
+*Timing habits.* In recordings players bend the time within the bar alike (they hold back before the bar line, lean on its first note, move on over the notes between), and hardly agree on which notes are louder. Built as a rule it was preferred in one piece of four, plain time in three, so it is not here.
+
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
 3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:
 

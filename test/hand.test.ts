@@ -207,7 +207,7 @@ describe("a piece played with a body", () => {
     });
 
     it("has a finger that slides all the way there before the note, without a new accent", () => {
-      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), {});
+      const plan = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | [G#3 G#4]/2( [B3 B4]/2)\n2 | [B3 B4]/1"), { even: 0 }); // which gives each pair its own amount of bow
       expect(plan.slides).toHaveLength(1);
       const to = plan.notes.filter((n) => n.bar === 1 && n.slurred);
       expect(to).toHaveLength(2);
