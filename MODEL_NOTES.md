@@ -666,7 +666,7 @@ Not solved: the Allegro assai has more small second slips than before, in quick 
 
 A string also has a most that it bears: planned weights of up to 2.7 times speed over distance crackled in the Allemanda's longest slur (0.7 grips). It is 1.6 at most now (`GRIP.most`).
 
-All 14 pieces, notes a take, 2 takes, main and with all of this: blurts 144 and 20, lines too loud 44 and 14, second slips 228 and 190, hiss 60 and 50, wrong 20.5 and 17.5, not speaking 87 and 86.
+All 14 pieces, notes a take, 2 takes, main and with all of this: blurts 144 and 22, lines too loud 44 and 14, second slips 228 and 202, hiss 60 and 52, wrong 20.5 and 15.5, not speaking 87 and 81.
 
 *Tried:* an earlier measure of blurts put the first of these fixes at half of them, and the user still heard "a lot": it counted from 11 dB of swell and excess, where 5 dB over the line is heard. Leaning by the metre as well: the double stops of the violin's Sarabanda came out too loud again.
 *Timing habits.* In recordings players bend the time within the bar alike (they hold back before the bar line, lean on its first note, move on over the notes between), and hardly agree on which notes are louder. Built as a rule it was preferred in one piece of four, plain time in three, so it is not here.

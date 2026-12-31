@@ -370,6 +370,7 @@ describe("turns, fermatas and marked bows", () => {
     // A4 is one of the violin's loudest
     const loud = (from: number[]): number => (from[1] + from[3]) / (from[0] + from[2]);
     expect(loud(evened)).toBeLessThan(0.9 * loud(plain));
+    for (const b of [0, 2]) expect(evened[b + 1] / evened[b]).toBeLessThan(plain[b + 1] / plain[b]); // each of them, if not as much: the hair is shared out over all four
   });
 
   it("keeps the bow of a soft quick note on the cello near enough to the bridge", () => {

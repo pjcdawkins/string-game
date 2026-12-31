@@ -21,6 +21,12 @@ describe("a bow that grips the string", () => {
     for (let i = 1; i < velocity.length; i++) if (velocity[i].time > 1.004) expect(Math.abs(velocity[i].value - velocity[i - 1].value)).toBeLessThan(0.06);
   });
 
+  it("is up to speed early in a short stroke, however slowly the wrist would have it", () => {
+    const short = { velocity: slowly, force: lightly, place: steady(0.87), length: steady(1), freq: steady(200) };
+    const { velocity } = grip(short, [{ time: 1, end: 1.1, upS: 0.08 }]);
+    expect(at(velocity, 1.041)).toBeGreaterThan(0.95 * 0.18); // what it heads for, in 0.4 of the stroke and not in 0.08 s
+  });
+
   it("has weight for its speed and its distance from the bridge all through, ahead of the speed at first", () => {
     const { velocity, force } = played();
     for (const t of [1, 1.02, 1.1, 1.3, 1.55]) expect((at(force, t) * 0.13) / at(velocity, t)).toBeGreaterThan(0.699);

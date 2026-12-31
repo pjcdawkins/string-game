@@ -246,6 +246,13 @@ describe("the bow on two strings", () => {
     expect(actions.flatMap((a) => (a.force ? [a.force / actions[0].force!] : []))).toEqual([1, softly, softly, 1]);
   });
 
+  it("plays p and f as much softer and louder where it evens out the line", () => {
+    const forces = (p: string, f: string): number[] => play("stress: plain\n", `1 | [D4 A4]/4( ${p} [E4 A4]/4) F4/4 ${f} [G4 D5]/4`).actions.flatMap((a) => (a.force ? [a.force] : []));
+    const [marked, unmarked] = [forces("p", "f"), forces("", "")];
+    const softer = marked.map((x, i) => x / marked[0] / (unmarked[i] / unmarked[0]));
+    [1, softly, softly, 1].forEach((x, i) => expect(softer[i]).toBeCloseTo(x, 1));
+  });
+
   it("softens a held note where the first voice rests", () => {
     const { actions } = play("stress: plain\neven: 0\n", "1 | D5/4 p r/4 C5/2\n+ | F4/2 r/2");
     const forces = actions.flatMap((a) => (a.force ? [[a.time, a.force / actions[0].force!]] : []));
