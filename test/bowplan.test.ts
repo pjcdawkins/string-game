@@ -51,6 +51,29 @@ describe("planning the bow", () => {
     expect(Math.max(...forces) / Math.min(...forces)).toBeLessThan(0.9 * (Math.max(...speeds) / Math.min(...speeds)));
   });
 
+  it("plays the one note after a slur lightly in a baroque piece, and lets the bow travel", () => {
+    // three down and one up, twice, then separate notes on which it can come back
+    const bar = "D5/16( E5/16 F5/16) G5/16 D5/16( E5/16 F5/16) G5/16 D5/16 E5/16 F5/16 G5/16 F5/16 E5/16 D5/16 E5/16";
+    const text = `style: baroque\nstress: light\ntime: 4/4\ntempo: 60\nsection A\n${[1, 2, 3, 4].map((n) => `${n} | ${bar}`).join("\n")}`;
+    const light = planPerformance(parseScore(text));
+    const usual = planPerformance(parseScore(text.replace("style: baroque\n", "")));
+    const singles = (plan: Plan): { used: number; back: number; speed: number; force: number }[] => {
+      const all = strokes(plan);
+      return all.flatMap((a, k) => {
+        const n = noteAt(plan, a.time);
+        if (n.bar < 2 || (n.beat !== 1.75 && n.beat !== 2.75)) return [];
+        return [{ used: Math.abs(a.bowX! - all[k - 1].bowX!), back: Math.abs(all[k + 1].bowX! - a.bowX!), speed: a.speed!, force: a.force! }];
+      });
+    };
+    const mean = (list: number[]): number => list.reduce((x, y) => x + y, 0) / list.length;
+    const [l, u] = [singles(light), singles(usual)];
+    expect(l).toHaveLength(6);
+    expect(mean(l.map((x) => x.back / x.used))).toBeLessThan(0.4);
+    expect(mean(l.map((x) => x.speed))).toBeLessThan(0.7 * mean(u.map((x) => x.speed)));
+    expect(mean(l.map((x) => x.force))).toBeLessThan(0.8 * mean(u.map((x) => x.force)));
+    expect(light.retakes).toBe(0);
+  });
+
   it("gives each retake its time, off the end of a note long enough", () => {
     for (const plan of pieces) {
       expect(retakes(plan)).toHaveLength(plan.retakes);

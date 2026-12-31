@@ -49,6 +49,7 @@ npm run listen -- --marks                         # the same, with the marked pi
 | crackle | the string slips at random | "it still crackles" |
 | hiss | noise between the harmonics of a settled note | "a lot of pressure" on the E |
 | misspeak | a new bow, or a slur onto another string, slips several times a period | "doesn't speak", "squeaks", "an overly acute attack" |
+| slip | a second, smaller slip in every period, 60 to 160 ms into the note | "distorted, like insufficient rosin" |
 | accent | the start stands out above the rest of the note | "blurt-y" |
 | blurt | the note swells late, and beyond the notes around it | marked "too loud"; "we could call it blurting" |
 | loud | a slurred line is louder than what led up to it | "musically it's too loud" |
@@ -74,6 +75,8 @@ Then four dances were marked note by note, all as minor faults, with the rest cl
 The limits were set on the two cello dances, and tried on the violin's without a change. "Harsh" and "doesn't speak" turned out to be one fault, so there is one measure, `misspeak`. "Too quiet" could be marked too and never was, though some notes are 5 to 8 dB under the rest, so nothing checks for that.
 Half of the notes that are too loud are still not listed. 28 of the 34 in the Allemanda are the fourth semiquaver of a beat on a bow of its own, "which should be light musically speaking": 2 to 5 dB is too much there, and passes elsewhere. A lower limit for such notes found one more for every three that had been left clean, so there is none.
 A marked note of the Menuets misspeaks again in only half of the other takes: chance has a large part in it. So compare counts over several takes, not single notes. A take has the lead-in of a recording, so `--seed 2` of `npm run recording` is the second one here.
+
+`slip` was found last, in exercises on open strings, and turned out to be most of what was marked "doesn't speak": it tells those notes from the clean ones as well as `misspeak` does on the cello (0.92 of all pairs in the right order, for 0.91) and better on the violin (0.99, for 0.91; 7 notes). A string that slips twice in each period is quite regular, so nothing that looks for irregularity hears it. Among trial bows `misspeak` alone was misleading: a quicker bow without more weight had fewer of those, and twice the second slips.
 
 After the worst spots comes where a fault gathers, if it does so three times as often there as elsewhere: that points to its cause. The blurts are on short bows after one at least twice as long: 28% of those in the Allemanda, for 2% of the other new bows, and in the Corrente, the Allegro assai and the cello's Prelude, Courante and Menuets too.
 

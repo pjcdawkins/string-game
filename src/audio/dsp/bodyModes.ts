@@ -100,7 +100,7 @@ export const CELLO_BODY: BodyModel = {
 const wooden = (modes: readonly WoodenMode[], gain: number): BodyModel => ({ dry: 0, gain, modes: modes.map(([freq, q, mid]) => [freq, q, mid] as const) });
 
 /** What each instrument is heard through. As loud to the ear as MEASURED_BODY and CELLO_BODY, which they replace (`gain`). */
-export const BODY_OF: Record<InstrumentName, BodyModel> = { violin: wooden(VIOLIN_WOOD, 0.8), cello: wooden(CELLO_WOOD, 1.23) };
+export const BODY_OF: Record<InstrumentName, BodyModel> = { violin: wooden(VIOLIN_WOOD, 0.87), cello: wooden(CELLO_WOOD, 1.19) };
 
 /** The hand-picked body used before the measured one, kept as the reference
  * for scripts/body/measure.mjs and the tests. `dry` and `gain` fold in the 0.75

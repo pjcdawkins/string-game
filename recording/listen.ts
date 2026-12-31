@@ -9,7 +9,7 @@ import { median, overlaps, rms } from "./analyse";
 import type { Signals } from "./analyse";
 import type { PlannedNote } from "./plan";
 
-export type Flaw = "crackle" | "hiss" | "misspeak" | "accent" | "blurt" | "loud";
+export type Flaw = "crackle" | "hiss" | "misspeak" | "slip" | "accent" | "blurt" | "loud";
 
 /** How each is listed, and from where on it is one: a take with it would not do for a recording. The limits were set between what was heard as a fault and what was not.
  * From `mild` on it is a blemish, which a good player has now and then. Only one that comes back in every take says anything about the instrument. */
@@ -17,6 +17,7 @@ export const FLAWS: Record<Flaw, { from: number; mild?: number; unit: string; wh
   crackle: { from: 5, mild: 2, unit: "periods", what: "slips at random: how much of the note does not repeat from one period to the next, as periods at full level" },
   hiss: { from: -25, unit: "dB", what: "noise between the harmonics of a settled note, 2 to 14 kHz, against all of it" },
   misspeak: { from: 14, mild: 5, unit: "dB", what: "a bow, or a string it crosses to, that does not speak: it slips several times a period, and harmonics 5 to 14 stand out over 1 to 4" },
+  slip: { from: 0.6, mild: 0.2, unit: "of the main one", what: "a second slip in each period, 60 to 160 ms into the note, as if there were too little rosin: how large it is" },
   accent: { from: 5, unit: "dB", what: "how far the start of a new bow stands out above the rest of the note" },
   blurt: { from: 20, mild: 11, unit: "dB", what: "a new bow whose note swells late and too far: its level over that of the notes around it, and how far below that it starts" },
   loud: { from: 6, unit: "dB", what: "how much louder a line of notes on one bow is than what led up to it: one long note may well be a stress" },
@@ -136,6 +137,26 @@ export function harshness(x: Float32Array, rate: number, { start, freq }: Pick<P
   return db10(high / low) - db10(usual(5, 14) / usual(1, 4));
 }
 
+/** A second slip is looked for so long into the note (seconds), and no nearer the main one than this share of a period. */
+const SECOND = { from: 0.06, to: 0.16, apart: 0.1 };
+
+/** The largest other jump of the force on the bridge in each period, against that of the one slip that a string in its usual motion makes. NaN if the note is too short. */
+export function secondSlip(x: Float32Array, rate: number, { start, end, freq }: Pick<PlannedNote, "start" | "end" | "freq">): number {
+  const period = rate / freq;
+  const step = Math.max(1, Math.floor(period / 60));
+  const jump = (i: number): number => (x[i] ?? 0) - (x[i - step] ?? 0);
+  const found: number[] = [];
+  for (let p = Math.round((start + SECOND.from) * rate); p + 2 * period < Math.min(end, start + SECOND.to + 1 / freq) * rate; p += Math.round(period)) {
+    let at = p;
+    for (let i = p; i < p + period; i++) if (Math.abs(jump(i)) > Math.abs(jump(at))) at = i;
+    const others: number[] = [];
+    for (let i = Math.ceil(at + SECOND.apart * period); i < at + (1 - SECOND.apart) * period; i++) others.push(jump(i) * Math.sign(jump(at)));
+    others.sort((a, b) => b - a);
+    found.push((others[Math.floor(0.02 * period)] ?? 0) / Math.max(1e-12, Math.abs(jump(at)))); // not a single sample
+  }
+  return found.length ? found.reduce((a, b) => a + b, 0) / found.length : NaN;
+}
+
 /** The loudest 25 ms of the first 0.15 s against the rest of the note (dB). */
 function startsAbove(x: Float32Array, rate: number, start: number, end: number): number {
   const width = 0.025;
@@ -183,6 +204,7 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
     const alone = !together || !notes.some((n) => n !== note && n.start < note.end - 0.01 && n.end > note.start + 0.01);
     const newBow = strokes.some((t) => Math.abs(t - note.start) < 0.003);
     const noise = hiss(x, highs[note.string], rate, note);
+    const second = alone ? secondSlip(x, rate, note) : NaN;
     // the string a slur comes from, to tell whether it crosses
     const crosses = i > 0 && notes[i - 1].string !== note.string;
     return {
@@ -190,6 +212,7 @@ export function listen({ dry, bowed, strings }: Pick<Signals, "dry" | "bowed" | 
       ...(newBow && Number.isFinite(swell[i]) && { blurt: swell[i] }),
       ...(Number.isFinite(noise) && { hiss: noise }), // there is none to measure where the string hardly sounds
       ...(alone && (newBow || crosses) && { misspeak: harshness(x, rate, note) }),
+      ...(Number.isFinite(second) && { slip: second }),
       ...(alone && newBow && note.end - note.start > GOES_ON_S && { accent: startsAbove(bowed, rate, note.start, note.end) }),
     };
   });

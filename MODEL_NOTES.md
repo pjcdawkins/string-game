@@ -592,9 +592,71 @@ Harsh starts in 7 violin pieces: 5% of 2409 new bows, 6% before. Wrong notes, 4 
 
 On single takes `BETWEEN` alone (0.5) got the A5 to -24, and the shared roll alone (0.6) made 13% of the starts harsh. With all of the roll shared soft notes with half of the hair did not speak on the lower strings: 45 wrong notes in the Giga. The hair's stretch, its spring, the tilt and the heat made next to no difference. What leaves the hair half a sample late is taken off the length of the string, or a high A would be 8 cents flat.
 
-**The note alone after a slur is too heavy** (not solved). In the Allemanda 34 notes were marked "too loud", 28 of them the fourth semiquaver of a beat on its own bow. With three slurred and one alone it was 22 of 45; after a bow about as long, 6 of 55. Whether the line rises or falls to the note makes no difference (14 of 58, 14 of 45).
+**The note alone after a slur** (`LIGHT` in `bowing.ts`). In the Allemanda 34 notes were marked "too loud", 28 of them the fourth semiquaver of a beat on its own bow. With three slurred and one alone it was 22 of 45; after a bow about as long, 6 of 55. Whether the line rises or falls to the note makes no difference (14 of 58, 14 of 45).
 Violinists struggle there too. Their way is "a combination of extremely light up bows and also allowing the bow to travel during those 3+1 sequences, with another bowing that allows the bow to travel back afterwards". Here the up bow gives back 0.46 of what the slur took (median of the 45), but not in the passages that were marked: in bars 8 and 9 it goes back each time to where the plan likes a quick stroke best, and once gives back more than the slur took (0.24 for 0.21).
 Nor is it light. It is 1.5 times as fast as the slur (0.51 for 0.33) with no less weight (1.39 for 1.24), and gains speed all through the note, 0.21 at 50 ms and 0.63 at 200. So the note swells 8 dB late. `npm run listen` finds the same after slurs in five more pieces.
+Now, in a baroque piece for the violin, one note off the beat next to a longer slur is played as they say. It gets 0.6 of its bow, lies 6 dB under the slur by what the player expects of the string and the body, has no swell, and may be anywhere on the hair. The bow travels to the point over a few of these and comes back on other notes.
+Three steps were made of bars 7 to 9 and the lightest was chosen: "The lightest one has them right". The first try, 3 dB heavier, was "still too much". Notes a run, 3 takes, with the levels of the 34 marked notes against those around them:
+
+| Allemanda | Before | Now |
+|---|---|---|
+| Marked notes | +2.0 dB | -3.1 dB |
+| Blurts after a slur, all | 16.5, 22.5 | 0, 15.3 |
+| Bows that do not speak | 10 | 16.7 |
+| Wrong notes | 1.0 | 0.7 |
+
+What it took, one by one:
+- *No swell*: a stroke that is to be faster than the one before leans into it (`leanInto`), and so did these. Without that they are as loud but not late.
+- *Nor from the light note into the beat*: that started from next to nothing and swelled in turn. Without it 24 blurts became 17, and 1.7 wrong notes none.
+- *Anywhere on the hair*: a quick stroke has a place where it is best, and the plan paid any speed to be back there. As long as it did, a lighter hand changed nothing where it was worst.
+- *Under the slur*: a note with a bow of its own was not evened out, so A4 and C5, where the body rings, stood out by 4 to 7 dB still. The open A in bar 8 does by 6: only another fingering could help.
+
+What did not work: more weight on the light notes, for those that do not speak (17, for 15). In a modern style (no piece here has that and such bowings, but a test does) a slur takes so much bow that the Allemanda needed 11 retakes for 5, and with more freedom to come back the blurts did too, so there it is as before.
+On the cello, as light as this, the Prelude had 28 blurts for 11 and more bows did not speak in the Allemande (33 for 19) and Courante (33 for 22). With a bow that grips the string (below) it plays them too.
+
+**Practising the start of a bow** (`grip.ts`). "There must be some curve of the initial bite speed/pressure which allows a bow of effectively any pressure and speed and dynamic to speak. … A violinist or cellist would practice this (obviously for thousands of hours) on scales or even plain open strings." So the player practised: separate bows on each string of both instruments, open and stopped, soft to loud, with some 40 to 480 ways to start, judged by ear in between. What each round was after, and what the user said:
+
+| After | Found | Heard as |
+|---|---|---|
+| no harsh starts | speed and weight together within 30 ms | "mildly better - I wouldn't say sharp or clean yet" |
+| soon regular | 10 ms, with 2.5 times the weight at first | "a pretty good martelé"; "a clean détaché stroke should not be this accented" |
+| that, and no scratch | an even, light weight (0.25 of the measure below) | "distorted, like insufficient rosin" |
+| no second slip | an even, firm weight (0.7) | "sounds cleaner on both" |
+
+The measure is weight times distance from the bridge (as a share of the string that sounds) over speed: the three go together. With 0.25 to 0.45 the string slips a second time in every period; with 0.7 it does not. It is a law of the string and not a manner: varied by the beat, from 0.55 to 0.75, an F#3 of the Sarabande slipped twice all through. What may vary is how soon the bow is up to speed (`SPEEDS_UP`), and it has to: all alike they were "accented in a very similar way". Nor may the weight ease off after a firm start, which is an accent.
+High notes take less. From C6 on 0.25 is enough and more only hisses, so it falls from 520 Hz on (`gripFor`). Flat hair matters as much as the weight on low notes, and hisses on high ones, where the bow stays tilted. Notes under 0.14 s are played as before, but for the hair, which is flat under each low note from its start.
+More friction (rosin) does the same with less weight: static 1.3 times, sliding 1.1 times. The firmer bow was preferred, and the instrument stayed as it was.
+
+**Less like a reed.** With the slips gone the user heard "a reed instrument like oboe/bassoon or accordion", most on the cello. Three causes, one at a time:
+- *The body was too smooth.* How far a harmonic sticks out from its neighbours, dB, at 500 to 800 and 1300 to 2200 Hz: three recorded cellos 5.0 to 6.2 and 5.9 to 6.4; here 4.0 and 2.8. The plate modes were 17 Hz apart with a loss factor of 0.035, so they ran together. At 26 Hz and 0.03: 6.1 and 5.1. "Much less reedy". The violin's had no such gap and is as before.
+- *The tone was too steady.* `WANDERS`: the arm and the finger move a little, slowly and at random. Vibrato was tried and is not needed: "A real cello can sound like a cello with zero vibrato."
+- *Both bodies were too bright.* Their balance is what turns the model's bridge force into the recordings, and for that the model was bowed more lightly than in the pieces, and the cello nearer the bridge. That string is duller, and the bodies made up for it: the violin's by 2.6 dB at 2.5 kHz, 7 at 4 kHz and 9 to 10 above, the cello's by 3 dB at 1.3 kHz, 6 at 2.7 and 9 above 4. `scripts/body/bridge-notes.mjs` now bows as the pieces do (`asPlayed`), and both are fitted again. (The bodies here were made with a bow that gripped at 0.48, not the 0.7 of the pieces: its speed was taken for the setting. That is mended in the script, but these were approved by ear. Made with 0.7 they would be within 1 dB up to 2.5 kHz, and 2 to 4 dB darker above 4.) Before that was found, a cello darkened by ear (22 dB from 850 Hz) was "too muffled", and of milder ones the user chose 10 dB from 1.2 kHz: the new fit is within 3 dB of it.
+- *The room had no first echoes* (`firstEchoes` in `reverb.ts`). They help "a tiny bit".
+
+*Tried and left out,* after "still some reediness":
+- *Notes that swell and fade*, speed and weight together. In recordings of the same pieces the level moves 7 to 11 dB within a note, here 3.5. "They breathe heavily... even more of an accordion". Most of that is the recordings' room: this cello in a modelled hall (1.5 s) moves nearly as much.
+- *Uneven rosin*: the friction varies by 30% along the hair, in patches of 1 to 16 mm. That gives the upper harmonics the flicker of a real D string (8 to 60 Hz, 10 to 20 dB more than here on the cello). A bit less reedy, and the slight noise is liked on faster bows, but on slow or long slurred ones "unrealistic. String instruments sound a lot more even than that".
+- *A small room* (7 by 5 m, 0.5 s): "more pleasant", but no less reedy. The room stays as it was.
+
+*How much is ours?* Blind, four held notes, dry: a recorded string, the same held perfectly still, ours, and ours with the movement of the recorded one. "Surprised how reedy all of them are." The recorded cello was told from ours, still or not; on the violin ours was taken for the real one. Then whole phrases (Sarabande, Allemanda), with each note's tone taken from a recorded string: ours was preferred on both, though "hard to tell". So a held note without vibrato or room is reedy on a real string too, and what is left is not in the held tone.
+
+A new body has to be known to the player: trial bodies laid over the old playing had C4 6 dB louder than B3, since `noteLevel` evened out for the other one.
+
+All 14 pieces, notes a take, 2 takes, main and with all of this (`npm run listen -- --against`):
+
+| | Before | Now |
+|---|---|---|
+| Do not speak | 314 | 87 |
+| Second slip over 0.2; over 0.6 | 400; 48 | 228; 11 |
+| Blurts | 165 | 144 (120 before the bodies were fitted again) |
+| Accents | 4 | 0 |
+| Hiss | 47 | 60 |
+| Wrong | 19 | 21 |
+
+The Menuets, worst before: 53.5 that did not speak and now 15.5, and 69 with a second slip and now 23. The Prelude has more blurts (11, 22).
+
+Not solved: the Allegro assai has more small second slips than before, in quick notes (34.5, 42). The top notes of the cello's Sarabande are "not quite light enough", which is for a session on its musical structure.
+
 
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
 3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:
