@@ -10,12 +10,13 @@ const { measureNote } = await load("reference/measure.ts");
 const { STRINGS_OF } = await load("src/instrument.ts");
 const { contactFor } = await load("recording/plan.ts");
 const { gripFor } = await load("src/player/grip.ts");
+const { steadySpeed } = await load("src/player/player.ts");
 const { PLAYER_DEFAULTS } = await load("src/state.ts");
 /** As the pieces are bowed: where that instrument's bow goes, and as firmly as it takes to grip. A lighter bow nearer the bridge sounds duller, and the body made up for it. */
 const asPlayed = (instrument, semitone, freq) => {
   const stop = 1 - 2 ** (-semitone / 12);
   const contact = contactFor([{ stop }], BOWS.mf.reach, instrument);
-  const speed = PLAYER_DEFAULTS.autoBowSpeed * BOWS.mf.speed;
+  const speed = steadySpeed(PLAYER_DEFAULTS.autoBowSpeed * BOWS.mf.speed);
   const force = (gripFor(freq) * speed * (1 - stop)) / (1 - contact);
   return { ...BOWS.mf, contact, pressure: Math.max(BOWS.mf.pressure, force / PLAYER_DEFAULTS.bowForce) };
 };

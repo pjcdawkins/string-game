@@ -6,6 +6,7 @@ import { placeContact } from "../recording/doublestops";
 import type { Action, PlannedNote } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { perform, prepare } from "../src/pieces/perform";
+import { gripFor } from "../src/player/grip";
 import { gathered, giveAtTurns, leanInto, letGo, ringingSpeed } from "../src/player/wrist";
 import type { Curve } from "../src/player/wrist";
 
@@ -255,8 +256,26 @@ describe("a long note on the cello", () => {
   it("has no ripple from the player's frames, 30 a second", () => {
     const force = pressed(`${cello}1 | D3/4 r/4 D3/2`);
     const steps = force.slice(1).map((f, i) => f / force[i] - 1);
-    const jumps = steps.filter((d, i) => i > 9 && Math.abs(d - steps[i - 1]) > 0.04); // once it is up to speed; // it was 0.09; the bow going further out, in steps of 50 ms, makes 0.033
-    expect(jumps).toEqual([]);
+    const jumps = steps.filter((d, i) => i > 9 && Math.abs(d - steps[i - 1]) > 0.04); // it was 0.09; the bow going further out, in steps of 50 ms, makes 0.033
+    expect(jumps).toEqual([]); // from 50 ms on: before that the bow is getting up to speed
+    const onset = force.slice(0, 10);
+    const turns = onset.filter((f, i) => i > 1 && (f - onset[i - 1]) * (onset[i - 1] - onset[i - 2]) < -1e-6);
+    expect(turns.length).toBeLessThan(2);
+  });
+
+  it("grips from the first moment to the turn, also on another string of a slur", () => {
+    const { actions, notes, duration } = planPerformance(parseScore(`${cello}1 | D3/4 r/4 C2/4( B2/4)`));
+    const [, low, high] = notes;
+    expect(high.string).not.toBe(low.string);
+    const { controls } = perform(actions, duration, "cello").track;
+    const [force, speed, place] = (["bowForce", "bowVelocity", "bowPosition"] as const).map((name) => controls.filter((c) => c.name === name));
+    for (const { start, end, stop, freq } of [low, high]) {
+      // the change itself has a weight of its own
+      for (const now of [...(start === low.start ? [0.01, 0.03, 0.06] : []), 0.12, 0.2, 0.3].map((since) => start + since).filter((t) => t < end - 0.1)) {
+        const share = (1 - at(place, now)) / (1 - stop);
+        expect((at(force, now) * share) / Math.abs(at(speed, now))).toBeGreaterThan(0.95 * gripFor(freq));
+      }
+    }
   });
 
   it("starts as gently from the middle of a slur", () => {
@@ -274,7 +293,7 @@ describe("a long note on the cello", () => {
     );
     for (const name of ["bowVelocity", "bowForce"] as const) {
       const [a, b] = [gentle, usual].map((controls) => controls.filter((c) => c.name === name));
-      for (const since of [0.02, 0.1, 0.3]) expect(at(a, pair + since)).toBeCloseTo(at(b, pair + since), 3);
+      for (const since of [0.02, 0.1, 0.3]) expect(at(a, pair + since)).toBeCloseTo(at(b, pair + since), 3); // the bow drifts a little differently before the pair
     }
   });
 

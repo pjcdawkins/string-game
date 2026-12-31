@@ -317,10 +317,10 @@ function rolled(wanted: Curve, end: number): Curve {
 }
 
 /** Has the bow drift along the string in the track instead of jumping, and says where it then is
- * at times that only go forward. `unsteady`: the hand does not hold it quite where it was meant to be. */
-function drifting(track: Track, rolls: Roll[], unsteady: boolean): (time: number) => number | undefined {
+ * at times that only go forward. `wanders`: the hand does not hold it quite where it was meant to be. */
+function drifting(track: Track, rolls: Roll[], wanders: boolean): (time: number) => number | undefined {
   const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
-  const wanted = unsteady ? drifts(curve("bowPosition"), track.end) : curve("bowPosition");
+  const wanted = wanders ? drifts(curve("bowPosition"), track.end) : curve("bowPosition");
   const { stringMm } = HANDS[track.instrument ?? "violin"];
   const pair = [{ time: 0, value: 0 }, ...track.strings.map(({ time, second }) => ({ time, value: second === undefined ? 0 : 1 }))];
   const place = drift({ wanted, velocity: curve("bowVelocity"), on: curve("bowOn"), pair, end: track.end, stringMm });
