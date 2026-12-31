@@ -629,8 +629,16 @@ More friction (rosin) does the same with less weight: static 1.3 times, sliding 
 
 **Less like a reed.** With the slips gone the user heard "a reed instrument like oboe/bassoon or accordion", most on the cello. Three causes, one at a time:
 - *The body was too smooth.* How far a harmonic sticks out from its neighbours, dB, at 500 to 800 and 1300 to 2200 Hz: three recorded cellos 5.0 to 6.2 and 5.9 to 6.4; here 4.0 and 2.8. The plate modes were 17 Hz apart with a loss factor of 0.035, so they ran together. At 26 Hz and 0.03: 6.1 and 5.1. "Much less reedy". The violin's had no such gap and is as before.
-- *The tone was too steady and too bright.* `WANDERS`: the arm and the finger move a little, slowly and at random. `DARK` in `wood.py`: a darker cello than the median of the three recordings, with more at the bottom, chosen from four (the reference was a "beautifully dark, and powerful" William Forster). Vibrato was tried and is not needed: "A real cello can sound like a cello with zero vibrato."
+- *The tone was too steady.* `WANDERS`: the arm and the finger move a little, slowly and at random. Vibrato was tried and is not needed: "A real cello can sound like a cello with zero vibrato."
+- *Both bodies were too bright.* Their balance is what turns the model's bridge force into the recordings, and for that the model was bowed more lightly than in the pieces, and the cello nearer the bridge. That string is duller, and the bodies made up for it: the violin's by 2.6 dB at 2.5 kHz, 7 at 4 kHz and 9 to 10 above, the cello's by 3 dB at 1.3 kHz, 6 at 2.7 and 9 above 4. `scripts/body/bridge-notes.mjs` now bows as the pieces do (`asPlayed`), and both are fitted again. Before that was found, a cello darkened by ear (22 dB from 850 Hz) was "too muffled", and of milder ones the user chose 10 dB from 1.2 kHz: the new fit is within 3 dB of it.
 - *The room had no first echoes* (`firstEchoes` in `reverb.ts`). They help "a tiny bit".
+
+*Tried and left out,* after "still some reediness":
+- *Notes that swell and fade*, speed and weight together. In recordings of the same pieces the level moves 7 to 11 dB within a note, here 3.5. "They breathe heavily... even more of an accordion". Most of that is the recordings' room: this cello in a modelled hall (1.5 s) moves nearly as much.
+- *Uneven rosin*: the friction varies by 30% along the hair, in patches of 1 to 16 mm. That gives the upper harmonics the flicker of a real D string (8 to 60 Hz, 10 to 20 dB more than here on the cello). A bit less reedy, and the slight noise is liked on faster bows, but on slow or long slurred ones "unrealistic. String instruments sound a lot more even than that".
+- *A small room* (7 by 5 m, 0.5 s): "more pleasant", but no less reedy. The room stays as it was.
+
+*How much is ours?* Blind, four held notes, dry: a recorded string, the same held perfectly still, ours, and ours with the movement of the recorded one. "Surprised how reedy all of them are." The recorded cello was told from ours, still or not; on the violin ours was taken for the real one. Then whole phrases (Sarabande, Allemanda), with each note's tone taken from a recorded string: ours was preferred on both, though "hard to tell". So a held note without vibrato or room is reedy on a real string too, and what is left is not in the held tone.
 
 A new body has to be known to the player: trial bodies laid over the old playing had C4 6 dB louder than B3, since `noteLevel` evened out for the other one.
 
@@ -638,16 +646,16 @@ All 14 pieces, notes a take, 2 takes, main and with all of this (`npm run listen
 
 | | Before | Now |
 |---|---|---|
-| Do not speak | 314 | 97 |
-| Second slip over 0.2; over 0.6 | 400; 48 | 221; 13 |
-| Blurts | 165 | 120 |
+| Do not speak | 314 | 87 |
+| Second slip over 0.2; over 0.6 | 400; 48 | 228; 11 |
+| Blurts | 165 | 144 (120 before the bodies were fitted again) |
 | Accents | 4 | 0 |
-| Hiss | 47 | 55 |
+| Hiss | 47 | 60 |
 | Wrong | 19 | 21 |
 
-The Menuets, worst before: 53.5 that did not speak and now 12, and 69 with a second slip and now 23. The Prelude has more blurts (11, 20.5).
+The Menuets, worst before: 53.5 that did not speak and now 15.5, and 69 with a second slip and now 23. The Prelude has more blurts (11, 22).
 
-Not solved: the Allegro assai has more small second slips than before, in quick notes (34.5, 49.5). The top notes of the cello's Sarabande are "not quite light enough", which is for a session on its musical structure.
+Not solved: the Allegro assai has more small second slips than before, in quick notes (34.5, 42). The top notes of the cello's Sarabande are "not quite light enough", which is for a session on its musical structure.
 
 
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:

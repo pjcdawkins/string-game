@@ -7,7 +7,8 @@
 Needs numpy. See MODEL_NOTES.md, "A wooden body".
 
 - *Balance:* the response, in third octaves, that turns the model's own bridge force into the long mf notes of the three
-  recordings in reference/recorded.json (median of the three).
+  recordings in reference/recorded.json (median of the three). The model has to be bowed for that as it is in the pieces:
+  a lighter bow sounds duller, and the body then comes out too bright.
 - *Below about 1.1 kHz* (a cello's: 440 Hz) the measured modes of bodyModes.ts.
 - *Above*, where a violin has hundreds that nobody has measured one by one: plate modes at random, as far apart and as well
   damped as those of spruce and maple plates, with random signs. That gives the peaks and dips of a real one, not those of one violin.
@@ -32,9 +33,6 @@ SIDE = 0.5  # of the mid on average (rms) at high frequencies; one mode may well
 SEED, SIDE_SEED = 100, 1  # another seed is another violin
 LOWEST_CORRECTED = 1125.0
 TOGETHER = 0.2  # octaves
-# A dark cello, not the median of the three: chosen by ear, see MODEL_NOTES.md, "Less like a reed". A shelf of so many dB
-# from about so many Hz up, and a broad hill: (Hz, octaves, dB).
-DARK = {"cello": (850.0, -22.0, (170.0, 0.75, 5.0))}
 
 source = (ROOT / "src/audio/dsp/bodyModes.ts").read_text()
 table = source[source.index("<fit:MODES>") : source.index("</fit:MODES>")]
@@ -83,14 +81,6 @@ def balance(instrument, bridge):
     return np.r_[knots[0] - 1, knots, knots[-1] + 1.2], np.r_[r[0] - (16 if violin else 10), r, r[-1] - 22]
 
 
-def tone(instrument, f):
-    if instrument not in DARK:
-        return 0.0
-    top, shelf, (at, wide, hill) = DARK[instrument]
-    s = (f / top) ** 2
-    return 20 * np.log10((1 + 10 ** (shelf / 20) * s) / (1 + s)) + hill * np.exp(-0.5 * (np.log2(f / at) / wide) ** 2)
-
-
 def wood(instrument, bridge):
     scale = 1 if instrument == "violin" else CELLO_SCALE
     low = MEASURED[MEASURED[:, 0] < LOWEST_CORRECTED] / [scale, 1, 1]
@@ -107,7 +97,7 @@ def wood(instrument, bridge):
     modes = np.vstack([low, np.c_[plates, gains]])
     start = modes[:, 2].copy()
     at, level = balance(instrument, bridge)
-    want = np.interp(np.log2(modes[:, 0]), at, level) + tone(instrument, modes[:, 0])
+    want = np.interp(np.log2(modes[:, 0]), at, level)
     for _ in range(25):
         off = np.clip(want - np.interp(modes[:, 0], F, thirds(response(modes))), -6, 6)
         if instrument == "cello":  # neighbours together: one by one, the measured mode at D4's 293 Hz was corrected away

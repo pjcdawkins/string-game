@@ -59,7 +59,7 @@ export function playNote(instrument: InstrumentName, string: number, semitone: n
   };
   const player = new Player(state, simViolin(sim));
   if (semitone > 0) player.stopFinger(1 - 2 ** (-semitone / 12) - FINGER_RADIUS);
-  player.bowPos = bow.contact ?? contactFor([{ stop: 1 - 2 ** (-semitone / 12) }], bow.reach);
+  player.bowPos = bow.contact ?? contactFor([{ stop: 1 - 2 ** (-semitone / 12) }], bow.reach, instrument);
   player.bowX = -0.9;
   const seconds = SILENCE_S + strokeSeconds(bow);
   const out = new Float32Array(Math.ceil((seconds * RATE) / BLOCK) * BLOCK);
