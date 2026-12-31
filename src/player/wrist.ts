@@ -403,7 +403,7 @@ export function carried(force: Curve, velocity: Curve, place: Curve, share: Curv
 
 /** An open string that a slur brings in is caught firmly, with this share of the weight until `holdS`, back to the usual at `overS`, and
  * then drawn out with this share of the speed, so that it is no louder for it. With only the usual bite it takes its time to swing, each time another. */
-const CATCH = { weight: 1.2, holdS: 0.05, overS: 0.07, speed: 0.7 };
+export const CATCH = { weight: 1.2, holdS: 0.05, overS: 0.07, speed: 0.7 };
 
 /** The bow's speed and force, where it catches an open string at `time` in mid-stroke, for a note that lasts to `end`. */
 export function giveAtCatches(velocity: Curve, force: Curve, catches: { time: number; end: number }[]): { velocity: Curve; force: Curve } {

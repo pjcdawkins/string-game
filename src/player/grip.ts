@@ -29,6 +29,10 @@ export interface Gripping {
   time: number;
   end: number;
   upS: number;
+  /** When the first note under it ends, if that is before the stroke does: the bow heads for the speed of this one, not of the next. With that of the next, a note that was meant to be light blurted out. */
+  noteEnd?: number;
+  /** How much of its weight is there ahead of the speed, instead of the usual share. */
+  ahead?: number;
 }
 
 /** What it takes to grip a note of this pitch (Hz). */
@@ -75,25 +79,29 @@ export function grip(
     stringsAt(time) > 1 ? (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time))) : 1;
   const speeds: Curve = [];
   const weights: Curve = [];
-  for (const { time: from, end, upS } of strokes) {
+  for (const { time: from, end, upS, noteEnd = Infinity, ahead = GRIP.ahead } of strokes) {
     const lasts = end - from;
     const signed = speedAt(from + Math.min(0.06, lasts / 2));
     const way = Math.sign(signed) || 1;
-    let heads = 0;
-    for (let u = HEADS.from; u < Math.min(HEADS.to, HEADS.share * lasts); u += 0.005) heads = Math.max(heads, Math.abs(speedAt(from + u)));
+    let heads = 0; // the weight is for the fastest that is to come
+    let first = 0; // and the speed for the first note
+    for (let u = HEADS.from; u < Math.min(HEADS.to, HEADS.share * lasts); u += 0.005) {
+      heads = Math.max(heads, Math.abs(speedAt(from + u)));
+      if (!first || from + u < noteEnd - UP.left) first = heads;
+    }
     const up = Math.min(UP.most * lasts, upS);
     for (let u = 0; u < lasts - 5e-4; u += STEP_S) {
       const time = from + u;
       const planned = Math.abs(speedAt(time));
       let speed = planned;
       if (lasts - u > UP.left) {
-        const quick = heads * Math.sin((Math.PI / 2) * Math.min(1, (u + STEP_S / 2) / up));
+        const quick = first * Math.sin((Math.PI / 2) * Math.min(1, (u + STEP_S / 2) / up));
         speed += Math.max(0, quick - planned) * (1 - smooth((u - Math.max(UP.leastS, up)) / UP.blend)); // and back to the plan
       }
       speed *= 1 + off.speed(time);
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
-      const least = (gripFor(freqAt(time)) * Math.max(GRIP.ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
+      const least = (gripFor(freqAt(time)) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
       const most = (GRIP.most * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
