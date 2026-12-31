@@ -81,11 +81,12 @@ impossible until the bowing finger lifted.
   during a piece. A playing key stops the piece and
   acts at once on the piece's instrument, with all the user's own settings; Esc only stops.
   After a pause or a move it goes on from the start of the note there, with a
-  new bow stroke even if the note was under a slur. It plays on while the tab is
+  new bow stroke even if the note was under a slur. A pause while the strings only ring on after the
+  last note ends the piece, as going on would play its last chord again. It plays on while the tab is
   hidden, with the system's media notification and lock screen controls
   (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it goes on
   from the note where it broke off; if that soon happens again, it waits in silence for the
-  user to return, or pauses if they are there. While nothing plays, the
+  user to return, or pauses if they are there. From the last chord on it just ends instead. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
 - **A link to a piece** — `/violin/god-rest-you-merry`: the instrument, then the score's file name (`src/route.ts`).
   A card offers to play it, as browsers allow no sound before a tap; the help stays away. When the
