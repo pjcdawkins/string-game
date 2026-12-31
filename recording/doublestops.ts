@@ -28,7 +28,7 @@ import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
 import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
+import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -610,6 +610,7 @@ export function planVoices(
       if (own) Object.assign(line[i], { own, level: line[i].level! + own });
     });
   }
+  markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
   // the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = planBow(bow, full, joins, bowStyle);

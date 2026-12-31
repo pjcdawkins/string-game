@@ -131,6 +131,7 @@ export interface Action {
   bites?: number; // extra weight at its start from the air, as a share, for the player's usual
   gathers?: number; // how much a long note gathers speed once it speaks, and eases at its end
   alone?: { bites: number; gathers: number }; // these two for a single note later under the bow, if playing starts there: this one starts on two strings
+  speedsUp?: number; // the bow grips the string from the start, and is up to speed in so many seconds: see grip.ts
   leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */

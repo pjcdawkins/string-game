@@ -50,3 +50,28 @@ export function roomImpulse(sampleRate: number): Float32Array<ArrayBuffer> {
   }
   return out;
 }
+
+/** The first echoes, before they run together into the reverb: when each comes (ms) and how strong it is against the direct sound. Off the floor, the walls and the ceiling of a small hall: a choice, like the rest. */
+const ECHOES = [
+  [7, 0.42], [11.5, -0.36], [16, 0.33], [21, 0.3], [27, -0.27], [34, 0.24], [43, 0.21], [55, -0.17], [70, 0.13],
+] as const;
+/** Each ear hears them up to so much earlier or later, and stronger or weaker (shares). */
+const EACH_EAR = { ms: 0.07, gain: 0.2 };
+/** What they are reflected from takes some of the highs (Hz). */
+const DULLED = 850;
+
+/** The echoes for each ear, alike every time. */
+export function firstEchoes(sampleRate: number): [Float32Array<ArrayBuffer>, Float32Array<ArrayBuffer>] {
+  let state = 20;
+  const random = (): number => ((state = (state * 16807) % 2147483647) / 2147483647) * 2 - 1;
+  for (let i = 0; i < 5; i++) random(); // the first few of a small seed are all small
+  const ear = (): Float32Array<ArrayBuffer> => {
+    const out = new Float32Array(Math.round(0.09 * sampleRate));
+    for (const [ms, gain] of ECHOES) out[Math.round((ms * (1 + EACH_EAR.ms * random()) * sampleRate) / 1000)] += gain * (1 + EACH_EAR.gain * random());
+    const dulled = new OnePoleLP();
+    dulled.a = Math.exp((-2 * Math.PI * DULLED) / sampleRate);
+    dulled.gain = 1;
+    return out.map((x) => dulled.process(x));
+  };
+  return [ear(), ear()];
+}

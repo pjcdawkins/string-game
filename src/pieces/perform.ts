@@ -16,6 +16,8 @@ import type { InstrumentName } from "../instrument";
 import { BOW_END, Player, steadySpeed } from "../player/player";
 import type { Direction, PlayerState, Violin } from "../player/player";
 import { drift, leanIn } from "../player/contact";
+import { drifts, flatAtFirst, grip, restless, unsteady } from "../player/grip";
+import type { Gripping } from "../player/grip";
 import { carried, giveAtCatches, giveAtRolls, giveAtTurns, leanInto, letGo } from "../player/wrist";
 import type { Curve, Leaning, Ringing, Roll, Turn } from "../player/wrist";
 import { PLAYER_DEFAULTS } from "../state";
@@ -104,6 +106,9 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const aim: Curve = []; // the speed the bow is heading for
   const ringing: Ringing[] = [];
   const leaning: Leaning[] = [];
+  const gripping: Gripping[] = [];
+  const lengths: Curve = []; // how much of the string sounds: of two, the shorter
+  const pitches: Curve = []; // and what (Hz): of two, the lower
   let sinceTurn = false; // the stroke now being drawn started with one
   let drawn: Action | undefined; // and the action that started it
 
@@ -131,6 +136,12 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
 
   /** Of the lowest note under the bow (seconds). */
   const period = (): number => Math.max(...sounding().map(({ string, length }) => length / STRINGS_OF[instrument][string].spec.f0));
+
+  /** The stroke that grips, if there is one, ends here. */
+  const letsGo = (time: number): void => {
+    const grips = gripping[gripping.length - 1];
+    if (grips?.end === Infinity) grips.end = time;
+  };
 
   const apply = (a: Action): void => {
     const from = bowed();
@@ -168,10 +179,14 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       }
       again(player.bowDir);
       strokes.push(a.time);
+      letsGo(a.time);
+      if (drawn?.speedsUp && !player.secondString) gripping.push({ time: a.time, end: Infinity, upS: drawn.speedsUp });
       lands(a.time);
     }
     if (a.bow !== undefined) {
       drawn = a.bow ? a : undefined;
+      letsGo(a.time);
+      if (a.speedsUp) gripping.push({ time: a.time, end: Infinity, upS: a.speedsUp });
       const rung = ringing[ringing.length - 1];
       if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
       const leant = leaning[leaning.length - 1];
@@ -204,6 +219,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       if (a.stop === 0) player.liftFinger();
       else player.stopFinger(a.stop - FINGER_RADIUS);
     }
+    lengths.push({ time: a.time, value: Math.min(...sounding().map(({ length }) => length)) });
+    pitches.push({ time: a.time, value: 1 / period() });
     if (a.contact !== undefined) player.bowPos = a.contact;
     if (a.bow && sinceTurn) {
       const turn = turns[turns.length - 1]; // with the finger and the bow in their new places
@@ -250,9 +267,27 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   if (hair.length) {
     track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
   }
-  const place = drifting(track, rolls);
+  const place = drifting(track, rolls, gripping.length > 0);
+  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches }, end);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
+}
+
+/** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
+function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: { length: Curve; freq: Curve }, end: number): Track["controls"] {
+  const curve = (name: ControlName): Curve => controls.filter((c) => c.name === name);
+  const [speed, weight] = (["speed", "weight"] as const).map(unsteady);
+  const { velocity, force } = grip({ velocity: curve("bowVelocity"), force: curve("bowForce"), place: curve("bowPosition"), ...sounds }, gripping, { speed, weight });
+  const all = strokes.map((time, i) => ({ time, end: strokes[i + 1] ?? Infinity, upS: 0 }));
+  const reshaped: Partial<Record<ControlName, Curve>> = {
+    bowVelocity: velocity,
+    bowForce: force,
+    bowHair: flatAtFirst(curve("bowHair"), all, sounds.freq),
+    fingerPosition: restless(curve("fingerPosition"), FINGER_RADIUS, end),
+    secondFingerPosition: restless(curve("secondFingerPosition"), FINGER_RADIUS, end),
+  };
+  const names = Object.keys(reshaped) as ControlName[];
+  return [...controls.filter(({ name }) => !names.includes(name)), ...names.flatMap((name) => reshaped[name]!.map((e) => ({ ...e, name })))].sort((a, b) => a.time - b.time);
 }
 
 /** The bow's controls reshaped where the wrist gives; the rest as they were. */
@@ -282,10 +317,10 @@ function rolled(wanted: Curve, end: number): Curve {
 }
 
 /** Has the bow drift along the string in the track instead of jumping, and says where it then is
- * at times that only go forward. */
-function drifting(track: Track, rolls: Roll[]): (time: number) => number | undefined {
+ * at times that only go forward. `unsteady`: the hand does not hold it quite where it was meant to be. */
+function drifting(track: Track, rolls: Roll[], unsteady: boolean): (time: number) => number | undefined {
   const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
-  const wanted = curve("bowPosition");
+  const wanted = unsteady ? drifts(curve("bowPosition"), track.end) : curve("bowPosition");
   const { stringMm } = HANDS[track.instrument ?? "violin"];
   const pair = [{ time: 0, value: 0 }, ...track.strings.map(({ time, second }) => ({ time, value: second === undefined ? 0 : 1 }))];
   const place = drift({ wanted, velocity: curve("bowVelocity"), on: curve("bowOn"), pair, end: track.end, stringMm });

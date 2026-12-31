@@ -162,11 +162,11 @@ A blemish is a lesser one: ${Object.entries(FLAWS).filter(([, f]) => f.mild).map
   const totals = (takes, kinds, of) => Object.fromEntries(kinds.map((k) => [k, mean(takes.map((t) => t.heard.filter((h) => of(h).includes(k)).length))]));
   const place = ({ bar, beat, name }) => `bar ${String(bar).padStart(3)} beat ${beat.toFixed(2)} ${name.padEnd(3)}`;
   /** Past its limit by how much, in steps that are about as bad for each. */
-  const STEP = { crackle: 5, hiss: 4, misspeak: 4, accent: 3, blurt: 3, loud: 2 };
+  const STEP = { crackle: 5, hiss: 4, misspeak: 4, slip: 0.2, accent: 3, blurt: 3, loud: 2 };
   const how = (kind, heards) => {
     if (kind === "pitch") return [...new Set(heards.flatMap((h) => h.pitch ?? []))].join(", ");
     const values = heards.flatMap((h) => h[kind] ?? []).filter(Number.isFinite);
-    return `${kind} ${mean(values).toFixed(0)} ${FLAWS[kind].unit}`;
+    return `${kind} ${mean(values).toFixed(FLAWS[kind].from < 1 && FLAWS[kind].from > 0 ? 1 : 0)} ${FLAWS[kind].unit}`;
   };
   const spots = (takes) =>
     takes[0].notes

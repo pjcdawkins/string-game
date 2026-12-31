@@ -83,7 +83,8 @@ describe("the performer", () => {
         expect(strings).toContain(n.string);
         const [on, at] = strings[0] === n.string ? [controls.fingerOn, controls.fingerPosition] : [controls.secondFingerOn, controls.secondFingerPosition];
         expect(on[0]).toBe(n.stop ? 1 : 0);
-        if (n.stop) expect(at[0]).toBeCloseTo(n.stop - FINGER_RADIUS, 5);
+        // the finger rolls by a few cents where it holds the same note for longer
+        if (n.stop) expect(Math.abs(1200 * Math.log2((1 - at[0] - FINGER_RADIUS) / (1 - n.stop)))).toBeLessThan(6);
         expect(controls.bowOn[0]).toBe(1);
       }
       goTo(track.end - 1);

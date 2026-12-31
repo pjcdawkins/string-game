@@ -6,7 +6,7 @@
 import { HeardClock } from "./heardClock";
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { bodyImpulse, OUTPUTS } from "./dsp/body";
-import { roomImpulse } from "./reverb";
+import { firstEchoes, roomImpulse } from "./reverb";
 import { STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import type { AudioMeter } from "../state";
@@ -54,7 +54,10 @@ function makeBody(ctx: AudioContext, instrument: InstrumentName): ConvolverNode 
 
 /** The room's response, with independent noise per channel for stereo width. */
 function makeImpulseResponse(ctx: AudioContext): AudioBuffer {
-  const channels = [roomImpulse(ctx.sampleRate), roomImpulse(ctx.sampleRate)];
+  return stereo(ctx, [roomImpulse(ctx.sampleRate), roomImpulse(ctx.sampleRate)]);
+}
+
+function stereo(ctx: AudioContext, channels: Float32Array<ArrayBuffer>[]): AudioBuffer {
   const buffer = ctx.createBuffer(2, channels[0].length, ctx.sampleRate);
   channels.forEach((data, ch) => buffer.copyToChannel(data, ch));
   return buffer;
@@ -338,6 +341,12 @@ export class Engine {
       level.connect(limiter);
       heard.connect(level);
       heard.connect(convolver);
+      // the first echoes are as strong as they say, so not normalised
+      const echoes = ctx.createConvolver();
+      echoes.normalize = false;
+      echoes.buffer = stereo(ctx, firstEchoes(ctx.sampleRate));
+      heard.connect(echoes);
+      echoes.connect(level);
       convolver.connect(wetGain);
       wetGain.connect(level);
       // Overshoots the limiter is too slow for: see peakCatcher.ts.
