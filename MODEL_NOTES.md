@@ -685,8 +685,9 @@ What a note sounds like follows from the bow *as drawn* and `noteLevel` to withi
 
 Of the stress of a beat 0.3 is allowed for in the line: with all of it, the chords and downbeats stood out again (in an early version, 94 notes of the Giga 5 dB over, and 64 with none). A pointless lift of the bow costs more than any uneven note, or the Allemanda had three.
 
-Notes over the line by more than 3 and 5 dB, before and with this: Allemanda 47, 4 and 28, 4; Corrente 45, 15 and 23, 1; Sarabanda 29, 9 and 20, 2; Giga 96, 14 and 91, 17; Allegro assai 98, 7 and 92, 6. Fewer are 5 dB under it too, but in the Giga and the Allegro.
-All 14 pieces, notes a take, 2 takes, before and with this: wrong 17.5 and 15.0, small second slips 183.5 and 168, not speaking 85.5 and 84.5, small crackles 18 and 21 (the Allegro assai 1 and 3.5). Not yet judged by ear.
+Notes over the line by more than 3 and 5 dB, before and with this: Allemanda 50, 4 and 30, 4; Corrente 45, 16 and 23, 1; Sarabanda 29, 9 and 20, 2; Giga 95, 16 and 90, 16; Allegro assai 97, 5 and 89, 6. Fewer are 5 dB under it too in the Corrente and the Sarabanda, more in the Giga and the Allegro.
+All 14 pieces, notes a take, 2 takes, before and with this: wrong 15.5 and 17.5, which is chance (all of it is in the Giga, where 8 takes give 2.5 and 2.4), small second slips 191.5 and 177.5, not speaking 79.5 and 76.5, small crackles 18.5 and 21 (the Allegro assai 1 and 3.5). The Giga hisses a little more (3.3 for 1.5, 8 takes). Not yet judged by ear.
+The first measurements above were made with short strokes slow to start by mistake (`UP.most` 1.6 for 0.4). With that put right they swell by 2.3 dB in the Allemanda, and by 1.5 with all of this. Without `PROMPT` it is still 2.3, and there are more second slips.
 
 Not solved: the Giga and the Allegro assai, whose quick notes are hardly more even. A slurred A4 or B5 that goes by in 0.13 s can still be 6 dB over (Allemanda 14:2.88 and 14:4.88): what the plan expects of a new bow or a quick note is off by some 2 dB. Only baroque pieces for the violin have this. The cello is the same to the last bit, and La Folia and the Caprice, whose line is less even still (93 and 67 notes 5 dB over), as they were.
 
