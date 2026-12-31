@@ -85,7 +85,7 @@ impossible until the bowing finger lifted.
   hidden, with the system's media notification and lock screen controls
   (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it goes on
   from the note where it broke off; if that soon happens again, it waits in silence for the
-  user to return, or pauses if they are there. While nothing plays, the
+  user to return, or pauses if they are there. From the last chord on it just ends instead. While nothing plays, the
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
 - **A link to a piece** — `/violin/god-rest-you-merry`: the instrument, then the score's file name (`src/route.ts`).
   A card offers to play it, as browsers allow no sound before a tap; the help stays away. When the

@@ -37,6 +37,7 @@ export class PiecePlayer {
   private wakeLock = new WakeLock();
   private stalled = false; // while "playing": silent at pausedAt, to go on as soon as it can
   private recoveredAt = -Infinity;
+  private ended = false; // the track is, though its last sound may still be on its way out
   private titles: Titles = { title: "" };
 
   /** `userStrings` are the string the user has selected, and any second one, `changed` hears of a new status. */
@@ -50,8 +51,15 @@ export class PiecePlayer {
   ) {
     engine.onTrack = (event) => {
       if (event === "stalled") this.onStall();
-      // update() sees the end too, but no frames are drawn in the background
-      else setTimeout(() => this.stopIfOver(), 1000);
+      else {
+        // update() sees the end too, but no frames are drawn in the background. This does not ask
+        // the clock again: if that lagged, the piece would go on for ever
+        const { performance } = this;
+        this.ended = true;
+        setTimeout(() => {
+          if (this.ended && this.performance === performance) this.stop();
+        }, 1000);
+      }
     };
     globalThis.document?.addEventListener("visibilitychange", () => {
       if (this.stalled && !document.hidden) void this.recover();
@@ -75,8 +83,13 @@ export class PiecePlayer {
     await this.start();
   }
 
+  /** Once the music is over, and only rings on, this stops: to go on would play the last chord again. */
   pause(): void {
     if (this.status !== "playing") return;
+    if (this.elapsed >= this.total) {
+      this.stop();
+      return;
+    }
     this.pausedAt = this.time;
     this.stalled = false;
     this.engine.pauseTrack();
@@ -102,15 +115,20 @@ export class PiecePlayer {
   seek(elapsed: number): void {
     if (this.status === "stopped" || !this.performance) return;
     this.moveTo(elapsed + LEAD_S);
-    if (this.status === "playing" && !this.stalled) this.engine.playTrack(this.performance.track, this.pausedAt, true);
+    if (this.status === "playing" && !this.stalled) this.playFrom(this.performance.track, true);
     this.showPlace();
   }
 
   /** The device gave the sound too little time, and it stopped. Try once more, but not
-   * over and over: in the background wait for the user to return, else pause. */
+   * over and over: in the background wait for the user to return, else pause. In the last chord or
+   * after it there is nothing to go on to, but that chord once more, so the piece is over. */
   private onStall(): void {
     if (this.status !== "playing" || this.stalled) return;
     this.pausedAt = this.engine.trackTime;
+    if (this.piece && this.pausedAt >= this.piece.starts[this.piece.starts.length - 1]) {
+      this.stop();
+      return;
+    }
     this.stalled = true;
     if (performance.now() - this.recoveredAt > STALLED_AGAIN_MS) void this.recover();
     else if (!globalThis.document?.hidden) this.pause();
@@ -129,7 +147,7 @@ export class PiecePlayer {
     // stopped, paused or already going on? There may have been a seek, too.
     if (!this.stalled || !this.performance) return;
     this.stalled = false;
-    this.engine.playTrack(this.performance.track, this.pausedAt, true);
+    this.playFrom(this.performance.track, true);
     this.showPlace();
   }
 
@@ -215,10 +233,15 @@ export class PiecePlayer {
     }
     // stopped, paused or started again meanwhile?
     if (this.performance !== performance || this.status === "playing") return;
-    this.engine.playTrack(performance.track, this.pausedAt, this.pausedAt > 0);
+    this.playFrom(performance.track, this.pausedAt > 0);
     this.wakeLock.request();
     this.setStatus("playing");
     this.showPlace();
+  }
+
+  private playFrom(track: Track, jump: boolean): void {
+    this.ended = false;
+    this.engine.playTrack(track, this.pausedAt, jump);
   }
 
   private setStatus(status: Status): void {

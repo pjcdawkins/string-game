@@ -454,6 +454,38 @@ describe("playing a piece", () => {
     expect(heard).toEqual(["playing", "stopped"]);
   });
 
+  it("ends in the background even if the clock lags, but not if moved back just then", async () => {
+    vi.useFakeTimers();
+    const { engine, player } = setUp();
+    const end = (): void => {
+      engine.trackTime = performance.track.end - 0.5;
+      (engine as TrackEngine).onTrack!("ended");
+    };
+    await player.play(prepared);
+    end();
+    player.seek(5);
+    vi.advanceTimersByTime(2000);
+    expect(player.status).toBe("playing");
+    end();
+    vi.advanceTimersByTime(1000);
+    expect(player.status).toBe("stopped");
+  });
+
+  it("does not play the last chord again if it stalls or is paused after it", async () => {
+    const last = prepared.starts[prepared.starts.length - 1];
+    const ringing = performance.track.end - TAIL_S / 2;
+    for (const [time, what] of [[last + 0.1, "stall"], [ringing, "stall"], [ringing, "pause"]] as const) {
+      const { engine, calls, player } = setUp();
+      await player.play(prepared);
+      engine.trackTime = time;
+      if (what === "stall") (engine as TrackEngine).onTrack!("stalled");
+      else player.pause(); // as the system does when another app wants the sound
+      await player.resume();
+      expect(player.status).toBe("stopped");
+      expect(calls).toEqual([["play", 0, false], ["release", 3, 2]]);
+    }
+  });
+
   it("does not start if it was stopped while the audio was loading", async () => {
     const { calls, player } = setUp();
     const started = player.play(prepared);
