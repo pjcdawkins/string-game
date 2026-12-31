@@ -25,7 +25,7 @@
     "performance": "vite build && node e2e/performance.mjs"
   },
   "dependencies": {
-    "@fontsource/spectral": "^5.3.1",
+    "@fontsource/spectral": "^6.0.1",
     "three": "^0.188.0"
   },
   "devDependencies": {
