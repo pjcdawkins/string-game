@@ -81,7 +81,8 @@ impossible until the bowing finger lifted.
   during a piece. A playing key stops the piece and
   acts at once on the piece's instrument, with all the user's own settings; Esc only stops.
   After a pause or a move it goes on from the start of the note there, with a
-  new bow stroke even if the note was under a slur. It plays on while the tab is
+  new bow stroke even if the note was under a slur. A pause while the strings only ring on after the
+  last note ends the piece, as going on would play its last chord again. It plays on while the tab is
   hidden, with the system's media notification and lock screen controls
   (`src/pieces/nowPlaying.ts`). If the device gives it too little time there, it goes on
   from the note where it broke off; if that soon happens again, it waits in silence for the
