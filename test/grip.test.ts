@@ -21,6 +21,16 @@ describe("a bow that grips the string", () => {
     for (let i = 1; i < velocity.length; i++) if (velocity[i].time > 1.004) expect(Math.abs(velocity[i].value - velocity[i - 1].value)).toBeLessThan(0.06);
   });
 
+  it("heads for the speed of the first note under it, not of the next, but with the weight for both", () => {
+    // a light note of 0.15 s, slurred to one three times as fast
+    const velocity = [{ time: 0, value: 0.1 }, { time: 1.15, value: 0.3 }];
+    const first = (noteEnd?: number): { velocity: Curve; force: Curve } => grip({ velocity, force: lightly, place: steady(0.87), length: steady(1), freq: steady(200) }, [{ ...stroke[0], noteEnd }]);
+    expect(at(first().velocity, 1.1)).toBeCloseTo(0.3, 2);
+    expect(at(first(1.15).velocity, 1.1)).toBeCloseTo(0.1, 6);
+    expect(at(first(1.15).velocity, 1.3)).toBeCloseTo(0.3, 6);
+    expect(at(first(1.15).force, 1.02)).toBeCloseTo(at(first().force, 1.02), 6);
+  });
+
   it("has weight for its speed and its distance from the bridge all through, ahead of the speed at first", () => {
     const { velocity, force } = played();
     for (const t of [1, 1.02, 1.1, 1.3, 1.55]) expect((at(force, t) * 0.13) / at(velocity, t)).toBeGreaterThan(0.699);
