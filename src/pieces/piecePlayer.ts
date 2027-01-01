@@ -8,6 +8,7 @@
  */
 import type { Track } from "../audio/track";
 import type { InstrumentName } from "../instrument";
+import { acrossStrings } from "../bridge";
 import { LEAD_S, TAIL_S } from "./perform";
 import type { NowPlaying, Titles } from "./nowPlaying";
 import type { Hands, Performance, PreparedPiece } from "./perform";
@@ -24,6 +25,10 @@ export interface TrackEngine {
 
 /** A stall this soon after the last one, in ms, shows that the device cannot keep up for now. */
 const STALLED_AGAIN_MS = 10000;
+
+/** The bow is on its way from one string to the next for this long. It is halfway, on both, as the new one takes over, and
+ * among quick notes it does not go all the way, like a player's. */
+const CROSSING_S = 0.12;
 
 export type Status = "stopped" | "playing" | "paused";
 
@@ -210,6 +215,23 @@ export class PiecePlayer {
     // the bow moves smoothly between the player's frames
     const part = Math.max(0, time - shown.time) / (next.time - shown.time);
     return { state: shown.state, player: { ...shown.player, bowX: shown.player.bowX + part * (next.player.bowX - shown.player.bowX) } };
+  }
+
+  /** Where the bow is across the strings (see bridge.ts) in the hands last drawn: the mean over a crossing's time. */
+  get bowAcross(): number {
+    const { frames } = this.performance!;
+    const from = this.shownAt - CROSSING_S / 2;
+    const to = this.shownAt + CROSSING_S / 2;
+    let i = this.cursor;
+    while (i > 0 && frames[i].time > from) i--;
+    let sum = 0;
+    for (; i < frames.length && (i === 0 || frames[i].time < to); i++) {
+      const { state, player } = frames[i];
+      const start = i === 0 ? from : Math.max(from, frames[i].time);
+      const end = Math.min(to, frames[i + 1]?.time ?? to);
+      sum += acrossStrings(state.stringIdx, player.secondString?.string) * Math.max(0, end - start);
+    }
+    return sum / CROSSING_S;
   }
 
   private stopIfOver(): void {

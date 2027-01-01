@@ -951,6 +951,54 @@ const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status,
 if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
 else ok("a playing key takes the violin back");
 
+// the drawn bow rolls over the strings: seen from the bridge's end it slants, and meets the string where the pointer has it
+const rolls = async (keys) => {
+  const seen = [];
+  for (const key of keys) {
+    await page.keyboard.press(key);
+    await page.waitForTimeout(400);
+    seen.push(await page.evaluate(() => {
+      const { view, player } = window.__debug;
+      const { bow } = view.tools;
+      const at = (x) => {
+        const p = bow.localToWorld(bow.position.clone().set(x, 0, 0)).project(view.camera);
+        return [((p.x + 1) / 2) * innerWidth, ((1 - p.y) / 2) * innerHeight];
+      };
+      const [[x0, y0], [x1, y1]] = [at(-1), at(1)];
+      const string = view.stringToScreen(player.bowPos, view.activeLaneX(player.bowPos));
+      const slope = (y1 - y0) / (x1 - x0);
+      // what 23.9 degrees of roll (on the outer strings) come to, 15 degrees from above, with the eye 6.4 off and over the bridge
+      const tilt = (15 * Math.PI) / 180;
+      const beyond = (view.sToY(player.bowPos) - view.sToY(1) - 0.0744) / 6.4; // the bridge is drawn a little way up the string
+      const outer = (Math.atan(Math.tan((23.9 * Math.PI) / 180) * (Math.sin(tilt) + beyond * Math.cos(tilt) ** 2)) * 180) / Math.PI;
+      return { slant: (-Math.atan(slope) * 180) / Math.PI, outer, off: Math.abs(y0 + slope * (string.clientX - x0) - string.clientY) };
+    }));
+  }
+  return seen;
+};
+await page.keyboard.press("Escape"); // back to the bow
+const violinRolls = await rolls(["g", "d", "a", "e"]);
+if (violinRolls.some(({ slant }, i) => i && violinRolls[i - 1].slant - slant < 2) || [violinRolls[0], violinRolls[3]].some(({ slant, outer }) => Math.abs(Math.abs(slant) - outer) > 0.7))
+  fail(`the bow does not roll from string to string (${JSON.stringify(violinRolls)})`);
+else ok(`the bow rolls from string to string (${violinRolls.map(({ slant }) => slant.toFixed(1)).join(", ")} degrees)`);
+if (violinRolls.some(({ off }) => off > 2)) fail(`the rolled bow has left its contact point (${JSON.stringify(violinRolls)})`);
+else ok(`and stays on its contact point (within ${Math.max(...violinRolls.map(({ off }) => off)).toFixed(1)} px)`);
+// the pointer's mapping is the camera's own, there and back
+const mapped = await page.evaluate(() => {
+  const { view } = window.__debug;
+  let worst = 0;
+  for (const s of [0, 0.3, 0.6, 0.9, 1])
+    for (const x of [-0.5, 0, 0.19]) {
+      const { clientX, clientY } = view.stringToScreen(s, x);
+      const back = view.screenToString(clientX, clientY);
+      const p = view.instrument.localToWorld(view.tools.bow.position.clone().set(x, view.sToY(s), 0)).project(view.camera);
+      worst = Math.max(worst, Math.abs(back.s - s), Math.abs(back.x - x), Math.abs(((p.x + 1) / 2) * innerWidth - clientX) / 1000, Math.abs(((1 - p.y) / 2) * innerHeight - clientY) / 1000);
+    }
+  return worst;
+});
+if (mapped > 1e-4) fail(`a place on screen is not the one on the string (off by ${mapped})`);
+else ok("a place on screen is the one on the string");
+
 // the cello: its strings, keys, sound and picture, a violin piece in between, and a cello piece
 await page.keyboard.press("Escape");
 const chooseInstrument = async (name) => {

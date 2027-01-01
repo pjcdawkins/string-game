@@ -49,7 +49,10 @@ resizes. A 740 mm bow and 328 mm speaking string share one scale (on the cello, 
 690 mm, so its bow looks half the size). The violin's bow has its heel on the right, so a
 down bow goes right. The cello faces the viewer, so its heel is on the left and a down bow
 goes left (`DOWN_BOW` in `src/instrument.ts`); a drag or an arrow key still moves either bow
-the way it points. The controls and strings do not change sides. The bow
+the way it points. The controls and strings do not change sides. Both are seen from 15
+degrees towards the bridge's end: the violin as by its player, the cello, leaning back, as by a listener.
+So the bow slants as it rolls over the curve of the bridge from string to string (`src/bridge.ts`),
+and meets the string at the pointer's contact point. The bow
 can run past either screen edge, especially in portrait. Pointer travel is
 scaled separately so a phone swipe can still cover the playing hair.
 

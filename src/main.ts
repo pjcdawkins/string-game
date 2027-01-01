@@ -3,6 +3,7 @@ import { makeFinger, setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } f
 import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
+import { acrossStrings } from "./bridge";
 import { Keyboard } from "./input/keyboard";
 import { engine, pieceEngine, shownEngine } from "./audio/engine";
 import { engineViolin } from "./audio/engineViolin";
@@ -119,6 +120,10 @@ const FRAME_MS = 1000 / 30;
 const SECOND_SLOW_MO = 1.2;
 // Two neighbours both at full swing would run into each other.
 const DOUBLE_SWING = 0.55;
+// Where the bow is across the strings (see bridge.ts). The user's own goes over to another string in
+// about 0.1 s. In a piece it is known in advance, so the bow sets off before the note.
+const CROSSING_RATE = 25;
+let bowAcross = acrossStrings(state.stringIdx);
 let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -185,6 +190,8 @@ function frame(now: number): void {
   // and the ring-down of a string the player just left)
   view.updateStringLevels(state.meter.stringLevels, dt);
 
+  if (piece) bowAcross = pieces.bowAcross;
+  else bowAcross += (acrossStrings(hand.stringIdx, second?.string) - bowAcross) * (1 - Math.exp(-CROSSING_RATE * dt));
   updateTools(dt, hands, DOWN_BOW[instrument]);
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
@@ -215,6 +222,8 @@ function frame(now: number): void {
 // hair (and, near the ends, actually reaches them). Everything scales with
 // the bow's current on-screen size (view.bowMeshScale).
 //
+// This is for a level bow; view.placeBow then rolls it about the string.
+//
 // The bow anchors to the lane fan's centreline (x = 0), not the active lane:
 // crossing strings must not translate the bow along its length — as on a real
 // bow, the new string simply meets the hair a few millimetres further along.
@@ -224,7 +233,7 @@ function frame(now: number): void {
 function bowGroupX(view: SceneView, bowX: number, s: number, downBow: 1 | -1): number {
   const t = (bowX + BOW_END) / (2 * BOW_END); // 0 at the frog, 1 at the tip
   const contact = BOW_HAIR_FROG + t * (BOW_HAIR_TIP - BOW_HAIR_FROG);
-  const lane = view.activeLaneX(s) * downBow; // as if the heel were on the right
+  const lane = laneX(bowAcross, s) * downBow; // as if the heel were on the right
   const x = -contact * view.bowMeshScale;
   return downBow * Math.min(
     Math.max(x, lane - BOW_HAIR_FROG * view.bowMeshScale),
@@ -265,13 +274,13 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
     const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x * downBow)) : played.bowX;
     const gx = bowGroupX(view, bx, s, downBow);
     // Keep the hair on the same projected contact line when pressing.
-    t.bow.position.set(gx, view.sToY(s), 0.01);
+    view.placeBow(gx, s, bowAcross);
     setToolOpacity(t.bow, engaged ? 1 : 0.78);
     // on the string, the stick flexes toward the hair under the applied
     // weight — deepest under the contact, most when the contact is mid-hair.
-    // The contact in the bow's own coordinates is where the active lane
+    // The contact in the bow's own coordinates is where the played string
     // crosses the hair (backing the group-anchor clamp out of the world x).
-    const contactLocal = ((view.activeLaneX(s) - gx) * downBow) / view.bowMeshScale;
+    const contactLocal = ((laneX(bowAcross, s) - gx) * downBow) / view.bowMeshScale;
     setBowFlex(t.bow, engaged ? played.bowPressure01 : 0, contactLocal, dt);
   } else {
     const mesh = state.tool === "pick" ? t.pick : t.rightFinger;
@@ -281,7 +290,7 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
       mesh.position.set(
         view.activeLaneX(played.grabbed.p) + played.grabbed.dx,
         view.sToY(played.grabbed.p + played.grabbed.along / STRING_LEN),
-        0.06
+        0.02
       );
       setToolOpacity(mesh, 1);
     } else if (played.pluckAnim) {
@@ -289,12 +298,12 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
       // its bent offset back to the lane as the flick decays (life 1 -> 0)
       const a = played.pluckAnim;
       mesh.visible = true;
-      mesh.position.set(view.activeLaneX(a.p) + a.dx * a.life, view.sToY(a.p), 0.06);
+      mesh.position.set(view.activeLaneX(a.p) + a.dx * a.life, view.sToY(a.p), 0.02);
       setToolOpacity(mesh, 0.5 + 0.5 * a.life);
     } else if (hoverRight) {
       mesh.visible = true;
       const s = Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s));
-      mesh.position.set(hover!.x, view.sToY(s), 0.12);
+      mesh.position.set(hover!.x, view.sToY(s), 0.02);
       setToolOpacity(mesh, 0.45);
     }
   }
@@ -303,15 +312,15 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
   const lf = t.leftFinger;
   if (state.fingerOn) {
     lf.visible = true;
-    const depth = Math.min(0.085, 0.1 * played.fingerPressure);
-    lf.position.set(view.activeLaneX(state.fingerPos), view.sToY(state.fingerPos), 0.1 - depth);
+    const depth = Math.min(0.01, 0.012 * played.fingerPressure);
+    lf.position.set(view.activeLaneX(state.fingerPos), view.sToY(state.fingerPos), 0.025 - depth);
     setToolOpacity(lf, 1);
     view.showFingerContact(state.fingerPos, played.fingerPressure > 0.7 ? 1 : 0);
   } else if (hoverLeft) {
     lf.visible = true;
     const s = Math.max(0.02, hover!.s);
     // preview on the lane the touch would catch, not just the active string
-    lf.position.set(laneX(hoverLane, s), view.sToY(s), 0.16);
+    lf.position.set(laneX(hoverLane, s), view.sToY(s), 0.025);
     setToolOpacity(lf, 0.45);
     view.showFingerContact(0, 0);
   } else {
@@ -325,8 +334,8 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
   if (second?.fingerOn) {
     if (!t.secondFinger) t.leftFinger.parent!.add((t.secondFinger = makeFinger()));
     t.secondFinger.visible = true;
-    const depth = Math.min(0.085, 0.1 * second.fingerPressure);
-    t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.1 - depth);
+    const depth = Math.min(0.01, 0.012 * second.fingerPressure);
+    t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.025 - depth);
     setToolOpacity(t.secondFinger, 1);
   }
 
