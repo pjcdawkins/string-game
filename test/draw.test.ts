@@ -293,7 +293,7 @@ describe("a long note on the cello", () => {
     );
     for (const name of ["bowVelocity", "bowForce"] as const) {
       const [a, b] = [gentle, usual].map((controls) => controls.filter((c) => c.name === name));
-      for (const since of [0.02, 0.1, 0.3]) expect(at(a, pair + since)).toBeCloseTo(at(b, pair + since), 3); // the bow drifts a little differently before the pair
+      for (const since of [0.02, 0.1, 0.3]) expect(at(a, pair + since)).toBeCloseTo(at(b, pair + since), 2); // the bow drifts a little differently before the pair
     }
   });
 

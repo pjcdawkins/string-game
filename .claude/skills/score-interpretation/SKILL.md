@@ -100,6 +100,9 @@ Learned by ear, mostly by getting it wrong first.
 - Plan the bow over the whole piece, so that it never has to be taken back merely for want of hair.
 - A strong stroke lands already moving; a light one is placed.
 - A long chord is spread slowly, a short one quickly (`ROLL` in `doublestops.ts`). It is a rule for every piece.
+- One bow can play two voices. A note that keeps coming back is a pedal, and what moves against it is the line: bring that out (`background.ts` finds them by itself). Look for it where a passage
+  sounds like a rhythm and not a melody. In F E F the E belongs to the pedal.
+- A line may sink before a beat, but the beat must not jump out of it: grow into it.
 
 **Left hand**
 - Baroque: mostly first position, for the open sound of long strings. Go up for what is out of reach or for a phrase, then come home.

@@ -27,8 +27,10 @@ import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
-import { noteLevel } from "./loudness";
-import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, mostGentle, planBow, reachSteps, staccatoLift } from "./bowing";
+import { SHORT, levelOf, noteLevel } from "./loudness";
+import { CATCH } from "../src/player/wrist";
+import { keyRamp } from "../src/player/keyAttack";
+import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, SLOW_TO_SWING, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -261,7 +263,7 @@ export function planVoices(
   extra: Event[],
   frequency: (p: Pitch, string: number, key: Key) => { freq: number; avoidOpen: boolean },
   style: BowStyle,
-  trills: { above: (p: Pitch, key: Key) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
+  trills: { above: (p: Pitch, key: Key, sign?: Turn) => Pitch; below: (p: Pitch, key: Key, turn?: Turn) => Pitch; baroque: boolean },
   together: Together = "pure",
   passages: Passage[] = [],
   slides = 0,
@@ -303,7 +305,7 @@ export function planVoices(
     if (item.trill || item.turn !== undefined || item.mordent) {
       const top = notes.filter((n) => n.event === event).sort((a, b) => b.midi - a.midi)[0];
       if (top && top.midi === Math.max(...item.pitches.map(midi))) {
-        const pitch = (item.mordent ? trills.below : trills.above)(top.pitch, event.key);
+        const pitch = item.mordent ? trills.below(top.pitch, event.key) : trills.above(top.pitch, event.key, item.trillSign);
         const below = item.turn === undefined ? undefined : trills.below(top.pitch, event.key, item.turn);
         top.trill = { pitch, midi: midi(pitch), until: end, ...(item.mordent && { mordent: true }), ...(below && { below: { pitch: below, midi: midi(below) } }) };
       } else if (!notes.some((n) => n.trill?.until === end)) compromises.push(`${where(event)}: trill on a note tied to the one before, played plain`);
@@ -598,10 +600,17 @@ export function planVoices(
     stroke.paired = Math.min(1, together.reduce((sum, t) => sum + t, 0) / Math.max(1e-6, full[k] - from));
   });
   // how loud each note comes out, for the bow to even out
+  const loudAt = (notes: PlannedNote[]): number => {
+    const contact = contactFor(notes, 1, on.instrument);
+    return levelOf(on.instrument, notes, contact);
+  };
   const evenly = unders.map((under) =>
     under.map((n, i) => {
-      const alone = !planned.some((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
-      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level: alone ? noteLevel(on.instrument, n.string, n.freq, contactFor([n], 1, on.instrument)) : undefined };
+      const others = planned.filter((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
+      // two that are held together for most of the note are as loud as both; what else there is, chords spread out and passing notes, is left alone
+      const beside = n.rolled || n.grace ? undefined : others.find((o) => !o.rolled && !o.grace && o.string !== n.string && Math.min(o.end, n.end) - Math.max(o.start, n.start) > 0.5 * (n.end - n.start));
+      const level = !others.length ? loudAt([n]) : beside && loudAt([n, beside]);
+      return { time: n.start, seconds: n.end - n.start, string: n.string, turns: !i, most: mostGentle(on.instrument, n.string, n.stop), level, high: n.freq > SHORT.from, own: undefined as number | undefined };
     })
   );
   if (style.even) {
@@ -610,8 +619,56 @@ export function planVoices(
       if (own) Object.assign(line[i], { own, level: line[i].level! + own });
     });
   }
+  if (style.even && style.baroque) leanOnBass(bow, unders, evenly);
+  // and each stroke as a whole, with an even bow: the plan for the bow goes by it
+  bow.forEach((stroke, k) => {
+    const known = evenly[k].filter((n) => n.level !== undefined);
+    const time = known.reduce((sum, n) => sum + n.seconds, 0);
+    stroke.level = time ? known.reduce((sum, n) => sum + n.seconds * (n.level! - (n.own ?? 0)), 0) / time : undefined;
+  });
   markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
+  // what comes of it, in the player's inner ear. In a modern style there is too little hair to spare
+  if (style.baroque) {
+    // all that sounds in the middle of each note
+    const beside = evenly.map((notes, k) =>
+      notes.map(({ time, seconds }, i) => {
+        const held = planned.filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
+        const under = held.length ? held : [unders[k][i]];
+        // for a bow at the far end of the string: its distance and its speed come to that
+        return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+      })
+    );
+    bowStyle.hears = (places, ends) => {
+      const strokes: Action[] = [];
+      // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
+      const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+      let [s, d] = [0, 0];
+      return evenly.map((notes, k) =>
+        notes.flatMap(({ time, seconds, level }, i) => {
+          if (level === undefined) return [];
+          const until = Math.min(time + seconds, ends[k]);
+          const { under, loud } = beside[k][i];
+          const crosses = i > 0 && unders[k][i - 1].string !== unders[k][i].string;
+          const caught = unders[k][i].stop === 0 && unders[k][i].string === SLOW_TO_SWING[on.instrument];
+          // a quick bow turns before it has all of its speed, and each new one takes a moment to have it
+          const reaches = keyRamp(ends[k] - bow[k].notes[0].start) ** 2 * (1 - Math.min(0.5, (!i ? TURNS_S : crosses ? ROLLS_S : 0) / seconds)) * (crosses && caught ? CATCH.speed ** 2 : 1);
+          // the note before can sound on into this one
+          while (s && strokes[s].time > time + 1e-6) s--;
+          while (d && distances[d].time > time + 1e-6) d--;
+          let power = 0;
+          const times = Array.from({ length: 5 }, (_, j) => time + ((until - time) * (j + 0.5)) / 5);
+          for (const t of times) {
+            while (strokes[s + 1]?.time <= t + 1e-6) s++;
+            while (distances[d + 1]?.time <= t + 1e-6) d++;
+            const contact = contactFor(under, distances[d].distance, on.instrument);
+            power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
+          }
+          return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)) }];
+        })
+      );
+    };
+  }
   // the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = planBow(bow, full, joins, bowStyle);
   ends.forEach((end, k) => {
@@ -690,6 +747,11 @@ export function planVoices(
   keepFingers(actions, kept);
   return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
+
+/** What a new bow loses of its note to turning round (seconds at full loudness). */
+const TURNS_S = 0.03;
+/** ...and one that rolls over to another string. */
+const ROLLS_S = 0.04;
 
 /** A cello note with its own bow that is shorter than this (seconds) has no time to recover from a start an octave high, so however soft it is, the bow stays as near the bridge as BRIDGE_SHARE says. */
 const RECOVERS_S = 0.25;

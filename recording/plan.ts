@@ -51,6 +51,7 @@ import type { Chord } from "./chords";
 import { finishSections, settlePhrases, shapePhrases } from "./phrasing";
 import type { Finish } from "./phrasing";
 import type { Phrase } from "./phrasing";
+import { bringOut } from "./background";
 import { tensionOf } from "./tension";
 import type { ShiftKind } from "./shifts";
 import { isRing } from "./ringing";
@@ -132,6 +133,7 @@ export interface Action {
   gathers?: number; // how much a long note gathers speed once it speaks, and eases at its end
   alone?: { bites: number; gathers: number }; // these two for a single note later under the bow, if playing starts there: this one starts on two strings
   speedsUp?: number; // the bow grips the string from the start, and is up to speed in so many seconds: see grip.ts
+  prompt?: number; // that is the speed of the first note alone, and so much of its weight is ahead of it: see Gripping there
   leans?: number; // how far its emphasis is a swell and not an accent: see leanInto in wrist.ts
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */
@@ -229,6 +231,7 @@ export interface Event {
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
   loud: number; // under the last mark, as a share of the usual: see LOUDNESS
+  broughtOut?: number; // how much of that (dB) is for being line or background: see background.ts
   before?: number; // the top note before it in its voice (midi)
   strings?: number[]; // the only ones allowed
   key: Key;
@@ -587,13 +590,19 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const ring = opts.ring ?? score.meta.ring ?? "chord";
   if (!isRing(ring)) throw new Error(`unknown ring "${ring}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
-  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
+  if (baroque) {
+    const all = [...events, ...extra].filter((e) => e.item.pitches.length).sort((a, b) => a.tick - b.tick);
+    bringOut(all.map((e) => ({ time: strict(e.tick), pitch: midi(last(e.item.pitches)!) }))).forEach((more, i) => {
+      if (more) Object.assign(all[i], { broughtOut: more, loud: all[i].loud * 10 ** (more / 20) });
+    });
+  }
+  const dynamics = events.flatMap(({ item, loud, tick, broughtOut }, i) => (item.dynamic || ((swell || broughtOut || events[i - 1]?.broughtOut) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
   const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
-    above: (p: Pitch, key: Key): Pitch => neighbour(p, 1, key),
+    above: (p: Pitch, key: Key, sign?: Turn): Pitch => neighbour(p, 1, key, sign),
     below: (p: Pitch, key: Key, turn?: Turn): Pitch => neighbour(p, -1, key, turn),
     baroque,
   };

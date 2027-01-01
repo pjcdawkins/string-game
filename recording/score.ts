@@ -12,7 +12,7 @@
  * a length of 1, 2, 4, 8, 16, 32 or a plain 64, plus "." for dotted, ".." for double dotted or "t" for a note of a
  * triplet, or 4:7 and 4:9 for a quarter divided into seven or nine. "(" and ")" after a note open and close a slur, [..] is a chord and
  * r a rest. "up" is an upbeat; it belongs to the bar before. After the length,
- * "tr" is a trill on the (top) note, "mo" a mordent, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
+ * "tr" is a trill on the (top) note ("tr#", "trb" or "tr=" if the note above is not as in the key), "mo" a mordent, "tu" a turn ("tu#", "tub" or "tu=" if the note below is
  * sharp, flat or natural against the key) and "~" ties it to the next one, so
  * C#5/4tr or E5/8~. A mark between notes, "p", "mp", "mf", "f" or "ff", is how loud it is from there on.
  *
@@ -59,6 +59,7 @@ export interface Item {
   slurEnd: boolean;
   tie?: boolean; // its top note is held into the next item
   trill?: boolean; // on its top note
+  trillSign?: Turn; // what is written above it for the note it alternates with
   turn?: Turn; // likewise
   mordent?: boolean; // likewise
   dynamic?: Dynamic; // from this item on
@@ -179,7 +180,7 @@ export function parseScore(text: string): Score {
         continue;
       }
       if (m[3]) return fail(`cannot read "${m[3]}"`);
-      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr|mo|tu[#b=]?)?(~)?(')?(-)?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
+      const tail = /^(\d+(?:\.\.?|t|:\d+)?)(tr[#b=]?|mo|tu[#b=]?)?(~)?(')?(-)?(>)?(\+)?(\^)?([nv])?(\()?(\))?$/.exec(m[2]) ?? fail(`bad length "${m[2]}"`);
       const length = LENGTHS.get(tail[1]) ?? fail(`bad length "${tail[1]}"`);
       const [, graces, head] = /^(?:\{(.*)\})?(.*)$/.exec(m[1])!;
       const names = head === "r" ? [] : head.replace(/[[\]]/g, "").trim().split(/\s+/);
@@ -195,8 +196,10 @@ export function parseScore(text: string): Score {
       rit = false;
       if (phrase) item.phrase = phrase;
       phrase = undefined;
-      if (tail[2] === "tr") item.trill = true;
-      else if (tail[2] === "mo") item.mordent = true;
+      if (tail[2]?.startsWith("tr")) {
+        item.trill = true;
+        if (tail[2][2]) item.trillSign = tail[2][2] as Turn;
+      } else if (tail[2] === "mo") item.mordent = true;
       else if (tail[2]) item.turn = tail[2].slice(2) as Turn;
       if (tail[3]) item.tie = true;
       if (dynamic) item.dynamic = dynamic;
@@ -228,7 +231,7 @@ export function formatScore(score: Score): string {
         const items = voice.map((it) => {
           const names = it.pitches.map(pitchName);
           const head = names.length === 0 ? "r" : names.length === 1 ? names[0] : `[${names.join(" ")}]`;
-          const marks = [it.trill && "tr", it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.tenuto && "-", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
+          const marks = [it.trill && `tr${it.trillSign ?? ""}`, it.mordent && "mo", it.turn !== undefined && `tu${it.turn}`, it.tie && "~", it.staccato && "'", it.tenuto && "-", it.accent && ">", it.pizz && "+", it.fermata && "^", it.bow && (it.bow === 1 ? "n" : "v"), it.slurStart && "(", it.slurEnd && ")"].filter(Boolean).join("");
           const graces = it.graces ? `{${it.graces.map(pitchName).join(" ")}}` : "";
           return `${it.phrase ? `${",".repeat(it.phrase)} ` : ""}${it.rit ? "rit " : ""}${it.dynamic ? `${it.dynamic} ` : ""}${graces}${head}/${LENGTH_NAMES.get(it.length)}${marks}`;
         });
@@ -278,6 +281,13 @@ export function validateScore(score: Score): string[] {
       const want = b.upbeat ? upbeat : b === last(bars) ? full - upbeat : full;
       if (ticks(b) !== want) problems.push(`bar ${b.number}: ${ticks(b)} ticks, expected ${want}`);
       if (b.chords && b.chords.length !== metre(score, s).beats) problems.push(`bar ${b.number}: ${b.chords.length} chords for ${metre(score, s).beats} beats`);
+      for (const { pitches, trillSign } of [b.items, ...(b.voices ?? [])].flat()) {
+        const top = pitches.length && trillSign ? pitches.reduce((a, c) => (midi(c) > midi(a) ? c : a)) : undefined;
+        if (!top) continue;
+        const letter = "DEFGABC"["CDEFGAB".indexOf(top.letter)];
+        const up = midi({ letter, alter: trillSign === "#" ? 1 : trillSign === "b" ? -1 : 0, octave: top.octave + (letter === "C" ? 1 : 0) }) - midi(top);
+        if (up !== 1 && up !== 2) problems.push(`bar ${b.number}: tr${trillSign} on ${pitchName(top)} is not a semitone or a tone`);
+      }
       for (const voice of b.voices ?? []) {
         if (length(voice) !== want) problems.push(`bar ${b.number}: a voice has ${length(voice)} ticks, expected ${want}`);
         for (const it of voice) {

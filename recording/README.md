@@ -306,10 +306,13 @@ the D4 before it, and called 1 to 2 dB fine; and they suggested that where one t
   A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
 - A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
 
+In a baroque score each stroke is also held against the line around it when the bow is planned (`LINE` in `bowing.ts`): MODEL_NOTES "An even line". The plan hears each note as the bow will really draw it (`EAR`): "The violin's line by ear", which the cello has too.
+
 `even` (`--even`, 0.8 by default, 0 for not at all) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure
 the same. Nor are there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by over 4 dB in the median, and by over 8 dB at 1 join in 5, mostly as the violin itself is louder on some notes: which note
 it is explains 70% of the variance (A4 comes out 11 dB above B4 under the same slur). In the cello's Allemande it is 54%, and half the jump. `noteLevel` foresees that well for the violin (r 0.83), less so for the cello (0.61). So the bow makes up for
 most of what each note is off by. The user heard it at 0.5 and asked for 0.8, as "a violinist would be going for 100%".
+All of that is by level. To the ear the notes differ far less, and the player goes by that now: see MODEL_NOTES.md, "An ear for brightness". A pedal is kept under the line that moves against it (`background.ts`, "Line and background" there), and a slur grows into a beat that would jump out ("Into the beat").
 
 | Joins over 8 dB (median join) | `even: 0` | 0.8 |
 |---|---|---|
@@ -411,6 +414,9 @@ Its pitches and rhythms were compared with a separate encoding, the Mutopia
 Project's from the 1879 Bach-Gesellschaft edition: all 32 bars are the same.
 The slurs differ in nine bars (7, 9, 10, 12, 18, 19, 20, 22 and 26); the ones
 here are the MuseScore file's.
+
+In the cello's Allemande the trill in bar 19 has a natural that the file leaves out: E with F, as in the bar before and the C major around it. The user heard the F#. No other trill or mordent
+has a note that contradicts the ones around it.
 
 `scores/bwv1004-2-corrente.txt` and `scores/bwv1004-4-giga.txt` come from the same
 file. Against the Mutopia Project's encodings (also from the 1879 edition), every

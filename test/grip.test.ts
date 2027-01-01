@@ -21,6 +21,22 @@ describe("a bow that grips the string", () => {
     for (let i = 1; i < velocity.length; i++) if (velocity[i].time > 1.004) expect(Math.abs(velocity[i].value - velocity[i - 1].value)).toBeLessThan(0.06);
   });
 
+  it("heads for the speed of the first note under it, not of the next, but with the weight for both", () => {
+    // a light note of 0.15 s, slurred to one three times as fast
+    const velocity = [{ time: 0, value: 0.1 }, { time: 1.15, value: 0.3 }];
+    const first = (noteEnd?: number): { velocity: Curve; force: Curve } => grip({ velocity, force: lightly, place: steady(0.87), length: steady(1), freq: steady(200) }, [{ ...stroke[0], noteEnd }]);
+    expect(at(first().velocity, 1.1)).toBeCloseTo(0.3, 2);
+    expect(at(first(1.15).velocity, 1.1)).toBeCloseTo(0.1, 6);
+    expect(at(first(1.15).velocity, 1.3)).toBeCloseTo(0.3, 6);
+    expect(at(first(1.15).force, 1.02)).toBeCloseTo(at(first().force, 1.02), 6);
+  });
+
+  it("is up to speed early in a short stroke, however slowly the wrist would have it", () => {
+    const short = { velocity: slowly, force: lightly, place: steady(0.87), length: steady(1), freq: steady(200) };
+    const { velocity } = grip(short, [{ time: 1, end: 1.1, upS: 0.08 }]);
+    expect(at(velocity, 1.041)).toBeGreaterThan(0.95 * 0.18); // what it heads for, in 0.4 of the stroke and not in 0.08 s
+  });
+
   it("has weight for its speed and its distance from the bridge all through, ahead of the speed at first", () => {
     const { velocity, force } = played();
     for (const t of [1, 1.02, 1.1, 1.3, 1.55]) expect((at(force, t) * 0.13) / at(velocity, t)).toBeGreaterThan(0.699);
@@ -28,8 +44,17 @@ describe("a bow that grips the string", () => {
     // nearer the bridge it takes more, and on a string stopped half way as if it were twice as far
     expect(at(played({ place: steady(0.935) }).force, 1.3)).toBeCloseTo(2 * at(force, 1.3), 6);
     expect(at(played({ length: steady(0.5) }).force, 1.3)).toBeCloseTo(0.5 * at(force, 1.3), 6);
-    // a firmer plan stays
-    expect(at(played({ force: steady(9) }).force, 1.3)).toBe(9);
+    // a firmer plan stays, up to where the string would crackle
+    expect(at(played({ force: steady(3) }).force, 1.3)).toBe(3);
+    expect((at(played({ force: steady(9) }).force, 1.3) * 0.13) / at(velocity, 1.3)).toBeCloseTo(1.6, 6);
+  });
+
+  it("grips both of two strings until they sound, also the one with less of the weight, and then is as planned", () => {
+    const one = at(played().force, 1.08);
+    expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.08)).toBeCloseTo(2 * one, 6);
+    expect(at(played({ strings: steady(2), share: steady(0.6) }).force, 1.08) * 0.4).toBeCloseTo(one, 6);
+    expect(at(played({ strings: steady(2), share: steady(0.95) }).force, 1.08)).toBeLessThan(3 * one);
+    expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.4)).toBe(0.4);
   });
 
   it("keeps its grip with an unsteady arm", () => {

@@ -1,10 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { retakeTime } from "../recording/body";
-import { planPerformance } from "../recording/plan";
+import { contactFor, planPerformance } from "../recording/plan";
 import type { Action, Plan } from "../recording/plan";
 import { parseScore } from "../recording/score";
 import { takeBreaths } from "../recording/timing";
 import { perform } from "../src/pieces/perform";
+import { leanOnBass } from "../recording/bowing";
+import type { BowStroke } from "../recording/bowing";
+import { noteLevel } from "../recording/loudness";
+import preludeText from "../recording/scores/bwv1007-1-prelude.txt?raw";
+import sarabandeText from "../recording/scores/bwv1007-4-sarabande.txt?raw";
 import allemandaText from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import sarabandaText from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
@@ -49,6 +54,66 @@ describe("planning the bow", () => {
     expect(Math.max(...speeds)).toBeGreaterThan(1.2 * Math.min(...speeds));
     const forces = ups.map((a) => a.force!);
     expect(Math.max(...forces) / Math.min(...forces)).toBeLessThan(0.9 * (Math.max(...speeds) / Math.min(...speeds)));
+  });
+
+  it("lets no up bow that brings back the hair stand out, where a violinist marked them as blurting", () => {
+    const over = (plan: Plan, instrument: "cello" | "violin", bar: number, beat: number): number => {
+      const all = strokes(plan);
+      const loud = all.map((a, i) => {
+        const under = plan.notes.filter((n) => n.start > a.time - 1e-3 && n.start < (all[i + 1]?.time ?? Infinity) - 1e-3 && !n.rolled);
+        const level = under.reduce((sum, n) => sum + noteLevel(instrument, n.string, n.freq, contactFor([n], 1, instrument)), 0) / Math.max(1, under.length);
+        return level + 20 * Math.log10(a.speed!);
+      });
+      const at = plan.notes.find((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)!.start;
+      const k = all.findIndex((a) => Math.abs(a.time - at) < 1e-3);
+      const near = loud.filter((_, i) => i !== k && Math.abs(all[i].time - at) < 1.3).sort((x, y) => x - y);
+      return loud[k] - near[near.length >> 1];
+    };
+    const prelude = planPerformance(parseScore(preludeText));
+    for (const [bar, beat] of [[20, 2.25], [20, 4.25], [21, 2.25], [21, 4.25]]) expect(over(prelude, "cello", bar, beat)).toBeLessThan(5);
+    for (const [bar, beat] of [[1, 3.25], [2, 4.5], [3, 4.5]]) expect(over(baroque[0], "violin", bar, beat)).toBeLessThan(5);
+  });
+
+  it("holds a long chord against the notes around it, not against itself", () => {
+    const [, plan] = baroque;
+    const all = strokes(plan);
+    const level = (a: Action): number => {
+      const until = all[all.indexOf(a) + 1]?.time ?? Infinity;
+      const under = plan.notes.filter((n) => n.start > a.time - 1e-3 && n.start < until - 1e-3 && !n.rolled);
+      return 10 * Math.log10(under.reduce((sum, n) => sum + 10 ** (noteLevel("violin", n.string, n.freq, contactFor([n], 1)) / 10), 0) / new Set(under.map((n) => n.start)).size) + 20 * Math.log10(a.speed!);
+    };
+    const chord = all.find((a) => plan.notes.some((n) => n.bar === 21 && n.beat === 1 && Math.abs(n.start - a.time) < 1e-3))!;
+    const near = all.filter((a) => a !== chord && Math.abs(a.time - chord.time) < 3).map(level).sort((x, y) => x - y);
+    expect(level(chord) - near[near.length >> 1]).toBeLessThan(5);
+  });
+
+  it("grows into a beat that would jump out after a soft slur, as the B in bar 6 of the cello's Sarabande did", () => {
+    const { notes, actions } = planPerformance(parseScore(sarabandeText));
+    const loud = (bar: number, beat: number): number => {
+      const n = notes.find((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)!;
+      const { speed } = actions.filter((a) => a.speed && a.time < (n.start + n.end) / 2).pop()!;
+      return noteLevel("cello", n.string, n.freq, contactFor([n], 1, "cello")) + 20 * Math.log10(speed!);
+    };
+    expect(loud(6, 1) - loud(5, 3.75)).toBeLessThan(2.5);
+    expect(loud(5, 3.75)).toBeGreaterThan(loud(5, 3)); // and the slur does grow
+  });
+  it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
+    const own = (seconds: number, up: number): number | undefined => {
+      const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];
+      leanOnBass([{ notes: [{ event: { beat: 3 } }] }] as unknown as BowStroke[], [[{ freq: 100 }, { freq: 100 * 2 ** (up / 12) }]], [heard]);
+      return heard[0].own;
+    };
+    expect([own(0.2, 7), own(0.5, 7), own(0.2, 2)]).toEqual([2.5, undefined, undefined]);
+  });
+
+  it("shares the way back up the hair among separate quick strokes", () => {
+    // three slurred and five separate, as in the cello's Prélude: one of the five brought back all of the bow, at three times the speed of the others
+    const bar = "G2/16( E3/16 C4/16) B3/16 C4/16 E3/16 C4/16 E3/16";
+    const text = `instrument: cello\nstyle: baroque\nstress: light\ntime: 2/4\ntempo: 66\nsection A\n${Array.from({ length: 12 }, (_, i) => `${i + 1} | ${bar}`).join("\n")}`;
+    const { actions } = planPerformance(parseScore(text));
+    const speeds = strokes({ actions } as Plan).filter((_, i) => i % 6).map((a) => a.speed!);
+    speeds.sort((a, b) => a - b);
+    expect(speeds[speeds.length - 1]).toBeLessThan(1.8 * speeds[speeds.length >> 1]);
   });
 
   it("plays the one note after a slur lightly in a baroque piece, and lets the bow travel", () => {
