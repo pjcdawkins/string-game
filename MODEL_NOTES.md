@@ -2844,7 +2844,7 @@ Where the bow is at crossings with under 0.25 s to spare, by the median, 0 the h
 | La Folia | 0.55 to 0.54 | 79 to 78 of 735 | 5.7 to 4.0 |
 | Allegro assai | 0.54 to 0.63 | 124 to 176 of 530 | 2.3 to 0.3 |
 
-The wrong notes are within chance, and so are the other measures. In the other pieces no crossing is over 30 m/s², and the bow hardly moves. In the Caprice it is the variations that go to and fro over the strings that move: bars 61 to 68 from 0.60 to 0.40.
+The wrong notes are within chance, and so are the other measures. In the other pieces hardly a crossing is over 30 m/s² (two in the Corrente), and the bow hardly moves. In the Caprice it is the variations that go to and fro over the strings that move: bars 61 to 68 from 0.60 to 0.40.
 
 *The Allegro assai goes the wrong way.* Its slurs go up and its single notes come back by less, so the bow works its way to the point. Before, it was lifted once more at bar 45 and set down at the heel. A lift costs 3000 (`PLANNING.lifted`), chosen because it sounded like a mistake,
 and as the new plan starts that stretch nearer the heel it can do without, and ends up at the point for some 30 s. No weight on the crossings changes that (up to 10 tried).
