@@ -22,7 +22,10 @@ try {
     renderer.setSize(1500, 650);
     document.body.append(renderer.domElement);
     const scene = new THREE.Scene();
-    const bow = makeBow(instrument, (degrees * Math.PI) / 180);
+    const seenAt = (degrees * Math.PI) / 180;
+    const bow = makeBow(instrument, seenAt);
+    bow.rotation.x = Math.PI / 2 - seenAt;
+    bow.scale.z = instrument === "cello" ? 1 / 1.2 : 1 / 2.6; // as in the app, which makes the bow so much larger but not its layers further apart
     scene.add(bow);
     renderer.setClearColor(0xffffff);
     renderer.clear();
