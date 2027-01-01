@@ -1041,8 +1041,9 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
       const inTime = breathes || Math.max(0, retakeTime(0) - gap) <= (first.again ? 0 : most);
       const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.expressive && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
       for (const w of inTime ? ways : []) {
-        for (const [i, x] of spots.entries()) {
+        for (let i = 0; i < spots.length; i++) {
           if (!cheaper(starts, spotCells[i], w.cost + place)) continue; // whatever time it takes only adds to that
+          const x = spots[i];
           const takes = retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
           const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
           if (missing > (first.again ? 0 : most)) continue;
@@ -1089,12 +1090,14 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     const next = none();
     for (const s of found(starts)) {
       const heel = chord ? (PLANNING.heel * (s.from + BOW_LIMIT)) / (2 * BOW_LIMIT) : 0;
-      for (const { hair, cost } of uses) {
+      const so = s.cost + heel;
+      for (let u = 0; u < uses.length; u++) {
+        const { hair, cost } = uses[u];
         const to = s.from + dir * hair;
         if (Math.abs(to) > BOW_LIMIT + 1e-9) continue;
         const cell = cellOf(to);
-        if (!cheaper(next, cell, s.cost + heel + cost)) continue;
-        const total = s.cost + heel + cost + misplaced(s.from, to);
+        if (!cheaper(next, cell, so + cost)) continue;
+        const total = so + cost + misplaced(s.from, to);
         if (cheaper(next, cell, total)) next[cell] = { from: s.from, to, retake: s.retake, before: s.before, cost: total };
       }
       // or all that is left of the hair, if that is too little even so

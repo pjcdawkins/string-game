@@ -751,7 +751,8 @@ Notes a take, 6 takes, before and with this. "Over" is by loudness to the ear, a
 
 The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too (put right since: "Weight on very high notes"). Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
 
-*Planning time.* The plan for La Folia took 10 s in Node with this and 3.5 before. Each stroke looked through all the marks and notes of the piece, and each move through all the others. Without that it is 4.4 s, and the plans are the same.
+*Planning time.* The plan for La Folia took 10 s in Node with this and 3.5 before. Each stroke looked through all the marks and notes of the piece, and each move through all the others. Without that it was 4.4 s, and the plans are the same. With an expressive bow the piece is planned twice, the second time with room for its breaths, and then La Folia did not start within the 8 s that the smoke test gives it.
+So the first time stops at the breaths, notes are looked up by when they sound (`during.ts`), and no way for the bow is made that cannot win: 4.8 s, for 3.6 on main, on a fresh start. Again no plan has changed.
 
 *Tried:*
 - The notes that are stopped very high compared with each other only, as they are soft by nature: wrong notes in La Folia's Finale went from 1 to 8, and the Caprice was less even.

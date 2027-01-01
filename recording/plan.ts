@@ -613,7 +613,7 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   let voices = playedIn(seconds);
   // where the bow is taken back is known only now; with an expressive bow the player breathes there
   if (expressive && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
-  const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices;
+  const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices.finish();
   loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, kept, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };
 }
