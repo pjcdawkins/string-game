@@ -747,7 +747,7 @@ Notes a take, 6 takes, before and with this. "Over" is by loudness to the ear, a
 
 (In the violin's dances that last is 2.4 to 2.5.) The character of a variation decides nothing so far: every one but the second (3 and 4 notes over) and the eleventh, which had none, is more even. Not yet judged by ear.
 
-The price: the Caprice hisses more, mostly on B6 to F7. Three faults come back: the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
+The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too. Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
 
 *Planning time.* The plan for La Folia took 10 s in Node with this and 3.5 before. Each stroke looked through all the marks and notes of the piece, and each move through all the others. Without that it is 4.4 s, and the plans are the same.
 
