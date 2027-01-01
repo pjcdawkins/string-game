@@ -93,38 +93,23 @@ const SMALL_SCREEN_MAX = 600;
 
 // The body is drawn in true proportions (an earlier below-bridge
 // foreshortening made the violin read as squashed) — the viewport simply
-// crops the lower bout. Only the bridge is drawn raked: squashed with its
-// top edge showing, as if seen from slightly above. A real camera tilt
-// would make the screen<->string mapping non-affine and cost pointer
-// accuracy on the fingerboard.
-// The bridge stands perpendicular to the belly, so face-on it would be seen
-// almost edge-on. We rake it — draw it as if looked down on from above — so
-// its carving reads. A strong rake (small squash) matches the reference: the
-// bridge is a shallow maple band, its front face (and the heart) mostly
-// foreshortened away, seen nearly from the top.
-const BRIDGE_SQUASH = 0.23;
+// crops the lower bout. Everything is seen from straight above, the bridge and the bow
+// too. A camera tilt would make the screen<->string mapping non-affine and cost
+// pointer accuracy on the fingerboard.
 // The bridge's natural break point sits at STRING_BOT (s = 1), which lands its
 // base below the f-hole lower eyes. Lift the whole bridge (and its break line)
 // to keep it clear of the bottom controls. Purely visual: STRING_BOT and the
 // s<->y mapping are untouched (fingering and pitch are unaffected); the string
-// breaks over the lifted crown and the afterlength runs on to the tail. The
-// rise puts the crown where the bow's travel ends (BOW_MAX), so the hair meets
+// breaks over the lifted bridge and the afterlength runs on to the tail. The
+// rise puts its top where the bow's travel ends (BOW_MAX), so the hair meets
 // the top of the bridge. Rounding drops the float error: it is 0.082.
 export const BRIDGE_RISE = Number(((1 - BOW_MAX) * STRING_LEN).toFixed(9));
+/** World y of the top of the bridge, where the strings break over it. */
+const BRIDGE_Y = STRING_BOT + BRIDGE_RISE;
 const BODY_LEN = 3.9; // outline design length (see OUTLINE_HALF)
 const BRIDGE_AT = 0.54; // bridge at 54% of the body, as measured on the photo
 const BODY_TOP_S = 0.4; // body top edge at 40% of the string, as on a violin
 const PURFLING_INSET = 0.048; // purfling inset from the outline, design units
-
-/** World y where a string at lateral offset `x` breaks over the bridge: the
- * crest of the bridge's raked top edge at that x. The crown falls away toward
- * the ears, so the outer strings break slightly lower than the middle ones —
- * matching the curve drawn in buildBridge(). */
-function bridgeBreakY(x: number): number {
-  const t = (x / 0.235 + 1) / 2; // parameter along the top-edge quadratic
-  const local = -0.038 + 2 * t * (1 - t) * 0.113;
-  return STRING_BOT + BRIDGE_RISE + (local - 0.02) * BRIDGE_SQUASH;
-}
 
 // Afterlength: below the bridge the strings fan in again toward the
 // tailpiece, which hangs below both camera frames. The lines run off-screen
@@ -148,10 +133,10 @@ const WOOD = {
   board: 0x100e11, // ebony fingerboard
   nut: 0x2a221b, // ebony like the board, only just distinguishable
   nutEdge: 0x554738, // faint warm line where the string breaks over it
-  bridgeTop: 0xecd9ae, // the bridge's top edge, caught by the raked view
+  bridgeTop: 0xf3e3bd, // the bridge's top edge
   bridgeLine: 0x6b4826,
-  bridgeHi: 0xe8caa0, // maple, crown of the bridge…
-  bridgeLo: 0xd0a878, // …shading down to its feet
+  bridgeHi: 0xe0be8c, // maple, its face below the top…
+  bridgeLo: 0xc4965e, // …shading down to its feet
 };
 
 // varnish gradient (baked into the plate texture): centre out to the edges
@@ -174,8 +159,8 @@ const CELLO_VARNISH: Stops = [
 interface Look {
   outline: number[][];
   varnish: Stops;
-  /** The bridge's legs, as a multiple of the violin's. */
-  legs: number;
+  /** How thick the bridge is at its feet, in mm. */
+  feet: number;
   /** Lengths in mm of the bow and of the string, which sets the scale. */
   bow: number;
   string: number;
@@ -240,8 +225,7 @@ export class SceneView {
     this.camera = new THREE.PerspectiveCamera(40, 1, 0.1, 50);
     this.camera.position.set(0, 0, 6.4);
 
-    // straight-on and symmetric, like a luthier's portrait photograph; the
-    // raked perspective is baked into the artwork (see BODY_SQUASH above)
+    // straight-on and symmetric, like a luthier's portrait photograph
     this.scene.add(this.instrument);
     this.stars = new Stars(this.renderer.getPixelRatio());
     this.scene.add(this.stars.points);
@@ -307,7 +291,7 @@ export class SceneView {
     const look = LOOKS[name];
     if (!this.bodies[name]) {
       const g = (this.bodies[name] = new THREE.Group());
-      g.add(this.buildBody(look), this.buildBridge(look.legs));
+      g.add(this.buildBody(look), this.buildBridge((look.feet * STRING_LEN) / look.string));
       this.instrument.add(g);
       for (const m of this.fatLineMats) m.resolution.set(window.innerWidth, window.innerHeight);
     }
@@ -368,7 +352,7 @@ export class SceneView {
       const geo = new LineGeometry();
       geo.setPositions([
         laneX(i, 0), STRING_TOP, -0.01,
-        xBridge, bridgeBreakY(xBridge), -0.01,
+        xBridge, BRIDGE_Y, -0.01,
         tailX(i), TAIL_Y, -0.01,
       ]);
       const mat = new LineMaterial({
@@ -411,9 +395,9 @@ export class SceneView {
   /** Put a live string and its afterlength on lane `idx`. */
   private seat(visual: VisualString, afterLength: Line2, idx: number): void {
     const xBridge = laneX(idx, 1);
-    visual.setLane(idx, bridgeBreakY(xBridge), this.lineWidths[idx]);
+    visual.setLane(idx, BRIDGE_Y, this.lineWidths[idx]);
     afterLength.geometry.setPositions([
-      xBridge, bridgeBreakY(xBridge), -0.005,
+      xBridge, BRIDGE_Y, -0.005,
       tailX(idx), TAIL_Y, -0.005,
     ]);
     (afterLength.material as LineMaterial).linewidth = this.lineWidths[idx];
@@ -459,16 +443,24 @@ export class SceneView {
     return s.visual;
   }
 
-  /** Put the bow's contact line at `s` along the strings and its middle at `x`, rolled over to the place
-   * `across` them (see bridge.ts). The roll is out of the picture's plane. It is drawn as seen from where the bridge is: of a height above
-   * the belly, BRIDGE_SQUASH shows as a rise. So the hair lies along the drawn crown on every string. It turns about the place that it
-   * plays, which stays at `s`. The bow is not drawn shorter, as it would be seen (by 9% at most). */
+  /** Put the bow's contact line at `s` along the strings and its middle at `x` if it were level, rolled over to
+   * the place `across` them (see bridge.ts). The roll is towards the viewer and away, so the bow stays at right
+   * angles to the strings, and is a little shorter; its nearer end looks larger, and its further one
+   * smaller. The eye is straight above the string that it plays, at the camera's distance: from elsewhere the bow
+   * would seem to slant. */
   placeBow(x: number, s: number, across: number): void {
-    const { position, rotation } = this.tools.bow;
-    const turn = Math.atan(BRIDGE_SQUASH * Math.tan(bowRoll(this.instrumentName!, across)));
+    const { bow } = this.tools;
+    const roll = bowRoll(this.instrumentName!, across);
     const pivot = laneX(across, s);
-    rotation.z = turn;
-    position.set(pivot + (x - pivot) * Math.cos(turn), this.sToY(s) + (x - pivot) * Math.sin(turn), 0.01);
+    bow.position.set(x, this.sToY(s), 0.01);
+    // about the pivot, a point at r along the bow goes to r cos(roll), and r sin(roll) nearer
+    const nearer = Math.sin(roll) / this.camera.position.z;
+    bow.matrix
+      .makeTranslation(pivot, bow.position.y, bow.position.z)
+      .multiply(new THREE.Matrix4().set(Math.cos(roll), 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, -nearer, 0, 0, 1))
+      .multiply(new THREE.Matrix4().makeTranslation(x - pivot, 0, 0))
+      .scale(bow.scale);
+    bow.matrixWorldNeedsUpdate = true;
   }
 
   /** Lateral world-x of the active string at position `s` along it. */
@@ -591,68 +583,35 @@ export class SceneView {
     this.instrument.add(nut, nutEdge);
   }
 
-  /** Maple bridge carrying the string's end, with its traditional carving:
-   * curled ears, deep waist notches, splayed legs around a high arch, a
-   * heart (lobes up, apex down) and slim comma kidneys tilted toward the
-   * ears — all cut through as holes. No tailpiece — the picture stops at
-   * the playable string, and below the bridge only a glimpse of the belly
-   * remains. The crown quadratic is load-bearing: bridgeBreakY() mirrors it. */
-  private buildBridge(legs: number): THREE.Group {
-    const leg = (y: number): number => -0.19 + (y + 0.19) * legs; // below the waist
-    const b = new THREE.Shape();
-    b.moveTo(-0.235, -0.07);
-    b.quadraticCurveTo(0, 0.04, 0.235, -0.07); // crown
-    b.quadraticCurveTo(0.272, -0.085, 0.258, -0.12); // ear, curling under
-    b.quadraticCurveTo(0.21, -0.148, 0.208, -0.19); // waist notch, a deep half-round
-    b.quadraticCurveTo(0.207, leg(-0.23), 0.256, leg(-0.255)); // flaring back out to the leg
-    b.lineTo(0.29, leg(-0.307));
-    b.quadraticCurveTo(0.3, leg(-0.327), 0.28, leg(-0.335)); // foot
-    b.lineTo(0.13, leg(-0.335));
-    b.quadraticCurveTo(0.1, leg(-0.335), 0.095, leg(-0.28)); // inside of the leg
-    b.quadraticCurveTo(0, -0.09, -0.095, leg(-0.28)); // arch between the feet
-    b.quadraticCurveTo(-0.1, leg(-0.335), -0.13, leg(-0.335));
-    b.lineTo(-0.28, leg(-0.335));
-    b.quadraticCurveTo(-0.3, leg(-0.327), -0.29, leg(-0.307));
-    b.lineTo(-0.256, leg(-0.255));
-    b.quadraticCurveTo(-0.207, leg(-0.23), -0.208, -0.19);
-    b.quadraticCurveTo(-0.21, -0.148, -0.258, -0.12);
-    b.quadraticCurveTo(-0.272, -0.085, -0.235, -0.07);
-    b.closePath();
-    b.holes.push(bridgeHeart(), bridgeKidney(1), bridgeKidney(-1));
-
-    const geo = new THREE.ShapeGeometry(b, 10);
-    // vertical maple gradient, baked as vertex colours (crown light, feet deep)
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const hi = new THREE.Color(WOOD.bridgeHi);
-    const lo = new THREE.Color(WOOD.bridgeLo);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const t = (0.04 - pos.getY(i)) / (0.04 - leg(-0.335)); // 0 at the crown peak, 1 at the feet
-      c.lerpColors(hi, lo, Math.min(1, Math.max(0, t)));
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-
+  /** Maple bridge carrying the string's end, seen from straight above: a pale top edge, which
+   * the strings cross, and next to it the face towards the fingerboard, which slopes out to the
+   * feet, `depth` from the other side. The other face is upright, so it does not show. */
+  private buildBridge(depth: number): THREE.Group {
+    const edge = 0.016; // the top, 1.4 mm on a violin
     const bridge = new THREE.Group();
-    // squashed for the raked view, crown peak carrying the string's end
-    bridge.scale.y = BRIDGE_SQUASH;
-    bridge.position.set(0, STRING_BOT + BRIDGE_RISE - 0.02 * BRIDGE_SQUASH, -0.02);
-    bridge.add(
-      new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
-    );
-    // the top edge of the bridge, visible from the raked viewpoint
-    const top = new THREE.Shape();
-    top.moveTo(-0.235, -0.07);
-    top.quadraticCurveTo(0, 0.04, 0.235, -0.07);
-    top.lineTo(0.235, -0.038);
-    top.quadraticCurveTo(0, 0.075, -0.235, -0.038);
-    top.closePath();
-    const topMesh = new THREE.Mesh(new THREE.ShapeGeometry(top, 10), this.flat(WOOD.bridgeTop));
-    topMesh.position.z = 0.003;
-    bridge.add(topMesh);
-    const bridgeLine = this.outline(dedupe(b.getPoints(8)), 0.005, WOOD.bridgeLine, 1.4);
-    bridge.add(bridgeLine);
+    bridge.position.set(0, BRIDGE_Y - edge / 2, -0.02);
+    const add = (mesh: THREE.Object3D, z: number): void => {
+      mesh.position.z = z;
+      bridge.add(mesh);
+    };
+    // the feet reach out further than the body above them
+    for (const side of [-1, 1]) {
+      const shape = roundedRect(0.17, depth, 0.008);
+      const foot = new THREE.Group();
+      foot.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), this.flat(WOOD.bridgeLo)), this.outline(dedupe(shape.getPoints(4)), 0.001, WOOD.bridgeLine, 1.2));
+      foot.position.set(side * 0.205, depth / 2, 0);
+      bridge.add(foot);
+    }
+    const waist = depth * 0.66;
+    const face: [number, number, number, number][] = [
+      [-0.262, 0, -0.252, waist * 0.75], [-0.235, 0, -0.235, waist], [0.235, 0, 0.235, waist], [0.262, 0, 0.252, waist * 0.75],
+    ];
+    add(profile(face, [[0, WOOD.bridgeHi], [0.5, WOOD.bridgeHi], [1, WOOD.bridgeLo]]), 0.002);
+    const around = [...face.map(([x, y]) => new THREE.Vector2(x, y)), ...[...face].reverse().map(([, , x, y]) => new THREE.Vector2(x, y))];
+    add(this.outline(around, 0, WOOD.bridgeLine, 1.2), 0.003);
+    const top = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(0.49, edge, edge / 2)), this.flat(WOOD.bridgeTop));
+    top.position.set(0, edge / 2, 0.004);
+    bridge.add(top);
     return bridge;
   }
 
@@ -847,8 +806,8 @@ const CELLO_OUTLINE_HALF: number[][] = [
 ];
 
 const LOOKS: Record<InstrumentName, Look> = {
-  violin: { outline: OUTLINE_HALF, varnish: VIOLIN_VARNISH, legs: 1, bow: 740, string: 328, lineWidths: LANE_LINEWIDTH },
-  cello: { outline: CELLO_OUTLINE_HALF, varnish: CELLO_VARNISH, legs: 1.6, bow: 716, string: 690, lineWidths: CELLO_LINEWIDTH },
+  violin: { outline: OUTLINE_HALF, varnish: VIOLIN_VARNISH, feet: 4.5, bow: 740, string: 328, lineWidths: LANE_LINEWIDTH },
+  cello: { outline: CELLO_OUTLINE_HALF, varnish: CELLO_VARNISH, feet: 11, bow: 716, string: 690, lineWidths: CELLO_LINEWIDTH },
 };
 
 type P2 = [number, number];
@@ -943,43 +902,6 @@ function offsetLoop(half: number[][], d: number, yScale: number): THREE.Vector2[
     }
   }
   return off.map((p) => new THREE.Vector2(p[0], p[1]));
-}
-
-// --------------------------------------------------------------------------
-// Bridge cutouts (fitted in e2e/body-harness.mjs — keep in sync).
-
-/** Heart cutout, lobes up, apex down, centred on (0, cy). */
-function bridgeHeart(cy = -0.155, w = 0.058, h = 0.082): THREE.Path {
-  const x = w / 2,
-    top = cy + h * 0.42,
-    apex = cy - h * 0.58;
-  const p = new THREE.Path();
-  p.moveTo(0, cy + h * 0.1);
-  p.bezierCurveTo(0.004, top + 0.012, x * 0.55, top + 0.01, x * 0.8, top);
-  p.bezierCurveTo(x * 1.15, top - 0.016, x, cy - h * 0.1, 0, apex);
-  p.bezierCurveTo(-x, cy - h * 0.1, -x * 1.15, top - 0.016, -x * 0.8, top);
-  p.bezierCurveTo(-x * 0.55, top + 0.01, -0.004, top + 0.012, 0, cy + h * 0.1);
-  p.closePath();
-  return p;
-}
-
-/** Kidney cutout (a slim comma, outer end raised toward the ear), side = ±1. */
-function bridgeKidney(side: number, cx = 0.132, cy = -0.142, tilt = 0.55, size = 1.18): THREE.Path {
-  const cos = Math.cos(tilt) * size,
-    sin = Math.sin(tilt) * size;
-  // local coords: long axis x (outward), rounded fat outer end, tapered inner
-  const m = (x: number, y: number): [number, number] => [
-    side * (cx + x * cos - y * sin),
-    cy + x * sin + y * cos,
-  ];
-  const p = new THREE.Path();
-  p.moveTo(...m(-0.038, 0.002));
-  p.bezierCurveTo(...m(-0.032, 0.016), ...m(-0.005, 0.02), ...m(0.016, 0.016));
-  p.bezierCurveTo(...m(0.037, 0.011), ...m(0.038, -0.013), ...m(0.02, -0.018));
-  p.bezierCurveTo(...m(0.0, -0.023), ...m(-0.026, -0.016), ...m(-0.036, -0.007));
-  p.bezierCurveTo(...m(-0.041, -0.003), ...m(-0.041, -0.001), ...m(-0.038, 0.002));
-  p.closePath();
-  return p;
 }
 
 // --------------------------------------------------------------------------

@@ -2706,10 +2706,13 @@ violin and 13.1 on a cello. Motion capture of a violinist has 18 from G-D to D-A
 ([Schoonderwaldt 2010](https://viennatalk.mdw.ac.at/papers/Pap_01_11_Schoonderwaldt.pdf), figs 2 and 3). A double stop is halfway between its
 strings. Left out: a real bridge is some 4 degrees lower on the side of the highest string.
 
-**The picture.** Seen straight from the front, the roll would be invisible: it only shortens the bow, by 9% at most. But the bridge is not drawn like that: it is seen from a little
-above, with its height at 0.23 (`BRIDGE_SQUASH`). The bow is drawn by the same rule, so its hair lies along the drawn crown: 5.8, 1.8, -1.8 and -5.8 degrees on the violin,
-4.7 and 1.5 on the cello. It turns about the string it plays, so the contact point stays where the pointer has it. In a piece it is halfway as the new string takes over, in 0.12 s in
-all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
+**The picture.** Everything is seen from straight above. So the bow stays at right angles to the strings, and the roll is towards the viewer and away: the end that comes nearer
+looks larger, the other smaller, and the whole is a little shorter (9% at most). The eye is as far away as the camera, 57 cm from a violin and 1.2 m from a cello, straight above the string played. On a phone, which shows
+little of the bow, the edges of the picture differ by some 10% on the outer strings; on a wide screen the heel is plainly larger on the G string than on the E. The contact point stays where the pointer has it.
+In a piece the bow is halfway as the new string takes over, in 0.12 s in all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
+
+*Tried first*: the bridge was drawn as if seen from above and behind, with its height at 0.23, and the bow by the same rule. So it slanted across the strings, by up to 6 degrees. The violinist: it looks as if the angle to the string changes,
+which it does not, and the violin itself is seen from directly above. The bridge is drawn from there too now.
 
 **What the sound leaves out.** Geometry and plans only, and isolated slurred crossings by the real player at the keyboard's stroke (violin and cello, neighbours 72 each, skips 48 each, stops 0 to 7). Nothing here is built in.
 
@@ -2723,6 +2726,9 @@ all; in quick notes it does not go all the way, as in the motion capture. By han
 - *How loud a middle string can be.* The same force is the most it takes alone. Its free range is 12 degrees at 0.5 N, 8 at 1 N and 1 at 2 N; the outer ones are open on one side. The model's force has no scale in newtons, so how often a plan is over it is not known.
 - *High stops under two strings.* Halfway up, a finger lowers its string by 0.5 to 0.8 mm under the bow: 2.5 to 4 degrees of tilt, half of all there is between one string and the other at 1 N. The player is taken to find it ("The split"). A miss of 1.5 degrees would be a share of 0.3 or 0.7, where a fifth fail.
 - *Hardly matters*: the height of the strings over the fingerboard otherwise, as intonation is planned by ear, and the level of the arm, which the left and right hand make up for.
+
+*The violinist on these.* Crossings at the point are more effort. Three strings at once are possible, though usually very brief, as the middle one gets far more pressure and the sound is distorted. Crossings are usually not instant, so the new finger has to be
+down in advance, where that is possible and practical; in some changes of chord it is not. (In the trial above it was down already.) To skip a string, the bow is lifted, so there is nothing to brush.
 
 "The split" above gives 3 to 5 degrees at 1 N, as does `ViolinSim.bowShare`. Its own formula, 2F / (k d), gives 5 to 8 with today's strings. Nothing uses the number.
 

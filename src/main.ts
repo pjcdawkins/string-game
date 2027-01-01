@@ -222,7 +222,7 @@ function frame(now: number): void {
 // hair (and, near the ends, actually reaches them). Everything scales with
 // the bow's current on-screen size (view.bowMeshScale).
 //
-// This is for a level bow; view.placeBow then turns it about the string.
+// This is for a level bow; view.placeBow then rolls it about the string.
 //
 // The bow anchors to the lane fan's centreline (x = 0), not the active lane:
 // crossing strings must not translate the bow along its length — as on a real

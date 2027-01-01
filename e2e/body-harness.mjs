@@ -156,8 +156,7 @@ function fHoleStemPoints() {
 
 // --------------------------------------------------------------------------
 // Bridge: unsquashed local coordinates, half-width 0.3, crown peak y=0.04.
-// The crown quadratic (-0.235,-0.07)..(0,0.04)..(0.235,-0.07) is load-bearing
-// (bridgeBreakY in scene.ts) — keep it exactly. Everything below is carving.
+// The app no longer draws it like this, but from straight above (buildBridge in scene.ts).
 function bridgePathD(T) {
   const q = (c, p) => ` Q ${T(c)} ${T(p)}`;
   const l = (p) => ` L ${T(p)}`;
@@ -288,10 +287,7 @@ for (const side of [1, -1]) {
   body += fHoleGroup(([x, y]) => Tf([x, y * 1.12]));
 }
 
-// bridge, squashed as in the app, its crown peak on the bridge line (keep this
-// in sync with BRIDGE_SQUASH in src/scene/scene.ts; the app also lifts the
-// bridge by BRIDGE_RISE, which is pure positioning and doesn't change the shape
-// this harness previews)
+// bridge, squashed as the app used to show it, its crown peak on the bridge line
 const BRIDGE_SQUASH = 0.23;
 {
   const s = BODY_S;

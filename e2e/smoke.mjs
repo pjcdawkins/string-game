@@ -951,7 +951,7 @@ const taken = await page.evaluate(() => ({ status: window.__debug.pieces.status,
 if (taken.status !== "stopped" || taken.string !== 1) fail(`a playing key did not take the violin back (${JSON.stringify(taken)})`);
 else ok("a playing key takes the violin back");
 
-// the drawn bow rolls over the strings, and crosses the one it plays where the pointer has it
+// the drawn bow rolls over the strings: seen from above it stays level on its contact point, and the end that comes nearer looks larger
 const rolls = async (keys) => {
   const seen = [];
   for (const key of keys) {
@@ -959,21 +959,24 @@ const rolls = async (keys) => {
     await page.waitForTimeout(400);
     seen.push(await page.evaluate(() => {
       const { view, player } = window.__debug;
-      const { position, rotation } = view.tools.bow;
-      const x = view.activeLaneX(player.bowPos);
-      const y = position.y + (x - position.x) * Math.tan(rotation.z);
-      return { turn: (rotation.z * 180) / Math.PI, off: Math.abs(y - view.sToY(player.bowPos)) };
+      const { bow } = view.tools;
+      const at = (x, y) => bow.position.clone().set(x, y, 0).applyMatrix4(bow.matrix);
+      const size = (x) => at(x, 0.1).y - at(x, 0).y;
+      return {
+        right: size(1) / size(-1), // the violin's heel
+        off: Math.max(...[-1.5, 0, 1.2].map((x) => Math.abs(at(x, 0).y - view.sToY(player.bowPos)))),
+      };
     }));
   }
   return seen;
 };
 await page.keyboard.press("Escape"); // back to the bow
 const violinRolls = await rolls(["g", "d", "a", "e"]);
-if (violinRolls.some(({ turn }, i) => i && violinRolls[i - 1].turn - turn < 2) || Math.abs(violinRolls[0].turn - 5.8) > 0.2)
+if (violinRolls.some(({ right }, i) => i && violinRolls[i - 1].right - right < 0.05) || violinRolls[1].right < 1.05 || violinRolls[2].right > 0.95)
   fail(`the bow does not roll from string to string (${JSON.stringify(violinRolls)})`);
-else ok(`the bow rolls from string to string (${violinRolls.map(({ turn }) => turn.toFixed(1)).join(", ")} degrees)`);
+else ok(`the bow rolls from string to string (heel to point ${violinRolls.map(({ right }) => right.toFixed(2)).join(", ")})`);
 if (violinRolls.some(({ off }) => off > 0.001)) fail(`the rolled bow has left its contact point (${JSON.stringify(violinRolls)})`);
-else ok("and stays on its contact point");
+else ok("and stays level on its contact point");
 
 // the cello: its strings, keys, sound and picture, a violin piece in between, and a cello piece
 await page.keyboard.press("Escape");
