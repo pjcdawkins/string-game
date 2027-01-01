@@ -22,7 +22,7 @@ import { Line2 } from "three/examples/jsm/lines/Line2.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
-import { makeBow, makeTools, ToolSet, BOW_LENGTH } from "./tools";
+import { hairOnString, makeBow, makeTools, stickLean, ToolSet, BOW_LENGTH } from "./tools";
 import { BOW_MAX, DOWN_BOW, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { bowRoll } from "../bridge";
@@ -103,11 +103,8 @@ const SMALL_SCREEN_MAX = 600;
 // as it rolls from string to string. The strings lie in the plane z = 0, which the pointer is
 // mapped to exactly; heights above the belly are true to scale, but the strings' own curve is left out.
 const TILT = (15 * Math.PI) / 180;
-/** The player leans the stick this far over towards the fingerboard: the violin's by eye, the cello's so that, with TILT,
- * it is seen nearly from its side, as in a photograph of a cellist (MODEL_NOTES.md, "The bows"). */
-const STICK_LEANS: Record<InstrumentName, number> = { violin: Math.PI / 6, cello: Math.PI / 3 };
-/** So its side is seen at this angle. */
-const bowSeenAt = (name: InstrumentName): number => TILT + STICK_LEANS[name];
+/** A bow, leaning as it usually does, for where the strings are seen from (MODEL_NOTES.md, "The bows"). */
+const bowFor = (name: InstrumentName): THREE.Group => makeBow(name, TILT + stickLean(name, 0.8), TILT);
 /** How thick the edge of the bridge is that the strings cross: 1.4 mm on a violin. */
 const BRIDGE_EDGE = 0.016;
 // The bridge's natural break point sits at STRING_BOT (s = 1), which lands its
@@ -270,7 +267,7 @@ export class SceneView {
     this.buildFurniture();
     this.visual = new VisualString(STRING_TOP, STRING_BOT);
     this.instrument.add(this.visual.group);
-    this.tools = makeTools(this.instrument, state.instrument, bowSeenAt(state.instrument));
+    this.tools = makeTools(this.instrument, bowFor(state.instrument));
     this.bows[state.instrument] = this.tools.bow;
     this.setInstrument(state.instrument);
     this.setActiveString(state.stringIdx);
@@ -335,9 +332,9 @@ export class SceneView {
     for (const [n, g] of Object.entries(this.bodies)) g.visible = n === name;
     this.bowMeshScale = ((STRING_LEN - BRIDGE_RISE) * look.bow) / (look.string * BOW_LENGTH);
     this.tools.bow.visible = false;
-    if (!this.bows[name]) this.instrument.add((this.bows[name] = makeBow(name, bowSeenAt(name))));
+    if (!this.bows[name]) this.instrument.add((this.bows[name] = bowFor(name)));
     this.tools.bow = this.bows[name];
-    this.tools.bow.scale.set(this.bowMeshScale * DOWN_BOW[name], this.bowMeshScale, 1);
+    this.tools.bow.scale.set(this.bowMeshScale * DOWN_BOW[name], this.bowMeshScale, this.bowMeshScale);
     this.lineWidths = look.lineWidths;
     this.idleStringMats.forEach((m, i) => (m.linewidth = look.lineWidths[i]));
     this.activeString = -1; // re-seat the live strings, for their thickness
@@ -489,8 +486,12 @@ export class SceneView {
     const pivot = laneX(across, s);
     // it is drawn from the side: stood up on its hair, leant over, and rolled
     quaternion.setFromAxisAngle(new THREE.Vector3(0, -1, 0), roll);
-    quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - STICK_LEANS[this.instrumentName!]));
-    position.set(pivot + (x - pivot) * Math.cos(roll), this.sToY(s), 0.01 + (x - pivot) * Math.sin(roll));
+    const { lean, along, up, reach } = hairOnString(this.tools.bow);
+    quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - lean));
+    // the hair that plays is on the contact line, wherever that is on the bow, but for right at the bridge: there its edge stops at the crown
+    const y = Math.max(this.sToY(s), bridgeBreakY(pivot) + reach * this.bowMeshScale);
+    const [out, off] = [x - pivot, up * this.bowMeshScale];
+    position.set(pivot + out * Math.cos(roll) + off * Math.sin(roll), y - along * this.bowMeshScale, 0.01 + out * Math.sin(roll) - off * Math.cos(roll));
   }
 
   /** Lateral world-x of the active string at position `s` along it. */

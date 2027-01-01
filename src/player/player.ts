@@ -755,7 +755,7 @@ export class Player {
     this.leavePair();
     this.updateFinger(dt);
     // pushed continuously, so that a slider move takes effect whether or not a stroke is in progress
-    this.violin.setBowHair(this.hairOn());
+    this.violin.setBowHair(this.bowHair);
     this.updateHeldControls(dt);
     this.updateBow(dt);
   }
@@ -816,8 +816,8 @@ export class Player {
     }
   }
 
-  /** How much of the hair is on the string: see ON_EDGE. */
-  private hairOn(): number {
+  /** How much of the hair is on the string: see ON_EDGE. Also for the scene to draw. */
+  get bowHair(): number {
     const { state, second } = this;
     // of two strings the longer decides, as the bow is nearest the bridge for that
     const sounding = Math.max(...[state, ...(second ? [second] : [])].map((s) => (s.fingerOn ? Math.max(0.05, 1 - s.fingerPos) : 1)));
