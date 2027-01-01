@@ -23,7 +23,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import { VisualString } from "./visualString";
 import { hairOnString, makeBow, makeTools, stickLean, ToolSet, BOW_LENGTH } from "./tools";
-import { BOW_MAX, DOWN_BOW, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
+import { DOWN_BOW, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
 import { bowRoll } from "../bridge";
 import { GuideMode, state } from "../state";
@@ -108,7 +108,7 @@ const TILT = (15 * Math.PI) / 180;
 /** A bow, leaning as it usually does, for where the strings are seen from (MODEL_NOTES.md, "The bows"). */
 const bowFor = (name: InstrumentName): THREE.Group => makeBow(name, TILT + stickLean(name, 0.8), TILT);
 /** World y of the bridge: where the string that sounds ends. So the hair at the end of its travel (BOW_MAX) is
- * clear of it, by the 7 mm of a violin or 15 of a cello that it is in the model. */
+ * as far from it as it sounds, and just clear of it. */
 const BRIDGE_Y = STRING_BOT;
 
 /** How far the crown of the bridge is below its peak at a lateral offset `x`: on a violin, an arc of some 42 mm radius. */
@@ -322,7 +322,7 @@ export class SceneView {
     }
     for (const [n, g] of Object.entries(this.bodies)) g.visible = n === name;
     // 2% short of true to scale, as the bridge was once drawn so much nearer: strokes map to the screen as they did
-    this.bowMeshScale = (BOW_MAX * STRING_LEN * look.bow) / (look.string * BOW_LENGTH);
+    this.bowMeshScale = (0.978 * STRING_LEN * look.bow) / (look.string * BOW_LENGTH);
     this.tools.bow.visible = false;
     if (!this.bows[name]) this.instrument.add((this.bows[name] = bowFor(name)));
     this.tools.bow = this.bows[name];

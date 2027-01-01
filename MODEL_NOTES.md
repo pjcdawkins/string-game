@@ -2937,8 +2937,12 @@ kidneys, and one cannot see the belly through those. Drawn flat, it showed orang
 
 All of it is worked out once, when an instrument is first drawn. The pointer is still mapped by the camera's own projection, so it stays exact.
 
-**Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. It hears the bow 7 mm from the bridge there
-(15 on a cello), so the bridge is now drawn where the model's string ends, and the gap shows. The bow's travel and the sound are as they were. On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.
+**Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. So the bridge is now drawn where the model's string ends.
+
+Then they asked for the bow to come nearer than that, for sul ponticello by hand. `BOW_MAX` is now 0.99, 3.3 mm from the violin's bridge to the middle of the hair and 7 on the cello, where the hair as drawn just clears it. It was 0.978. With a steady bow at forces of 0.5 and 0.9, all eight strings stay
+stable there and keep their note. But the piece of string between bow and bridge cannot be shorter than 2 samples in the model, which most strings reach at 0.96 to 0.98 and the E already at 0.94. Nearer than that, only the friction curve and the bridge's filter still change. On the violin's G and D and the cello's strings it gets brighter with a light bow (the G 1370 to 1720 Hz, the D 1560 to 2410, by the
+slope of the signal), on the A and E hardly. A stronger ponticello would need a finer step in time there, and the hiss of hair on the bridge. Pieces never go so near, and a finger stops where it did.
+On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.
 
 *Also asked for*: the lit line inside the edge less bright, and the corners of the sides less hard. Real sides are straight from plate to plate, but drawn so they looked cut from card; they now curve in a little.
 
