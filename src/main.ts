@@ -290,7 +290,7 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
       mesh.position.set(
         view.activeLaneX(played.grabbed.p) + played.grabbed.dx,
         view.sToY(played.grabbed.p + played.grabbed.along / STRING_LEN),
-        0.06
+        0.02
       );
       setToolOpacity(mesh, 1);
     } else if (played.pluckAnim) {
@@ -298,12 +298,12 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
       // its bent offset back to the lane as the flick decays (life 1 -> 0)
       const a = played.pluckAnim;
       mesh.visible = true;
-      mesh.position.set(view.activeLaneX(a.p) + a.dx * a.life, view.sToY(a.p), 0.06);
+      mesh.position.set(view.activeLaneX(a.p) + a.dx * a.life, view.sToY(a.p), 0.02);
       setToolOpacity(mesh, 0.5 + 0.5 * a.life);
     } else if (hoverRight) {
       mesh.visible = true;
       const s = Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s));
-      mesh.position.set(hover!.x, view.sToY(s), 0.12);
+      mesh.position.set(hover!.x, view.sToY(s), 0.02);
       setToolOpacity(mesh, 0.45);
     }
   }
@@ -312,15 +312,15 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
   const lf = t.leftFinger;
   if (state.fingerOn) {
     lf.visible = true;
-    const depth = Math.min(0.085, 0.1 * played.fingerPressure);
-    lf.position.set(view.activeLaneX(state.fingerPos), view.sToY(state.fingerPos), 0.1 - depth);
+    const depth = Math.min(0.01, 0.012 * played.fingerPressure);
+    lf.position.set(view.activeLaneX(state.fingerPos), view.sToY(state.fingerPos), 0.025 - depth);
     setToolOpacity(lf, 1);
     view.showFingerContact(state.fingerPos, played.fingerPressure > 0.7 ? 1 : 0);
   } else if (hoverLeft) {
     lf.visible = true;
     const s = Math.max(0.02, hover!.s);
     // preview on the lane the touch would catch, not just the active string
-    lf.position.set(laneX(hoverLane, s), view.sToY(s), 0.16);
+    lf.position.set(laneX(hoverLane, s), view.sToY(s), 0.025);
     setToolOpacity(lf, 0.45);
     view.showFingerContact(0, 0);
   } else {
@@ -334,8 +334,8 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
   if (second?.fingerOn) {
     if (!t.secondFinger) t.leftFinger.parent!.add((t.secondFinger = makeFinger()));
     t.secondFinger.visible = true;
-    const depth = Math.min(0.085, 0.1 * second.fingerPressure);
-    t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.1 - depth);
+    const depth = Math.min(0.01, 0.012 * second.fingerPressure);
+    t.secondFinger.position.set(laneX(second.string, second.fingerPos), view.sToY(second.fingerPos), 0.025 - depth);
     setToolOpacity(t.secondFinger, 1);
   }
 

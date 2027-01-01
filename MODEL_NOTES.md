@@ -2706,13 +2706,14 @@ violin and 13.1 on a cello. Motion capture of a violinist has 18 from G-D to D-A
 ([Schoonderwaldt 2010](https://viennatalk.mdw.ac.at/papers/Pap_01_11_Schoonderwaldt.pdf), figs 2 and 3). A double stop is halfway between its
 strings. Left out: a real bridge is some 4 degrees lower on the side of the highest string.
 
-**The picture.** Everything is seen from straight above. So the bow stays at right angles to the strings, and the roll is towards the viewer and away: the end that comes nearer
-looks larger, the other smaller, and the whole is a little shorter (9% at most). The eye is as far away as the camera, 57 cm from a violin and 1.2 m from a cello, straight above the string played. On a phone, which shows
-little of the bow, the edges of the picture differ by some 10% on the outer strings; on a wide screen the heel is plainly larger on the G string than on the E. The contact point stays where the pointer has it.
-In a piece the bow is halfway as the new string takes over, in 0.12 s in all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
+**The picture** (`TILT` in `src/scene/scene.ts`). A violin is seen by its player, whose eye is over the bridge, 15 degrees from straight above the strings. A cello is seen by a listener straight in front: held, it leans back to some 75 degrees to the
+ground, which is the same 15. So the bridge stands up with its curve showing, and the bow slants on screen as it rolls, by 8 degrees on the violin's outer strings at the usual contact point and 6 on the cello's, though it stays square to them. The stick leans 30 degrees over to the fingerboard, by eye: upright it would nearly hide the hair.
+The pointer is mapped to the plane of the strings by the camera's own projection. In a piece the bow is halfway as the new string takes over, in 0.12 s in all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
+The strings themselves are still in one plane.
 
-*Tried first*: the bridge was drawn as if seen from above and behind, with its height at 0.23, and the bow by the same rule. So it slanted across the strings, by up to 6 degrees. The violinist: it looks as if the angle to the string changes,
-which it does not, and the violin itself is seen from directly above. The bridge is drawn from there too now.
+*On the way there.* (1) The violin from straight above, its bridge from above and behind, as before, and the bow slanting like the bridge: "it looks a bit like the angle is changing with respect to the string". (2) All from straight above, the
+roll only as perspective, the nearer end larger: but the bow is drawn from the side, with its frog and head. (3) 45 degrees, which makes the fingerboard a quarter shorter; 15 was the violinist's choice. With the eye over the middle of the violin the
+bridge is then seen edge-on; over the bridge it is not.
 
 **What the sound leaves out.** Geometry and plans only, and isolated slurred crossings by the real player at the keyboard's stroke (violin and cello, neighbours 72 each, skips 48 each, stops 0 to 7). Nothing here is built in.
 

@@ -261,9 +261,6 @@ export function makeBow(name: InstrumentName = "violin"): THREE.Group {
     flexed: false,
   };
   g.userData.flex = flex;
-  // the scene places it by its matrix, in perspective (SceneView.placeBow), which culling cannot follow
-  g.matrixAutoUpdate = false;
-  for (const mesh of g.children) mesh.frustumCulled = false;
   return g;
 }
 
