@@ -3,6 +3,7 @@ import { makeFinger, setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } f
 import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
+import { acrossStrings } from "./bridge";
 import { Keyboard } from "./input/keyboard";
 import { engine, pieceEngine, shownEngine } from "./audio/engine";
 import { engineViolin } from "./audio/engineViolin";
@@ -119,6 +120,10 @@ const FRAME_MS = 1000 / 30;
 const SECOND_SLOW_MO = 1.2;
 // Two neighbours both at full swing would run into each other.
 const DOUBLE_SWING = 0.55;
+// Where the bow is across the strings (see bridge.ts). The user's own goes over to another string in
+// about 0.1 s. In a piece it is known in advance, so the bow sets off before the note.
+const CROSSING_RATE = 25;
+let bowAcross = acrossStrings(state.stringIdx);
 let last = performance.now();
 function frame(now: number): void {
   requestAnimationFrame(frame);
@@ -185,6 +190,8 @@ function frame(now: number): void {
   // and the ring-down of a string the player just left)
   view.updateStringLevels(state.meter.stringLevels, dt);
 
+  if (piece) bowAcross = pieces.bowAcross;
+  else bowAcross += (acrossStrings(hand.stringIdx, second?.string) - bowAcross) * (1 - Math.exp(-CROSSING_RATE * dt));
   updateTools(dt, hands, DOWN_BOW[instrument]);
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
@@ -215,6 +222,8 @@ function frame(now: number): void {
 // hair (and, near the ends, actually reaches them). Everything scales with
 // the bow's current on-screen size (view.bowMeshScale).
 //
+// This is for a level bow; view.placeBow then turns it about the string.
+//
 // The bow anchors to the lane fan's centreline (x = 0), not the active lane:
 // crossing strings must not translate the bow along its length — as on a real
 // bow, the new string simply meets the hair a few millimetres further along.
@@ -224,7 +233,7 @@ function frame(now: number): void {
 function bowGroupX(view: SceneView, bowX: number, s: number, downBow: 1 | -1): number {
   const t = (bowX + BOW_END) / (2 * BOW_END); // 0 at the frog, 1 at the tip
   const contact = BOW_HAIR_FROG + t * (BOW_HAIR_TIP - BOW_HAIR_FROG);
-  const lane = view.activeLaneX(s) * downBow; // as if the heel were on the right
+  const lane = laneX(bowAcross, s) * downBow; // as if the heel were on the right
   const x = -contact * view.bowMeshScale;
   return downBow * Math.min(
     Math.max(x, lane - BOW_HAIR_FROG * view.bowMeshScale),
@@ -265,13 +274,13 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
     const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x * downBow)) : played.bowX;
     const gx = bowGroupX(view, bx, s, downBow);
     // Keep the hair on the same projected contact line when pressing.
-    t.bow.position.set(gx, view.sToY(s), 0.01);
+    view.placeBow(gx, s, bowAcross);
     setToolOpacity(t.bow, engaged ? 1 : 0.78);
     // on the string, the stick flexes toward the hair under the applied
     // weight — deepest under the contact, most when the contact is mid-hair.
-    // The contact in the bow's own coordinates is where the active lane
+    // The contact in the bow's own coordinates is where the played string
     // crosses the hair (backing the group-anchor clamp out of the world x).
-    const contactLocal = ((view.activeLaneX(s) - gx) * downBow) / view.bowMeshScale;
+    const contactLocal = ((laneX(bowAcross, s) - gx) * downBow) / view.bowMeshScale;
     setBowFlex(t.bow, engaged ? played.bowPressure01 : 0, contactLocal, dt);
   } else {
     const mesh = state.tool === "pick" ? t.pick : t.rightFinger;

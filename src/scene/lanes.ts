@@ -22,7 +22,7 @@ const NUT_GAP = 0.062;
 const BRIDGE_GAP = 0.128;
 
 /** Lateral world-x of lane `idx` (0 = IV/lowest, leftmost) at position `s`
- * along the string (0 = nut, 1 = bridge). */
+ * along the string (0 = nut, 1 = bridge). Between two lanes for a fraction. */
 export function laneX(idx: number, s: number): number {
   return (idx - (N_LANES - 1) / 2) * (NUT_GAP + (BRIDGE_GAP - NUT_GAP) * s);
 }

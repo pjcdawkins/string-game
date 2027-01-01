@@ -6,6 +6,7 @@ import { Keyboard, isPlayingKey } from "../src/input/keyboard";
 import type { Interactions } from "../src/input/interactions";
 import { LEAD_S, TAIL_S } from "../src/pieces/perform";
 import { PiecePlayer } from "../src/pieces/piecePlayer";
+import { acrossStrings } from "../src/bridge";
 import type { TrackEngine } from "../src/pieces/piecePlayer";
 import { pieceLength, pieces, preparePiece, readPiece } from "../src/pieces/catalog";
 import { Player } from "../src/player/player";
@@ -363,6 +364,34 @@ describe("playing a piece", () => {
   };
   const prepared = preparePiece(corrente);
   const performance = prepared.whole;
+
+  it("rolls the bow over to the next string, halfway there as it takes over", async () => {
+    const { engine, player } = setUp();
+    await player.play(prepared);
+    const at = (time: number): number => {
+      engine.trackTime = time;
+      player.update();
+      return player.bowAcross;
+    };
+    const { frames } = performance;
+    const held = (i: number): number => acrossStrings(frames[i].state.stringIdx, frames[i].player.secondString?.string);
+    const changes = frames.flatMap((f, i) => (i && held(i) !== held(i - 1) ? [{ time: f.time, from: held(i - 1), to: held(i) }] : []));
+    const lone = changes.filter((c, i) => c.time - (changes[i - 1]?.time ?? 0) > 0.13 && (changes[i + 1]?.time ?? Infinity) - c.time > 0.13);
+    expect(lone.length).toBeGreaterThan(50);
+    for (const { time, from, to } of lone) {
+      expect(at(time - 0.065)).toBeCloseTo(from, 6);
+      expect(at(time)).toBeCloseTo((from + to) / 2, 6);
+      expect(at(time + 0.065)).toBeCloseTo(to, 6);
+    }
+    // and never a jump
+    let last = at(0);
+    for (let time = 0.01; time < player.total; time += 0.01) {
+      const now = at(time);
+      expect(Math.abs(now - last)).toBeLessThan(0.3);
+      last = now;
+    }
+    for (const t of [0, performance.track.end - 0.01]) expect(Number.isFinite(at(t))).toBe(true);
+  });
 
   it("shows the hands of the moment, and hands back at the end", async () => {
     const { engine, calls, heard, player } = setUp();

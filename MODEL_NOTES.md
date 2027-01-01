@@ -2694,6 +2694,38 @@ and 12 semitones up.
   twice a real fingertip; it is not heard, as every aim allows for it. The pieces and their
   planner are for the violin alone.
 
+## The curve of the bridge: drawn, not played
+
+The bow used to be drawn level on every string. A violinist expected it to "move a few degrees", and nothing
+in the code knew that the bridge is curved. `src/bridge.ts` does now, for the picture only: plans and sound are as they were.
+
+**The geometry.** Evenly spaced strings on an arc. Violin: radius 42 mm, makers' usual template (41 to 42 in various tables), 34 mm from G to E.
+Cello: 70 and 47 mm. The spreads and the cello's radius, which is its fingerboard's, are from
+[Hans Jóhannsson's tables](https://www.hansjohannsson.com/resources/mescello.html). So the bow rolls 15.9 degrees from one string to the next on a
+violin and 13.1 on a cello. Motion capture of a violinist has 18 from G-D to D-A and 17 on to A-E
+([Schoonderwaldt 2010](https://viennatalk.mdw.ac.at/papers/Pap_01_11_Schoonderwaldt.pdf), figs 2 and 3). A double stop is halfway between its
+strings. Left out: a real bridge is some 4 degrees lower on the side of the highest string.
+
+**The picture.** Seen straight from the front, the roll would be invisible: it only shortens the bow, by 9% at most. But the bridge is not drawn like that: it is seen from a little
+above, with its height at 0.23 (`BRIDGE_SQUASH`). The bow is drawn by the same rule, so its hair lies along the drawn crown: 5.8, 1.8, -1.8 and -5.8 degrees on the violin,
+4.7 and 1.5 on the cello. It turns about the string it plays, so the contact point stays where the pointer has it. In a piece it is halfway as the new string takes over, in 0.12 s in
+all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
+
+**What the sound leaves out.** Geometry and plans only, and isolated slurred crossings by the real player at the keyboard's stroke (violin and cello, neighbours 72 each, skips 48 each, stops 0 to 7). Nothing here is built in.
+
+- *A crossing is instant.* On its way a real bow is on both strings for a while, 5 to 8 degrees of it at 1 N. With the weight passing over evenly in 15, 30 or 50 ms, and nothing else changed, 9, 14 and 10 of 72 came out wrong on the violin and
+  11, 12 and 14 on the cello, for none now, and the new pitch came 20 to 50 ms later. The dip in level, 2 to 3 dB, hardly changed. So it is heard, mostly as harm: the attack would need tuning again.
+- *How far the hand goes depends on where the bow is.* One string is 1 to 2 cm at the heel and about 19 at the point of a violin bow. `BOW.crossing` and `COST.crossing` are the same everywhere. In the plans the median is 7 to 16 cm. In quick alternation the hand would need
+  over 50 m/s2 at times (the top twentieth in the Allegro assai, the Giga, La Folia and the Caprice); that motion capture, 1 to 1.5 m/s back and forth 3.75 times a second, comes to about 25 to 35.
+- *A skipped string is jumped over.* 56 times the plans skip one without a new stroke, 47 of them in La Folia and the Caprice. Brushed for 8 to 20 ms, an open string between is left ringing 25 to 31 dB below the new note on the violin, but 12 to 15 on the cello. No note went wrong.
+- *Three strings at once.* The middle one is 1.6 mm above the line of its neighbours (cello 1.8). To press it down that far takes 2.1 N on the D and 2.6 on the A at the usual contact point, 1.4 and 1.7 at 0.8, and on a cello 3.4 and 2.2. So short loud three-note
+  chords could sound together, further from the bridge. All are rolled now.
+- *How loud a middle string can be.* The same force is the most it takes alone. Its free range is 12 degrees at 0.5 N, 8 at 1 N and 1 at 2 N; the outer ones are open on one side. The model's force has no scale in newtons, so how often a plan is over it is not known.
+- *High stops under two strings.* Halfway up, a finger lowers its string by 0.5 to 0.8 mm under the bow: 2.5 to 4 degrees of tilt, half of all there is between one string and the other at 1 N. The player is taken to find it ("The split"). A miss of 1.5 degrees would be a share of 0.3 or 0.7, where a fifth fail.
+- *Hardly matters*: the height of the strings over the fingerboard otherwise, as intonation is planned by ear, and the level of the arm, which the left and right hand make up for.
+
+"The split" above gives 3 to 5 degrees at 1 N, as does `ViolinSim.bowShare`. Its own formula, 2F / (k d), gives 5 to 8 with today's strings. Nothing uses the number.
+
 ## The problem
 
 A bow attack does not automatically produce Helmholtz motion (the fundamental

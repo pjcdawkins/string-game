@@ -26,6 +26,7 @@ import { VisualString } from "./visualString";
 import { makeBow, makeTools, ToolSet, BOW_LENGTH } from "./tools";
 import { BOW_MAX, DOWN_BOW, FINGERBOARD_END, FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
+import { bowRoll } from "../bridge";
 import { GuideMode, state } from "../state";
 import { guidePositions } from "../guides";
 import { HARMONIC_NODES } from "../harmonics";
@@ -456,6 +457,18 @@ export class SceneView {
     }
     this.hideIdleStrings();
     return s.visual;
+  }
+
+  /** Put the bow's contact line at `s` along the strings and its middle at `x`, rolled over to the place
+   * `across` them (see bridge.ts). The roll is out of the picture's plane. It is drawn as seen from where the bridge is: of a height above
+   * the belly, BRIDGE_SQUASH shows as a rise. So the hair lies along the drawn crown on every string. It turns about the place that it
+   * plays, which stays at `s`. The bow is not drawn shorter, as it would be seen (by 9% at most). */
+  placeBow(x: number, s: number, across: number): void {
+    const { position, rotation } = this.tools.bow;
+    const turn = Math.atan(BRIDGE_SQUASH * Math.tan(bowRoll(this.instrumentName!, across)));
+    const pivot = laneX(across, s);
+    rotation.z = turn;
+    position.set(pivot + (x - pivot) * Math.cos(turn), this.sToY(s) + (x - pivot) * Math.sin(turn), 0.01);
   }
 
   /** Lateral world-x of the active string at position `s` along it. */
