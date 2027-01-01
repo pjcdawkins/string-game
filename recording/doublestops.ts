@@ -641,6 +641,7 @@ export function planVoices(
     );
     bowStyle.hears = (places, ends) => {
       const strokes: Action[] = [];
+      // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
       const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
       let [s, d] = [0, 0];
       return evenly.map((notes, k) =>

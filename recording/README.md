@@ -306,7 +306,7 @@ the D4 before it, and called 1 to 2 dB fine; and they suggested that where one t
   A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
 - A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
 
-In a baroque score each stroke is also held against the line around it when the bow is planned (`LINE` in `bowing.ts`): MODEL_NOTES "An even line". On the violin the plan hears each note as the bow will really draw it (`EAR`): "The violin's line by ear".
+In a baroque score each stroke is also held against the line around it when the bow is planned (`LINE` in `bowing.ts`): MODEL_NOTES "An even line". The plan hears each note as the bow will really draw it (`EAR`): "The violin's line by ear", which the cello has too.
 
 `even` (`--even`, 0.8 by default, 0 for not at all) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure
 the same. Nor are there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by over 4 dB in the median, and by over 8 dB at 1 join in 5, mostly as the violin itself is louder on some notes: which note
