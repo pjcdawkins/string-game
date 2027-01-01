@@ -2873,6 +2873,8 @@ On the Corrente with these crossings: "the articulation may be a little bit inco
 
 A bow that rolls off a string under a slur no longer does so onto notes under 0.11 s: A4 to E4 in bar 26 jumped an octave in 5 takes of 8.
 
+The violinist: it sounds even now, but "rather 'pressed' or not enough bow", as on main. The bow goes at 15 cm/s there for 31 in La Folia, with nearly the same weight (1.75 for 2.33), and a stroke takes 3.4 cm of hair.
+
 Not tried: what the violinist said of time that cannot be matched, to blend it in with phrasing, dynamics or rubato.
 
 ### An octave up the D string
