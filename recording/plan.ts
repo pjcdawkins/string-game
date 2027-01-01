@@ -590,12 +590,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const ring = opts.ring ?? score.meta.ring ?? "chord";
   if (!isRing(ring)) throw new Error(`unknown ring "${ring}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
-  if (baroque) {
-    const all = [...events, ...extra].filter((e) => e.item.pitches.length).sort((a, b) => a.tick - b.tick);
-    bringOut(all.map((e) => ({ time: strict(e.tick), pitch: midi(last(e.item.pitches)!) }))).forEach((more, i) => {
-      if (more) Object.assign(all[i], { broughtOut: more, loud: all[i].loud * 10 ** (more / 20) });
-    });
-  }
+  const all = [...events, ...extra].filter((e) => e.item.pitches.length).sort((a, b) => a.tick - b.tick);
+  bringOut(all.map((e) => ({ time: strict(e.tick), until: strict(e.tick + e.item.length), pitch: midi(last(e.item.pitches)!) }))).forEach((more, i) => {
+    if (more) Object.assign(all[i], { broughtOut: more, loud: all[i].loud * 10 ** (more / 20) });
+  });
   const dynamics = events.flatMap(({ item, loud, tick, broughtOut }, i) => (item.dynamic || ((swell || broughtOut || events[i - 1]?.broughtOut) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
   const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };

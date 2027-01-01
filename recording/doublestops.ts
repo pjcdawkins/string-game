@@ -620,55 +620,47 @@ export function planVoices(
     });
   }
   if (style.even && style.baroque) leanOnBass(bow, unders, evenly);
-  // and each stroke as a whole, with an even bow: the plan for the bow goes by it
-  bow.forEach((stroke, k) => {
-    const known = evenly[k].filter((n) => n.level !== undefined);
-    const time = known.reduce((sum, n) => sum + n.seconds, 0);
-    stroke.level = time ? known.reduce((sum, n) => sum + n.seconds * (n.level! - (n.own ?? 0)), 0) / time : undefined;
-  });
   markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
-  // what comes of it, in the player's inner ear. In a modern style there is too little hair to spare
-  if (style.baroque) {
-    // all that sounds in the middle of each note
-    const beside = evenly.map((notes, k) =>
-      notes.map(({ time, seconds }, i) => {
-        const held = planned.filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
-        const under = held.length ? held : [unders[k][i]];
-        // for a bow at the far end of the string: its distance and its speed come to that
-        return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+  // what comes of it, in the player's inner ear
+  // all that sounds in the middle of each note
+  const beside = evenly.map((notes, k) =>
+    notes.map(({ time, seconds }, i) => {
+      const held = planned.filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
+      const under = held.length ? held : [unders[k][i]];
+      // for a bow at the far end of the string: its distance and its speed come to that
+      return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+    })
+  );
+  bowStyle.hears = (places, ends) => {
+    const strokes: Action[] = [];
+    // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
+    const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+    let [s, d] = [0, 0];
+    return evenly.map((notes, k) =>
+      notes.flatMap(({ time, seconds, level }, i) => {
+        if (level === undefined) return [];
+        const until = Math.min(time + seconds, ends[k]);
+        const { under, loud } = beside[k][i];
+        const crosses = i > 0 && unders[k][i - 1].string !== unders[k][i].string;
+        const caught = unders[k][i].stop === 0 && unders[k][i].string === SLOW_TO_SWING[on.instrument];
+        // a quick bow turns before it has all of its speed, and each new one takes a moment to have it
+        const reaches = keyRamp(ends[k] - bow[k].notes[0].start) ** 2 * (1 - Math.min(0.5, (!i ? TURNS_S : crosses ? ROLLS_S : 0) / seconds)) * (crosses && caught ? CATCH.speed ** 2 : 1);
+        // the note before can sound on into this one
+        while (s && strokes[s].time > time + 1e-6) s--;
+        while (d && distances[d].time > time + 1e-6) d--;
+        let power = 0;
+        const times = Array.from({ length: 5 }, (_, j) => time + ((until - time) * (j + 0.5)) / 5);
+        for (const t of times) {
+          while (strokes[s + 1]?.time <= t + 1e-6) s++;
+          while (distances[d + 1]?.time <= t + 1e-6) d++;
+          const contact = contactFor(under, distances[d].distance, on.instrument);
+          power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
+        }
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)) }];
       })
     );
-    bowStyle.hears = (places, ends) => {
-      const strokes: Action[] = [];
-      // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
-      const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
-      let [s, d] = [0, 0];
-      return evenly.map((notes, k) =>
-        notes.flatMap(({ time, seconds, level }, i) => {
-          if (level === undefined) return [];
-          const until = Math.min(time + seconds, ends[k]);
-          const { under, loud } = beside[k][i];
-          const crosses = i > 0 && unders[k][i - 1].string !== unders[k][i].string;
-          const caught = unders[k][i].stop === 0 && unders[k][i].string === SLOW_TO_SWING[on.instrument];
-          // a quick bow turns before it has all of its speed, and each new one takes a moment to have it
-          const reaches = keyRamp(ends[k] - bow[k].notes[0].start) ** 2 * (1 - Math.min(0.5, (!i ? TURNS_S : crosses ? ROLLS_S : 0) / seconds)) * (crosses && caught ? CATCH.speed ** 2 : 1);
-          // the note before can sound on into this one
-          while (s && strokes[s].time > time + 1e-6) s--;
-          while (d && distances[d].time > time + 1e-6) d--;
-          let power = 0;
-          const times = Array.from({ length: 5 }, (_, j) => time + ((until - time) * (j + 0.5)) / 5);
-          for (const t of times) {
-            while (strokes[s + 1]?.time <= t + 1e-6) s++;
-            while (distances[d + 1]?.time <= t + 1e-6) d++;
-            const contact = contactFor(under, distances[d].distance, on.instrument);
-            power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
-          }
-          return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)) }];
-        })
-      );
-    };
-  }
+  };
   // the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = planBow(bow, full, joins, bowStyle);
   ends.forEach((end, k) => {

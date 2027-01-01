@@ -97,6 +97,26 @@ describe("planning the bow", () => {
     expect(loud(6, 1) - loud(5, 3.75)).toBeLessThan(2.5);
     expect(loud(5, 3.75)).toBeGreaterThan(loud(5, 3)); // and the slur does grow
   });
+
+  it("evens out a line in a modern style too, and plays no more timidly for it", () => {
+    const heard = (even: number): { over: number; overall: number } => {
+      const plan = planPerformance(parseScore(allemandaText.replace("style: baroque\n", "")), { even });
+      const all = strokes(plan);
+      const loud = all.map((a, i) => {
+        const under = plan.notes.filter((n) => n.start > a.time - 1e-3 && n.start < (all[i + 1]?.time ?? Infinity) - 1e-3 && !n.rolled);
+        return under.reduce((sum, n) => sum + noteLevel("violin", n.string, n.freq, contactFor([n], 1)), 0) / Math.max(1, under.length) + 20 * Math.log10(a.speed!);
+      });
+      const over = loud.filter((level, i) => {
+        const near = loud.filter((_, j) => j !== i && Math.abs(all[j].time - all[i].time) < 1.3).sort((x, y) => x - y);
+        return level - near[near.length >> 1] > 5;
+      });
+      return { over: over.length, overall: loud.reduce((x, y) => x + y, 0) / loud.length };
+    };
+    const [without, now] = [heard(0), heard(0.8)];
+    expect(now.over).toBeLessThan(0.5 * without.over);
+    expect(now.overall).toBeGreaterThan(without.overall - 1);
+  });
+
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
     const own = (seconds: number, up: number): number | undefined => {
       const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];

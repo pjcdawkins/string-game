@@ -23,4 +23,16 @@ describe("line and background", () => {
     expect(roles("F4 G4 F4 E4 F4 D4 F4 A4 Bb4")).toBe("........."); // four times: a run
     expect(roles("F#3 D3 G3 D3 G#3 D3 A3 D3 Bb3 D3", 0.7)).toBe("..........");
   });
+
+  it("does not take what trembles under a held note for the line, as in La Folia's slow variation", () => {
+    const under = ["D4", "A3", "E4", "A3", "F4", "A3", "D4", "A3", "C#4", "A3"].map((n, i) => ({ time: i * 0.1, until: (i + 1) * 0.1, pitch: midi(parsePitch(n)) }));
+    expect(bringOut(under).filter(Boolean)).toHaveLength(10);
+    expect(bringOut([{ time: 0, until: 1, pitch: midi(parsePitch("A4")) }, ...under]).filter(Boolean)).toHaveLength(0);
+  });
+
+  it("is not led on over rests", () => {
+    const notes = (sounds: number): number[] => bringOut("F#3 D3 G3 D3 G#3 D3 A3 D3 Bb3 D3".split(" ").map((n, i) => ({ time: i * 0.2, until: i * 0.2 + sounds, pitch: midi(parsePitch(n)) })));
+    expect(notes(0.2).filter(Boolean)).toHaveLength(10);
+    expect(notes(0.1).filter(Boolean)).toHaveLength(0);
+  });
 });

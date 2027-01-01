@@ -371,7 +371,9 @@ describe("turns, fermatas and marked bows", () => {
     const speeds = (even?: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
     const [plain, evened] = [speeds(0), speeds(0.5)];
     expect(speeds()).toEqual(speeds(0.8)); // the default
-    expect((evened[0] + evened[2]) / (plain[0] + plain[2])).toBeGreaterThan(1.05); // B4 is dull
+    // B4 is dull, and has more of the bow there is: all four have less than without, as they lead to a long note that the hair cannot make as loud
+    const shareOfDull = (from: number[]): number => (from[0] + from[2]) / (from[0] + from[1] + from[2] + from[3]);
+    expect(shareOfDull(evened) / shareOfDull(plain)).toBeGreaterThan(1.05);
     // A4 is one of the violin's loudest
     const loud = (from: number[]): number => (from[1] + from[3]) / (from[0] + from[2]);
     expect(loud(evened)).toBeLessThan(0.9 * loud(plain));
