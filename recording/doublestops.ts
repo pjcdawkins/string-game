@@ -698,7 +698,7 @@ export function planVoices(
           const contact = contactFor(under, distances[d].distance, on.instrument);
           power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
         }
-        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.lighter && { passing: true }) }];
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && { passing: true }) }];
       })
     );
   };

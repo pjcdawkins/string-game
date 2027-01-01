@@ -64,7 +64,7 @@ export interface PlanOptions {
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
   stress?: Stress; // default from the score, or light
-  bow?: Bow; // default from the score, or plain; baroque in a baroque one
+  bow?: Bow; // default from the score, or plain; expressive in a baroque one
   wrist?: Wrist; // the same at every turn; by default it follows the music
   together?: Together; // default pure
   /** How much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
@@ -603,10 +603,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   });
   const dynamics = events.flatMap(({ item, loud, tick, broughtOut }, i) => (item.dynamic || ((swell || broughtOut || events[i - 1]?.broughtOut) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
-  const bow = opts.bow ?? score.meta.bow ?? (baroque ? "baroque" : "plain");
+  const bow = opts.bow ?? score.meta.bow ?? (baroque ? "expressive" : "plain");
   if (!isBow(bow)) throw new Error(`unknown bow "${bow}"`);
-  const [expressive, lighter] = [bow !== "plain", bow === "baroque"];
-  const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, expressive, lighter, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }), ...(crossings && { crossings }), rolls };
+  const expressive = bow !== "plain";
+  const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, expressive, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }), ...(crossings && { crossings }), rolls };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
@@ -616,11 +616,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   };
   const playedIn = (time: (tick: number) => number, sketch = false): ReturnType<typeof planVoices> =>
     planVoices(strung, events, extra, frequency, { ...style, seconds: time, ...(sketch && { sketch }) }, trills, opts.together, passages, slides, { ring, chords });
-  const sketch = expressive && !lighter; // with the lighter bow a piece is planned in full both times, as it was when it was approved
-  let voices = playedIn(seconds, sketch);
+  let voices = playedIn(seconds, expressive);
   // where the bow is taken back is known only now; with an expressive bow the player breathes there
   if (expressive && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
-  else if (sketch) voices = playedIn(seconds);
+  else if (expressive) voices = playedIn(seconds);
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices.finish();
   loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, kept, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };

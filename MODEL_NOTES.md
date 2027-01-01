@@ -2876,10 +2876,22 @@ A bow that rolls off a string under a slur no longer does so onto notes under 0.
 The violinist: it sounds even now, but "rather 'pressed' or not enough bow", as on main. The bow goes at 15 cm/s there for 31 in La Folia, with nearly the same weight (1.75 for 2.33), and a stroke takes 3.4 cm of hair.
 
 *More bow.* Each round of evening out by ear takes some of the bow away. `KEPT` gives it back, but not to the lighter bow of the baroque pieces, as they were approved without. Three versions of bars 1 to 11, matched in loudness: as it was (15 cm/s in the slurs, weight 1.75), with `KEPT` (23, 2.03) and with `bow: expressive` (27, 2.20).
-"Version 2 sounds a bit better and version 3 is a bit better still ... we are playing with a modern bow, and Bach sounds fine with a modern bow but things should be kept sounding light." So the Corrente has `bow: expressive`. In the ten other baroque pieces that bow is 2 to 4 dB louder and no brighter, with no more flaws; they wait for the violinist's ear.
+"Version 2 sounds a bit better and version 3 is a bit better still ... we are playing with a modern bow, and Bach sounds fine with a modern bow but things should be kept sounding light." So the Corrente had `bow: expressive`, and then all the pieces (next).
 Less weight for the same speed is no way to a lighter sound: most notes have the least that a string needs already (`GRIP.weight`), and a lower ceiling for the others (`GRIP.most` 1.1 or 0.9 for 1.6) changed neither brightness nor level.
 
 Not tried: what the violinist said of time that cannot be matched, to blend it in with phrasing, dynamics or rubato.
+
+### One bow
+
+"It would be simpler to have just one bow." So the lighter bow of the baroque pieces (`bow: baroque`) is gone, and a `style: baroque` has the one that La Folia had. `plain` is left for the scores without the style: a way of bowing, and not another bow.
+It is 2 to 4 dB louder in the pieces by Bach. Two things came out, which averages over a piece had hidden:
+
+- *A downbeat after a long slur.* A stroke of a second or more is to have nearly all the hair (`SINGS`), also a slur of four notes, and the one after the ten notes of the Sarabanda's bar 5 came in at nearly three times their speed. Now none is faster for that than the slur before it could be with all the hair, and 2 dB more (`sungHairs`). Only after a slur: with the one that follows as well, La Folia's first notes lost a quarter of their bow.
+- *Long chords.* Two strings have hardly any of `SINGS`, and what little they had was taken for what to use, and not for the least: 5 cm/s for 12 in bar 21 of the Sarabanda, and next to nothing for the cello's last chord in the Prélude.
+
+La Folia is the same as before. The gap before a new section can be 80 ms now, as the bow has all of its length to come back.
+`npm run listen`, 3 takes of all fourteen scores: hiss 48.7 to 42.0 notes a take, wrong notes 18.7 to 20.3, slips 4.3 to 9.0. Most of that is chance, but not two slurs from D5 up the E string in bar 37 of the Allegro assai: Bb5 jumps an octave in each take, and D6 slips, as the bow goes 1.7 times as fast. Whether the crossing takes time or not makes no difference. Not solved.
+The limiter is at work for 0 to 4% of the time in the openings of eleven pieces, so `PIECE_LEVEL` is as it was.
 
 ### An octave up the D string
 

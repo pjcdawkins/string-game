@@ -121,7 +121,6 @@ const PIECES = [
       licence: "CC0 1.0 Universal",
       key: "D minor",
       style: "baroque",
-      bow: "expressive", // the violinist: "Bach sounds fine with a modern bow but things should be kept sounding light"
       stress: "light",
       time: "3/4",
       tempo: "120",
@@ -1045,7 +1044,6 @@ const PIECES = [
       licence: "CC BY-NC-SA 4.0",
       key: "D minor",
       style: "baroque",
-      bow: "expressive",
       stress: "light",
       time: "3/4",
       tempo: "60",
