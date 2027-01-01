@@ -2854,7 +2854,7 @@ The cello Prélude still starts at the heel and is at 0.34 on average: its slurs
 ### Crossings that take time
 
 "String crossings are usually not instant", and the new finger is down in advance where it can be. Under a slur the bow now stays on the old string for some 50 ms (`rollsOver` in `recording/ringing.ts`, `rollOff` in `src/pieces/perform.ts`; `rolls: 0` turns it off). Earlier, with the weight *passed on* from one string to the other, 13 to 19% of crossings
-went wrong. Now the new string starts just as it would by itself, and what is left on the old one comes on top: half of what it had, and then less and less. On isolated crossings (1728 with an overlap of 15 to 80 ms) none goes wrong, and the hole in the level is 1 to 2 dB less deep. With all of its weight rather than half, a few notes in the pieces did jump an octave.
+went wrong. Now the new string starts just as it would by itself, and what is left on the old one comes on top: half of what it had, and then less and less. On isolated crossings (1728 with an overlap of 15 to 80 ms) none goes wrong, and the hole in the level is up to 1.6 dB less deep. In the pieces, from 20 ms before to 80 ms after: 4.7 to 3.0 dB in the Corrente, and no less than before in the cello Prélude (3.1). With all of its weight rather than half, a few notes in the pieces did jump an octave.
 
 - Only where both fingers can be down at once (`strainOf`), or a string is open: nine in ten slurred crossings in Bach, one in four in the Caprice and La Folia.
 - Not further than to the next string: "when skipping strings we need to lift the bow". Lifting takes no time yet.
