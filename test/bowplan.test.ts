@@ -122,10 +122,7 @@ describe("planning the bow", () => {
     const [plain, expressive, whole] = [planPerformance(parseScore(text)), planPerformance(parseScore(`bow: expressive\n${text}`)), baroque[1]];
     expect(expressive.retakes).toBeGreaterThan(plain.retakes); // it breathes before the strong beats
     expect(planPerformance(parseScore(text), { bow: "expressive" })).toEqual(expressive);
-    expect(planPerformance(parseScore(sarabandaText), { bow: "baroque" })).toEqual(whole); // which has a lighter one by itself
-    const full = planPerformance(parseScore(sarabandaText), { bow: "expressive" });
-    const speed = (plan: Plan): number => strokes(plan).reduce((sum, a) => sum + a.speed!, 0) / strokes(plan).length;
-    expect(speed(full)).toBeGreaterThan(1.05 * speed(whole));
+    expect(planPerformance(parseScore(sarabandaText), { bow: "expressive" })).toEqual(whole); // which has it by itself
     const strings = (plan: Plan): string => plan.notes.filter((n) => !n.rolled).map((n) => `${n.bar} ${n.name} ${n.string}`).join();
     expect(strings(expressive)).toBe(strings(plain)); // the left hand, and the trills, stay as they are
     expect(() => planPerformance(parseScore(`bow: wild\n${text}`))).toThrow(/unknown bow/);
@@ -141,15 +138,22 @@ describe("planning the bow", () => {
     expect(long(chord)[0].speed! + long(chord)[1].speed!).toBeGreaterThan(0.9 * (long(alone)[0].speed! + long(alone)[1].speed!));
   });
 
-  it("sings a long loud note with nearly the whole bow, also one that rings out by itself, but not with the lighter bow or a soft one", () => {
+  it("sings a long loud note with nearly the whole bow, also one that rings out by itself, but not a soft one", () => {
     // C#6 blooms: it was kept in the line by a bow that crept, with less than half of the hair
-    const used = (mark: string, bow?: "baroque"): number => {
-      const all = strokes(planPerformance(parseScore(`style: baroque\nbow: expressive\ntime: 3/4\ntempo: 70\nkey: D minor\nsection A\n1 | ${mark} D6/2. \n2 | C#6/2.\n3 | D6/2.\n4 | C#6/2.`), { ...(bow && { bow }) }));
+    const used = (mark: string): number => {
+      const all = strokes(planPerformance(parseScore(`style: baroque\ntime: 3/4\ntempo: 70\nkey: D minor\nsection A\n1 | ${mark} D6/2. \n2 | C#6/2.\n3 | D6/2.\n4 | C#6/2.`)));
       return (all[1].speed! * 90 * (180 / 70)) / 65; // about 90 cm a second for each 1 of speed, and 65 cm of hair
     };
     expect(used("f")).toBeGreaterThan(0.7);
     expect(used("p")).toBeLessThan(0.8 * used("f"));
-    expect(used("f", "baroque")).toBeLessThan(0.9 * used("f"));
+  });
+
+  it("does not starve a long chord, though two strings are hardly to sing", () => {
+    // the long chord in the Sarabanda's bar 21 had a tenth of the hair
+    const plan = baroque[1];
+    const long = plan.notes.find((n) => n.bar === 21 && n.beat === 2 && n.name === "F5")!;
+    const during = plan.actions.filter((a) => a.speed !== undefined && a.time > long.start && a.time < long.end - 0.2);
+    expect(during.reduce((sum, a) => sum + a.speed!, 0) / during.length).toBeGreaterThan(0.1);
   });
 
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {

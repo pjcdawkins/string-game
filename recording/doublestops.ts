@@ -45,7 +45,7 @@ import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./f
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
-import { keepDown, landEarly } from "./ringing";
+import { keepDown, landEarly, rollsOver } from "./ringing";
 import type { Kept, Ring } from "./ringing";
 import type { Chord } from "./chords";
 import { choosePace } from "./timing";
@@ -610,7 +610,11 @@ export function planVoices(
       joins.push({ gap: next - end, last: end - since, tied: false });
       return end;
     }
-    const lifted = end - (staccato ? staccatoLift(end - since) : liftAfter(end - since, style.articulation));
+    const after = Number.isFinite(next) ? bowedDuring(next).filter((n) => n.start <= next + 1e-6 && n.end > next + 1e-6) : [];
+    const leaves = after.length > 0 && final.length > 0 && !final.some((n) => after.some((o) => o.string === n.string));
+    const lift = liftAfter(end - since, style.articulation);
+    const matched = !after.length || end - since < MATCHED.from ? lift : leaves ? Math.max(lift, Math.min(MATCHED.most, MATCHED.leaves * lift)) : MATCHED.stays * lift;
+    const lifted = end - (staccato ? staccatoLift(end - since) : matched);
     for (const n of final) n.end = lifted;
     joins.push({ gap: next - lifted, last: lifted - since, tied: false });
     return lifted;
@@ -694,7 +698,7 @@ export function planVoices(
           const contact = contactFor(under, distances[d].distance, on.instrument);
           power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
         }
-        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.lighter && { passing: true }) }];
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && { passing: true }) }];
       })
     );
   };
@@ -768,6 +772,12 @@ export function planVoices(
       const a = actions.find((x) => atOnce(x.time, note.start));
       if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });
     }
+    if (style.rolls !== 0) {
+      for (const { note, from, seconds } of rollsOver(planned, on.hand)) {
+        const a = actions.find((x) => atOnce(x.time, note.start));
+        if (a?.string === note.string) a.rollsOff = { string: from.string, stop: from.stop, seconds: seconds * (style.rolls ?? 1) };
+      }
+    }
     const heard = slidesIn(planned, slides, style.baroque, on.hand);
     for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
     actions.push(...heard.actions);
@@ -784,6 +794,11 @@ export function planVoices(
 /** Small notes that leap by this much (semitones) are a chord written out, and roll over neighbouring strings. It is not for want of reach: a hand spans a sixth on one string, and more further up. But counted as a slur, which
  * costs for each string it crosses, La Folia's chords went two octaves up the D string. Thirds are left alone: in the Caprice's first variation this took the hand higher up the lower strings. */
 const CHORD_LEAP = 6;
+
+/** A lift before a note on the same string is heard as a gap, as the new note stops what still rings. Before one on another string the old one rings on into it, and the same lift is heard as half as
+ * long. So that they match, the player lifts for this much longer there, and for less where the bow stays on its string. After notes shorter than `from` (seconds) they do match.
+ * No longer than `most`, or it would be a rest, in which the bow is taken back. */
+const MATCHED = { leaves: 1.2, stays: 0.85, from: 0.15, most: 0.14 };
 
 /** What a new bow loses of its note to turning round (seconds at full loudness). */
 const TURNS_S = 0.03;

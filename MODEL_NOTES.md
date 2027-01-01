@@ -2851,6 +2851,57 @@ La Folia is level (wrong notes 5.7, 3.7). The violinist on bars 47 to 62 of the 
 
 The cello Prélude still starts at the heel and is at 0.34 on average: its slurs need the room. Whether a cellist would want two thirds there too has not been asked.
 
+### Crossings that take time
+
+"String crossings are usually not instant", and the new finger is down in advance where it can be. Under a slur the bow now stays on the old string for some 50 ms (`rollsOver` in `recording/ringing.ts`, `rollOff` in `src/pieces/perform.ts`; `rolls: 0` turns it off). Earlier, with the weight *passed on* from one string to the other, 13 to 19% of crossings
+went wrong. Now the new string starts just as it would by itself, and what is left on the old one comes on top: half of what it had, and then less and less. On isolated crossings (1728 with an overlap of 15 to 80 ms) none goes wrong, and the hole in the level is up to 1.6 dB less deep. In the pieces, from 20 ms before to 80 ms after: 4.7 to 3.0 dB in the Corrente, and no less than before in the cello Prélude (3.1). With all of its weight rather than half, a few notes in the pieces did jump an octave.
+
+- Only where both fingers can be down at once (`strainOf`), or a string is open: nine in ten slurred crossings in Bach, one in four in the Caprice and La Folia.
+- Not further than to the next string: "when skipping strings we need to lift the bow". Lifting takes no time yet.
+- Not from an octave or a twelfth above, which pulls the new string up there (Caprice, bar 69, every take).
+
+Wrong notes at those crossings, before and now: 6 and 5 in 22 takes each (Allegro assai, Giga, Corrente, Menuets).
+
+### The same from beat to beat
+
+On the Corrente with these crossings: "the articulation may be a little bit inconsistent between beats ... the player would compensate for that by making the articulation of everything else match". Two causes, neither of them the crossings themselves:
+
+- *Dotted figures were lifted or joined by the melody.* A baroque line is joined by step and lifted at leaps, note by note, so in bars 3, 4 and 10 the third beat had no lift before its short note and the others 131 ms. An uneven rhythm that keeps coming back is now articulated as most of it is (`matchFigures` in `recording/bowing.ts`).
+  Notes of even length are still left to the line. It changes 13 notes of the Corrente and one of the cello's Gigue.
+- *The same lift is heard as less where the bow changes strings*, as the old string rings on through it: after medium notes the sound is 4 dB down for 33 ms, for 65 on the same string. So the lift is a fifth longer there and a seventh shorter on the same string (`MATCHED` in `recording/doublestops.ts`). Recorded, with the room: 57 and 57 ms after medium notes, 73 and 89 after long ones (for 84 and 122).
+  Not more than 0.14 s: at 0.15 the gap is a rest to the plan of the bow, which then set it down elsewhere, too slow for the C5 in bar 10.
+
+A bow that rolls off a string under a slur no longer does so onto notes under 0.11 s: A4 to E4 in bar 26 jumped an octave in 5 takes of 8.
+
+The violinist: it sounds even now, but "rather 'pressed' or not enough bow", as on main. The bow goes at 15 cm/s there for 31 in La Folia, with nearly the same weight (1.75 for 2.33), and a stroke takes 3.4 cm of hair.
+
+*More bow.* Each round of evening out by ear takes some of the bow away. `KEPT` gives it back, but not to the lighter bow of the baroque pieces, as they were approved without. Three versions of bars 1 to 11, matched in loudness: as it was (15 cm/s in the slurs, weight 1.75), with `KEPT` (23, 2.03) and with `bow: expressive` (27, 2.20).
+"Version 2 sounds a bit better and version 3 is a bit better still ... we are playing with a modern bow, and Bach sounds fine with a modern bow but things should be kept sounding light." So the Corrente had `bow: expressive`, and then all the pieces (next).
+Less weight for the same speed is no way to a lighter sound: most notes have the least that a string needs already (`GRIP.weight`), and a lower ceiling for the others (`GRIP.most` 1.1 or 0.9 for 1.6) changed neither brightness nor level.
+
+Not tried: what the violinist said of time that cannot be matched, to blend it in with phrasing, dynamics or rubato.
+
+### One bow
+
+"It would be simpler to have just one bow." So the lighter bow of the baroque pieces (`bow: baroque`) is gone, and a `style: baroque` has the one that La Folia had. `plain` is left for the scores without the style: a way of bowing, and not another bow.
+It is 2 to 4 dB louder in the pieces by Bach. Two things came out, which averages over a piece had hidden:
+
+- *A downbeat after a long slur.* A stroke of a second or more is to have nearly all the hair (`SINGS`), also a slur of four notes, and the one after the ten notes of the Sarabanda's bar 5 came in at nearly three times their speed. Now none is faster for that than the slur before it could be with all the hair, and 2 dB more (`sungHairs`). Only after a slur: with the one that follows as well, La Folia's first notes lost a quarter of their bow.
+- *Long chords.* Two strings have hardly any of `SINGS`, and what little they had was taken for what to use, and not for the least: 5 cm/s for 12 in bar 21 of the Sarabanda, and next to nothing for the cello's last chord in the Prélude.
+
+La Folia is the same as before. The gap before a new section can be 80 ms now, as the bow has all of its length to come back.
+`npm run listen`, 3 takes of all fourteen scores: hiss 48.7 to 42.0 notes a take, wrong notes 18.7 to 20.3, slips 4.3 to 9.0. Most of that is chance, but not two slurs from D5 up the E string in bar 37 of the Allegro assai: Bb5 jumps an octave in each take, and D6 slips, as the bow goes 1.7 times as fast. Whether the crossing takes time or not makes no difference. Not solved.
+The limiter is at work for 0 to 4% of the time in the openings of eleven pieces, so `PIECE_LEVEL` is as it was.
+
+### An octave up the D string
+
+The violinist heard "some distortion" in bars 61 to 70 of the Caprice, "might be 'not enough bow'". Two things:
+
+- *The fingering.* A slurred crossing costs the left hand 3 (`COST.slurredCrossing`) and being high up a low string hardly anything, so the slurred octaves D#6 D#5 and E6 E5 were all on the D string, 14 semitones up, with first position before and after and a tenth of a second to get there. So high a note wants the bow
+  right at the bridge. It could not get away in time for the low G# after it, and pressed that six times as hard as usual (force 7.4). Each semitone beyond the octave now costs 0.25 on any string but the highest (`HAND_COST.overOctave`): the octaves lie over two strings in fifth position. That G# has 4.2.
+  In the other pieces this moves one note (La Folia), and only the Caprice sounds different: crackles 1.3 to 0 a take, hiss 18.0 to 15.3, wrong notes 5.0 to 7.3. Those are slurs from one string to the next an octave lower.
+- *The limiter* is at work in a fifth of that passage and in none of the others measured: it is 7 dB louder than the theme. Not changed.
+
 ## The bows: drawn as thick as real ones
 
 A violinist found the cello's bow "a bit thinner than I would expect", and said that cellists play with more tension, with the hair further from the stick. In mm, with the

@@ -51,6 +51,7 @@ const { values: args } = parseArgs({
     shape: { type: "string" },
     draw: { type: "string" },
     crossings: { type: "string" },
+    rolls: { type: "string" },
     slides: { type: "string" },
     ring: { type: "string" },
     seed: { type: "string", default: "1" },
@@ -76,7 +77,7 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
-  --bow NAME          how the bow is shared out (default: the score's, or plain; baroque in baroque style):
+  --bow NAME          how the bow is shared out (default: the score's, or plain; expressive in baroque style):
 ${Object.entries(BOWS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --wrist NAME        the same at every turn of the bow (default: loose in long joined strokes, stiff in quick ones):
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
@@ -84,6 +85,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
                       they agree, or fixed, each in its own place (default: pure)
   --draw 1            how freely the bow is drawn: more bow, each stroke in its place on the hair, light recoveries, emphasis that leans in (default: the score's, or 1; 0 for not at all)
   --crossings 1       how much passages of quick string crossings keep to two thirds along the bow (default: the score's, or 1; 0 for not at all)
+  --rolls 1           how long the bow stays on a string that it rolls off under a slur: 1 for some 50 ms (default: the score's, or 1; 0 for not at all)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
   --ring chord        which fingers stay down when the bow leaves their string: chord, all, or off (default: chord)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
@@ -149,6 +151,7 @@ const plan = planPerformance(score, {
   shape: args.shape === undefined ? undefined : Number(args.shape),
   draw: args.draw === undefined ? undefined : Number(args.draw),
   crossings: args.crossings === undefined ? undefined : Number(args.crossings),
+  rolls: args.rolls === undefined ? undefined : Number(args.rolls),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   ring: args.ring,
   bars,
@@ -378,6 +381,7 @@ const name = [
   args.shape && `shape${args.shape}`,
   args.draw && `draw${args.draw}`,
   args.crossings && `crossings${args.crossings}`,
+  args.rolls && `rolls${args.rolls}`,
   args.slides && `slides${args.slides}`,
   args.ring && `ring${args.ring}`,
   seed !== 1 && `seed${seed}`,

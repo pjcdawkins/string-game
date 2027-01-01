@@ -64,7 +64,7 @@ export interface PlanOptions {
   tuning?: Tuning; // default anchored-key, or pythagorean if the score names no key
   articulation?: Articulation; // default from the score, or held
   stress?: Stress; // default from the score, or light
-  bow?: Bow; // default from the score, or plain; baroque in a baroque one
+  bow?: Bow; // default from the score, or plain; expressive in a baroque one
   wrist?: Wrist; // the same at every turn; by default it follows the music
   together?: Together; // default pure
   /** How much is heard of the hand as it shifts under a slur; 1 by default, 0 for nothing. */
@@ -79,6 +79,8 @@ export interface PlanOptions {
   even?: number;
   /** How gently the bow lets in the notes that come out loud, at a new bow, from 0 for not at all to 1, the default unless the score has a `gentle:`. */
   gentle?: number;
+  /** How long the bow stays on a string that it rolls off under a slur: 1, the default, for some 50 ms, 0 not at all. */
+  rolls?: number;
   /** How much passages of quick string crossings keep to two thirds along the bow, where they are easiest: 1 by default, unless the score has a `crossings:`; 0 for not at all. */
   crossings?: number;
   /** How much shape each long bow has: it opens out like a sung note, fades going down and grows going up. 1 by default, unless the score has a `shape:`; 0 for even. */
@@ -141,6 +143,8 @@ export interface Action {
   gentle?: number; // and how gently it then gathers speed, for a loud note: 0 to 1
   /** Fingers of this action that were down already, `ahead` seconds before, and the strings where fingers were kept until then. Only the picture shows it. */
   early?: { string: number; stop: number; ahead: number; leaves: number[] }[];
+  /** The string before this one keeps some of the bow for so many seconds, as it rolls over in mid-stroke; stopped there, or open at 0. */
+  rollsOff?: { string: number; stop: number; seconds: number };
   keep?: number[]; // from now on, the strings whose finger stays down when the bow is elsewhere
   catches?: boolean; // the bow catches an open string firmly, in the middle of a slur
   retake?: boolean; // the bow is lifted and set down at bowX, not carried on...
@@ -544,12 +548,12 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const { beat } = metre(score, last(score.sections));
   const total = last(events)!.tick + last(events)!.item.length;
   const lastBar = last(last(score.sections)!.bars)!.number;
-  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides" | "draw" | "crossings", usual = 0): number => {
+  const share = (name: "phrasing" | "swell" | "harmony" | "even" | "gentle" | "shape" | "slides" | "draw" | "crossings" | "rolls", usual = 0): number => {
     const given = opts[name] ?? Number(score.meta[name] ?? usual);
     if (!(given >= 0 && given < Infinity)) throw new Error(`${name}: is 0 or more, not "${opts[name] ?? score.meta[name]}"`);
     return given;
   };
-  const [phrasing, swell, harmony, evens, gentle, shape, slides, crossings] = [share("phrasing"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1), share("crossings", 1)];
+  const [phrasing, swell, harmony, evens, gentle, shape, slides, crossings, rolls] = [share("phrasing"), share("swell"), share("harmony"), share("even", 0.8), share("gentle", 1), share("shape", 1), share("slides", 1), share("crossings", 1), share("rolls", 1)];
   // a score that tells full closes from light ones is read as baroque dances are; the simpler arch knows of no closes
   const closes = score.sections.some((s) => s.bars.some((b) => b.items.some((item) => item.phrase === 2)));
   const settles = (baroque || closes) && phrasing > 0;
@@ -599,10 +603,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   });
   const dynamics = events.flatMap(({ item, loud, tick, broughtOut }, i) => (item.dynamic || ((swell || broughtOut || events[i - 1]?.broughtOut) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
-  const bow = opts.bow ?? score.meta.bow ?? (baroque ? "baroque" : "plain");
+  const bow = opts.bow ?? score.meta.bow ?? (baroque ? "expressive" : "plain");
   if (!isBow(bow)) throw new Error(`unknown bow "${bow}"`);
-  const [expressive, lighter] = [bow !== "plain", bow === "baroque"];
-  const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, expressive, lighter, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }), ...(crossings && { crossings }) };
+  const expressive = bow !== "plain";
+  const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, expressive, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }), ...(crossings && { crossings }), rolls };
 
   const frequency = (p: Pitch, string: number, key: Key): { freq: number; avoidOpen: boolean } => ({ freq: target(p, string, key), avoidOpen: avoidOpen(p, string, key) });
   const trills = {
@@ -612,11 +616,10 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   };
   const playedIn = (time: (tick: number) => number, sketch = false): ReturnType<typeof planVoices> =>
     planVoices(strung, events, extra, frequency, { ...style, seconds: time, ...(sketch && { sketch }) }, trills, opts.together, passages, slides, { ring, chords });
-  const sketch = expressive && !lighter; // with the lighter bow a piece is planned in full both times, as it was when it was approved
-  let voices = playedIn(seconds, sketch);
+  let voices = playedIn(seconds, expressive);
   // where the bow is taken back is known only now; with an expressive bow the player breathes there
   if (expressive && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
-  else if (sketch) voices = playedIn(seconds);
+  else if (expressive) voices = playedIn(seconds);
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices.finish();
   loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, kept, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };

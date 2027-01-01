@@ -1044,7 +1044,6 @@ const PIECES = [
       licence: "CC BY-NC-SA 4.0",
       key: "D minor",
       style: "baroque",
-      bow: "expressive",
       stress: "light",
       time: "3/4",
       tempo: "60",

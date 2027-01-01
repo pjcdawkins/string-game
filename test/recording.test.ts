@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { retakeTime } from "../recording/body";
 import { analyseNotes, leftStrings } from "../recording/analyse";
 import { convertMusicXml } from "../recording/musicxml";
 import { STANDS_OUT, contactFor, planPerformance, trillNotes, turnNotes } from "../recording/plan";
@@ -208,9 +209,17 @@ describe("the Caprice", () => {
     expect(Math.min(...actions.flatMap((a) => a.contact ?? []))).toBeLessThan(0.88); // a p, where there is time
   });
 
+  it("plays slurred octaves across two strings, not far up a low one", () => {
+    expect(inBars(61, 64).filter((n) => n.string < 3 && n.stop > 0.5 + 1e-3)).toEqual([]);
+    const [high, low] = inBars(62, 62).filter((n) => n.name.startsWith("D#"));
+    expect(high.string).toBe(low.string + 1);
+  });
+
   it("does not slur from a note to the open string an octave below it", () => {
     const e6 = inBars(62, 62).findIndex((n) => n.name === "E6");
-    expect(inBars(62, 62)[e6 + 1]).toMatchObject({ name: "E5", string: 1 });
+    const e5 = inBars(62, 62)[e6 + 1];
+    expect(e5.name).toBe("E5");
+    expect(e5.stop).toBeGreaterThan(0);
   });
 });
 
@@ -355,7 +364,7 @@ describe("turns, fermatas and marked bows", () => {
       const k = notes.findIndex((n) => n.bar === 3);
       return { held: notes[k - 1].end - notes[k - 1].start, silent: notes[k].start - notes[k - 1].end };
     };
-    expect(last("F5/2", 0).silent).toBeLessThan(0.07); // no more than it takes to bring the bow back
+    expect(last("F5/2", 0).silent).toBeLessThanOrEqual(retakeTime(1) + 1e-6); // no more than it takes to bring the bow back, all of it after so long a note
     for (const end of ["F5/2", "F5/4. r/8"]) { // a written rest counts
       expect(last(end, 1).silent).toBeCloseTo(0.7, 1);
       expect(last(end, 1).held).toBeGreaterThan(last(end, 0).held + 0.7);

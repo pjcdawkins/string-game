@@ -14,6 +14,7 @@ export const HAND_COST = {
   perMm: 0.02, // ...and how far, on a violin; the same for the same interval on a cello
   hop: 0.8, // one finger for two notes running
   high: 0.05, // per semitone above first position
+  overOctave: 0.25, // per semitone above the octave on any string but the highest: short, thick and dull, with a neighbour that has the note lower down
   late: 40, // per second that a change takes too long
   octave: 3, // one that is not held with 1 and 4, but see awkwardOctave
   impossible: 100, // no hand could hold these; the lowest is held as if alone
@@ -26,6 +27,7 @@ export interface Fingered {
   impossible?: boolean; // only the lowest is held
 }
 
+const TOP = 3; // the highest string
 /** The highest place of the hand in first position (semitones, for the first finger). */
 const FIRST = 2;
 
@@ -63,6 +65,7 @@ export function waysToHold(stops: Stop[], hand = HANDS.violin): Fingered[] {
         HAND_COST.strain * grip.strain +
         (awkwardOctave(grip, hand) ? HAND_COST.octave : 0) +
         HAND_COST.high * Math.max(0, grip.hand - FIRST) +
+        HAND_COST.overOctave * grip.fingers.reduce((sum, f) => sum + (f.string < TOP ? Math.max(0, f.semis - 12) : 0), 0) +
         (grip.fingers.some((f) => f.finger === 4) ? HAND_COST.fourth : 0),
     }));
     known.set(key, ways);
