@@ -31,7 +31,7 @@ import { SHORT, levelOf, noteLevel } from "./loudness";
 import { CATCH } from "../src/player/wrist";
 import { keyRamp } from "../src/player/keyAttack";
 import { during } from "./during";
-import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, SLOW_TO_SWING, reachSteps, staccatoLift } from "./bowing";
+import { crossingsAround, drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, SLOW_TO_SWING, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
 import { sharpness } from "../src/audio/dsp/StringSim";
@@ -630,6 +630,12 @@ export function planVoices(
     });
     stroke.paired = Math.min(1, together.reduce((sum, t) => sum + t, 0) / Math.max(1e-6, full[k] - from));
   });
+  if (style.crossings) {
+    const times = [...new Set(bowed.map((n) => n.start))].sort((a, b) => a - b);
+    const held = times.map((time) => ({ time, strings: bowedDuring(time).filter((n) => n.start <= time + 1e-6 && n.end > time + 1e-6).map((n) => n.string) }));
+    const around = crossingsAround(held, bow.map(({ notes: [{ start: from }] }, k) => ({ from, to: bow[k + 1]?.notes[0].start ?? full[k] })));
+    bow.forEach((stroke, k) => (stroke.crosses = Math.min(1, style.crossings! * around[k])));
+  }
   // how loud each note comes out, for the bow to even out
   const loudAt = (notes: PlannedNote[]): number => {
     const contact = contactFor(notes, 1, on.instrument);
