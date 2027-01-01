@@ -745,7 +745,9 @@ Notes a take, 6 takes, before and with this. "Over" is by loudness to the ear, a
 | wrong | 7.2 and 7.7 (+- 1.0, 0.7) | 4.0 and 3.0 (+- 0.4) | 0 and 0 |
 | downbeats over what is off the beat (dB) | 2.9 and 2.1 | 1.5 and 1.2 | 2.0 and 1.3 |
 
-(In the violin's dances that last is 2.4 to 2.5.) The character of a variation decides nothing so far: every one but the second (3 and 4 notes over) and the eleventh, which had none, is more even. Not yet judged by ear.
+(In the violin's dances that last is 2.4 to 2.5.) The character of a variation decides nothing so far: every one but the second (3 and 4 notes over) and the eleventh, which had none, is more even.
+
+*Heard* (one violinist, clips of one take each, equally loud, and they knew which was which): better with this in La Folia's variations 1, 4 and 7 and the Caprice's 11, no difference in variation 3 and the carol, worse nowhere. One note was marked as too loud, the C5 at 28:1.5 in variation 1.
 
 The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too. Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
 
@@ -765,7 +767,7 @@ The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 cra
 | wrong | 7.7 | 9.5 | 4.5 | 8.0 |
 | retakes | 44 | 61 | 60 | 55 |
 
-So nothing in the sound speaks against it. (Here the whole was kept as loud as in the other styles.) Which of them it should be is for the ear.
+So nothing in the sound speaks against it. (Here the whole was kept as loud as in the other styles.) Which of them it should be is for the ear: of the theme the user chose "bow", and had not yet chosen for the variations 2 and 6 and the Finale.
 
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
 3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:
