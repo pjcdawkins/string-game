@@ -27,7 +27,7 @@ import type { InstrumentName } from "../src/instrument";
 import type { Pitch, Turn } from "./score";
 import type { Action, Event, Key, PlannedNote, Together, TrillNote } from "./plan";
 import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, trillLean, trillNotes, trillText, turnNotes } from "./plan";
-import { SHORT, noteLevel } from "./loudness";
+import { SHORT, levelOf, noteLevel } from "./loudness";
 import { CATCH } from "../src/player/wrist";
 import { keyRamp } from "../src/player/keyAttack";
 import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, SLOW_TO_SWING, reachSteps, staccatoLift } from "./bowing";
@@ -602,7 +602,7 @@ export function planVoices(
   // how loud each note comes out, for the bow to even out
   const loudAt = (notes: PlannedNote[]): number => {
     const contact = contactFor(notes, 1, on.instrument);
-    return 10 * Math.log10(notes.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, contact) / 10), 0));
+    return levelOf(on.instrument, notes, contact);
   };
   const evenly = unders.map((under) =>
     under.map((n, i) => {
@@ -628,8 +628,8 @@ export function planVoices(
   });
   markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
-  // what comes of it, in the violinist's inner ear. A cello was set by ear without this, and in a modern style there is too little hair to spare
-  if (on.instrument === "violin" && style.baroque) {
+  // what comes of it, in the player's inner ear. In a modern style there is too little hair to spare
+  if (style.baroque) {
     // all that sounds in the middle of each note
     const beside = evenly.map((notes, k) =>
       notes.map(({ time, seconds }, i) => {

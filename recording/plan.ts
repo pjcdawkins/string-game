@@ -51,6 +51,7 @@ import type { Chord } from "./chords";
 import { finishSections, settlePhrases, shapePhrases } from "./phrasing";
 import type { Finish } from "./phrasing";
 import type { Phrase } from "./phrasing";
+import { bringOut } from "./background";
 import { tensionOf } from "./tension";
 import type { ShiftKind } from "./shifts";
 import { isRing } from "./ringing";
@@ -230,6 +231,7 @@ export interface Event {
   item: Item;
   start?: "upbeat" | "bar"; // the first note of a section, or of the bars chosen
   loud: number; // under the last mark, as a share of the usual: see LOUDNESS
+  broughtOut?: number; // how much of that (dB) is for being line or background: see background.ts
   before?: number; // the top note before it in its voice (midi)
   strings?: number[]; // the only ones allowed
   key: Key;
@@ -588,7 +590,13 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
   const ring = opts.ring ?? score.meta.ring ?? "chord";
   if (!isRing(ring)) throw new Error(`unknown ring "${ring}"`);
   if (swell) for (const e of [...events, ...extra]) e.loud *= 10 ** ((swell * SWELL_DB * tension(e.tick)) / 20);
-  const dynamics = events.flatMap(({ item, loud, tick }, i) => (item.dynamic || (swell && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
+  if (baroque) {
+    const all = [...events, ...extra].filter((e) => e.item.pitches.length).sort((a, b) => a.tick - b.tick);
+    bringOut(all.map((e) => ({ time: strict(e.tick), pitch: midi(last(e.item.pitches)!) }))).forEach((more, i) => {
+      if (more) Object.assign(all[i], { broughtOut: more, loud: all[i].loud * 10 ** (more / 20) });
+    });
+  }
+  const dynamics = events.flatMap(({ item, loud, tick, broughtOut }, i) => (item.dynamic || ((swell || broughtOut || events[i - 1]?.broughtOut) && loud !== events[i - 1]?.loud) ? [{ tick, loud }] : []));
   const draw = share("draw", 1);
   const style: BowStyle = { instrument, ...(draw && { draw }), stress, articulation, baroque, seconds, dynamics, ...(shape && { shape }), ...(evens && { even: evens }), ...(gentle && { gentle }) };
 

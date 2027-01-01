@@ -247,10 +247,14 @@ describe("the bow on two strings", () => {
   });
 
   it("plays p and f as much softer and louder where it evens out the line", () => {
-    const forces = (p: string, f: string): number[] => play("stress: plain\n", `1 | [D4 A4]/4( ${p} [E4 A4]/4) F4/4 ${f} [G4 D5]/4`).actions.flatMap((a) => (a.force ? [a.force] : []));
+    // under the bow as each of the four starts: where nothing changes there is no action
+    const forces = (p: string, f: string): number[] => {
+      const { actions } = play("stress: plain\n", `1 | [D4 A4]/4( ${p} [E4 A4]/4) F4/4 ${f} [G4 D5]/4`);
+      return [0, 0.5, 1, 1.5].map((time) => actions.filter((a) => a.force && a.time < time + 1e-6).pop()!.force!);
+    };
     const [marked, unmarked] = [forces("p", "f"), forces("", "")];
     const softer = marked.map((x, i) => x / marked[0] / (unmarked[i] / unmarked[0]));
-    [1, softly, softly, 1].forEach((x, i) => expect(softer[i]).toBeCloseTo(x, 1));
+    [1, softly, softly, 1].forEach((x, i) => expect(Math.abs(softer[i] - x)).toBeLessThan(0.03));
   });
 
   it("softens a held note where the first voice rests", () => {

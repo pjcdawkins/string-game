@@ -456,8 +456,8 @@ describe("turns, fermatas and marked bows", () => {
     const starts = (note: string, gentle?: number): number[] =>
       planPerformance(parseScore(`time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 ${note} B4/4 B4/4\n2 | B4/1`), { gentle, even: 0, shape: 0, draw: 0 }).actions.filter((a) => a.bow).map((a) => a.gentle ?? 0);
     expect(starts("A4/4", 0)).toEqual([0, 0, 0, 0, 0]);
-    starts("A4/4").forEach((gentle, i) => expect(Math.abs(gentle - (i === 1 ? 1 : 0))).toBeLessThan(0.05)); // A4 is one of the violin's loudest
-    expect(starts("A4/4", 0.5)[1]).toBe(0.5);
+    starts("A4/4").forEach((gentle, i) => (i === 1 ? expect(gentle).toBeGreaterThan(0.8) : expect(gentle).toBeLessThan(0.15))); // A4 is one of the violin's loudest, by 3 dB to the ear
+    expect(starts("A4/4", 0.5)[1]).toBeCloseTo(0.5 * starts("A4/4")[1], 9);
     expect(starts("A4/4>")[1]).toBe(0);
     expect(starts("A4/32( B4/32 B4/8.)")[1]).toBeLessThan(0.1);
   });

@@ -9,6 +9,7 @@ import { leanOnBass } from "../recording/bowing";
 import type { BowStroke } from "../recording/bowing";
 import { noteLevel } from "../recording/loudness";
 import preludeText from "../recording/scores/bwv1007-1-prelude.txt?raw";
+import sarabandeText from "../recording/scores/bwv1007-4-sarabande.txt?raw";
 import allemandaText from "../recording/scores/bwv1004-1-allemanda.txt?raw";
 import sarabandaText from "../recording/scores/bwv1004-3-sarabanda.txt?raw";
 import allegroText from "../recording/scores/bwv1005-4-allegro-assai.txt?raw";
@@ -86,6 +87,16 @@ describe("planning the bow", () => {
     expect(level(chord) - near[near.length >> 1]).toBeLessThan(5);
   });
 
+  it("grows into a beat that would jump out after a soft slur, as the B in bar 6 of the cello's Sarabande did", () => {
+    const { notes, actions } = planPerformance(parseScore(sarabandeText));
+    const loud = (bar: number, beat: number): number => {
+      const n = notes.find((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)!;
+      const { speed } = actions.filter((a) => a.speed && a.time < (n.start + n.end) / 2).pop()!;
+      return noteLevel("cello", n.string, n.freq, contactFor([n], 1, "cello")) + 20 * Math.log10(speed!);
+    };
+    expect(loud(6, 1) - loud(5, 3.75)).toBeLessThan(2.5);
+    expect(loud(5, 3.75)).toBeGreaterThan(loud(5, 3)); // and the slur does grow
+  });
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
     const own = (seconds: number, up: number): number | undefined => {
       const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];
@@ -178,7 +189,7 @@ describe("planning the bow", () => {
     for (const plan of pieces) {
       strokes(plan).forEach((a, i) => {
         if (a.landing) expect(i > 0 && a.retake).toBe(true);
-        else if (i && a.retake) expect(a.speed!).toBeLessThan(0.135); // 0.13, and what its shape adds at once
+        else if (i && a.retake) expect(a.speed!).toBeLessThan(0.13);
       });
     }
     const [, plan] = baroque;

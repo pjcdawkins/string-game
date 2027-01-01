@@ -312,6 +312,7 @@ In a baroque score each stroke is also held against the line around it when the 
 the same. Nor are there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by over 4 dB in the median, and by over 8 dB at 1 join in 5, mostly as the violin itself is louder on some notes: which note
 it is explains 70% of the variance (A4 comes out 11 dB above B4 under the same slur). In the cello's Allemande it is 54%, and half the jump. `noteLevel` foresees that well for the violin (r 0.83), less so for the cello (0.61). So the bow makes up for
 most of what each note is off by. The user heard it at 0.5 and asked for 0.8, as "a violinist would be going for 100%".
+All of that is by level. To the ear the notes differ far less, and the player goes by that now: see MODEL_NOTES.md, "An ear for brightness". A pedal is kept under the line that moves against it (`background.ts`, "Line and background" there), and a slur grows into a beat that would jump out ("Into the beat").
 
 | Joins over 8 dB (median join) | `even: 0` | 0.8 |
 |---|---|---|
