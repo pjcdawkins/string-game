@@ -2847,6 +2847,8 @@ Allegro assai: crossings at 0.67 on average for 0.51, half as far from two third
 | Giga | 1.3, 1.3 | 2.3, 2.0 | 0, 0 | 21.0, 12.1 |
 | cello Prélude | 0.7, 1.0 | 2.3, 3.0 | 1.0, 1.0 | 58.3, 45.3 |
 
+La Folia is level (wrong notes 5.7, 3.7). The violinist on bars 47 to 62 of the Allegro assai, before and now: "very similar, the second may be better (mildly more consistent)".
+
 The cello Prélude still starts at the heel and is at 0.34 on average: its slurs need the room. Whether a cellist would want two thirds there too has not been asked.
 
 ## The problem
