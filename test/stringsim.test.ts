@@ -1036,3 +1036,53 @@ describe("StringSim", () => {
     });
   });
 });
+
+describe("sul ponticello", () => {
+  /** The share of `x` (0 to 1) that is within some 10 Hz of f0: in short pieces, as the pitch need not be exact. */
+  const fundamental = (x: Float32Array, f0: number): number => {
+    const piece = FS / 20;
+    let first = 0;
+    let all = 0;
+    for (let from = 0; from + piece <= x.length; from += piece) {
+      let re = 0;
+      let im = 0;
+      for (let i = from; i < from + piece; i++) {
+        const turn = (2 * Math.PI * f0 * i) / FS;
+        re += x[i] * Math.cos(turn);
+        im += x[i] * Math.sin(turn);
+        all += x[i] ** 2;
+      }
+      first += (2 * (re * re + im * im)) / piece;
+    }
+    return first / all;
+  };
+
+  /** A steady bow by the edge of its hair, once it has settled. */
+  const bowed = (string: number, f0: number, bowPosition: number): Float32Array => {
+    const { spec } = STRINGS[string];
+    const sim = new StringSim(FS);
+    sim.setString(spec);
+    sim.bodyMix = 0; // the string itself: the body rings at some of these notes
+    if (f0 > spec.f0) {
+      sim.fingerOn = true;
+      sim.fingerPressure = 1;
+      sim.fingerPosition = 1 - spec.f0 / f0 - FINGER_RADIUS;
+    }
+    Object.assign(sim, { bowOn: true, bowVelocity: 0.25, bowForce: 0.45, bowHair: 0.35, bowPosition });
+    return render(sim, 1.2).subarray(FS / 2);
+  };
+
+  it("is told from a note a little out of tune", () => {
+    for (const cents of [-10, 0, 10]) {
+      const sine = Float32Array.from({ length: FS / 2 }, (_, i) => Math.sin((2 * Math.PI * 440 * 2 ** (cents / 1200) * i) / FS));
+      expect(fundamental(sine, 440)).toBeGreaterThan(0.9);
+    }
+  });
+
+  it("thins the E and the A right at the bridge, as the D", () => {
+    for (const [string, semis] of [[1, 0], [2, 0], [2, 4], [3, 0], [3, 4]]) {
+      const f0 = STRINGS[string].spec.f0 * 2 ** (semis / 12);
+      expect(fundamental(bowed(string, f0, 0.985), f0), `string ${string}, ${semis} semitones up`).toBeLessThan(0.25);
+    }
+  });
+});
