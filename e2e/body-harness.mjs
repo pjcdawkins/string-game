@@ -1,7 +1,7 @@
 /**
  * Standalone violin top-plate design harness: renders the complete body
- * artwork — outline, purfling, f-holes, bridge, varnish gradients — as SVG
- * at large scale, with zoom panels for the f-hole and the bridge and (when
+ * artwork — outline, purfling, f-holes, varnish gradients — as SVG
+ * at large scale, with a zoom panel for the f-hole and (when
  * present) the Le Brun Stradivarius reference photograph alongside at the
  * same body scale. Iterating the artwork here gives much faster feedback
  * than rebuilding the app: edit the shapes, re-run, look at the PNG.
@@ -9,8 +9,8 @@
  *   node e2e/body-harness.mjs [out.png] [refPhoto.jpg]
  *
  * The geometry constants and generator functions (OUTLINE_HALF, offset
- * purfling, parametric f-hole, bridge path) are the design source that
- * src/scene/scene.ts ports — keep the two in sync.
+ * purfling, f-hole) are the design source that src/scene/scene.ts ports —
+ * keep the two in sync. The bridge is a solid, in src/scene/bridgeShape.ts.
  */
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -155,57 +155,6 @@ function fHoleStemPoints() {
 }
 
 // --------------------------------------------------------------------------
-// Bridge: unsquashed local coordinates, half-width 0.3, crown peak y=0.04.
-// The crown quadratic (-0.235,-0.07)..(0,0.04)..(0.235,-0.07) is load-bearing
-// (crownDrop in scene.ts) — keep it exactly. Everything below is carving.
-function bridgePathD(T) {
-  const q = (c, p) => ` Q ${T(c)} ${T(p)}`;
-  const l = (p) => ` L ${T(p)}`;
-  let d = `M ${T([-0.235, -0.07])}`;
-  d += q([0, 0.04], [0.235, -0.07]); // crown
-  d += q([0.272, -0.085], [0.258, -0.12]); // ear, curling under
-  d += q([0.21, -0.148], [0.208, -0.19]); // waist notch, a deep half-round
-  d += q([0.207, -0.23], [0.256, -0.255]); // flaring back out to the leg
-  d += l([0.29, -0.307]);
-  d += q([0.3, -0.327], [0.28, -0.335]); // foot
-  d += l([0.13, -0.335]);
-  d += q([0.1, -0.335], [0.095, -0.28]); // inside of the leg
-  d += q([0, -0.09], [-0.095, -0.28]); // arch between the feet
-  d += q([-0.1, -0.335], [-0.13, -0.335]);
-  d += l([-0.28, -0.335]);
-  d += q([-0.3, -0.327], [-0.29, -0.307]);
-  d += l([-0.256, -0.255]);
-  d += q([-0.207, -0.23], [-0.208, -0.19]);
-  d += q([-0.21, -0.148], [-0.258, -0.12]);
-  d += q([-0.272, -0.085], [-0.235, -0.07]);
-  return d + " Z";
-}
-
-/** Heart cutout, lobes up, apex down, centred on (0, cy). */
-function heartPathD(T, cy = -0.155, w = 0.058, h = 0.082) {
-  const x = w / 2, top = cy + h * 0.42, apex = cy - h * 0.58;
-  let d = `M ${T([0, cy + h * 0.1])}`;
-  d += ` C ${T([0.004, top + 0.012])} ${T([x * 0.55, top + 0.01])} ${T([x * 0.8, top])}`;
-  d += ` C ${T([x * 1.15, top - 0.016])} ${T([x, cy - h * 0.1])} ${T([0, apex])}`;
-  d += ` C ${T([-x, cy - h * 0.1])} ${T([-x * 1.15, top - 0.016])} ${T([-x * 0.8, top])}`;
-  d += ` C ${T([-x * 0.55, top + 0.01])} ${T([-0.004, top + 0.012])} ${T([0, cy + h * 0.1])}`;
-  return d + " Z";
-}
-
-/** Kidney cutout (a slim comma, outer end raised toward the ear), side = ±1. */
-function kidneyPathD(T, side, cx = 0.132, cy = -0.142, tilt = 0.55, size = 1.18) {
-  const cos = Math.cos(tilt) * size, sin = Math.sin(tilt) * size;
-  // local coords: long axis x (outward), rounded fat outer end, tapered inner
-  const p = (x, y) => T([side * (cx + x * cos - y * sin), cy + x * sin + y * cos]);
-  let d = `M ${p(-0.038, 0.002)}`;
-  d += ` C ${p(-0.032, 0.016)} ${p(-0.005, 0.02)} ${p(0.016, 0.016)}`; // upper edge out
-  d += ` C ${p(0.037, 0.011)} ${p(0.038, -0.013)} ${p(0.02, -0.018)}`; // round outer end
-  d += ` C ${p(0.0, -0.023)} ${p(-0.026, -0.016)} ${p(-0.036, -0.007)}`; // lower edge back
-  d += ` C ${p(-0.041, -0.003)} ${p(-0.041, -0.001)} ${p(-0.038, 0.002)}`; // tapered inner end
-  return d + " Z";
-}
-
-// --------------------------------------------------------------------------
 // SVG assembly.
 
 const BODY_S = 190; // px per design unit, full-body panel
@@ -219,8 +168,6 @@ const WOOD = {
   edge: "#241206",
   purfling: "#2b190a",
   fhole: "#120a04",
-  bridge: "#ddba8a",
-  bridgeLine: "#6b4826",
 };
 
 /** Affine panel transform: design [x,y] (y up) -> "px,py" string. */
@@ -253,15 +200,6 @@ function fHoleGroup(T) {
   return `<path d="${polyD(T, fHoleStemPoints())}" fill="${WOOD.fhole}"/>`;
 }
 
-function bridgeGroup(T) {
-  return (
-    `<path d="${bridgePathD(T)}" fill="url(#bridgeGrad)" stroke="${WOOD.bridgeLine}" stroke-width="1.4"/>` +
-    `<path d="${heartPathD(T)}" fill="${WOOD.fhole}"/>` +
-    `<path d="${kidneyPathD(T, 1)}" fill="${WOOD.fhole}"/>` +
-    `<path d="${kidneyPathD(T, -1)}" fill="${WOOD.fhole}"/>`
-  );
-}
-
 // --- full body panel -------------------------------------------------------
 const TB = panel(BODY_CX, BODY_CY, BODY_S);
 let body = "";
@@ -286,16 +224,6 @@ for (const side of [1, -1]) {
     side
   );
   body += fHoleGroup(([x, y]) => Tf([x, y * 1.12]));
-}
-
-// bridge, its crown peak on the bridge line. The app stands it upright on the belly and looks at it from 15 degrees
-// off straight above (TILT in src/scene/scene.ts), which shows its height at the sine of that; the same here, flat
-const BRIDGE_SQUASH = Math.sin((15 * Math.PI) / 180);
-{
-  const s = BODY_S;
-  const Tb = (p) =>
-    `${(BODY_CX + p[0] * s).toFixed(2)},${(BODY_CY + (0.54 * L - 0.082 + 0.02 * BRIDGE_SQUASH) * s - p[1] * s * BRIDGE_SQUASH).toFixed(2)}`;
-  body += bridgeGroup(Tb);
 }
 
 // guides + measured dots (faint, for fit checking)
@@ -370,20 +298,6 @@ for (const [dx, withOverlay] of [[1670, false], [2100, true]]) {
   fzoom += `<path d="${polyD(Tof, fHoleStemPoints())}" fill="#00d8ff" opacity="0.55"/>`;
 }
 
-const BZ_S = 900;
-const Tbz = panel(2830, 130, BZ_S);
-let bzoom = `<rect x="2540" y="40" width="580" height="400" fill="#d9cbb2"/>` + bridgeGroup(Tbz);
-bzoom += `<text x="2545" y="56" font-size="14" fill="#555">bridge (unsquashed)</text>`;
-const Tbz2 = panel(1620, 760, BZ_S);
-const Tbsq = (p) => Tbz2([p[0], p[1] * BRIDGE_SQUASH]);
-bzoom += `<rect x="1330" y="720" width="580" height="270" fill="#d9cbb2"/>` + bridgeGroup(Tbsq);
-bzoom += `<text x="1335" y="736" font-size="14" fill="#555">bridge (as seen in the app, ×${BRIDGE_SQUASH.toFixed(2)})</text>`;
-// photo bridge for comparison
-{
-  const crop = photoCrop(530, 1255, 170, 140, 2540, 470, 3, "photo bridge");
-  bzoom += crop.svg;
-}
-
 // --- gradients ---------------------------------------------------------------
 const defs = `
 <defs>
@@ -405,10 +319,6 @@ const defs = `
     <stop offset="0.1" stop-color="#000000" stop-opacity="0"/>
     <stop offset="1" stop-color="#000000" stop-opacity="0"/>
   </linearGradient>
-  <linearGradient id="bridgeGrad" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#e8caa0"/>
-    <stop offset="1" stop-color="#d0a878"/>
-  </linearGradient>
 </defs>`;
 
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="3160" height="1000" style="background:#efe9dd">
@@ -417,7 +327,6 @@ ${ref}
 ${guides}
 ${body}
 ${fzoom}
-${bzoom}
 </svg>`;
 
 const svgPath = path.join(os.tmpdir(), "body-view.svg");

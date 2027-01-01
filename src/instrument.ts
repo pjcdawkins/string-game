@@ -160,9 +160,10 @@ export const FINGERBOARD_END = 0.84;
  * actually be dragged (see FINGER_DRAG_MAX in player/player.ts). */
 export const MAX_STOP_NODE = 0.94;
 
-/** Closest the bow comes to the bridge. The scene draws the bridge with its
- * crown, where the string breaks and the hair stops, at this point. */
-export const BOW_MAX = 0.9779569892473118;
+/** Closest the middle of the hair comes to the bridge, which is at 1, for sul ponticello: 3.3 mm on a
+ * violin and 7 on a cello, its edge just clear of it. It is as near as StringSim goes, too. On the bridge itself
+ * a bow only hisses, which is not modelled. */
+export const BOW_MAX = 0.99;
 
 /** Half-width of the fingertip's contact patch, as a fraction of the string
  * length. A pressed finger is fleshy: it clamps the string to the board over

@@ -121,9 +121,9 @@ const BOW_CLEARANCE = 0.06;
 const FINGER_MIN = -FINGER_RADIUS;
 // A tap only ever lands on the fingerboard (s < FINGERBOARD_END), but a drag
 // may carry the finger on past the board's end toward the bridge — as far up as
-// a bow can still fit between it and the bridge, i.e. one bow-clearance short of
-// the bow's own bridge-side limit (about a bow-width from the bridge).
-const FINGER_DRAG_MAX = BOW_MAX - BOW_CLEARANCE;
+// a bow can still fit between it and the bridge: a bow-clearance short of 7 mm
+// from a violin's bridge. (The bow itself can go nearer, BOW_MAX.)
+const FINGER_DRAG_MAX = 0.917957;
 // Furthest the string can be pulled aside for a pluck (world units), and the
 // displacement at which the pluck reaches full force. Kept within a few lane
 // widths (the lanes sit 0.062..0.128 apart, see scene/lanes.ts) so the bend
@@ -755,7 +755,7 @@ export class Player {
     this.leavePair();
     this.updateFinger(dt);
     // pushed continuously, so that a slider move takes effect whether or not a stroke is in progress
-    this.violin.setBowHair(this.hairOn());
+    this.violin.setBowHair(this.bowHair);
     this.updateHeldControls(dt);
     this.updateBow(dt);
   }
@@ -816,8 +816,8 @@ export class Player {
     }
   }
 
-  /** How much of the hair is on the string: see ON_EDGE. */
-  private hairOn(): number {
+  /** How much of the hair is on the string: see ON_EDGE. Also for the scene to draw. */
+  get bowHair(): number {
     const { state, second } = this;
     // of two strings the longer decides, as the bow is nearest the bridge for that
     const sounding = Math.max(...[state, ...(second ? [second] : [])].map((s) => (s.fingerOn ? Math.max(0.05, 1 - s.fingerPos) : 1)));

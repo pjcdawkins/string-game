@@ -2918,13 +2918,86 @@ full-size cello bows of around 1800 in [Birmingham's collection](https://www.bcu
 
 So the stick was a quarter too thin. The view took more: a flat drawing seen at 45 degrees (`TILT` and `STICK_LEANS`) loses 30% of its height, which a round stick does not. So it is drawn thicker by as much as the angle takes away (`seenAt` in `makeBow`).
 In a photograph of a cellist from the front the middle of the stick is some 16 mm from the hair, measured by the bow's length, and the hair looks 3 to 4 mm wide. That is the real bow seen nearly from
-its side, so the cello's stick now leans 60 degrees, and is seen at 75. A ribbon 10 mm wide and 1.5 thick looks 4.2 mm wide from there, and it is drawn 4.1. How far the cellist leaned
+its side, so the cello's stick now leans 60 degrees, and is seen at 75. (With the usual 0.8 of its hair on the string: see the next section.) A ribbon 10 mm wide and 1.5 thick looks 4.2 mm wide from there, and it is drawn 4.1. How far the cellist leaned
 the stick is not known, only how the bow looked.
 
 The stick gives half as much as before (`give`). No measurement of a cello bow's tension was found, so that is by eye.
 
 The violin's stick had the same error: 6.2 mm at the frog and 4.2 at the head, for 8 to 9.5 and 4 to 6 in that collection, and 8.1 and 5.4 in a maker's drawing that the violinist found. It is now as in the drawing.
 It is still seen at 45 degrees, where that matters most: it looked 4.4 and 3 mm thick. It is thickened upwards, so its distance from the hair is as it was, and it gives as much.
+
+## The hair: drawn as it is played
+
+The bow was a flat side view, its hair always 2 to 4 mm high on screen and its stick always leaning the same, so `bowHair` changed nothing that could be seen. Now the ribbon is as wide
+as in the model, 8 and 10 mm, and the stick leans over towards the fingerboard as less of it is on the string (`LEANS` and `shape` in `src/scene/tools.ts`). Picture only: the sound, the plans and the player are as they were.
+
+**What players do.** Motion capture of violinists ([Schoonderwaldt's thesis](https://www.speech.kth.se/publications/pdfs/schoonderwaldt_e.pdf)): -10 to 45 degrees of tilt, and up to 60 on the viola, more the softer and the nearer the frog.
+Strong attacks have 5 to 15 degrees and soft ones 20 to 25. No measurement of cellists was found.
+
+**What `bowHair` stands for.** The model has no angle, only the weight on each bundle. Less hair can only come from a tilt, so which one? Take each hair as a string of its own, stretched at 50 N over 650 mm
+(Ablitzer et al. have 45 N): the string pushes up those it touches, and they carry weight by how far. In mid-bow, 3 bundles on a violin, the tilt with the same middle of the weight:
+
+| `bowHair` | at 0.3 N | 0.6 N | 1 N |
+| --- | --- | --- | --- |
+| 1 | 0 | 0 | 0 |
+| 0.8 | 10 | 20 | 35 |
+| 0.57 | 24 | 54 | none does |
+| 0.3 and less | none does | none does | none does |
+
+So from about 0.6 up the model is like a tilt that players use, its weights within 7% of that ribbon's on a violin and 12% on a cello. Below 0.5 it goes further onto the edge than a real bow does in mid-bow, unless it is very light; near the heel and the point, where the hair gives less, it takes half the tilt or less.
+The force in newtons is a guess, as the model's has no scale. The same amount needs more tilt under more weight, and less near the ends, but the picture goes by the amount alone: else the stick would roll to and fro in every stroke.
+
+**The picture.** The violin's stick leans 12 degrees with all of the hair, 25 with 0.8, 40 with 0.57 and up to 55. The cello's was seen from where it matched a photograph (60 degrees, see above), so it rolls about as far from there: 47, 60, 67 and 74.
+
+- *Each hair bends by itself* where it meets the string: those that touch are level, the others stay up on the slope. The middle of what touches is on the contact line, whatever the hair and the pressure.
+- *Pressure* bends the hair by up to 3.5 mm (cello 3) in mid-bow, less at the ends. That is straight away from the eye, so from 15 degrees only a quarter of it shows, under 1 mm. Bent towards the stick instead it looked nearly the same. What shows most is the gap closing. The hair
+  does part of what the stick did alone, and the stick stays 0.5 mm off the highest hair (`CLEARS`), which the slope of a tilted ribbon puts nearer to it. So on screen the gap closes by 2 to 3 mm on the violin where the stick alone would take 4: any more and it would be in the hair.
+- *The bow has a width*: the top of the frog, the ferrule and the cheek of the head, as a flat bow is seen from above.
+- *At the bridge* the ribbon stops with its edge against the crown, while the pointer goes on by up to half its width, some 4 mm on the violin: the edge stays under the pointer. In the sound the middle of the hair can
+  go nearer than half its width (`BOW_MAX`), so right at the end the picture is up to some 2 mm behind it on a violin.
+- On a phone the violin's hair is some 20 px wide, the cello's half that. So the cello's changes are small: it is drawn at half the size.
+
+**In the pieces** the picture has the track's hair, which is not what the plan asks for. Since "Too pure" all of it is down at the start of each low note, and then no less than 0.92 (`HAIR` in `src/player/grip.ts`). So the cello's Sarabande has 0.92 to 1 all but throughout, where the plan has 0.67 on its
+light beats, and its stick rolls by only 5 degrees. The violin's Caprice and Allegro assai go down to 0.5 and 0.57 on high notes.
+
+## The bridges and bodies: drawn as solids
+
+A violinist found the bridge "not very convincing", and asked for the bodies to be "a little bit more three-dimensional", as both are seen 15 degrees from straight above. This is the picture only.
+
+**What was wrong with the bridge.** One flat shape, drawn by hand, served for both instruments. In mm, with a violin blank (Aubert, 41 mm feet) and a cello one of the Belgian pattern (Aubert No. 18, 94 mm), each measured on a dealer's photograph from
+straight in front by the width of its feet, and with [Jóhannsson's tables](https://www.hansjohannsson.com/resources/mescello.html) for the height:
+
+| | real violin | before | now | real cello | before | now |
+| --- | --- | --- | --- | --- | --- | --- |
+| across the feet | 41 | 53 | 41 | 90 to 94 | 111 | 118 |
+| across the top or ears | 47 to 50 | 47 | 47 | 66 | 100 | 83 |
+| height | 33 | 28 | 33 | 92 | 75 | 92 |
+| thickness, feet to top | 4.5 to 1.4 | none, 1.4 | 4.5 to 1.35 | 11 at the feet | none, 3 | 11 to 2.6 |
+
+So the violin's was widest at the feet, where a real one is widest at the top, and the cello's had no legs to speak of. The cello's is 1.25 times as wide as it should be, as the app's cello strings are half as far apart again as real ones (`lanes.ts`) and have to fit on it.
+The thickness of the cello's top is by eye. A Belgian bridge was chosen over a French one, which is lower in the leg, for its plainer difference from the violin's.
+
+More important, at this angle the height of the front is seen at a quarter (the sine of 15 degrees) but whatever faces up at nearly its full depth. A ledge 3 mm deep looks as tall as 11 mm of the front. So a real bridge shows its crown, shoulders, feet and the floors of its heart and
+kidneys, and one cannot see the belly through those. Drawn flat, it showed orange through them. Now the outline is taken back to the real thickness, each ledge coloured once by the way it faces (`bridgeShape.ts`).
+
+**What shows of the body at 15 degrees** (`relief.ts`), per mm of height, and in CSS pixels on a desktop of 800 high:
+
+- *The sides*: 30 mm on a violin and 120 on a cello, seen at a quarter, under the edge that faces the viewer: the upper corners. Some 15 and 30 pixels. This is what most makes it a solid.
+- *The arch*: 15.5 and 29 mm. The edge is so much further below the strings than the middle, which puts the body some 8 pixels lower. The rest is light: a film blown up on the outline gives the arch, and its slopes the shade.
+- *Shadows* of the bridge and the fingerboard, soft. The violinist thought the first ones "slightly too much", so they are about half as dark, as is the shaded side of the arch. Shadows of the strings were tried and left out: they look like more strings.
+
+All of it is worked out once, when an instrument is first drawn. The pointer is still mapped by the camera's own projection, so it stays exact.
+
+**Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. So the bridge is now drawn where the model's string ends.
+
+Then they asked for the bow to come nearer than that, for sul ponticello by hand. `BOW_MAX` is now 0.99, 3.3 mm from the violin's bridge to the middle of the hair and 7 on the cello. It was 0.978. The hair is drawn up to where its edge meets the crown. With a steady bow at forces of 0.5 and 0.9, all eight strings stay
+stable there and keep their note. But the piece of string between bow and bridge cannot be shorter than 2 samples in the model, which most strings reach at 0.96 to 0.98 and the E already at 0.94. Nearer than that, only the friction curve and the bridge's filter still change. On the violin's G and D and the cello's strings it gets brighter with a light bow (the G 1370 to 1720 Hz, the D 1560 to 2410, by the
+slope of the signal), on the A and E hardly. A stronger ponticello would need a finer step in time there, and the hiss of hair on the bridge. Pieces never go so near, and a finger stops where it did.
+On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.
+
+*Also asked for*: the lit line inside the edge less bright, and the corners of the sides less hard. Real sides are straight from plate to plate, but drawn so they looked cut from card; they now curve in a little.
+
+Birmingham's collection, which had the bows, has no violins, cellos or bridges. Photographs were measured, not copied.
 
 ## The problem
 

@@ -25,7 +25,6 @@ try {
     const seenAt = (degrees * Math.PI) / 180;
     const bow = makeBow(instrument, seenAt);
     bow.rotation.x = Math.PI / 2 - seenAt;
-    bow.scale.z = instrument === "cello" ? 1 / 1.2 : 1 / 2.6; // as in the app, which makes the bow so much larger but not its layers further apart
     scene.add(bow);
     renderer.setClearColor(0xffffff);
     renderer.clear();

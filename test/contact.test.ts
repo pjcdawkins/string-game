@@ -89,5 +89,8 @@ describe("the bow along the string", () => {
     // and that is how it is drawn
     const placed = reader("bowPosition");
     for (const f of frames) if (f.time < plan.duration) expect(f.player.bowPos).toBe(placed(f.time));
+    // and with as much of its hair on the string
+    const hair = reader("bowHair");
+    for (const f of frames) expect(f.player.bowHair).toBe(hair(f.time));
   });
 });
