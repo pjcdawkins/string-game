@@ -1043,6 +1043,7 @@ const PIECES = [
       source: "https://musescore.com/user/33798709/scores/6033109, transcribed by David Bookstaber",
       licence: "CC BY-NC-SA 4.0",
       key: "D minor",
+      bow: "expressive",
       stress: "light",
       time: "3/4",
       tempo: "60",

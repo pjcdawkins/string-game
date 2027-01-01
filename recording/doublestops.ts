@@ -349,6 +349,9 @@ export function planVoices(
   let choices: Choice[] = [{ cost: 0, held: [], steps: [], from: null }];
   ticks.forEach((t, index) => {
     const fresh = groups.get(t)!;
+    // a chord written out in small notes lies across the strings, as a rolled one does
+    const before = index ? groups.get(ticks[index - 1])! : [];
+    const broken = before.some((n) => notes[n].event.grace && Math.abs(notes[n].midi - notes[fresh[0]].midi) >= CHORD_LEAP);
     const best = new Map<string, Choice>();
     const has = index ? strict(t) - strict(ticks[index - 1]) : 0;
     let least = Infinity; // of the choices so far: one that costs HOPELESS more goes no further
@@ -379,7 +382,7 @@ export function planVoices(
           // a string that is only added or left out is half a crossing
           const first = way.length > 1 ? way[0] : held;
           const moved = from.held.length
-            ? Math.abs(middle(first) - middle(from.held)) * (strokes.has(t) ? COST.crossing : COST.slurredCrossing)
+            ? Math.abs(middle(first) - middle(from.held)) * (strokes.has(t) || broken ? COST.crossing : COST.slurredCrossing)
             : 0;
           const rings = strokes.has(t)
             ? 0
@@ -739,6 +742,10 @@ export function planVoices(
   keepFingers(actions, kept);
   return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
 }
+
+/** Small notes that leap by this much (semitones) are a chord written out, and roll over neighbouring strings. It is not for want of reach: a hand spans a sixth on one string, and more further up. But counted as a slur, which
+ * costs for each string it crosses, La Folia's chords went two octaves up the D string. Thirds are left alone: in the Caprice's first variation this took the hand higher up the lower strings. */
+const CHORD_LEAP = 6;
 
 /** What a new bow loses of its note to turning round (seconds at full loudness). */
 const TURNS_S = 0.03;
