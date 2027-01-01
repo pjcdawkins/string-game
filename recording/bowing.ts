@@ -616,11 +616,11 @@ const SHAPE = { from: 0.5, opens: 0.75, sung: 2, leans: 0.03, most: 0.2, heel: 0
 
 /** Three slurred and one alone: the one has a third of the time to bring back the bow, so it comes out too loud, on what is mostly the lightest note of the beat.
  * Violinists play it extremely lightly, let the bow travel over several of these, and bring it back later. So: it gets this share of its `bow` and of the weight for that (`hand`), whatever ringing it lacks;
- * it lies `under` the slur before it (dB), with no less than `least` of its bow; and it is hardly `free` to be faster. In a modern style a slur takes so much bow that it would have to be lifted, and
- * a cello's notes do not speak so easily: both are as before. See MODEL_NOTES "The note alone after a slur". */
+ * it lies `under` the slur before it (dB), with no less than `least` of its bow; and it is hardly `free` to be faster. Only in baroque style: elsewhere it made the line less even and left holes in it, and
+ * a cello's notes do not speak so easily. See MODEL_NOTES "The note alone after a slur". */
 const LIGHT = { bow: 0.6, hand: 0.8, under: 6, least: 0.2, free: 0.1, shorter: 0.6 };
 /** Among several separate quick strokes (under `quick` seconds) the way back is shared: with more than `lone` of them in a row one is only this much of that `light`, or the ones between would have to win back all
- * of the hair, and one of them blurted out at three times the speed of the rest. And one that is this much (of e) faster than it should be costs as much as `faster` does elsewhere, since a faster bow is a louder one. In a modern style, where slurs take more bow, there is too much to win back for that. */
+ * of the hair, and one of them blurted out at three times the speed of the rest. And one that is this much (of e) faster than it should be costs as much as `faster` does elsewhere, since a faster bow is a louder one. Only in baroque style: elsewhere it brought nothing, now that the bow is planned by ear. */
 const RUN = { quick: 0.33, joined: 0.1, lone: 2, light: 0.6, faster: 0.2 };
 /** How many separate quick strokes in a row this one is among: 0 if it is not one. */
 function runLength(strokes: BowStroke[], ends: number[], k: number): number {
