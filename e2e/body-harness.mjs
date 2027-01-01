@@ -288,9 +288,9 @@ for (const side of [1, -1]) {
   body += fHoleGroup(([x, y]) => Tf([x, y * 1.12]));
 }
 
-// bridge, squashed much as the app shows it (there it stands upright, seen from
-// its end of the strings: TILT in src/scene/scene.ts), its crown peak on the bridge line
-const BRIDGE_SQUASH = 0.23;
+// bridge, its crown peak on the bridge line. The app stands it upright on the belly and looks at it from 15 degrees
+// off straight above (TILT in src/scene/scene.ts), which shows its height at the sine of that; the same here, flat
+const BRIDGE_SQUASH = Math.sin((15 * Math.PI) / 180);
 {
   const s = BODY_S;
   const Tb = (p) =>
@@ -377,7 +377,7 @@ bzoom += `<text x="2545" y="56" font-size="14" fill="#555">bridge (unsquashed)</
 const Tbz2 = panel(1620, 760, BZ_S);
 const Tbsq = (p) => Tbz2([p[0], p[1] * BRIDGE_SQUASH]);
 bzoom += `<rect x="1330" y="720" width="580" height="270" fill="#d9cbb2"/>` + bridgeGroup(Tbsq);
-bzoom += `<text x="1335" y="736" font-size="14" fill="#555">bridge (squashed ×${BRIDGE_SQUASH})</text>`;
+bzoom += `<text x="1335" y="736" font-size="14" fill="#555">bridge (as seen in the app, ×${BRIDGE_SQUASH.toFixed(2)})</text>`;
 // photo bridge for comparison
 {
   const crop = photoCrop(530, 1255, 170, 140, 2540, 470, 3, "photo bridge");
