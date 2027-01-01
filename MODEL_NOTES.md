@@ -2902,8 +2902,8 @@ The force in newtons is a guess, as the model's has no scale. The same amount ne
 - *Pressure* bends the hair by up to 3.5 mm (cello 3) in mid-bow, less at the ends. That is straight away from the eye, so from 15 degrees only a quarter of it shows, under 1 mm. Bent towards the stick instead it looked nearly the same. What shows most is the gap closing. The hair
   does part of what the stick did alone, and the stick stays 0.5 mm off the highest hair (`CLEARS`), which the slope of a tilted ribbon puts nearer to it. So on screen the gap closes by 2 to 3 mm on the violin where the stick alone would take 4: any more and it would be in the hair.
 - *The bow has a width*: the top of the frog, the ferrule and the cheek of the head, as a flat bow is seen from above.
-- *At the bridge* the ribbon stops with its edge against the crown, while the pointer goes on by up to half its width, some 4 mm on the violin: the edge stays under the pointer. Nothing collides in the sound, as the bridge is drawn 7 mm (cello 15)
-  nearer than the string's end (`BRIDGE_RISE`).
+- *At the bridge* the ribbon stops with its edge against the crown, while the pointer goes on by up to half its width, some 4 mm on the violin: the edge stays under the pointer. In the sound the middle of the hair can
+  go nearer than half its width (`BOW_MAX`), so right at the end the picture is up to some 2 mm behind it on a violin.
 - On a phone the violin's hair is some 20 px wide, the cello's half that. So the cello's changes are small: it is drawn at half the size.
 
 **In the pieces** the picture has the track's hair, which is not what the plan asks for. Since "Too pure" all of it is down at the start of each low note, and then no less than 0.92 (`HAIR` in `src/player/grip.ts`). So the cello's Sarabande has 0.92 to 1 all but throughout, where the plan has 0.67 on its
@@ -2939,7 +2939,7 @@ All of it is worked out once, when an instrument is first drawn. The pointer is 
 
 **Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. So the bridge is now drawn where the model's string ends.
 
-Then they asked for the bow to come nearer than that, for sul ponticello by hand. `BOW_MAX` is now 0.99, 3.3 mm from the violin's bridge to the middle of the hair and 7 on the cello, where the hair as drawn just clears it. It was 0.978. With a steady bow at forces of 0.5 and 0.9, all eight strings stay
+Then they asked for the bow to come nearer than that, for sul ponticello by hand. `BOW_MAX` is now 0.99, 3.3 mm from the violin's bridge to the middle of the hair and 7 on the cello. It was 0.978. The hair is drawn up to where its edge meets the crown. With a steady bow at forces of 0.5 and 0.9, all eight strings stay
 stable there and keep their note. But the piece of string between bow and bridge cannot be shorter than 2 samples in the model, which most strings reach at 0.96 to 0.98 and the E already at 0.94. Nearer than that, only the friction curve and the bridge's filter still change. On the violin's G and D and the cello's strings it gets brighter with a light bow (the G 1370 to 1720 Hz, the D 1560 to 2410, by the
 slope of the signal), on the A and E hardly. A stronger ponticello would need a finer step in time there, and the hiss of hair on the bridge. Pieces never go so near, and a finger stops where it did.
 On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.

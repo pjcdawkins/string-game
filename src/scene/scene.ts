@@ -107,8 +107,8 @@ const SMALL_SCREEN_MAX = 600;
 const TILT = (15 * Math.PI) / 180;
 /** A bow, leaning as it usually does, for where the strings are seen from (MODEL_NOTES.md, "The bows"). */
 const bowFor = (name: InstrumentName): THREE.Group => makeBow(name, TILT + stickLean(name, 0.8), TILT);
-/** World y of the bridge: where the string that sounds ends. So the hair at the end of its travel (BOW_MAX) is
- * as far from it as it sounds, and just clear of it. */
+/** World y of the bridge: where the string that sounds ends. So the bow is drawn
+ * as far from it as it sounds, until the edge of its hair is against it (see placeBow). */
 const BRIDGE_Y = STRING_BOT;
 
 /** How far the crown of the bridge is below its peak at a lateral offset `x`: on a violin, an arc of some 42 mm radius. */
@@ -479,8 +479,9 @@ export class SceneView {
     quaternion.setFromAxisAngle(new THREE.Vector3(0, -1, 0), roll);
     const { lean, along, up, reach } = hairOnString(this.tools.bow);
     quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - lean));
-    // the hair that plays is on the contact line, wherever that is on the bow, but for right at the bridge: there its edge stops at the crown
-    const y = Math.max(this.sToY(s), bridgeBreakY(pivot) + reach * this.bowMeshScale);
+    // the hair that plays is on the contact line, wherever that is on the bow, but for right at the bridge: there its edge stops at the crown, which is as deep as the bridge is thick
+    const { thick, up: mm } = BRIDGE_SHAPES[this.instrumentName!];
+    const y = Math.max(this.sToY(s), bridgeBreakY(pivot) + thick.top * mm + reach * this.bowMeshScale);
     const [out, off] = [x - pivot, up * this.bowMeshScale];
     position.set(pivot + out * Math.cos(roll) + off * Math.sin(roll), y - along * this.bowMeshScale, 0.01 + out * Math.sin(roll) - off * Math.cos(roll));
   }
