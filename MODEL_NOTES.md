@@ -2803,7 +2803,7 @@ violin and 13.1 on a cello. Motion capture of a violinist has 18 from G-D to D-A
 strings. Left out: a real bridge is some 4 degrees lower on the side of the highest string.
 
 **The picture** (`TILT` in `src/scene/scene.ts`). A violin is seen by its player, whose eye is over the bridge, 15 degrees from straight above the strings. A cello is seen by a listener straight in front: held, it leans back to some 75 degrees to the
-ground, which is the same 15. So the bridge stands up with its curve showing, and the bow slants on screen as it rolls, by 8 degrees on the violin's outer strings at the usual contact point and 6 on the cello's, though it stays square to them. The stick leans 30 degrees over to the fingerboard, by eye: upright it would nearly hide the hair.
+ground, which is the same 15. So the bridge stands up with its curve showing, and the bow slants on screen as it rolls, by 8 degrees on the violin's outer strings at the usual contact point and 6 on the cello's, though it stays square to them. The violin's stick leans 30 degrees over to the fingerboard, by eye: upright it would nearly hide the hair. (The cello's: see below.)
 The pointer is mapped to the plane of the strings by the camera's own projection. In a piece the bow is halfway as the new string takes over, in 0.12 s in all; in quick notes it does not go all the way, as in the motion capture. By hand it can only follow.
 The strings themselves are still in one plane.
 
@@ -2859,6 +2859,30 @@ The violinist heard "some distortion" in bars 61 to 70 of the Caprice, "might be
   right at the bridge. It could not get away in time for the low G# after it, and pressed that six times as hard as usual (force 7.4). Each semitone beyond the octave now costs 0.25 on any string but the highest (`HAND_COST.overOctave`): the octaves lie over two strings in fifth position. That G# has 4.2.
   In the other pieces this moves one note (La Folia), and only the Caprice sounds different: crackles 1.3 to 0 a take, hiss 18.0 to 15.3, wrong notes 5.0 to 7.3. Those are slurs from one string to the next an octave lower.
 - *The limiter* is at work in a fifth of that passage and in none of the others measured: it is 7 dB louder than the theme. Not changed.
+
+## The bows: drawn as thick as real ones
+
+A violinist found the cello's bow "a bit thinner than I would expect", and said that cellists play with more tension, with the hair further from the stick. In mm, with the
+full-size cello bows of around 1800 in [Birmingham's collection](https://www.bcu.ac.uk/conservatoire/research/hic/the-collection/string-bow/10-5) (items 10.1, 10.3 to 10.6 and 10.8):
+
+| | real | drawn before | now |
+| --- | --- | --- | --- |
+| stick at the frog | 9.5 to 11 | 7.7 | 10.3 |
+| stick at the head | 6 to 7.5 | 5.2 | 6.7 |
+| height of the head | 25 to 28.5 | 27 | 29 |
+| height of the frog | 21 to 26 | 26 | 26 |
+| hair to stick at rest, where nearest | about 10 by one cellist, a pencil by teachers | 11.6 | 11.6 |
+| the same at full pressure | | 2.9 | 7.3 |
+
+So the stick was a quarter too thin. The view took more: a flat drawing seen at 45 degrees (`TILT` and `STICK_LEANS`) loses 30% of its height, which a round stick does not. So it is drawn thicker by as much as the angle takes away (`seenAt` in `makeBow`).
+In a photograph of a cellist from the front the middle of the stick is some 16 mm from the hair, measured by the bow's length, and the hair looks 3 to 4 mm wide. That is the real bow seen nearly from
+its side, so the cello's stick now leans 60 degrees, and is seen at 75. A ribbon 10 mm wide and 1.5 thick looks 4.2 mm wide from there, and it is drawn 4.1. How far the cellist leaned
+the stick is not known, only how the bow looked.
+
+The stick gives half as much as before (`give`). No measurement of a cello bow's tension was found, so that is by eye.
+
+The violin's stick had the same error: 6.2 mm at the frog and 4.2 at the head, for 8 to 9.5 and 4 to 6 in that collection, and 8.1 and 5.4 in a maker's drawing that the violinist found. It is now as in the drawing.
+It is still seen at 45 degrees, where that matters most: it looked 4.4 and 3 mm thick. It is thickened upwards, so its distance from the hair is as it was, and it gives as much.
 
 ## The problem
 
