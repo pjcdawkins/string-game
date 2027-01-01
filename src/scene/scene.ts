@@ -66,6 +66,7 @@ const GUIDE_COLOR = 0xbdbdbd;
 const GUIDE_OPACITY = 0.3;
 const GUIDE_BLACK_FRACTION = 0.6;
 const GUIDE_OPACITY_BLACK = GUIDE_OPACITY * GUIDE_BLACK_FRACTION;
+const GUIDE_FADE_S = 0.15; // how long the lines take to come or go with the left hand
 // Pitch classes (semitones from C) that are black keys on a piano.
 const BLACK_PITCH_CLASSES = new Set([1, 3, 6, 8, 10]);
 
@@ -222,6 +223,7 @@ export class SceneView {
   private guideLinesWhite = guideLineSegments(GUIDE_OPACITY);
   private guideLinesBlack = guideLineSegments(GUIDE_OPACITY_BLACK);
   private guideMode: GuideMode | null = null;
+  private guideLevel = 0; // 0 hidden … 1 shown (see fadeGuides)
   private guideStringIdx = -1;
   private guidePressure = 1;
   private fingerContact: THREE.Mesh;
@@ -747,10 +749,7 @@ export class SceneView {
     this.guidePressure = pressure;
     this.guideMode = mode;
     this.guideStringIdx = stringIdx;
-    const on = mode !== "off";
-    this.guideLinesWhite.visible = on;
-    this.guideLinesBlack.visible = on;
-    if (!on) return;
+    if (mode === "off") return;
     const boardEndY = this.sToY(FINGERBOARD_END);
     const openPc = pitchClass(STRINGS_OF[this.instrumentName!][stringIdx].spec.f0);
     const white: number[] = [];
@@ -765,6 +764,20 @@ export class SceneView {
     }
     setLineSegPositions(this.guideLinesWhite, white);
     setLineSegPositions(this.guideLinesBlack, black);
+  }
+
+  /** Fade the guides in while the left hand is at the board, and out when it goes.
+   * Guides that are off (see setGuides) are hidden at once. */
+  fadeGuides(shown: boolean, dt: number): void {
+    const step = dt / GUIDE_FADE_S;
+    this.guideLevel = Math.min(1, Math.max(0, this.guideLevel + (shown ? step : -step)));
+    for (const [lines, opacity] of [
+      [this.guideLinesWhite, GUIDE_OPACITY],
+      [this.guideLinesBlack, GUIDE_OPACITY_BLACK],
+    ] as const) {
+      lines.visible = this.guideMode !== "off" && this.guideLevel > 0;
+      (lines.material as THREE.LineBasicMaterial).opacity = opacity * this.guideLevel;
+    }
   }
 
   showFingerContact(s: number, strength: number): void {

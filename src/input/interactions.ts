@@ -122,6 +122,8 @@ export class Interactions {
     canvas.addEventListener("pointermove", (e) => this.onMove(e));
     canvas.addEventListener("pointerup", (e) => this.onUp(e));
     canvas.addEventListener("pointercancel", (e) => this.onCancel(e));
+    // a mouse gone elsewhere, or a touch lifted, no longer hovers
+    canvas.addEventListener("pointerleave", () => (this.hover = null));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") this.liftFinger();
@@ -145,6 +147,12 @@ export class Interactions {
    * once a stroke is under way; they just can't be started there. */
   zoneBoundary(): number {
     return FINGERBOARD_END;
+  }
+
+  /** Where the pointer hovers, if a tap there would stop a string. */
+  get hoverStop(): { s: number; x: number } | null {
+    const h = this.hover;
+    return h && h.s >= 0 && h.s < this.zoneBoundary() && Math.abs(h.x) < LEFT_CATCH_X ? h : null;
   }
 
   private onDown(e: PointerEvent): void {

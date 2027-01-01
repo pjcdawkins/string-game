@@ -26,8 +26,8 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
   Listen for the octave above the open string.
 - **Make it buzz.** Choose **Half**, tap a note and bow. The finger is too light to
   hold the string still. Raise **Pressure** and bow slowly for a crunch.
-- **Practise a scale.** Choose **☰ → Guides → Major** or **Minor**. Tap along the lines
-  to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
+- **Practise a scale.** Choose **☰ → Guides → Major** or **Minor**. The lines appear
+  when you hover over the fingerboard or tap it. Tap along them to play the scale. Turn off **Snap to guides** to practise placing notes by ear.
 
 - **Play the cello.** Choose **☰ → Instrument → Cello**. Its strings are C, G, D and A.
   Or go straight to `/cello` or `/violin`; `/` goes to the one you chose last.

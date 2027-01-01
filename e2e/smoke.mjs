@@ -87,6 +87,33 @@ async function keyboardBowUntil(target, tries = 3) {
   return res;
 }
 
+/** Are the guide lines drawn, once any fade is over? */
+const guidesShown = async () => {
+  await page.waitForTimeout(500);
+  return page.evaluate(() => window.__debug.view.guideLinesWhite.visible);
+};
+
+// 0. the guides wait for the left hand: a hover over the board, or a stopped finger
+{
+  const at = (s, x) => page.evaluate(([s, x]) => window.__debug.view.stringToScreen(s, x), [s, x]);
+  const board = await at(0.3, 0);
+  const below = await at(0.88, 0);
+  const expectGuides = async (want, when) => {
+    if ((await guidesShown()) !== want) fail(`the guides are ${want ? "hidden" : "shown"} ${when}`);
+    else ok(`the guides are ${want ? "shown" : "hidden"} ${when}`);
+  };
+  await page.mouse.move(below.clientX, below.clientY);
+  await expectGuides(false, "at first");
+  await page.mouse.move(board.clientX, board.clientY);
+  await expectGuides(true, "while hovering over the fingerboard");
+  await page.hover("#menuBtn");
+  await expectGuides(false, "once the mouse is over a button");
+  await page.touchscreen.tap(board.clientX, board.clientY);
+  await expectGuides(true, "after a tap on the fingerboard");
+  await page.keyboard.press("Escape");
+  await expectGuides(false, "after the finger lifts");
+}
+
 // 1. bow the open A string from the keyboard (arrow strokes), verify ~440
 let res = await keyboardBowUntil(440);
 if (res.rms < 0.003) fail(`keyboard bow produced no sound (rms=${res.rms})`);
@@ -941,8 +968,11 @@ if ((await piece()).status !== "stopped") fail("Escape did not stop the piece");
 else if ((await own()) !== ownBefore) fail(`settings changed by a piece: ${ownBefore} -> ${await own()}`);
 else ok("a piece leaves the user's settings as they were");
 await page.waitForTimeout(100);
+await page.keyboard.press("4"); // the guides show with a finger down
+await guidesShown();
 if (!(await aids()).every(Boolean)) fail(`the tuner and the guides did not come back (${await aids()})`);
 else ok("the tuner and the guides come back after a piece");
+await page.keyboard.press("Escape");
 await page.click("#listenBtn");
 await page.click(".piece >> text=Giga");
 await page.waitForFunction(() => window.__debug.pieces.elapsed > 0.5, null, { timeout: 5000 });
