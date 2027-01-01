@@ -749,7 +749,7 @@ Notes a take, 6 takes, before and with this. "Over" is by loudness to the ear, a
 
 *Heard* (one violinist, clips of one take each, equally loud, and they knew which was which): better with this in La Folia's variations 1, 4 and 7 and the Caprice's 11, no difference in variation 3 and the carol, worse nowhere. One note was marked as too loud, the C5 at 28:1.5 in variation 1.
 
-The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too. Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
+The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too (put right since: "Weight on very high notes"). Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
 
 *Planning time.* The plan for La Folia took 10 s in Node with this and 3.5 before. Each stroke looked through all the marks and notes of the piece, and each move through all the others. Without that it is 4.4 s, and the plans are the same.
 
@@ -767,7 +767,19 @@ The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 cra
 | wrong | 7.7 | 9.5 | 4.5 | 8.0 |
 | retakes | 44 | 61 | 60 | 55 |
 
-So nothing in the sound speaks against it. (Here the whole was kept as loud as in the other styles.) Which of them it should be is for the ear: of the theme the user chose "bow", and had not yet chosen for the variations 2 and 6 and the Finale.
+So nothing in the sound spoke against it. (Here the whole was kept as loud as in the other styles.)
+
+**An expressive bow** (`bow: expressive`, `BOWS` in `bowing.ts`). Of those the user chose "bow" in all four passages (the theme, variations 2 and 6, the Finale): "seems to help everywhere", and named it. It is a choice of its own now, which baroque pieces have anyway, and La Folia has it. The trills, the fingering and the shifts stay as they were.
+It is not for every piece as it is: with it the carol has 13 notes 5 dB under the line for 2, and the Caprice is a little less even (134 notes over the line for 123). Neither was heard.
+
+**The Finale of La Folia** was "quite distorted" in every version, and long high notes were marked: D6, F6 and A6. Two faults:
+- *Two octaves up the D string.* Kreisler's broken chords are written in small notes, {D4 F5}D6. Counted as a slur, each string that they crossed was dear, so all of the chord stayed on the D string, with a quarter of it left to sound, and the long notes after it high on the A. Small notes that leap by more than a fourth roll over neighbouring strings now (`CHORD_LEAP`), and the long notes are on the E.
+  It was not for want of reach: with the first finger on F5 the D6 is 56 mm away. At rest a violinist's first and fourth fingers stand an octave apart on neighbouring strings from half position up (73 mm), a ninth is a stretch that everyone can do, and large hands have tenths with ease. The player's hand agrees, but for a major tenth in first position, which is 118 mm and out of its reach (112). No piece asks for one.
+- *Weight on very high notes* (`VERY_HIGH` in `grip.ts`). Even on the E string the D6 and the A6 of bar 203 crackled, the A6 for 30 to 140 periods in any version. With a fifth less weight nothing did. What a string needs at least goes down with the pitch in `GRIP`, but the most that it bears did not. Now it does, by the same law, from 1050 Hz up.
+  In the same go the Caprice hisses as little as before the evener lines: 14.5 notes a take, for 23.7, and 14.7 on main. In the baroque pieces it changes one note, the D6 in bar 41 of the Allegro assai, by 0.1 dB at most. From 520 Hz up, as in `GRIP`, it would lighten the violin's dances from D5 on.
+
+With all of it, 6 takes, main and now. La Folia: over the line 125 and 67, late swells 18.7 and 2.5, lines too loud 7.8 and 0.7, hiss 10.0 and 8.5, wrong 7.2 and 6.7. The Caprice: 164 and 126, 8.8 and 5.0, 3.8 and 1.2, 14.7 and 14.5, 4.0 and 3.8.
+What comes back in half of the takes or more: C5 at 76:3.92 in La Folia (on main too), and now D4s in bar 179 and at 129:2; in the Caprice A3 at 87:2.5 and D6 at 95:1, but no longer G3 at 79:1, C#6 at 113:1.25 and A5 at 135:2.75.
 
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
 3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:

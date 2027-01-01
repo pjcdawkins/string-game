@@ -40,7 +40,8 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 | Line | Use it for |
 |---|---|
 | `tempo:` (also per section) | the character. A variation that is slow by choice gets it here. What the hands need is added to it, so do not allow for that |
-| `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts |
+| `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts, and the expressive bow |
+| `bow: expressive` | that bow alone, for music that is not baroque or not only: strong beats sung out on down bows with a breath before them, light notes and up bows between. The user preferred it in La Folia; not for every piece (it left holes in the carol's line) |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
 | `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |

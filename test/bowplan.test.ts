@@ -117,6 +117,17 @@ describe("planning the bow", () => {
     expect(now.overall).toBeGreaterThan(without.overall - 1);
   });
 
+  it("can have the bow of a baroque piece without the rest of the style", () => {
+    const text = sarabandaText.replace("style: baroque\n", "");
+    const [plain, expressive, whole] = [planPerformance(parseScore(text)), planPerformance(parseScore(`bow: expressive\n${text}`)), baroque[1]];
+    expect(expressive.retakes).toBeGreaterThan(plain.retakes); // it breathes before the strong beats
+    expect(planPerformance(parseScore(text), { bow: "expressive" })).toEqual(expressive);
+    expect(planPerformance(parseScore(sarabandaText), { bow: "expressive" })).toEqual(whole); // which has it anyway
+    const strings = (plan: Plan): string => plan.notes.filter((n) => !n.rolled).map((n) => `${n.bar} ${n.name} ${n.string}`).join();
+    expect(strings(expressive)).toBe(strings(plain)); // the left hand, and the trills, stay as they are
+    expect(() => planPerformance(parseScore(`bow: wild\n${text}`))).toThrow(/unknown bow/);
+  });
+
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
     const own = (seconds: number, up: number): number | undefined => {
       const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];

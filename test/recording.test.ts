@@ -238,7 +238,7 @@ describe("La Folia", () => {
   });
 
   it("plays broken chords of grace notes over neighbouring strings", () => {
-    expect(inBar(201).slice(0, 4).map((n) => [n.name, n.string])).toEqual([["F4", 0], ["C5", 1], ["A5", 2], ["F6", 2]]);
+    expect(inBar(201).slice(0, 4).map((n) => [n.name, n.string])).toEqual([["F4", 0], ["C5", 1], ["A5", 2], ["F6", 3]]);
   });
 });
 

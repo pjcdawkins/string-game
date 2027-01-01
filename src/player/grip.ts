@@ -35,6 +35,14 @@ export interface Gripping {
   ahead?: number;
 }
 
+/** A very high note bears less weight for its speed as well, by the same law as GRIP.high: this is how much of `most`. None of it up to `from` (Hz) and all from `to` on: La Folia's D6 to A6 crackled, and a fifth less weight was enough to stop it.
+ * Lower down it would lighten the violin's dances from D5 on, which are approved as they are. */
+const VERY_HIGH = { from: 1050, to: 1150 };
+const bears = (freq: number): number => {
+  const share = Math.max(0, Math.min(1, (freq - VERY_HIGH.from) / (VERY_HIGH.to - VERY_HIGH.from)));
+  return 1 - share * (1 - (GRIP.high / freq) ** GRIP.power);
+};
+
 /** What it takes to grip a note of this pitch (Hz). */
 export const gripFor = (freq: number): number => Math.max(GRIP.least, GRIP.weight * Math.min(1, (GRIP.high / freq) ** GRIP.power));
 
@@ -102,7 +110,7 @@ export function grip(
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
       const least = (gripFor(freqAt(time)) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
-      const most = (GRIP.most * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
+      const most = (GRIP.most * bears(freqAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
   }
