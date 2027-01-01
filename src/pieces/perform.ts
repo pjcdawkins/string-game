@@ -160,6 +160,8 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     // a finger that presses less is less flat, and stops the string nearer its middle
     for (const { string, stop, press } of a.slide ?? []) player.slideFinger(stop - FINGER_RADIUS * press, string, press);
     const starts = newStroke !== undefined && same(a.time, newStroke);
+    const holds = gripping[gripping.length - 1];
+    if (drawn?.prompt && holds?.end === Infinity && handsMove(a) && !a.hold && bowed().length === 1) holds.noteEnd ??= a.time;
     const rolling = rolls[rolls.length - 1];
     if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
     const caught = catches[catches.length - 1];
@@ -181,13 +183,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
       again(player.bowDir);
       strokes.push(a.time);
       letsGo(a.time);
-      if (drawn?.speedsUp) gripping.push({ time: a.time, end: Infinity, upS: drawn.speedsUp });
+      if (drawn?.speedsUp) gripping.push({ time: a.time, end: Infinity, upS: drawn.speedsUp, ahead: drawn.prompt });
       lands(a.time);
     }
     if (a.bow !== undefined) {
       drawn = a.bow ? a : undefined;
       letsGo(a.time);
-      if (a.speedsUp) gripping.push({ time: a.time, end: Infinity, upS: a.speedsUp });
+      if (a.speedsUp) gripping.push({ time: a.time, end: Infinity, upS: a.speedsUp, ahead: a.prompt });
       const rung = ringing[ringing.length - 1];
       if (rung?.end === Infinity) Object.assign(rung, { end: a.time, lifts: a.bow === 0 });
       const leant = leaning[leaning.length - 1];

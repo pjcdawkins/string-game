@@ -73,6 +73,19 @@ describe("planning the bow", () => {
     for (const [bar, beat] of [[1, 3.25], [2, 4.5], [3, 4.5]]) expect(over(baroque[0], "violin", bar, beat)).toBeLessThan(5);
   });
 
+  it("holds a long chord against the notes around it, not against itself", () => {
+    const [, plan] = baroque;
+    const all = strokes(plan);
+    const level = (a: Action): number => {
+      const until = all[all.indexOf(a) + 1]?.time ?? Infinity;
+      const under = plan.notes.filter((n) => n.start > a.time - 1e-3 && n.start < until - 1e-3 && !n.rolled);
+      return 10 * Math.log10(under.reduce((sum, n) => sum + 10 ** (noteLevel("violin", n.string, n.freq, contactFor([n], 1)) / 10), 0) / new Set(under.map((n) => n.start)).size) + 20 * Math.log10(a.speed!);
+    };
+    const chord = all.find((a) => plan.notes.some((n) => n.bar === 21 && n.beat === 1 && Math.abs(n.start - a.time) < 1e-3))!;
+    const near = all.filter((a) => a !== chord && Math.abs(a.time - chord.time) < 3).map(level).sort((x, y) => x - y);
+    expect(level(chord) - near[near.length >> 1]).toBeLessThan(5);
+  });
+
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
     const own = (seconds: number, up: number): number | undefined => {
       const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];
