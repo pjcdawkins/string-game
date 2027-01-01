@@ -254,7 +254,8 @@ export class Keyboard {
         notify();
       }
       // the resting ghost bow follows the keys now, not the last mouse hover
-      this.input.hover = null;
+      // (one over the fingerboard is the left hand's, and stays)
+      if (!this.input.hoverStop) this.input.hover = null;
       this.heldArrows.add(e.code);
       this.syncArrows();
       return;

@@ -120,10 +120,13 @@ export class Interactions {
   ) {
     canvas.addEventListener("pointerdown", (e) => this.onDown(e));
     canvas.addEventListener("pointermove", (e) => this.onMove(e));
-    canvas.addEventListener("pointerup", (e) => this.onUp(e));
+    canvas.addEventListener("pointerup", (e) => {
+      this.onUp(e);
+      // it hovers where the drag ended; over a panel, pointerleave comes next
+      this.setHover(e, this.view.screenToString(e.clientX, e.clientY));
+    });
     canvas.addEventListener("pointercancel", (e) => this.onCancel(e));
-    // a mouse gone elsewhere, or a touch lifted, no longer hovers
-    canvas.addEventListener("pointerleave", () => (this.hover = null));
+    canvas.addEventListener("pointerleave", (e) => this.setHover(e, null));
     canvas.addEventListener("contextmenu", (e) => e.preventDefault());
     window.addEventListener("keydown", (e) => {
       if (e.key === "Escape") this.liftFinger();
@@ -378,7 +381,12 @@ export class Interactions {
       }
       return;
     }
-    this.hover = c;
+    this.setHover(e, c);
+  }
+
+  /** A touch never hovers, and leaves alone the hover of a mouse beside it. */
+  private setHover(e: PointerEvent, at: { s: number; x: number } | null): void {
+    if (e.pointerType !== "touch") this.hover = at;
   }
 
   /** Put the left hand back as it was before the current touch placed its

@@ -770,12 +770,13 @@ export class SceneView {
    * Guides that are off (see setGuides) are hidden at once. */
   fadeGuides(shown: boolean, dt: number): void {
     const step = dt / GUIDE_FADE_S;
-    this.guideLevel = Math.min(1, Math.max(0, this.guideLevel + (shown ? step : -step)));
+    // from nothing when they come back on, so that a hand now gone leaves no flash
+    this.guideLevel = this.guideMode === "off" ? 0 : Math.min(1, Math.max(0, this.guideLevel + (shown ? step : -step)));
     for (const [lines, opacity] of [
       [this.guideLinesWhite, GUIDE_OPACITY],
       [this.guideLinesBlack, GUIDE_OPACITY_BLACK],
     ] as const) {
-      lines.visible = this.guideMode !== "off" && this.guideLevel > 0;
+      lines.visible = this.guideLevel > 0;
       (lines.material as THREE.LineBasicMaterial).opacity = opacity * this.guideLevel;
     }
   }
