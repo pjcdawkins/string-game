@@ -35,7 +35,7 @@ export interface Hands {
   state: Pick<PlayerState, "tool" | "stringIdx" | "leftMode" | "fingerOn" | "fingerPos">;
   player: Pick<
     Player,
-    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "fingerPressure" | "secondString" | "keptFingers" | "grabbed" | "pluckAnim" | "contactDir"
+    "bowing" | "bowPos" | "bowVel" | "bowX" | "bowPressure01" | "bowHair" | "fingerPressure" | "secondString" | "keptFingers" | "grabbed" | "pluckAnim" | "contactDir"
   >;
 }
 
@@ -278,6 +278,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const place = drifting(track, rolls, gripping.length > 0);
   if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
+  showHair(frames, track.controls);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
@@ -344,6 +345,16 @@ function drifting(track: Track, rolls: Roll[], wanders: boolean): (time: number)
   };
 }
 
+/** Draws the bow with as much of its hair on the string as the track has. */
+function showHair(frames: Performance["frames"], controls: Track["controls"]): void {
+  const hair = controls.filter(({ name }) => name === "bowHair");
+  let i = 0;
+  for (const frame of frames) {
+    while (hair[i + 1]?.time <= frame.time + 1e-9) i++;
+    if (hair[i]) frame.player = { ...frame.player, bowHair: hair[i].value };
+  }
+}
+
 /** Draws the fingers that are down before the bow needs them. */
 function showEarly(frames: Performance["frames"], actions: Action[]): void {
   let i = 0;
@@ -363,7 +374,7 @@ function showEarly(frames: Performance["frames"], actions: Action[]): void {
 /** The hands as they are now. */
 function look(state: PlayerState, player: Player): Hands {
   const { tool, stringIdx, leftMode, fingerOn, fingerPos } = state;
-  const { bowing, bowPos, bowVel, bowX, bowPressure01, fingerPressure, secondString: second } = player;
+  const { bowing, bowPos, bowVel, bowX, bowPressure01, bowHair, fingerPressure, secondString: second } = player;
   return {
     state: { tool, stringIdx, leftMode, fingerOn, fingerPos },
     player: {
@@ -372,6 +383,7 @@ function look(state: PlayerState, player: Player): Hands {
       bowVel,
       bowX,
       bowPressure01,
+      bowHair,
       fingerPressure,
       secondString: second && {
         string: second.string,

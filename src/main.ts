@@ -1,5 +1,5 @@
 import { SceneView, STRING_LEN } from "./scene/scene";
-import { makeFinger, setToolOpacity, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
+import { makeFinger, setToolOpacity, rollBow, setBowFlex, BOW_HAIR_TIP, BOW_HAIR_FROG } from "./scene/tools";
 import { Interactions, LEFT_CATCH_X, LIFT_ZONE_S } from "./input/interactions";
 import { snapFinger } from "./input/snap";
 import { laneX } from "./scene/lanes";
@@ -274,15 +274,15 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
     const s = atHover ? Math.max(player.implementMin(), Math.min(BOW_MAX, hover!.s)) : played.bowPos;
     const bx = atHover ? Math.max(-BOW_END, Math.min(BOW_END, hover!.x * downBow)) : played.bowX;
     const gx = bowGroupX(view, bx, s, downBow);
-    // Keep the hair on the same projected contact line when pressing.
-    view.placeBow(gx, s, bowAcross);
     setToolOpacity(t.bow, engaged ? 1 : 0.78);
     // on the string, the stick flexes toward the hair under the applied
     // weight — deepest under the contact, most when the contact is mid-hair.
     // The contact in the bow's own coordinates is where the played string
     // crosses the hair (backing the group-anchor clamp out of the world x).
     const contactLocal = ((laneX(bowAcross, s) - gx) * downBow) / view.bowMeshScale;
+    rollBow(t.bow, played.bowHair, dt);
     setBowFlex(t.bow, engaged ? played.bowPressure01 : 0, contactLocal, dt);
+    view.placeBow(gx, s, bowAcross);
   } else {
     const mesh = state.tool === "pick" ? t.pick : t.rightFinger;
     if (played.grabbed) {

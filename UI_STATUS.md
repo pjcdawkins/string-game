@@ -52,7 +52,8 @@ goes left (`DOWN_BOW` in `src/instrument.ts`); a drag or an arrow key still move
 the way it points. The controls and strings do not change sides. Both are seen from 15
 degrees towards the bridge's end: the violin as by its player, the cello, leaning back, as by a listener.
 So the bow slants as it rolls over the curve of the bridge from string to string (`src/bridge.ts`),
-and meets the string at the pointer's contact point. The bow
+and meets the string at the pointer's contact point. Its stick leans over towards the fingerboard as
+less of the hair is on the string (the Hair slider), and the ribbon is as wide as that leaves it in sight. The bow
 can run past either screen edge, especially in portrait. Pointer travel is
 scaled separately so a phone swipe can still cover the playing hair.
 
