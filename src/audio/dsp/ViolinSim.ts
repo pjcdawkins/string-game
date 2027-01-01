@@ -352,7 +352,9 @@ export class ViolinSim {
       for (let k = 0; k < n; k++) {
         sims[k].bridgeIn = v;
         sims[k].tickComplete();
-        force += 2 * z[k] * sims[k].secondForce;
+        // heard louder right at the bridge (StringSim.louder), which the bridge itself does not feel
+        const { louder, bridgeWave, secondForce } = sims[k];
+        force += z[k] * ((louder - 1) * (2 * bridgeWave - v) + louder * 2 * secondForce);
       }
       out[i] = this.output.process(force * toWave);
     }

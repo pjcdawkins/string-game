@@ -590,7 +590,8 @@ export class StringSim {
   private tgtVel = 0;
   private tgtForce = 0;
   private tgtLouder = 1;
-  private louder = 1;
+  /** How much louder than it is the string is heard, right at the bridge (see GLASS). */
+  louder = 1;
   private vcKnee = 0.015;
 
   // per-sample intermediates carried from tickBridgeRead() to tickComplete()
