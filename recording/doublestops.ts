@@ -406,7 +406,9 @@ export function planVoices(
             continue;
           }
           const under = keep && stopsOf(on, notes, [keep]);
-          for (const { grip, name, cost: awkward, impossible, grips, within } of hands) {
+          for (const { grip, name, cost: given, impossible, grips, within } of hands) {
+            // to go on with a tremolo is to stay, and not once more to be away from home
+            const awkward = given - (stays && from.grip?.hand === grip.hand ? awayFromHome(grip, style.baroque) : 0);
             if (cost + awkward > least + HOPELESS) continue;
             const fingered = `${key} ${name}`;
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
@@ -677,7 +679,7 @@ export function planVoices(
           const contact = contactFor(under, distances[d].distance, on.instrument);
           power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
         }
-        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.baroque && { passing: true }) }];
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.lighter && { passing: true }) }];
       })
     );
   };

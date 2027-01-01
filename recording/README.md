@@ -781,7 +781,7 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
 - *Where one variation runs into the next* (2 into 3, the theme's upbeat into 9, 9 into 10, 11 into 12) the later one is `joined`. After the others the player holds the last note a little, and breathes for 0.2 s.
 - *`span: 3`.* It counts in the piece's last metre, 3/4, so it is nine quarters in every metre: 5 s at the quickest tempo, and two bars of the longest, 9/8. The swell turns once every 2 to 5 bars, and only the grandest, in Var. 6, reaches 4 dB.
 - *Tempos* are the source's. It lasts 496 s, not 488. Within a variation the bars go at 94 to 102% of what is written, but for the last.
-- *No `style: baroque`*, as this is Kreisler's Corelli: that would change the trills and the fingering as well. It has the bow of it since: `bow: expressive`. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
+- *At first no `style: baroque`*, as this is Kreisler's Corelli. It has it since, as the user preferred that blind in four passages of five, and with it `bow: expressive`, which has a fuller tone than the bow of the pieces by Bach. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
 - *Grace notes that open a section* belong to it. The hold at the end of Var. 12 fell on those of the Finale, not on the chord with the fermata: the first bar was at 82% of its tempo, and is now at 96%.
 
 3.8 +- 0.4 notes of 2698 go wrong in a run, over 10 seeds, and 4.2 +- 0.6 without all this.

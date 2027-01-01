@@ -33,6 +33,8 @@ SIDE = 0.5  # of the mid on average (rms) at high frequencies; one mode may well
 SEED, SIDE_SEED = 100, 1  # another seed is another violin
 LOWEST_CORRECTED = 1125.0
 TOGETHER = 0.2  # octaves
+# Where the measured modes end and those at random begin, they cancelled next to D6, which was left with little but overtones. This one (its strength, by Hz) fills that hole
+FILLS = {"violin": {1161.8: -0.7}, "cello": {}}
 
 source = (ROOT / "src/audio/dsp/bodyModes.ts").read_text()
 table = source[source.index("<fit:MODES>") : source.index("</fit:MODES>")]
@@ -110,6 +112,8 @@ def wood(instrument, bridge):
     fitted = (modes[:, 2] / start)[len(low) :]
     around = np.array([np.median(fitted[max(0, i - 7) : i + 8]) for i in range(len(fitted))])
     side = np.random.default_rng(SIDE_SEED).normal(size=len(plates)).clip(-2, 2) * depends * around
+    for f, gain in FILLS[instrument].items():
+        modes[np.argmin(abs(modes[:, 0] - f)), 2] = gain
     return np.c_[modes, np.r_[np.zeros(len(low)), side]]
 
 

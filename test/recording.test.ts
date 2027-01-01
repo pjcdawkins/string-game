@@ -367,7 +367,7 @@ describe("turns, fermatas and marked bows", () => {
     expect(evenLine(line, 0).map(Math.abs)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(evenLine(line, 0.4)).toEqual([0, -4, -4, 3, 0, 0]);
     expect(evenLine(line, 1)[1]).toBe(-6);
-    const score = "time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1";
+    const score = "time: 4/4\ntempo: 110\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1"; // not so slow that each has the whole bow anyway
     const speeds = (even?: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
     const [plain, evened] = [speeds(0), speeds(0.5)];
     expect(speeds()).toEqual(speeds(0.8)); // the default
@@ -507,7 +507,7 @@ describe("turns, fermatas and marked bows", () => {
   });
 
   it("opens a long bow out, fades it going down and grows it going up, and leaves short ones even", () => {
-    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain" });
+    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain", even: 0 });
     const under = (from: number, to: number): number[] => actions.filter((a) => a.force && a.time > from - 1e-6 && a.time < to - 1e-6).map((a) => a.force!);
     const [down, up] = [under(0, 2), under(2, 4)];
     for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));

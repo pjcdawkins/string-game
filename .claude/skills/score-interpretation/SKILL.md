@@ -41,7 +41,7 @@ Leave a line out where the default is right. Scores are generated, so edit the e
 |---|---|
 | `tempo:` (also per section) | the character. A variation that is slow by choice gets it here. What the hands need is added to it, so do not allow for that |
 | `style: baroque` | trills, lifts at leaps, breaths before chords, discreet shifts, and the expressive bow |
-| `bow: expressive` | that bow alone, for music that is not baroque or not only: strong beats sung out on down bows with a breath before them, light notes and up bows between. The user preferred it in La Folia; not for every piece (it left holes in the carol's line) |
+| `bow: expressive` | the bow of it with a full tone, also without the style: strong beats sung out on down bows with a breath before them, light notes and up bows between, long notes with the whole bow. La Folia has both lines. A baroque score without it has a lighter bow |
 | `articulation:` `held`, `light`, `lifted` | how separate the strokes are |
 | `stress:` `plain`, `light`, `strong` | how much the beats stand out. Subtle by default |
 | `beats: strong strong weak` | dances that lean elsewhere than on the downbeat |
@@ -73,7 +73,7 @@ Four pieces went this way (two allemandes, two sarabandes, violin and cello) wit
 
 The harmony (`=` lines) is optional: only `harmony` uses it.
 
-Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3`, and so do the cello's Menuets (their halves `joined`) and Gigue. A swell shorter than two bars is heard as jerky, but the tension goes by seconds and sees to that. So does La Folia: in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. It has no `style: baroque`; a `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
+Quick dances want less: the Corrente, which the user approved, the cello's Courante and the violin's Giga have `phrasing: 0.3`, and so do the cello's Menuets (their halves `joined`) and Gigue. A swell shorter than two bars is heard as jerky, but the tension goes by seconds and sees to that. So does La Folia: in variations the ground gives the phrases, and one that runs into the next makes that one `joined`. A `,,` anywhere is enough for a score to settle at its closes. Without either, `phrasing` is the simpler arch.
 The Caprice went the same way: `,,` before each second half; repeats close lightly by themselves.
 The cello's Prélude goes as an allemande. A climb to the end needs a phrase of its own, or the swell is over before the top; read a six-four before a cadence as the dominant.
 Every score now has phrasing.
