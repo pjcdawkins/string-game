@@ -7,12 +7,12 @@
  * Provides the screen<->string mapping used by the input layer
  * (the camera's own projection of the strings' plane, so it is exact).
  *
- * The instrument is drawn as a flat "vector illustration": layered
+ * The instrument is drawn as a "vector illustration": layered
  * ShapeGeometry fills with crisp Line2 outlines, no lights and no lit
- * materials — deterministic on every GPU, cheap to render, and it reads
+ * materials, as the light is worked out once when it is built — deterministic on every GPU, cheap to render, and it reads
  * cleanly on both the light and dark themes (see ./theme.ts). The only
- * texture is a small canvas-generated varnish gradient baked onto the top
- * plate. The body proportions follow the Le Brun Stradivarius of 1712.
+ * texture is a small canvas-generated one of the varnish, with the light on its
+ * arch and the shadows (see ./relief.ts), baked onto the top plate. The body proportions follow the Le Brun Stradivarius of 1712.
  * A cello is drawn with its strings to the same length and spacing, so that
  * both play alike; its body, bridge and bow are its own (see LOOKS).
  */
@@ -33,6 +33,8 @@ import { laneX, N_LANES, LANE_LINEWIDTH, CELLO_LINEWIDTH } from "./lanes";
 import { currentTheme, onThemeChange, SceneTheme } from "./theme";
 import { Stars } from "./stars";
 import { FHOLE_OUTLINE } from "./fholeOutline";
+import { bridgeContours, bridgeHeight, BRIDGE_SHAPES, buildBridgeMesh } from "./bridgeShape";
+import { buildRibs, Relief, shadowOn } from "./relief";
 
 export const STRING_TOP = 2.1;
 // the bottom end leaves room below for the bridge (and a glimpse of the
@@ -105,25 +107,13 @@ const SMALL_SCREEN_MAX = 600;
 const TILT = (15 * Math.PI) / 180;
 /** A bow, leaning as it usually does, for where the strings are seen from (MODEL_NOTES.md, "The bows"). */
 const bowFor = (name: InstrumentName): THREE.Group => makeBow(name, TILT + stickLean(name, 0.8), TILT);
-/** How thick the edge of the bridge is that the strings cross: 1.4 mm on a violin. */
-const BRIDGE_EDGE = 0.016;
-// The bridge's natural break point sits at STRING_BOT (s = 1), which lands its
-// base below the f-hole lower eyes. Lift the whole bridge (and its break line)
-// to keep it clear of the bottom controls. Purely visual: STRING_BOT and the
-// s<->y mapping are untouched (fingering and pitch are unaffected); the string
-// breaks over the lifted bridge and the afterlength runs on to the tail. The
-// rise puts its top where the bow's travel ends (BOW_MAX), so the hair meets
-// the top of the bridge. Rounding drops the float error: it is 0.082.
-export const BRIDGE_RISE = Number(((1 - BOW_MAX) * STRING_LEN).toFixed(9));
-/** World y of the bridge. */
-const BRIDGE_Y = STRING_BOT + BRIDGE_RISE;
-/** In the bridge's own drawing, how high its crown is over the strings' plane at its peak. */
-const CROWN_PEAK = -0.015;
+/** World y of the bridge: where the string that sounds ends. So the hair at the end of its travel (BOW_MAX) is
+ * clear of it, by the 7 mm of a violin or 15 of a cello that it is in the model. */
+const BRIDGE_Y = STRING_BOT;
 
-/** How far the crown of the bridge is below its peak at a lateral offset `x`: the curve drawn in buildBridge(). */
+/** How far the crown of the bridge is below its peak at a lateral offset `x`: on a violin, an arc of some 42 mm radius. */
 function crownDrop(x: number): number {
-  const t = (x / 0.235 + 1) / 2; // parameter along the quadratic
-  return -0.055 + 2 * t * (1 - t) * 0.11;
+  return -0.996 * x * x;
 }
 
 /** World y where a string at lateral offset `x` seems to break over the bridge: as the outer ones
@@ -153,17 +143,14 @@ function tailX(idx: number): number {
 // golden-amber varnish of the Le Brun Strad reference.
 const WOOD = {
   edge: 0x40170b, // dark outline around the top plate
-  rim: 0xffbd58, // the rounded edge overhang catching the light
+  rim: 0xc07a34, // the rounded edge overhang catching the light
   purfling: 0x461803,
   fhole: 0x120a04,
   board: 0x100e11, // ebony fingerboard
   boardEnd: 0x2c2527,
   nut: 0x2a221b, // ebony like the board, only just distinguishable
   nutEdge: 0x554738, // faint warm line where the string breaks over it
-  bridgeTop: 0xf3e3bd, // the bridge's top edge, which the strings cross
   bridgeLine: 0x6b4826,
-  bridgeHi: 0xe8caa0, // maple, crown of the bridge…
-  bridgeLo: 0xd0a878, // …shading down to its feet
 };
 
 // varnish gradient (baked into the plate texture): centre out to the edges
@@ -186,8 +173,12 @@ const CELLO_VARNISH: Stops = [
 interface Look {
   outline: number[][];
   varnish: Stops;
-  /** The bridge's legs, as a multiple of the violin's. */
-  legs: number;
+  /** The depth that the bottom of the picture is framed at, near the bridge's feet. */
+  frameDepth: number;
+  /** In mm: how far the top is arched, how high the sides are, and how far the plates overhang them. */
+  arch: number;
+  ribs: number;
+  overhang: number;
   /** Lengths in mm of the bow and of the string, which sets the scale. */
   bow: number;
   string: number;
@@ -325,12 +316,13 @@ export class SceneView {
     const look = LOOKS[name];
     if (!this.bodies[name]) {
       const g = (this.bodies[name] = new THREE.Group());
-      g.add(this.buildBody(look), this.buildBridge(look.legs));
+      g.add(this.buildBody(name, look), this.buildBridge(name));
       this.furniture.add(g);
       for (const m of this.fatLineMats) m.resolution.set(window.innerWidth, window.innerHeight);
     }
     for (const [n, g] of Object.entries(this.bodies)) g.visible = n === name;
-    this.bowMeshScale = ((STRING_LEN - BRIDGE_RISE) * look.bow) / (look.string * BOW_LENGTH);
+    // 2% short of true to scale, as the bridge was once drawn so much nearer: strokes map to the screen as they did
+    this.bowMeshScale = (BOW_MAX * STRING_LEN * look.bow) / (look.string * BOW_LENGTH);
     this.tools.bow.visible = false;
     if (!this.bows[name]) this.instrument.add((this.bows[name] = bowFor(name)));
     this.tools.bow = this.bows[name];
@@ -348,10 +340,9 @@ export class SceneView {
   }
 
   /** A crisp screen-space outline through `pts` (closed), at depth `z`. */
-  private outline(pts: THREE.Vector2[], z: number, color: number, px: number, opacity = 1): Line2 {
+  private outline(pts: THREE.Vector2[], z: number | ((p: THREE.Vector2) => number), color: number, px: number, opacity = 1): Line2 {
     const pos: number[] = [];
-    for (const p of pts) pos.push(p.x, p.y, z);
-    pos.push(pts[0].x, pts[0].y, z);
+    for (const p of [...pts, pts[0]]) pos.push(p.x, p.y, typeof z === "number" ? z : z(p));
     const geo = new LineGeometry();
     geo.setPositions(pos);
     const mat = new LineMaterial({ color, linewidth: px, worldUnits: false });
@@ -522,8 +513,8 @@ export class SceneView {
    * canvas texture) in true proportions, fitted to the Le Brun Strad. The
    * fingerboard overhangs the top edge; the lower bout runs off the bottom
    * of the view. */
-  private buildBody({ outline, varnish, legs }: Look): THREE.Group {
-    const zPlate = legY(-0.335, legs) - CROWN_PEAK; // what the bridge stands on
+  private buildBody(name: InstrumentName, { outline, varnish, arch, ribs, overhang, string }: Look): THREE.Group {
+    const mm = STRING_LEN / string;
 
     const body = new THREE.Group();
     const bodyTopY = this.sToY(BODY_TOP_S);
@@ -549,40 +540,55 @@ export class SceneView {
         (posA.getY(i) - bb.min.y) / (bb.max.y - bb.min.y)
       );
     }
+    const relief = new Relief(pts, bb, arch * mm);
+    const belly = -bridgeHeight(name); // what the bridge stands on
+    const atBridge = BRIDGE_Y - bodyTopY;
+    const foot = 0.8 * BRIDGE_SHAPES[name].crown * BRIDGE_SHAPES[name].across;
+    const zPlate = belly - relief.at(foot, atBridge); // its edge, which is flat
+    // in the body's own place: from where it is seen, and what throws a shadow on it
+    const eye = this.camera.position.clone().setY(BRIDGE_Y * Math.cos(TILT)).applyAxisAngle(new THREE.Vector3(1, 0, 0), TILT);
+    eye.y -= bodyTopY;
+    const fall = shadowOn(zPlate, belly, eye);
+    const shadows: Shadow[] = [
+      { blur: 38, alpha: 0.42, loop: [[-0.7, -0.7], [0.7, -0.7], [1, 1], [-1, 1]].map(([x, end]) =>
+        fall(x * BOARD_HALF_W_END, end > 0 ? this.sToY(FINGERBOARD_END) - bodyTopY : 0.1, BOARD_Z.end - 0.06)) },
+      { blur: 13, alpha: 0.32, loop: bridgeContours(name, crownDrop).outline.map((p) => fall(p.x, atBridge, belly + p.y)) },
+    ];
     const plate = new THREE.Mesh(
       plateGeo,
-      new THREE.MeshBasicMaterial({ map: varnishTexture(varnish, pts, bb, bodyTopY - this.sToY(FINGERBOARD_END)), side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ map: varnishTexture(varnish, pts, bb, relief, shadows), side: THREE.DoubleSide })
     );
     plate.position.z = zPlate;
     body.add(plate);
 
     body.add(this.outline(pts, zPlate + 0.015, WOOD.edge, 2.4));
     // the rounded edge overhang catches the light between edge and purfling
-    body.add(this.outline(offsetLoop(outline, 0.022, yScale), zPlate + 0.01, WOOD.rim, 1.6, 0.85));
+    body.add(this.outline(offsetLoop(outline, 0.022, yScale), zPlate + 0.01, WOOD.rim, 1.6, 0.8));
     body.add(this.outline(offsetLoop(outline, PURFLING_INSET, yScale), zPlate + 0.012, WOOD.purfling, 1.7));
+
+    // the sides, and the back's edge beyond them
+    const edge = 4 * mm;
+    const wall = offsetLoop(outline, overhang * mm, yScale);
+    const back = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts)), this.flat(varnishDark(varnish, 0.55)));
+    back.position.z = zPlate - edge - ribs * mm;
+    body.add(
+      buildRibs(pts, zPlate, edge, varnishDark(varnish, 1), WOOD.edge),
+      buildRibs(wall, zPlate - edge, ribs * mm, varnishDark(varnish, 1.15), WOOD.edge, 0.035),
+      back, this.outline(pts, back.position.z, WOOD.edge, 1.6),
+    );
 
     // f-holes flanking the raised bridge
     for (const side of [-1, 1] as const) {
-      const f = this.makeFHole();
-      f.position.set(side * 0.415, STRING_BOT + BRIDGE_RISE - bodyTopY, zPlate + 0.02);
-      f.rotation.z = side * 0.08;
-      f.scale.y = 1.12;
-      f.scale.x = side;
-      body.add(f);
+      const turn = side * 0.08, [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+      const loop = smoothLoop(FHOLE_OUTLINE).map(([u, v]) =>
+        new THREE.Vector2(side * 0.415 + u * side * cos - v * 1.12 * sin, atBridge + u * side * sin + v * 1.12 * cos));
+      const hole = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(loop)), this.flat(WOOD.fhole));
+      const at = hole.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) at.setZ(i, zPlate + 0.004 + relief.at(at.getX(i), at.getY(i)));
+      body.add(hole);
     }
 
     return body;
-  }
-
-  /** One f-hole (right-hand variant; mirror with scale.x = -1): the real
-   * openclipart "Violin f hole" vector, fitted to the Le Brun Strad. It is a
-   * single filled path (the eyes are the solid rounded ends of the slot), so
-   * it draws as one shape — see FHOLE_OUTLINE / scripts/fit-svg-fhole.mjs. */
-  private makeFHole(): THREE.Group {
-    const g = new THREE.Group();
-    const shape = new THREE.Shape(FHOLE_OUTLINE.map(([x, y]) => new THREE.Vector2(x, y)));
-    g.add(new THREE.Mesh(new THREE.ShapeGeometry(shape), this.flat(WOOD.fhole)));
-    return g;
   }
 
   /** Tapered ebony board with narrow polished edges, curved across, and its end as seen from the bridge. */
@@ -634,61 +640,17 @@ export class SceneView {
     this.furniture.add(nut, nutEdge);
   }
 
-  /** Maple bridge carrying the string's end, with its traditional carving:
-   * curled ears, deep waist notches, splayed legs around a high arch, a
-   * heart (lobes up, apex down) and slim comma kidneys tilted toward the
-   * ears — all cut through as holes. No tailpiece — the picture stops at
-   * the playable string, and below the bridge only a glimpse of the belly
-   * remains. It stands upright on the belly. The crown quadratic is load-bearing: crownDrop() mirrors it. */
-  private buildBridge(legs: number): THREE.Group {
-    const leg = (y: number): number => legY(y, legs);
-    const b = new THREE.Shape();
-    b.moveTo(-0.235, -0.07);
-    b.quadraticCurveTo(0, 0.04, 0.235, -0.07); // crown
-    b.quadraticCurveTo(0.272, -0.085, 0.258, -0.12); // ear, curling under
-    b.quadraticCurveTo(0.21, -0.148, 0.208, -0.19); // waist notch, a deep half-round
-    b.quadraticCurveTo(0.207, leg(-0.23), 0.256, leg(-0.255)); // flaring back out to the leg
-    b.lineTo(0.29, leg(-0.307));
-    b.quadraticCurveTo(0.3, leg(-0.327), 0.28, leg(-0.335)); // foot
-    b.lineTo(0.13, leg(-0.335));
-    b.quadraticCurveTo(0.1, leg(-0.335), 0.095, leg(-0.28)); // inside of the leg
-    b.quadraticCurveTo(0, -0.09, -0.095, leg(-0.28)); // arch between the feet
-    b.quadraticCurveTo(-0.1, leg(-0.335), -0.13, leg(-0.335));
-    b.lineTo(-0.28, leg(-0.335));
-    b.quadraticCurveTo(-0.3, leg(-0.327), -0.29, leg(-0.307));
-    b.lineTo(-0.256, leg(-0.255));
-    b.quadraticCurveTo(-0.207, leg(-0.23), -0.208, -0.19);
-    b.quadraticCurveTo(-0.21, -0.148, -0.258, -0.12);
-    b.quadraticCurveTo(-0.272, -0.085, -0.235, -0.07);
-    b.closePath();
-    b.holes.push(bridgeHeart(), bridgeKidney(1), bridgeKidney(-1));
-
-    const geo = new THREE.ShapeGeometry(b, 10);
-    // vertical maple gradient, baked as vertex colours (crown light, feet deep)
-    const pos = geo.attributes.position as THREE.BufferAttribute;
-    const colors = new Float32Array(pos.count * 3);
-    const hi = new THREE.Color(WOOD.bridgeHi);
-    const lo = new THREE.Color(WOOD.bridgeLo);
-    const c = new THREE.Color();
-    for (let i = 0; i < pos.count; i++) {
-      const t = (0.04 - pos.getY(i)) / (0.04 - leg(-0.335)); // 0 at the crown peak, 1 at the feet
-      c.lerpColors(hi, lo, Math.min(1, Math.max(0, t)));
-      colors.set([c.r, c.g, c.b], i * 3);
-    }
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-
+  /** Maple bridge carrying the strings' end, upright on the belly (see bridgeShape.ts). No tailpiece: the picture
+   * stops at the playable string, and below the bridge only a glimpse of the belly remains. */
+  private buildBridge(name: InstrumentName): THREE.Group {
+    const contours = bridgeContours(name, crownDrop);
     const bridge = new THREE.Group();
     bridge.rotation.x = Math.PI / 2;
-    bridge.position.set(0, BRIDGE_Y, -CROWN_PEAK);
-    bridge.add(
-      new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })),
-      this.outline(dedupe(b.getPoints(8)), 0.005, WOOD.bridgeLine, 1.4)
-    );
-    // its edge, which the strings cross, over the crown and away from the viewer
-    const edge = new THREE.PlaneGeometry(0.47, BRIDGE_EDGE, 24, 1).translate(0, BRIDGE_EDGE / 2, 0).rotateX(-Math.PI / 2);
-    const at = edge.attributes.position;
-    for (let i = 0; i < at.count; i++) at.setY(i, crownDrop(at.getX(i)) + CROWN_PEAK);
-    bridge.add(new THREE.Mesh(edge, this.flat(WOOD.bridgeTop)));
+    bridge.position.set(0, BRIDGE_Y, -bridgeHeight(name));
+    const front = this.outline(contours.outline, 0.003, WOOD.bridgeLine, 1);
+    // and its far edge, of which the depth test leaves the silhouette
+    const far = this.outline(contours.outline, (p) => -contours.thickness(p.y) - 0.002, WOOD.bridgeLine, 1.2);
+    bridge.add(buildBridgeMesh(contours), front, far);
     return bridge;
   }
 
@@ -816,7 +778,7 @@ export class SceneView {
     camera.updateMatrixWorld(); // resize updates touch coordinates before the next render
     const slope = ({ y, z }: THREE.Vector3): number => (y - camera.position.y) / (camera.position.z - z);
     const top = slope(at(BOARD_TOP_Y + (phone ? 0 : 0.055), 0));
-    const feet = legY(-0.335, LOOKS[this.instrumentName!].legs) - CROWN_PEAK;
+    const feet = LOOKS[this.instrumentName!].frameDepth;
     const bottom = slope(at(phone ? BRIDGE_Y - 0.015 : -1.9, feet));
     const near = camera.near;
     const half = (near * camera.aspect * (top - bottom)) / 2;
@@ -898,14 +860,9 @@ const CELLO_OUTLINE_HALF: number[][] = [
 ];
 
 const LOOKS: Record<InstrumentName, Look> = {
-  violin: { outline: OUTLINE_HALF, varnish: VIOLIN_VARNISH, legs: 1, bow: 740, string: 328, lineWidths: LANE_LINEWIDTH },
-  cello: { outline: CELLO_OUTLINE_HALF, varnish: CELLO_VARNISH, legs: 1.6, bow: 716, string: 690, lineWidths: CELLO_LINEWIDTH },
+  violin: { outline: OUTLINE_HALF, varnish: VIOLIN_VARNISH, frameDepth: -0.32, arch: 15.5, ribs: 30, overhang: 2.5, bow: 740, string: 328, lineWidths: LANE_LINEWIDTH },
+  cello: { outline: CELLO_OUTLINE_HALF, varnish: CELLO_VARNISH, frameDepth: -0.407, arch: 29, ribs: 120, overhang: 3, bow: 716, string: 690, lineWidths: CELLO_LINEWIDTH },
 };
-
-/** Height of a point of the bridge below its waist, with legs this many times the violin's. */
-function legY(y: number, legs: number): number {
-  return -0.19 + (y + 0.19) * legs;
-}
 
 /** The same colours at more places, for a surface that curves. */
 function finer(stops: [number, number][], steps = 24): [number, number][] {
@@ -1012,45 +969,20 @@ function offsetLoop(half: number[][], d: number, yScale: number): THREE.Vector2[
 }
 
 // --------------------------------------------------------------------------
-// Bridge cutouts (fitted in e2e/body-harness.mjs — keep in sync).
-
-/** Heart cutout, lobes up, apex down, centred on (0, cy). */
-function bridgeHeart(cy = -0.155, w = 0.058, h = 0.082): THREE.Path {
-  const x = w / 2,
-    top = cy + h * 0.42,
-    apex = cy - h * 0.58;
-  const p = new THREE.Path();
-  p.moveTo(0, cy + h * 0.1);
-  p.bezierCurveTo(0.004, top + 0.012, x * 0.55, top + 0.01, x * 0.8, top);
-  p.bezierCurveTo(x * 1.15, top - 0.016, x, cy - h * 0.1, 0, apex);
-  p.bezierCurveTo(-x, cy - h * 0.1, -x * 1.15, top - 0.016, -x * 0.8, top);
-  p.bezierCurveTo(-x * 0.55, top + 0.01, -0.004, top + 0.012, 0, cy + h * 0.1);
-  p.closePath();
-  return p;
+/** Something's shadow on the plate, as it is seen. */
+interface Shadow {
+  loop: THREE.Vector2[];
+  blur: number;
+  alpha: number;
 }
 
-/** Kidney cutout (a slim comma, outer end raised toward the ear), side = ±1. */
-function bridgeKidney(side: number, cx = 0.132, cy = -0.142, tilt = 0.55, size = 1.18): THREE.Path {
-  const cos = Math.cos(tilt) * size,
-    sin = Math.sin(tilt) * size;
-  // local coords: long axis x (outward), rounded fat outer end, tapered inner
-  const m = (x: number, y: number): [number, number] => [
-    side * (cx + x * cos - y * sin),
-    cy + x * sin + y * cos,
-  ];
-  const p = new THREE.Path();
-  p.moveTo(...m(-0.038, 0.002));
-  p.bezierCurveTo(...m(-0.032, 0.016), ...m(-0.005, 0.02), ...m(0.016, 0.016));
-  p.bezierCurveTo(...m(0.037, 0.011), ...m(0.038, -0.013), ...m(0.02, -0.018));
-  p.bezierCurveTo(...m(0.0, -0.023), ...m(-0.026, -0.016), ...m(-0.036, -0.007));
-  p.bezierCurveTo(...m(-0.041, -0.003), ...m(-0.041, -0.001), ...m(-0.038, 0.002));
-  p.closePath();
-  return p;
+/** The colour of the sides: the varnish's middle one, this much brighter. */
+function varnishDark(varnish: Stops, by: number): number {
+  return new THREE.Color(varnish[1][1]).multiplyScalar(by).getHex();
 }
 
-// --------------------------------------------------------------------------
 // Bake only the colour field. The silhouette and inlay remain vector paths.
-function varnishTexture(varnish: Stops, pts: THREE.Vector2[], bounds: THREE.Box3, boardLength: number): THREE.CanvasTexture {
+function varnishTexture(varnish: Stops, pts: THREE.Vector2[], bounds: THREE.Box3, relief: Relief, shadows: Shadow[]): THREE.CanvasTexture {
   const W = 768, H = 1280;
   const cv = document.createElement("canvas");
   cv.width = W;
@@ -1058,56 +990,71 @@ function varnishTexture(varnish: Stops, pts: THREE.Vector2[], bounds: THREE.Box3
   const ctx = cv.getContext("2d")!;
   const scaleX = W / (bounds.max.x - bounds.min.x);
   const scaleY = H / (bounds.max.y - bounds.min.y);
+  const trace = (loop: THREE.Vector2[]): void => {
+    ctx.beginPath();
+    for (const p of loop) ctx.lineTo((p.x - bounds.min.x) * scaleX, (bounds.max.y - p.y) * scaleY);
+    ctx.closePath();
+  };
   ctx.save();
   ctx.scale(1, 1.6);
-  const rad = ctx.createRadialGradient(W * 0.4, H * 0.28, 0, W * 0.4, H * 0.28, W * 0.64);
+  const rad = ctx.createRadialGradient(W * 0.46, H * 0.3, 0, W * 0.46, H * 0.3, W * 0.72);
   for (const [o, c] of varnish) rad.addColorStop(o, c);
   ctx.fillStyle = rad;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
-
-  // Broad reflections over the arch of the soundboard.
-  const light = ctx.createLinearGradient(0, 0, W, 0);
-  light.addColorStop(0, "#ffbd4400");
-  light.addColorStop(0.19, "#ffc04b70");
-  light.addColorStop(0.32, "#ffb33222");
-  light.addColorStop(0.5, "#73210738");
-  light.addColorStop(0.71, "#ffb63340");
-  light.addColorStop(1, "#5e1c0800");
-  ctx.fillStyle = light;
-  ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = "#5c1b050a";
   for (let x = 4; x < W; x += 9) ctx.fillRect(x, 0, 2, H);
 
-  // Follow the recurved channel just inside the rim.
-  ctx.beginPath();
-  for (const p of pts) ctx.lineTo(W / 2 + p.x * scaleX, -p.y * scaleY);
-  ctx.closePath();
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(relief.shade(1), 0, 0, W, H);
+
+  // The channel just inside the rim.
+  trace(pts);
   ctx.lineJoin = "round";
-  ctx.strokeStyle = "#60170188";
-  ctx.lineWidth = 22;
+  ctx.strokeStyle = "#60170166";
+  ctx.lineWidth = 20;
   ctx.shadowColor = "#501200";
-  ctx.shadowBlur = 42;
+  ctx.shadowBlur = 26;
   ctx.stroke();
 
-  // Soft shadow cast by the projecting fingerboard. Only the shadow: from the bridge's end one
-  // sees a little way under the board, so the shape that casts it is drawn out of the picture.
-  ctx.shadowBlur = 34;
-  ctx.shadowOffsetX = 9 + 2 * W;
-  ctx.shadowOffsetY = 14;
+  // Only the shadows: the shapes that cast them are drawn out of the picture.
   ctx.fillStyle = "#000";
-  ctx.beginPath();
-  const half = BOARD_HALF_W_END * scaleX;
-  const middle = W / 2 - 2 * W;
-  ctx.moveTo(middle - half * 0.7, -40);
-  ctx.lineTo(middle + half * 0.7, -40);
-  ctx.lineTo(middle + half, boardLength * scaleY);
-  ctx.lineTo(middle - half, boardLength * scaleY);
-  ctx.fill();
+  ctx.shadowOffsetX = 3 * W;
+  ctx.translate(-3 * W, 0);
+  for (const { loop, blur, alpha } of shadows) {
+    ctx.shadowBlur = blur;
+    ctx.shadowColor = `rgba(60, 12, 0, ${alpha})`;
+    trace(loop);
+    ctx.fill();
+  }
 
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/** A finer, rounder loop through the same points, but for its sharp corners. */
+function smoothLoop(loop: [number, number][], steps = 4): [number, number][] {
+  const n = loop.length;
+  const sharp = loop.map(([x, y], i) => {
+    const [a, b] = [loop[(i + n - 1) % n], loop[(i + 1) % n]];
+    const [ux, uy, vx, vy] = [x - a[0], y - a[1], b[0] - x, b[1] - y];
+    return (ux * vx + uy * vy) / (Math.hypot(ux, uy) * Math.hypot(vx, vy)) < 0.45;
+  });
+  return loop.flatMap((p, i): [number, number][] => {
+    const [o, q, r] = [loop[(i + n - 1) % n], loop[(i + 1) % n], loop[(i + 2) % n]];
+    // the slopes of a Catmull-Rom curve, at most as long as this piece of it
+    const slope = (a: number[], b: number[]): number[] => {
+      const long = Math.hypot(b[0] - a[0], b[1] - a[1]), here = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return [((b[0] - a[0]) * here) / long, ((b[1] - a[1]) * here) / long];
+    };
+    const from = sharp[i] ? slope(p, q) : slope(o, q), to = sharp[(i + 1) % n] ? slope(p, q) : slope(p, r);
+    return Array.from({ length: steps }, (_, k) => {
+      const t = k / steps, t2 = t * t, t3 = t2 * t;
+      const at = (d: 0 | 1): number => (2 * t3 - 3 * t2 + 1) * p[d] + (t3 - 2 * t2 + t) * from[d] + (3 * t2 - 2 * t3) * q[d] + (t3 - t2) * to[d];
+      return [at(0), at(1)];
+    });
+  });
 }
 
 function bodyOutline(half: number[][]): THREE.Shape {

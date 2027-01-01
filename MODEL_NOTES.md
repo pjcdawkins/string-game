@@ -2909,6 +2909,41 @@ The force in newtons is a guess, as the model's has no scale. The same amount ne
 **In the pieces** the picture has the track's hair, which is not what the plan asks for. Since "Too pure" all of it is down at the start of each low note, and then no less than 0.92 (`HAIR` in `src/player/grip.ts`). So the cello's Sarabande has 0.92 to 1 all but throughout, where the plan has 0.67 on its
 light beats, and its stick rolls by only 5 degrees. The violin's Caprice and Allegro assai go down to 0.5 and 0.57 on high notes.
 
+## The bridges and bodies: drawn as solids
+
+A violinist found the bridge "not very convincing", and asked for the bodies to be "a little bit more three-dimensional", as both are seen 15 degrees from straight above. This is the picture only.
+
+**What was wrong with the bridge.** One flat shape, drawn by hand, served for both instruments. In mm, with a violin blank (Aubert, 41 mm feet) and a cello one of the Belgian pattern (Aubert No. 18, 94 mm), each measured on a dealer's photograph from
+straight in front by the width of its feet, and with [Jóhannsson's tables](https://www.hansjohannsson.com/resources/mescello.html) for the height:
+
+| | real violin | before | now | real cello | before | now |
+| --- | --- | --- | --- | --- | --- | --- |
+| across the feet | 41 | 53 | 41 | 90 to 94 | 111 | 118 |
+| across the top or ears | 47 to 50 | 47 | 47 | 66 | 100 | 83 |
+| height | 33 | 28 | 33 | 92 | 75 | 92 |
+| thickness, feet to top | 4.5 to 1.4 | none, 1.4 | 4.5 to 1.35 | 11 at the feet | none, 3 | 11 to 2.6 |
+
+So the violin's was widest at the feet, where a real one is widest at the top, and the cello's had no legs to speak of. The cello's is 1.25 times as wide as it should be, as the app's cello strings are half as far apart again as real ones (`lanes.ts`) and have to fit on it.
+The thickness of the cello's top is by eye. A Belgian bridge was chosen over a French one, which is lower in the leg, for its plainer difference from the violin's.
+
+More important, at this angle the height of the front is seen at a quarter (the sine of 15 degrees) but whatever faces up at nearly its full depth. A ledge 3 mm deep looks as tall as 11 mm of the front. So a real bridge shows its crown, shoulders, feet and the floors of its heart and
+kidneys, and one cannot see the belly through those. Drawn flat, it showed orange through them. Now the outline is taken back to the real thickness, each ledge coloured once by the way it faces (`bridgeShape.ts`).
+
+**What shows of the body at 15 degrees** (`relief.ts`), per mm of height, and in CSS pixels on a desktop of 800 high:
+
+- *The sides*: 30 mm on a violin and 120 on a cello, seen at a quarter, under the edge that faces the viewer: the upper corners. Some 15 and 30 pixels. This is what most makes it a solid.
+- *The arch*: 15.5 and 29 mm. The edge is so much further below the strings than the middle, which puts the body some 8 pixels lower. The rest is light: a film blown up on the outline gives the arch, and its slopes the shade.
+- *Shadows* of the bridge and the fingerboard, soft. The violinist thought the first ones "slightly too much", so they are about half as dark, as is the shaded side of the arch. Shadows of the strings were tried and left out: they look like more strings.
+
+All of it is worked out once, when an instrument is first drawn. The pointer is still mapped by the camera's own projection, so it stays exact.
+
+**Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. It hears the bow 7 mm from the bridge there
+(15 on a cello), so the bridge is now drawn where the model's string ends, and the gap shows. The bow's travel and the sound are as they were. On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.
+
+*Also asked for*: the lit line inside the edge less bright, and the corners of the sides less hard. Real sides are straight from plate to plate, but drawn so they looked cut from card; they now curve in a little.
+
+Birmingham's collection, which had the bows, has no violins, cellos or bridges. Photographs were measured, not copied.
+
 ## The problem
 
 A bow attack does not automatically produce Helmholtz motion (the fundamental

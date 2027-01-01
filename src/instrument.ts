@@ -160,8 +160,8 @@ export const FINGERBOARD_END = 0.84;
  * actually be dragged (see FINGER_DRAG_MAX in player/player.ts). */
 export const MAX_STOP_NODE = 0.94;
 
-/** Closest the bow comes to the bridge. The scene draws the bridge with its
- * crown, where the string breaks and the hair stops, at this point. */
+/** Closest the bow comes to the bridge, which is at 1: 7 mm on a violin and 15 on a
+ * cello. Any nearer, and it would be on the bridge and only hiss, which is not modelled. */
 export const BOW_MAX = 0.9779569892473118;
 
 /** Half-width of the fingertip's contact patch, as a fraction of the string
