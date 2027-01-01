@@ -121,9 +121,9 @@ const BOW_CLEARANCE = 0.06;
 const FINGER_MIN = -FINGER_RADIUS;
 // A tap only ever lands on the fingerboard (s < FINGERBOARD_END), but a drag
 // may carry the finger on past the board's end toward the bridge — as far up as
-// a bow can still fit between it and the bridge, i.e. one bow-clearance short of
-// the bow's own bridge-side limit (about a bow-width from the bridge).
-const FINGER_DRAG_MAX = BOW_MAX - BOW_CLEARANCE;
+// a bow can still fit between it and the bridge: a bow-clearance short of 7 mm
+// from a violin's bridge. (The bow itself can go nearer, BOW_MAX.)
+const FINGER_DRAG_MAX = 0.917957;
 // Furthest the string can be pulled aside for a pluck (world units), and the
 // displacement at which the pluck reaches full force. Kept within a few lane
 // widths (the lanes sit 0.062..0.128 apart, see scene/lanes.ts) so the bend
