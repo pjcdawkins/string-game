@@ -196,8 +196,10 @@ function frame(now: number): void {
   // Touch mode hides the guides (the harmonic nodes are what matters there);
   // they return when pressing again. The scale still shows for both hands
   // otherwise. Guides depend on the string too (black-note lines are lighter).
-  // They are for the user's own fingers, so a piece hides them too.
+  // They are for the user's own fingers, so a piece hides them too. Until the left
+  // hand is at the board they would look like frets, so they wait for it.
   view.setGuides(piece || hand.leftMode === "touch" ? "off" : state.guides, hand.stringIdx, LEFT_PRESSURE[hand.leftMode]);
+  view.fadeGuides(state.fingerOn || !!player.secondString?.fingerOn || !!input.hoverStop, dt);
   // node markers: off, only in Touch mode, or always (see MarkersMode)
   view.setNodeMarkersVisible(
     state.markers === "always" || (state.markers === "touch" && hand.leftMode === "touch")
@@ -248,12 +250,11 @@ function updateTools(dt: number, { state, player: played }: Hands, downBow: 1 | 
   t.rightFinger.visible = false;
 
   const hover = pieces.status === "stopped" ? input.hover : null; // no previews during a piece
-  const boundary = input.zoneBoundary();
   // The finger previews over (and just beside) the strings on the board; above
   // the nut (s < 0) a tap lifts instead of placing, so no place-ghost there.
   // The implement previews below the board and out in the flanks — where a
   // touch reaches in to bow / pizz sul tasto (matching onDown's routing).
-  const hoverLeft = hover && hover.s >= 0 && hover.s < boundary && Math.abs(hover.x) < LEFT_CATCH_X;
+  const hoverLeft = hover && input.hoverStop;
   // the top-left corner is the lift-the-hand tap target — no tool ghost there
   const hoverLift = hover && hover.s < LIFT_ZONE_S && hover.x < -LEFT_CATCH_X;
   const hoverRight = hover && !hoverLeft && !hoverLift && hover.s >= 0 && hover.s <= 1.05;

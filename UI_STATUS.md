@@ -161,7 +161,9 @@ impossible until the bowing finger lifted.
   a scale rooted on the open string (major/minor in quarter-comma meantone,
   chromatic in 12-EDO — the shared scale set in `src/guides.ts`; lines on notes
   that would be black keys on a piano are drawn lighter, and the guides hide
-  altogether in Touch mode where the nodes take over), *Snap to guides* is a
+  altogether in Touch mode where the nodes take over; otherwise they fade in
+  while a finger is stopped or the pointer hovers over the fingerboard, and out
+  again after, so that they are not taken for frets), *Snap to guides* is a
   checkbox (on by default) lightly magnetising a pressed finger onto that same
   scale (see `src/input/snap.ts`; a tap snaps more firmly than a glissando, and
   the snap alone carries on past the board's end),
