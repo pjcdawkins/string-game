@@ -28,6 +28,9 @@ describe("line and background", () => {
     const under = ["D4", "A3", "E4", "A3", "F4", "A3", "D4", "A3", "C#4", "A3"].map((n, i) => ({ time: i * 0.1, until: (i + 1) * 0.1, pitch: midi(parsePitch(n)) }));
     expect(bringOut(under).filter(Boolean)).toHaveLength(10);
     expect(bringOut([{ time: 0, until: 1, pitch: midi(parsePitch("A4")) }, ...under]).filter(Boolean)).toHaveLength(0);
+    // however many notes there are under it
+    const long = Array.from({ length: 10 }, (_, i) => under.map((n) => ({ ...n, time: n.time + i, until: n.until + i }))).flat();
+    expect(bringOut([{ time: 0, until: 10, pitch: midi(parsePitch("A4")) }, ...long]).filter(Boolean)).toHaveLength(0);
   });
 
   it("is not led on over rests", () => {

@@ -137,6 +137,7 @@ describe("planning the bow", () => {
     const [alone, chord] = [all(""), all("{F4 C5 A5}")];
     const long = (from: Action[]): Action[] => [from[2], from[4]];
     for (const a of long(chord)) expect([a.bow, a.retake]).toEqual([1, true]);
+    for (const a of long(all("{F#5 Bb5}"))) expect([a.bow, a.retake]).toEqual([1, true]); // the leap comes last, and the bow starts before it
     expect(long(chord)[0].speed! + long(chord)[1].speed!).toBeGreaterThan(0.9 * (long(alone)[0].speed! + long(alone)[1].speed!));
   });
 

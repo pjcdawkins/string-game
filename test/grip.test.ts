@@ -58,6 +58,9 @@ describe("a bow that grips the string", () => {
     expect(most(1175)).toBeLessThan(0.85); // La Folia's D6 crackled from here on
     expect(most(1760)).toBeLessThan(most(1175));
     expect(most(1760)).toBeGreaterThan(1.5 * gripFor(1760)); // and there is room between too much and too little
+    // of two notes the higher decides
+    const both = played({ force: steady(20), freq: steady(440), top: steady(1175), strings: steady(2) });
+    expect((at(both.force, 1.3) * 0.13) / at(both.velocity, 1.3)).toBeCloseTo(2 * most(1175), 6);
   });
 
   it("grips both of two strings until they sound, also the one with less of the weight, and then is as planned", () => {

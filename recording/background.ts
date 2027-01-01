@@ -4,6 +4,8 @@
  * It is interpretation, read from the notes alone.
  */
 
+import { during } from "./during";
+
 /** How much louder the line is for it, and how much softer what it moves against (dB). By ear. */
 const BROUGHT_OUT = { line: 5, background: -2 };
 /** A pedal comes back every other note, this often at least, no longer than `within` seconds apart, while the others are of `moves` pitches or more: two notes that only rock to and fro are one figure. */
@@ -30,13 +32,12 @@ const isUnder = (note: Heard, others: Heard[]): boolean =>
 /** How much louder each of these is to be (dB, and 0 for most), in the order they are played. */
 export function bringOut(all: Heard[]): number[] {
   const roles = new Map(all.map((n) => [n, 0]));
-  const notes = all.filter((n, i) => !isUnder(n, all.slice(Math.max(0, i - WITHIN), i + WITHIN)));
+  const held = during(all.flatMap((n) => (n.until === undefined ? [] : [{ start: n.time, end: n.until, note: n }])));
+  const notes = all.filter((n) => !isUnder(n, held(n.time).map((h) => h.note)));
   const more = alternating(notes);
   notes.forEach((n, i) => roles.set(n, more[i]));
   return [...roles.values()];
 }
-/** A held note is looked for among so many on each side: a long one may have a tremolo under it. */
-const WITHIN = 64;
 
 function alternating(notes: Heard[]): number[] {
   const out = notes.map(() => 0);

@@ -109,6 +109,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const gripping: Gripping[] = [];
   const lengths: Curve = []; // how much of the string sounds: of two, the shorter
   const pitches: Curve = []; // and what (Hz): of two, the lower
+  const tops: Curve = []; // and the higher
   const strings: Curve = []; // and how many are under the bow
   let sinceTurn = false; // the stroke now being drawn started with one
   let drawn: Action | undefined; // and the action that started it
@@ -135,8 +136,10 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     return held.map(({ string, fingerOn, fingerPos }) => ({ string, length: fingerOn ? 1 - fingerPos - FINGER_RADIUS : 1 }));
   };
 
-  /** Of the lowest note under the bow (seconds). */
-  const period = (): number => Math.max(...sounding().map(({ string, length }) => length / STRINGS_OF[instrument][string].spec.f0));
+  /** Of the notes under the bow (seconds). */
+  const periods = (): number[] => sounding().map(({ string, length }) => length / STRINGS_OF[instrument][string].spec.f0);
+  /** Of the lowest. */
+  const period = (): number => Math.max(...periods());
 
   /** The stroke that grips, if there is one, ends here. */
   const letsGo = (time: number): void => {
@@ -224,6 +227,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     }
     lengths.push({ time: a.time, value: Math.min(...sounding().map(({ length }) => length)) });
     pitches.push({ time: a.time, value: 1 / period() });
+    tops.push({ time: a.time, value: 1 / Math.min(...periods()) });
     strings.push({ time: a.time, value: bowed().length });
     if (a.contact !== undefined) player.bowPos = a.contact;
     if (a.bow && sinceTurn) {
@@ -272,13 +276,13 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
   }
   const place = drifting(track, rolls, gripping.length > 0);
-  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, strings }, end);
+  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
-function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "strings", Curve>, end: number): Track["controls"] {
+function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number): Track["controls"] {
   const curve = (name: ControlName): Curve => controls.filter((c) => c.name === name);
   const [speed, weight] = (["speed", "weight"] as const).map(unsteady);
   const { velocity, force } = grip({ velocity: curve("bowVelocity"), force: curve("bowForce"), place: curve("bowPosition"), ...sounds, share: curve("bowShare") }, gripping, { speed, weight });

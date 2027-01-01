@@ -75,7 +75,7 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
-  --bow NAME          how the bow is shared out (default: the score's, or plain; expressive in baroque style):
+  --bow NAME          how the bow is shared out (default: the score's, or plain; baroque in baroque style):
 ${Object.entries(BOWS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --wrist NAME        the same at every turn of the bow (default: loose in long joined strokes, stiff in quick ones):
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}

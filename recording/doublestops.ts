@@ -539,8 +539,17 @@ export function planVoices(
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
-  // a chord that is written out in small notes is one for the bow as well: down, and from the heel
-  const writtenOut = new Set(ticks.filter((t, i) => i + 1 < ticks.length && groups.get(t)!.some((n) => notes[n].event.grace && notes[groups.get(ticks[i + 1])![0]].midi - notes[n].midi >= CHORD_LEAP)));
+  // a chord that is written out in small notes is one for the bow as well: down, and from the heel. Only if it goes up, as a chord is rolled: one that goes down, as in the Caprice, is a run
+  const isSmall = (i: number): boolean => !!groups.get(ticks[i])?.some((n) => notes[n].event.grace);
+  const writtenOut = new Set<number>();
+  for (let i = 0; i < ticks.length; i++) {
+    const first = ticks[i]; // the bow starts there, wherever the leap is
+    for (; i + 1 < ticks.length && isSmall(i); i++) {
+      const [low] = groups.get(ticks[i])!;
+      const [next] = groups.get(ticks[i + 1])!;
+      if (notes[next].midi - notes[low].midi >= CHORD_LEAP) writtenOut.add(first);
+    }
+  }
   // --- the bow follows the first voice, and another where that one rests
   const atOnce = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
   const line: LineNote[] = [];
