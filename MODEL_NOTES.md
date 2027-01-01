@@ -2877,8 +2877,8 @@ The force in newtons is a guess, as the model's has no scale. The same amount ne
 **The picture.** The violin's stick leans 12 degrees with all of the hair, 25 with 0.8, 40 with 0.57 and up to 55. The cello's was seen from where it matched a photograph (60 degrees, see above), so it rolls about as far from there: 47, 60, 67 and 74.
 
 - *Each hair bends by itself* where it meets the string: those that touch are level, the others stay up on the slope. The middle of what touches is on the contact line, whatever the hair and the pressure.
-- *Pressure* bends the hair by up to 5 mm (cello 4) in mid-bow, less at the ends. That is straight away from the eye, so from 15 degrees only a quarter of it shows: 1.3 mm. Bent towards the stick instead it looked nearly the same. What shows is the gap closing, as before: the hair
-  and the stick share what the stick did alone.
+- *Pressure* bends the hair by up to 3.5 mm (cello 3) in mid-bow, less at the ends. That is straight away from the eye, so from 15 degrees only a quarter of it shows, under 1 mm. Bent towards the stick instead it looked nearly the same. What shows most is the gap closing. The hair
+  does part of what the stick did alone, and the stick stays 0.5 mm off the highest hair (`CLEARS`), which the slope of a tilted ribbon puts nearer to it. So on screen the gap closes by 2 to 3 mm on the violin where the stick alone would take 4: any more and it would be in the hair.
 - *The bow has a width*: the top of the frog, the ferrule and the cheek of the head, as a flat bow is seen from above.
 - *At the bridge* the ribbon stops with its edge against the crown, while the pointer goes on by up to half its width, some 4 mm on the violin: the edge stays under the pointer. Nothing collides in the sound, as the bridge is drawn 7 mm (cello 15)
   nearer than the string's end (`BRIDGE_RISE`).

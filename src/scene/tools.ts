@@ -76,7 +76,7 @@ const MIDDLE = 0.02;
  * where a photograph of a cellist has it (MODEL_NOTES.md, "The hair: drawn as it is played"). */
 const LEANS: Record<InstrumentName, [number, number, number]> = { violin: [12, 25, 55], cello: [47, 60, 74] };
 /** How far the hair gives in mid-bow at full pressure, in mm. */
-const HAIR_GIVES: Record<InstrumentName, number> = { violin: 5, cello: 4 };
+const HAIR_GIVES: Record<InstrumentName, number> = { violin: 3.5, cello: 3 };
 
 /** How far the stick leans with this much of the hair on the string, in radians. */
 export function stickLean(name: InstrumentName, share: number): number {
@@ -104,8 +104,14 @@ interface Hair {
 const STRANDS = 10;
 const HAIR_ENDS = [-1.587, 1.27];
 
+/** The underside of the stick at rest, in the violin's depth. */
+const camber = (x: number): number => 0.04 + 0.019 * (x + 0.16) ** 2;
+/** The stick stays at least this far off the hair (mm). */
+const CLEARS = 0.5;
+
 interface BowFlex {
   most: number; // how far the stick gives at full pressure, mid-hair
+  clearance: (x: number) => number; // from the contact line to the underside of the stick at rest
   strips: { mesh: THREE.Mesh; base: Float32Array; round: Float32Array }[];
   pressure: number; // smoothed applied weight, 0..1
   contact: number; // smoothed contact point, bow-local x
@@ -174,7 +180,7 @@ export function makeBow(name: InstrumentName = "violin", seenAt = Math.PI / 2, s
     // Follow the camber for every fitting, including the adjuster. Extra
     // cross-sections at the ends of the leather and button round their edges.
     function section(x: number, padding = 0): Station {
-      const y = 0.04 + 0.019 * (x + 0.16) ** 2;
+      const y = camber(x);
       const along = Math.min(1, (x - FLEX_TIP) / FLEX_SPAN);
       const diameter = size.head + along * (size.frog - size.head);
       const thickness = ((diameter * BOW_LENGTH) / (size.length * depth)) * thicker;
@@ -336,6 +342,7 @@ export function makeBow(name: InstrumentName = "violin", seenAt = Math.PI / 2, s
 
   const flex: BowFlex = {
     most: FLEX_MAX * depth * give,
+    clearance: (x) => camber(x) * depth,
     strips: sticks.map((mesh, i) => {
       const base = new Float32Array(mesh.geometry.getAttribute("position").array);
       const { position } = twice[i].geometry.attributes;
@@ -407,9 +414,11 @@ function shape(flex: BowFlex, contactX: number): void {
   const part = (at - tip) / (frog - tip);
   const on = THREE.MathUtils.smoothstep(flex.pressure, 0, 0.03);
   const pressed = HAIR_GIVES[hair.name] * mm * flex.pressure * 4 * part * (1 - part);
-  // Together they close the gap by as much as the stick would alone, so it does the rest. What is round faces the viewer.
+  // Together they close the gap by as much as the stick would alone, so it does the rest, and never comes down onto the hair, whose
+  // highest strand is the one at the fingerboard's edge. What is round faces the viewer.
   const closes = sag(at);
-  const rest = closes > 0 ? Math.max(0.15, 1 - (pressed * cos) / closes) : 0;
+  const highest = HAIR_THICK * mm + (pressed + on * share * width * sin) * cos;
+  const rest = closes > 0 ? Math.max(0, Math.min(closes - pressed * cos, flex.clearance(at) - highest - CLEARS * mm)) / closes : 0;
   const seenAt = lean + hair.seenFrom;
   const [faces, turns] = [Math.sin(seenAt), Math.cos(seenAt)];
   for (const { mesh, base, round } of flex.strips) {

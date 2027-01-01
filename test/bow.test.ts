@@ -95,6 +95,28 @@ describe("the hair as drawn", () => {
     expect(Math.abs(Math.max(...ribbon.map(({ along }) => along)) - half)).toBeLessThan(1);
   });
 
+  it.each(["violin", "cello"] as const)("never touches the stick of the %s, however hard it is pressed", (name) => {
+    let least = Infinity;
+    for (const share of [1, 0.92, 0.8, 0.57, 0.3, 0.1]) for (const pressure of [0.1, 0.5, 1]) for (const contact of [-1.4, -1, -0.5, -0.163, 0.3, 0.8, 1.1]) {
+      const bow = makeBow(name, Math.PI / 4, Math.PI / 12);
+      rollBow(bow, share, 1);
+      setBowFlex(bow, pressure, contact, 1);
+      const { hair, strips } = bow.userData.flex as { hair: { mesh: THREE.Mesh }; strips: { mesh: THREE.Mesh }[] };
+      const ribbon = hair.mesh.geometry.attributes.position;
+      const n = ribbon.count / 3; // at the head, at the string and at the frog
+      const highest = [0, 1, 2].map((k) => Math.max(...Array.from({ length: n }, (_, i) => ribbon.getY(k * n + i))));
+      const [tip, string, frog] = [0, 1, 2].map((k) => ribbon.getX(k * n));
+      const stick = strips[0].mesh.geometry.attributes.position;
+      for (let i = 0; i < stick.count; i++) {
+        const x = stick.getX(i);
+        if (x < -1.5) continue; // the head, where it is fixed
+        const hairY = x < string ? THREE.MathUtils.mapLinear(x, tip, string, highest[0], highest[1]) : THREE.MathUtils.mapLinear(x, string, frog, highest[1], highest[2]);
+        least = Math.min(least, (stick.getY(i) - hairY) * MM[name]);
+      }
+    }
+    expect(least).toBeGreaterThan(0.2);
+  });
+
   it("says how far it is seen to reach towards the bridge", () => {
     const bow = makeBow("violin", Math.PI / 4, Math.PI / 12);
     const reach = (share: number): number => {
