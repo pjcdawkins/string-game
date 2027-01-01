@@ -2851,6 +2851,15 @@ La Folia is level (wrong notes 5.7, 3.7). The violinist on bars 47 to 62 of the 
 
 The cello Prélude still starts at the heel and is at 0.34 on average: its slurs need the room. Whether a cellist would want two thirds there too has not been asked.
 
+### An octave up the D string
+
+The violinist heard "some distortion" in bars 61 to 70 of the Caprice, "might be 'not enough bow'". Two things:
+
+- *The fingering.* A slurred crossing costs the left hand 3 (`COST.slurredCrossing`) and being high up a low string hardly anything, so the slurred octaves D#6 D#5 and E6 E5 were all on the D string, 14 semitones up, with first position before and after and a tenth of a second to get there. So high a note wants the bow
+  right at the bridge. It could not get away in time for the low G# after it, and pressed that six times as hard as usual (force 7.4). Each semitone beyond the octave now costs 0.25 on any string but the highest (`HAND_COST.overOctave`): the octaves lie over two strings in fifth position. That G# has 4.2.
+  In the other pieces this moves one note (La Folia), and only the Caprice sounds different: crackles 1.3 to 0 a take, hiss 18.0 to 15.3, wrong notes 5.0 to 7.3. Those are slurs from one string to the next an octave lower.
+- *The limiter* is at work in a fifth of that passage and in none of the others measured: it is 7 dB louder than the theme. Not changed.
+
 ## The problem
 
 A bow attack does not automatically produce Helmholtz motion (the fundamental

@@ -208,9 +208,17 @@ describe("the Caprice", () => {
     expect(Math.min(...actions.flatMap((a) => a.contact ?? []))).toBeLessThan(0.88); // a p, where there is time
   });
 
+  it("plays slurred octaves across two strings, not far up a low one", () => {
+    expect(inBars(61, 64).filter((n) => n.string < 3 && n.stop > 0.5 + 1e-3)).toEqual([]);
+    const [high, low] = inBars(62, 62).filter((n) => n.name.startsWith("D#"));
+    expect(high.string).toBe(low.string + 1);
+  });
+
   it("does not slur from a note to the open string an octave below it", () => {
     const e6 = inBars(62, 62).findIndex((n) => n.name === "E6");
-    expect(inBars(62, 62)[e6 + 1]).toMatchObject({ name: "E5", string: 1 });
+    const e5 = inBars(62, 62)[e6 + 1];
+    expect(e5.name).toBe("E5");
+    expect(e5.stop).toBeGreaterThan(0);
   });
 });
 
