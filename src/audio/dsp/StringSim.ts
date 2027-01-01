@@ -221,6 +221,13 @@ const TILTED = 0.8;
 const HAIR_ROLLS_S = 0.03;
 const BLOCK = 128;
 
+/** Sul ponticello. The weight that it takes to keep a full note going grows steeply towards the bridge, so there an ordinary one only keeps
+ * the upper harmonics going: the glassy sound. But the string beyond the bow cannot be shorter than a few samples, which on a violin's E is a
+ * tenth of it, and the bow would play on as if it were there. So by as much as it is too far away it has less weight (`lighter` is the power: between 1 for the
+ * most weight a full note bears and 2 for the least it needs), but no less than `least` for its speed, if it had that, or a high note would not sound. And it is heard louder, as the same bow moves the bridge more from nearer (`louder`: by the whole of it in theory, and here by what the G and D do). From `from` (the distance as a share of the string that
+ * sounds) this comes in, and at `at` it is all there. Nothing is taken to be nearer than that, as the G and D hardly are. See MODEL_NOTES.md, "Sul ponticello". */
+const GLASS = { from: 0.07, at: 0.04, lighter: 1.5, louder: 0.6, least: 0.5 };
+
 // Terminating-node positions (fraction of the string from the nut) over which
 // a stopped finger releases into the open string as it nears the nut. With the
 // node at or below NUT_OPEN the string is fully open; the damping ramps back to
@@ -564,6 +571,7 @@ export class StringSim {
   private amp2 = 0;
   private ampMean = 0;
   private amp2Coeff = 0;
+  private readonly louderCoeff: number;
   // amplitude at which the tension-modulation detune is zero (the string sounds
   // exactly f0): the ordinario reference, from spec.nlAmp2Ref (see delayTargets).
   private nlAmp2Ref = NL_AMP2_REF_DEFAULT;
@@ -581,6 +589,8 @@ export class StringSim {
   private tgtGrip = 0;
   private tgtVel = 0;
   private tgtForce = 0;
+  private tgtLouder = 1;
+  private louder = 1;
   private vcKnee = 0.015;
 
   // per-sample intermediates carried from tickBridgeRead() to tickComplete()
@@ -619,6 +629,7 @@ export class StringSim {
     this.bowVelSm = new Smoother(0, sampleRate * 0.006);
     this.bowForceSm = new Smoother(0, sampleRate * 0.004);
     this.amp2Coeff = 1 - Math.exp(-1 / (0.03 * sampleRate)); // ~30 ms tracker
+    this.louderCoeff = this.amp2Coeff;
 
     this.output = new BodyOutput(sampleRate);
 
@@ -966,6 +977,18 @@ export class StringSim {
     return this.bowForce * (this.spec.bowWeight ?? 1);
   }
 
+  /** How much too far from the bridge the bow is, right at it on a short string: 1 is not at all (see GLASS). `dC` is the segment beyond the hair. */
+  private tooFar(dC: number): number {
+    const [pf, pb] = this.clampedPositions();
+    const sounds = this.effectiveRf() > 4 ? 1 - pf : 1;
+    const meant = (1 - pb) / sounds;
+    const near = 1 - ramp(meant, GLASS.at, GLASS.from);
+    if (!this.bowOn || near === 0) return 1;
+    const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    const is = ((dC + this.across + comp / 2) * 2 * this.spec.f0) / (this.fs * sounds);
+    return Math.max(1, is / Math.max(GLASS.at, meant)) ** near;
+  }
+
   private nutFade(): number {
     return ramp(this.fingerNode(), NUT_OPEN, NUT_OPEN + NUT_FADE);
   }
@@ -1117,7 +1140,10 @@ export class StringSim {
     this.rfSm.setTimeConstant(fingerTau);
     this.halfSm.setTimeConstant(fingerTau); // a half-press must not linger either
     this.tgtVel = this.bowOn ? this.bowVelocity : 0;
-    this.tgtForce = this.bowOn ? this.weight() : 0;
+    const tooFar = this.tooFar(tC);
+    const weight = this.weight();
+    this.tgtForce = this.bowOn ? Math.max(Math.min(weight, GLASS.least * Math.abs(this.bowVelocity)), weight / tooFar ** GLASS.lighter) : 0;
+    this.tgtLouder = tooFar ** GLASS.louder;
     this.pol2.beginBlock(this.bridgeLP, this.disp1.c, this.material);
   }
 
@@ -1201,6 +1227,7 @@ export class StringSim {
     rfSm.value += rfSm.coeff * (this.tgtRf - rfSm.value);
     bowVelSm.value += bowVelSm.coeff * (this.tgtVel - bowVelSm.value);
     bowForceSm.value += bowForceSm.coeff * (this.tgtForce - bowForceSm.value);
+    this.louder += this.louderCoeff * (this.tgtLouder - this.louder);
     const rf = rfSm.value;
     const vBow = bowVelSm.value;
     const weight = bowForceSm.value;
@@ -1461,7 +1488,7 @@ export class StringSim {
    * polarisation's share while one is ringing, times the impedance: the string's contribution to
    * the total bridge force. Valid after tickBridgeRead(). */
   get bridgeForce(): number {
-    return this.impedance * (this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge);
+    return this.louder * this.impedance * (this.pol2.active ? this.sAtBridge + this.pol2.bridgeForce : this.sAtBridge);
   }
 
   /** The second polarisation's share of the wave in bridgeForce (0 while it sleeps). */

@@ -1036,3 +1036,39 @@ describe("StringSim", () => {
     });
   });
 });
+
+describe("sul ponticello", () => {
+  /** The first harmonic's share of the sound (0 to 1) of a steady bow by the edge of its hair. */
+  const fundamental = (string: number, semis: number, bowPosition: number): number => {
+    const { spec } = STRINGS[string];
+    const sim = new StringSim(FS);
+    sim.setString(spec);
+    sim.bodyMix = 0; // the string itself: the body rings at some of these notes
+    if (semis) {
+      sim.fingerOn = true;
+      sim.fingerPressure = 1;
+      sim.fingerPosition = 1 - 2 ** (-semis / 12) - FINGER_RADIUS;
+    }
+    Object.assign(sim, { bowOn: true, bowVelocity: 0.25, bowForce: 0.45, bowHair: 0.35, bowPosition });
+    const f0 = spec.f0 * 2 ** (semis / 12);
+    let [re, im, all, n] = [0, 0, 0, 0];
+    const block = new Float32Array(128);
+    for (let k = 0; k < FS * 1.2; k += 128) {
+      sim.process(block);
+      if (k < FS * 0.5) continue;
+      for (let i = 0; i < 128; i++, n++) {
+        const turn = (2 * Math.PI * f0 * (k + i)) / FS;
+        re += block[i] * Math.cos(turn);
+        im += block[i] * Math.sin(turn);
+        all += block[i] ** 2;
+      }
+    }
+    return (2 * (re * re + im * im)) / (n * all);
+  };
+
+  it("thins the E and the A right at the bridge, as the D", () => {
+    for (const [string, semis] of [[1, 0], [2, 0], [2, 4], [3, 0], [3, 4]]) {
+      expect(fundamental(string, semis, 0.985), `string ${string}, ${semis} semitones up`).toBeLessThan(0.25);
+    }
+  });
+});

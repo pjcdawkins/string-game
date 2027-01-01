@@ -2940,13 +2940,34 @@ All of it is worked out once, when an instrument is first drawn. The pointer is 
 **Where the bow stops.** The bridge used to be drawn 7 mm up the string, where the bow's travel ends (`BOW_MAX`), so that the hair met its top. The violinist saw that as playing on the bridge, which would hiss, and the model does not. So the bridge is now drawn where the model's string ends.
 
 Then they asked for the bow to come nearer than that, for sul ponticello by hand. `BOW_MAX` is now 0.99, 3.3 mm from the violin's bridge to the middle of the hair and 7 on the cello. It was 0.978. The hair is drawn up to where its edge meets the crown. With a steady bow at forces of 0.5 and 0.9, all eight strings stay
-stable there and keep their note. But the piece of string between bow and bridge cannot be shorter than 2 samples in the model, which most strings reach at 0.96 to 0.98 and the E already at 0.94. Nearer than that, only the friction curve and the bridge's filter still change. On the violin's G and D and the cello's strings it gets brighter with a light bow (the G 1370 to 1720 Hz, the D 1560 to 2410, by the
-slope of the signal), on the A and E hardly. A stronger ponticello would need a finer step in time there, and the hiss of hair on the bridge. Pieces never go so near, and a finger stops where it did.
+stable there and keep their note. What it sounds like there: see "Sul ponticello". Pieces never go so near, and a finger stops where it did.
 On a phone, which is framed down to the bridge's feet, the strings are about 2% shorter for it.
 
 *Also asked for*: the lit line inside the edge less bright, and the corners of the sides less hard. Real sides are straight from plate to plate, but drawn so they looked cut from card; they now curve in a little.
 
 Birmingham's collection, which had the bows, has no violins, cellos or bridges. Photographs were measured, not copied.
+
+## Sul ponticello
+
+By hand the bow goes up to 0.99 of the string (`BOW_MAX`). A violinist: "it's pretty good on D and G and I'd like it to be properly consistent on A and E".
+
+**Why it was not.** The string between bow and bridge cannot be shorter than some 3 samples at 48 kHz. That is 3% of the violin's G and 4% of its D, but 9% of the E, and more of a stopped one. So on the E nothing changed from 0.92 on, and with the edge of the hair, as by hand there, it was a full note. The first harmonic's
+share of the sound, dB, with a bow of 0.25 and a weight of 0.45 at 0.975 of the string: G -29, D -15, A -13, E -32 but -2 a little further out at 0.96, and -2 on the E a third or a sixth up. All four strings of the cello are long enough: -16 to -32.
+
+**What it does now** (`GLASS` in `StringSim.ts`). A string sounds glassy near the bridge as the bow has not the weight for a full note there: the least that it takes goes as 1 / distance squared, and the most that it bears as 1 / distance. A bow that the model holds too far away by some factor therefore has less weight, by that factor to the power 1.5.
+It is heard louder by the power 0.6, as a bow so much nearer would be. Nothing is taken to be nearer than 4% of the string that sounds, which is about where the D is, so the G and D and the cello are hardly changed.
+
+| | first harmonic before | now |
+| --- | --- | --- |
+| G, D, open | -29, -15 | -29, -17 |
+| A, and a third up | -13, -13 | -16, -21 |
+| E, and a third up | -32, -2 | -11, -12 |
+| E, a sixth up | -2 | -7 |
+
+Level against the usual place: -7 to +2 dB on all four strings with that weight. Full notes among 200 at 0.975 and 0.99 (five weights, notes up to 17 semitones up, bow of 0.25): 75 before, 22 now, mostly very high or very heavy. `least` keeps some weight for the speed: without it light high notes were silent. A fast bow
+with next to no weight (0.15 at 0.5) is silent there on all of the strings, as it was on the G.
+
+**Not in it**: the hiss of hair on the bridge. Pieces are as they were, but for a few bars of the Caprice, as only it goes nearer than 7% of what sounds.
 
 ## The problem
 
