@@ -57,7 +57,7 @@ describe("a freely drawn bow", () => {
   it("does not hurry a stroke that a retake cuts short", () => {
     const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
     const stroke = (start: number): BowStroke => ({ notes: [{ midi: 69, start, end: start + 0.4, slurred: false, chord: false, event }], dir: 1, apart: true, staccato: false, quickest: 0.4 });
-    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
+    const style: BowStyle = { stress: "plain", articulation: "held", expressive: false, lighter: false, baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
     const strokes = Array.from({ length: 24 }, (_, i) => stroke(i * 0.4)); // all down bows
     const ends = strokes.map(({ notes: [n] }) => n.end);
     const { places, ends: cut } = planBow(strokes, ends, strokes.map(() => ({ gap: 0, last: 0.4, tied: false })), style);
@@ -96,7 +96,7 @@ describe("a freely drawn bow", () => {
 
   it("goes further from the bridge with a faster bow, and lighter for it, but not where it is loud", () => {
     const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
-    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
+    const style: BowStyle = { stress: "plain", articulation: "held", expressive: false, lighter: false, baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
     const drawn = (to: number, loud: number, wins = false): BowDistance => {
       const stroke: BowStroke = { wins, notes: [{ midi: 69, start: 0, end: 0.75, slurred: false, chord: false, event: { ...event, loud } }], dir: 1, apart: true, staccato: false, quickest: 0.75 };
       const actions: Action[] = [];
@@ -128,7 +128,7 @@ describe("a freely drawn bow", () => {
 
   it("comes in again where a slur gets loud on the way", () => {
     const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
-    const style: BowStyle = { stress: "plain", articulation: "held", baroque: false, seconds: (tick) => tick, dynamics: [{ tick: 0.5, loud: 2 }], draw: 1 };
+    const style: BowStyle = { stress: "plain", articulation: "held", expressive: false, lighter: false, baroque: false, seconds: (tick) => tick, dynamics: [{ tick: 0.5, loud: 2 }], draw: 1 };
     const stroke: BowStroke = { notes: [{ midi: 69, start: 0, end: 1, slurred: false, chord: false, event }], dir: 1, apart: true, staccato: false, quickest: 0.5 };
     const { distances } = drawBow([], [stroke], [1], style, [], [{ from: -1, to: 1, retake: false, takes: 0 }]);
     expect(distances.map((d) => d.time)).toEqual([0, 0.5]);

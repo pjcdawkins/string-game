@@ -4,6 +4,8 @@ composer: A. Corelli, arr. F. Kreisler
 source: https://musescore.com/user/33798709/scores/6033109, transcribed by David Bookstaber
 licence: CC BY-NC-SA 4.0
 key: D minor
+style: baroque
+bow: expressive
 stress: light
 time: 3/4
 tempo: 60
@@ -479,7 +481,7 @@ tempo: 70
 =  | Dm . .
 198 | {A4 E5}C#6/2 C#6/4
 =  | A . .
-199 | {D4 F5}D6/4t E6/8t {G3 B4 G5}D6/4.tr C6/16 D6/16
+199 | {D4 F5}D6/4t E6/8t {G3 B4 G5}D6/4.tr( C6/16 D6/16)
 =  | Dm . G7
 200 | {C5 G5}E6/2 E6/4
 =  | C . .

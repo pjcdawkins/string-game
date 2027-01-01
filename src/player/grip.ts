@@ -35,6 +35,14 @@ export interface Gripping {
   ahead?: number;
 }
 
+/** A very high note bears less weight for its speed as well, by the same law as GRIP.high: this is how much of `most`. None of it up to `from` (Hz) and all from `to` on: La Folia's D6 to A6 crackled, and a fifth less weight was enough to stop it.
+ * Lower down it would lighten the violin's dances from D5 on, which are approved as they are. */
+const VERY_HIGH = { from: 1050, to: 1150 };
+const bears = (freq: number): number => {
+  const share = Math.max(0, Math.min(1, (freq - VERY_HIGH.from) / (VERY_HIGH.to - VERY_HIGH.from)));
+  return 1 - share * (1 - (GRIP.high / freq) ** GRIP.power);
+};
+
 /** What it takes to grip a note of this pitch (Hz). */
 export const gripFor = (freq: number): number => Math.max(GRIP.least, GRIP.weight * Math.min(1, (GRIP.high / freq) ** GRIP.power));
 
@@ -66,14 +74,14 @@ function under(curve: Curve, strokes: Gripping[], own: Curve): Curve {
   return [...kept, ...own, ...after].sort((a, b) => a.time - b.time);
 }
 
-/** The bow's speed and weight, for strokes that grip. `length` is how much of the string sounds, at each time, and `freq` the note it sounds. On two `strings` the weight is shared, `share` of it on the second. `off` is how unsteady the arm is, as shares: the weight never wanders to less than it takes to grip. */
+/** The bow's speed and weight, for strokes that grip. `length` is how much of the string sounds, at each time, and `freq` the note it sounds: of two the lower, and `top` the higher, which bears less. On two `strings` the weight is shared, `share` of it on the second. `off` is how unsteady the arm is, as shares: the weight never wanders to less than it takes to grip. */
 export function grip(
-  { velocity, force, place, length, freq, strings = [], share: shared = [] }: Record<"velocity" | "force" | "place" | "length" | "freq", Curve> & { strings?: Curve; share?: Curve },
+  { velocity, force, place, length, freq, top = freq, strings = [], share: shared = [] }: Record<"velocity" | "force" | "place" | "length" | "freq", Curve> & { top?: Curve; strings?: Curve; share?: Curve },
   strokes: Gripping[],
   off: { speed: (time: number) => number; weight: (time: number) => number } = { speed: () => 0, weight: () => 0 }
 ): { velocity: Curve; force: Curve } {
   const [speedAt, weightAt, placeAt, lengthAt, freqAt] = [velocity, force, place, length, freq].map(valueAt);
-  const [stringsAt, sharedAt] = [strings, shared].map(valueAt);
+  const [topAt, stringsAt, sharedAt] = [top, strings, shared].map(valueAt);
   /** How much more weight it takes on two strings, `u` seconds into the stroke, for the one with less of it to have enough. */
   const forBoth = (time: number, u: number): number =>
     stringsAt(time) > 1 ? (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time))) : 1;
@@ -102,7 +110,7 @@ export function grip(
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
       const least = (gripFor(freqAt(time)) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
-      const most = (GRIP.most * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
+      const most = (GRIP.most * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
   }

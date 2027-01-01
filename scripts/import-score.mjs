@@ -1043,6 +1043,8 @@ const PIECES = [
       source: "https://musescore.com/user/33798709/scores/6033109, transcribed by David Bookstaber",
       licence: "CC BY-NC-SA 4.0",
       key: "D minor",
+      style: "baroque",
+      bow: "expressive",
       stress: "light",
       time: "3/4",
       tempo: "60",
@@ -1293,6 +1295,8 @@ const PIECES = [
     changes: [
       // as bar 47, or three grace notes would have 23 ms each
       ["31 | F5/8.( E5/16) {D5 E5 F5}E5/4..tr( D5/16)", "31 | F5/8( E5/8) {D5 E5 F5}E5/4..tr( D5/16)"],
+      // the end of the trill is in its bow, as in bars 3, 11, 31, 47 and 147
+      ["{G3 B4 G5}D6/4.tr C6/16 D6/16", "{G3 B4 G5}D6/4.tr( C6/16 D6/16)"],
       // the upbeat has its own bow, so that the variation can start on a down bow
       ["160 | D5/2^ r/8. A4/16(", "160 | D5/2^ r/8. A4/16"],
       ["161 | mp D5/8) A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu(", "161 | mp D5/8 A4/8'( D4/8') D5/8tu( C#5/8) E4/8'( A3/8') C#5/8tu("],

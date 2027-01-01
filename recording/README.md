@@ -209,7 +209,7 @@ changed bow, bar 21.
 ## Style
 
 Conventions that belong to one kind of music are used only if the score names it, with
-a line `style: baroque`. A score without one, Brahms say, gets none of these:
+a line `style: baroque`. A score without one, Brahms say, gets none of these. The bow of it, with its breaths, light notes and light up bows, can be had alone with `bow: expressive`, as La Folia has (MODEL_NOTES "An expressive bow"):
 
 - Steps are "on" and leaps "off", where strokes are lifted. Separate bows are joined
   when the line moves by step and either note is quick (0.2 s or less), so the Giga's
@@ -306,7 +306,7 @@ the D4 before it, and called 1 to 2 dB fine; and they suggested that where one t
   A note gets at least half its bow, and notes under 0.3 s, which have less time to bloom, are corrected less.
 - A stronger beat on a joined bow change may rise 4 dB in all. What the note gains by itself comes off the beat's stress, up to half of it.
 
-In a baroque score each stroke is also held against the line around it when the bow is planned (`LINE` in `bowing.ts`): MODEL_NOTES "An even line". The plan hears each note as the bow will really draw it (`EAR`): "The violin's line by ear", which the cello has too.
+Each stroke is also held against the line around it when the bow is planned (`LINE` in `bowing.ts`): MODEL_NOTES "An even line". The plan hears each note as the bow will really draw it (`EAR`): "The violin's line by ear", which the cello has too.
 
 `even` (`--even`, 0.8 by default, 0 for not at all) goes further, and evens out the whole line (`evenLine`). The user heard "jerkiness between notes" in the Allemanda. It is not from the timing or the swells: with either off, the joins measure
 the same. Nor are there gaps: under a slur on one string the level dips by 0.3 dB. But two notes next to each other differ by over 4 dB in the median, and by over 8 dB at 1 join in 5, mostly as the violin itself is louder on some notes: which note
@@ -781,7 +781,7 @@ Wrong notes over 20 seeds: Menuets 0.3 +- 0.1 of 406, Gigue 0.1 +- 0.1 of 218, A
 - *Where one variation runs into the next* (2 into 3, the theme's upbeat into 9, 9 into 10, 11 into 12) the later one is `joined`. After the others the player holds the last note a little, and breathes for 0.2 s.
 - *`span: 3`.* It counts in the piece's last metre, 3/4, so it is nine quarters in every metre: 5 s at the quickest tempo, and two bars of the longest, 9/8. The swell turns once every 2 to 5 bars, and only the grandest, in Var. 6, reaches 4 dB.
 - *Tempos* are the source's. It lasts 496 s, not 488. Within a variation the bars go at 94 to 102% of what is written, but for the last.
-- *No `style: baroque`*, as this is Kreisler's Corelli: that would change the trills and the bow as well. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
+- *At first no `style: baroque`*, as this is Kreisler's Corelli. It has it since, as the user preferred that blind in four passages of five, and with it `bow: expressive`, which has a fuller tone than the bow of the pieces by Bach. A score with a full close in it settles at its closes as the dances do, whatever its style (`settles` in `plan.ts`).
 - *Grace notes that open a section* belong to it. The hold at the end of Var. 12 fell on those of the Finale, not on the chord with the fermata: the first bar was at 82% of its tempo, and is now at 96%.
 
 3.8 +- 0.4 notes of 2698 go wrong in a run, over 10 seeds, and 4.2 +- 0.6 without all this.
