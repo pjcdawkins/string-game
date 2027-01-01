@@ -1006,16 +1006,14 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     retake: boolean;
     before: Way | null;
   }
-  /** Of all ways to a place on the hair, the cheapest is kept. `way` makes it, if it is that: there are many. */
+  /** Of all ways to a place on the hair, the cheapest is kept. There are millions in a long piece, so none is made before it is known to be that. */
   const cells = 2 * Math.ceil(BOW_LIMIT / HAIR.compare) + 3;
   const none = (): (Way | undefined)[] => Array.from({ length: cells }, () => undefined);
-  const keep = (ways: (Way | undefined)[], x: number, cost: number, way: () => Way): void => {
-    const cell = Math.round(x / HAIR.compare) + (cells >> 1);
-    const there = ways[cell];
-    if (!there || cost < there.cost) ways[cell] = way();
-  };
+  const cellOf = (x: number): number => Math.round(x / HAIR.compare) + (cells >> 1);
+  const cheaper = (ways: (Way | undefined)[], cell: number, cost: number): boolean => cost < (ways[cell]?.cost ?? Infinity);
   const found = (ways: (Way | undefined)[]): Way[] => ways.filter((way) => way !== undefined);
   const spots = Array.from({ length: Math.round((2 * BOW_LIMIT) / HAIR.set) + 1 }, (_, i) => i * HAIR.set - BOW_LIMIT);
+  const spotCells = spots.map(cellOf);
   let ways: Way[] = [];
   strokes.forEach((stroke, k) => {
     const { dir, notes: [first] } = stroke;
@@ -1026,8 +1024,11 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     const starts = none();
     const twice = k > 0 && dir === 1 && strokes[k - 1].dir === 1 && !first.again;
     const carriedOn = twice && style.expressive ? PLANNING.stopped : 0;
-    for (const w of ways) keep(starts, w.to, w.cost + carriedOn, () => ({ to: w.to, cost: w.cost + carriedOn, from: w.to, retake: false, before: w }));
-    if (!k) for (const x of spots) keep(starts, x, 0, () => ({ cost: 0, from: x, to: x, retake: true, before: null }));
+    for (const w of ways) {
+      const cell = cellOf(w.to);
+      if (cheaper(starts, cell, w.cost + carriedOn)) starts[cell] = { to: w.to, cost: w.cost + carriedOn, from: w.to, retake: false, before: w };
+    }
+    if (!k) for (const x of spots) starts[cellOf(x)] = { cost: 0, from: x, to: x, retake: true, before: null };
     else if (!joins[k - 1].tied) {
       const { gap, last: sounds } = joins[k - 1];
       const beat = first.event.beat;
@@ -1038,14 +1039,15 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
       const most = Math.max(0, Math.min(GIVEN_UP * sounds, sounds - LEFT_S));
       // there is often no time for any
       const inTime = breathes || Math.max(0, retakeTime(0) - gap) <= (first.again ? 0 : most);
+      const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.expressive && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
       for (const w of inTime ? ways : []) {
-        for (const x of spots) {
+        for (const [i, x] of spots.entries()) {
+          if (!cheaper(starts, spotCells[i], w.cost + place)) continue; // whatever time it takes only adds to that
           const takes = retakeTime(Math.abs(x - w.to) / (2 * BOW_LIMIT));
           const missing = breathes ? 0 : Math.max(0, takes - gap); // the music makes room for a breath
           if (missing > (first.again ? 0 : most)) continue;
-          const place = first.again ? PLANNING.again : gap > REST_S || (twice && !(style.expressive && !breathes)) ? PLANNING.welcome : breathes ? breath : strong;
           const cost = w.cost + place + (missing ? (PLANNING.shorter * missing) / sounds : 0) + (breathes ? PLANNING.air * Math.max(0, takes - gap) : 0);
-          keep(starts, x, cost, () => ({ cost, from: x, to: x, retake: true, before: w }));
+          if (cheaper(starts, spotCells[i], cost)) starts[spotCells[i]] = { cost, from: x, to: x, retake: true, before: w };
         }
       }
     }
@@ -1090,14 +1092,17 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
       for (const { hair, cost } of uses) {
         const to = s.from + dir * hair;
         if (Math.abs(to) > BOW_LIMIT + 1e-9) continue;
+        const cell = cellOf(to);
+        if (!cheaper(next, cell, s.cost + heel + cost)) continue;
         const total = s.cost + heel + cost + misplaced(s.from, to);
-        keep(next, to, total, () => ({ from: s.from, to, retake: s.retake, before: s.before, cost: total }));
+        if (cheaper(next, cell, total)) next[cell] = { from: s.from, to, retake: s.retake, before: s.before, cost: total };
       }
       // or all that is left of the hair, if that is too little even so
       const left = dir * (dir * BOW_LIMIT - s.from);
       if (left > 0.02 && left < slowest) {
         const total = s.cost + heel + unevenness(Math.log(left / travel));
-        keep(next, dir * BOW_LIMIT, total, () => ({ from: s.from, to: dir * BOW_LIMIT, retake: s.retake, before: s.before, cost: total }));
+        const cell = cellOf(dir * BOW_LIMIT);
+        if (cheaper(next, cell, total)) next[cell] = { from: s.from, to: dir * BOW_LIMIT, retake: s.retake, before: s.before, cost: total };
       }
     }
     ways = found(next);
