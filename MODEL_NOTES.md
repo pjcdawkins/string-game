@@ -689,7 +689,7 @@ Notes over the line by more than 3 and 5 dB, before and with this: Allemanda 50,
 All 14 pieces, notes a take, 2 takes, before and with this: wrong 15.5 and 17.5, which is chance (all of it is in the Giga, where 8 takes give 2.5 and 2.4), small second slips 191.5 and 177.5, not speaking 79.5 and 76.5, small crackles 18.5 and 21 (the Allegro assai 1 and 3.5). The Giga hisses a little more (3.3 for 1.5, 8 takes). Not yet judged by ear.
 The first measurements above were made with short strokes slow to start by mistake (`UP.most` 1.6 for 0.4). With that put right they swell by 2.3 dB in the Allemanda, and by 1.5 with all of this. Without `PROMPT` it is still 2.3, and there are more second slips.
 
-Not solved: the Giga and the Allegro assai, whose quick notes are hardly more even. A slurred A4 or B5 that goes by in 0.13 s can still be 6 dB over (Allemanda 14:2.88 and 14:4.88): what the plan expects of a new bow or a quick note is off by some 2 dB. At first only baroque pieces for the violin had this; the cello has the plan too now, without `PROMPT` (see below). La Folia and the Caprice, whose line is less even still (93 and 67 notes 5 dB over), as they were.
+Not solved: the Giga and the Allegro assai, whose quick notes are hardly more even. A slurred A4 or B5 that goes by in 0.13 s can still be 6 dB over (Allemanda 14:2.88 and 14:4.88): what the plan expects of a new bow or a quick note is off by some 2 dB. At first only baroque pieces for the violin had this; the cello has the plan too now, without `PROMPT` (see below). La Folia and the Caprice, whose line is less even still (93 and 67 notes 5 dB over), came later: "The line in any style".
 
 **An ear for brightness** (`levelOf` in `loudness.ts`). One note still blurted in every version of the cello's Sarabande: the B3 that starts bar 6. Its fundamental is weak on this body and its partials from 500 Hz to 2 kHz some 10 dB stronger than the A3's before it. By its level the player took it for dull, and gave it 3 dB more bow.
 So each note is now judged by its loudness to the ear: what its partials do to the ear's filters (after Moore and Glasberg, simplified), each of which answers with the power 0.2, added up. Against the notes a violinist had marked as blurting or too loud in four pieces, loudness in the clips they heard tells them from the others better than level does (area under the curve 0.95 for 0.89, and 0.97 for 0.79 in the violin's Allemanda).
@@ -705,12 +705,108 @@ Marked by the user on passages of three pieces, notes too loud or blurting, befo
 - Four times was too few: a run in the Allemanda that came by F4 four times had its triplets played at 0.32, 0.10 and 0.22 of the speed. The test with the marked notes found that.
 - *With one bow to a note the bow goes as far back as it went*, so the line cannot go faster than the pedal for long. Asked to, both sank to what suited the pedal, and the climax of the Prelude with them (5 dB). So only 0.6 of the difference is asked of the speed (`ALTERNATE`) and the rest comes with the weight, which makes the line brighter more than louder; and the line as a whole is drawn towards the level of the first plan (`ANCHORED`), or a passage sinks in company, as each note is compared with its neighbours only. Without that the Allegro had 8 to 10 wrong notes a take, and with it 1.5.
 - In the slurred bars of the Allegro the line is 2.5 dB over the figure, and was 0.6 under it. In the Prelude it is level with the pedal at the end and a little under it before. Two recordings of the Prelude have them level too, but the open string rings on under the line there and that measure cannot tell. "Nice improvements".
-- It applies in four places: there, in the Prelude's bars 13 and 14, and in the cello's Courante at 14 and 36. Only in baroque pieces so far.
+- It applies in four places: there, in the Prelude's bars 13 and 14, and in the cello's Courante at 14 and 36. Later in any style, with two limits: see "The line in any style".
+- Where the line is written as a second voice and the first one rests, as in the Prelude's bars 33 to 36, it is not brought out: the bow takes the loudness of the rest. Put right, the line came up by 1 to 2 dB against the pedal there, but the plan changed in all of the piece: the bow was lifted in the middle of bar 14, a hole of 77 ms. With a higher price for that (`PLANNING.lifted`)
+  the hole went, but there were 7.2 small crackles a take for 3.5, and the price itself cost the Allegro assai wrong notes (4.7 for 2.5, at ten times the price). Left as it was.
 
 All 14 pieces, notes a take, 2 takes, main before any of the even line and with all of it: blurts 144 and 33 (21 of them in La Folia, which is not planned so), lines too loud 44 and 14, second slips 217 and 186, hiss 60 and 54, wrong 20.5 and 21, not speaking 87 and 82. The Caprice has 4.7 and 3.5 wrong notes over 6 takes, the Giga 1.0 and 2.0 (+- 0.4).
 The price is in the Allegro assai: 15 notes hiss for 6.5, and 7.5 have small crackles for none, mostly soft notes of a pedal just after one that is brought out. With 3 dB for the line and not 5 it is 10 and 5, but the line is a third less clear.
 
 *Tried:* a cost for strokes softer than the line (`LINE.softer` 0.1). It evened the line, but the B still blurted for the user, and it forbids what was fine.
+
+**The line in any style.** All of this was for baroque pieces only, as "in a modern style slurs take too much of the bow". Tried rule by rule on La Folia (Corelli and Kreisler), the Caprice, the carol and the double stops. That reason no longer holds: light notes by themselves still cost the Allemanda 11 retakes for 5 if it is played in a modern style, but with the plan by ear it has 1 or 2.
+
+| Rule | Beyond baroque | |
+|---|---|---|
+| The plan by ear (`EAR`) | yes | does most of it |
+| Into the beat (`INTO_BEAT`) | yes | new bows over 6 dB louder than the slur before: La Folia 29 a take, 30 without the rule, 16 with it. Nothing either way in the others |
+| A prompt start (`PROMPT`) | yes | notes that swell late: La Folia 8.5 without, 5.5 with it; the Caprice 6.0 and 4.3 |
+| A line over a pedal (`background.ts`) | yes, in one place | La Folia's bar 135, a scale over the open G: 6 dB under the pedal before, 4 now |
+| Light notes (`LIGHT`) | no | less even (La Folia 63 notes over the line for 53), and 13 notes of the carol fell 5 dB under it for 2 |
+| The way back shared in runs (`RUN`), the leaned bass (`BASS`) | no | nothing gained |
+
+Breaths, retakes, lifts, trills, the lever of the bow and the hand in first position were left as they are: that is style.
+
+Other music found what the dances had not:
+- *A tremolo is no melody.* In La Folia's variation 4 a slow melody is held over a tremolo, and the pedal rule took the tremolo for the line: 5 dB more. What goes by under a higher note that is held is now left alone. It was also led on over rests and from one phrase into the next (bars 24 to 27), so a rest ends it.
+- *Evening alone makes a player timid.* Too loud costs far more than too soft, so all strokes sank together: La Folia by 2.5 dB, a test line to less than half its bow speed, and the long bows of variation 4 to a fifth. Each round now asks for part of it back (`KEPT`), and the median speed is what it was (0.37 for 0.36).
+- *The beat went with the blurts.* With 0.3 of the stress allowed for, a `light` or `strong` stress could hardly be told from a `plain` one, as there are no light notes to set off the beats. So the stress counts in full.
+- *A high D6, a sixteenth, was to be brought up to the line with five times the usual speed.* The arm now has a top speed (`FASTEST`).
+
+The second and third are for other styles only, for the baroque pieces were approved without, and all 11 are planned exactly as before. They may want it too: the line of the Allegro assai sinks by up to 10 dB in bars 50 to 62.
+
+Notes a take, 6 takes, before and with this. "Over" is by loudness to the ear, against the notes within a second or so:
+
+| | La Folia | Caprice | God Rest You Merry |
+|---|---|---|---|
+| over the line by 5 dB | 125 and 69 | 164 and 123 | 0 and 0 |
+| under it by 5 dB | 237 and 116 | 193 and 139 | 3 and 2 |
+| swell late (small blurts) | 18.7 and 5.5 | 8.8 and 4.3 | 1.2 and 0 |
+| lines too loud | 7.8 and 4.0 | 3.8 and 1.2 | 0 and 0 |
+| hiss | 10.0 and 12.5 | 14.7 and 23.7 | 0 and 0 |
+| wrong | 7.2 and 7.7 (+- 1.0, 0.7) | 4.0 and 3.0 (+- 0.4) | 0 and 0 |
+| downbeats over what is off the beat (dB) | 2.9 and 2.1 | 1.5 and 1.2 | 2.0 and 1.3 |
+
+(In the violin's dances that last is 2.4 to 2.5.) The character of a variation decides nothing so far: every one but the second (3 and 4 notes over) and the eleventh, which had none, is more even.
+
+*Heard* (one violinist, clips of one take each, equally loud, and they knew which was which): better with this in La Folia's variations 1, 4 and 7 and the Caprice's 11, no difference in variation 3 and the carol, worse nowhere. One note was marked as too loud, the C5 at 28:1.5 in variation 1.
+
+The price: the Caprice hisses more, mostly on B6 to F7, and its F7 in bar 78 crackles too (put right since: "Weight on very high notes"). Some faults come back: La Folia's A4 in bar 49 is an octave high in half of the takes or more; the long trill in La Folia's bar 199 starts without a clear pitch in all takes, as its slur now grows into the beat and begins with less bow; the A3 in the Caprice's bar 87, weak before, goes wrong in all 6; and its D6 on the downbeats of bars 91 to 95 jumps an octave in 4 of 18.
+
+*Planning time.* The plan for La Folia took 10 s in Node with this and 3.5 before. Each stroke looked through all the marks and notes of the piece, and each move through all the others. Without that it was 4.4 s, and the plans are the same. With an expressive bow the piece is planned twice, the second time with room for its breaths, and then La Folia did not start within the 8 s that the smoke test gives it.
+So the first time stops at the breaths, notes are looked up by when they sound (`during.ts`), and no way for the bow is made that cannot win: 4.8 s, for 3.6 on main, on a fresh start. Again no plan has changed.
+
+*Tried:*
+- The notes that are stopped very high compared with each other only, as they are soft by nature: wrong notes in La Folia's Finale went from 1 to 8, and the Caprice was less even.
+- No more than 3 dB (or 6) over the first plan for any stroke: as much hiss, and a third of the gain lost.
+- A floor under the line, 3 dB below the usual level: it brings nothing once the whole is kept as loud.
+
+*La Folia in baroque style*, as the user is open to it. 2 takes, on top of this. "Bow": the breaths, light notes, lever and lighter up bows; "all": also the trills, first position and discreet shifts, which is `style: baroque`; "more": also `articulation: lifted` and `stress: strong`.
+
+| | now | bow | all | more |
+|---|---|---|---|---|
+| over the line by 5 dB | 69 | 67 | 58.5 | 100.5 |
+| hiss | 12.5 | 9.5 | 6.0 | 3.0 |
+| wrong | 7.7 | 9.5 | 4.5 | 8.0 |
+| retakes | 44 | 61 | 60 | 55 |
+
+So nothing in the sound spoke against it. (Here the whole was kept as loud as in the other styles.)
+
+**An expressive bow** (`bow: expressive`, `BOWS` in `bowing.ts`). Of those the user chose "bow" in all four passages (the theme, variations 2 and 6, the Finale): "seems to help everywhere", and named it. It is a choice of its own now, which baroque pieces have anyway, and La Folia has it. The trills, the fingering and the shifts stay as they were.
+It is not for every piece as it is: with it the carol has 13 notes 5 dB under the line for 2, and the Caprice is a little less even (134 notes over the line for 123). Neither was heard.
+
+**The Finale of La Folia** was "quite distorted" in every version, and long high notes were marked: D6, F6 and A6. Two faults:
+- *Two octaves up the D string.* Kreisler's broken chords are written in small notes, {D4 F5}D6. Counted as a slur, each string that they crossed was dear, so all of the chord stayed on the D string, with a quarter of it left to sound, and the long notes after it high on the A. Small notes that leap by more than a fourth roll over neighbouring strings now (`CHORD_LEAP`), and the long notes are on the E.
+  It was not for want of reach: with the first finger on F5 the D6 is 56 mm away. At rest a violinist's first and fourth fingers stand an octave apart on neighbouring strings from half position up (73 mm), a ninth is a stretch that everyone can do, and large hands have tenths with ease. The player's hand agrees, but for a major tenth in first position, which is 118 mm and out of its reach (112). No piece asks for one.
+- *Weight on very high notes* (`VERY_HIGH` in `grip.ts`). Even on the E string the D6 and the A6 of bar 203 crackled, the A6 for 30 to 140 periods in any version. With a fifth less weight nothing did. What a string needs at least goes down with the pitch in `GRIP`, but the most that it bears did not. Now it does, by the same law, from 1050 Hz up.
+  On two strings the higher note decides: small gains, crackles 0.8 to 0 a take in La Folia and 2.5 to 1.3 in the Caprice (6 takes).
+  In the same go the Caprice hisses as little as before the evener lines: 14.5 notes a take, for 23.7, and 14.7 on main. In the baroque pieces it changes one note, the D6 in bar 41 of the Allegro assai, by 0.1 dB at most. From 520 Hz up, as in `GRIP`, it would lighten the violin's dances from D5 on.
+
+The user preferred this, but: "cleaner, but still distorted throughout", and "possibly more boring". Three more causes, none of which the checks for slips and crackle could show:
+- *Half the bow.* The long notes had 10 to 20% of the fastest bow where main had 20 to 30. Into the beat compares each new bow with the end of the last, and took the open D of the chord, 15 dB louder than the D6 before it, for the jump. Small notes on the way are not the line now (`passing`).
+- *A long note starved for a short one.* They share one way and back of the bow, so if the short one is held back the long one has to slow down as well: nothing is more even, both are only less. A note too soft cost nothing down to 3.5 dB, and now from 0.9 (`LINE.notSofter`, not in baroque pieces). That helps everywhere: in La Folia 58 notes over the line for 67, and 88 under it for 111 (2 takes).
+- *Chords that were none for the bow.* Those written in small notes start a fresh down bow from the heel now, as rolled ones do (`writtenOut` in `doublestops.ts`). The Finale comes out 5 dB louder.
+- *Quick notes got more bow than they can use.* In the Caprice's variation 7 the first notes of its slurs, 0.08 s each, had twice the bow to come up to the line, and 2.7 a take jumped an octave there, for 0.2. A bow with any note under 0.1 s gets no more than it had (`GONE_S`). With 2 dB more the two pieces are a little more even, but the Caprice had 5 to 6 wrong notes.
+
+La Folia, 6 takes, main and with all of it (also what follows): over the line 125 and 63, under it 237 and 149, late swells 18.7 and 2.5, lines too loud 7.8 and 1.0, hiss 10.0 and 8.0, wrong 7.2 and 5.8. The Caprice: 164 and 115, 193 and 146, 8.8 and 4.7, 3.8 and 2.0, 14.7 and 17.0, 4.0 and 4.0.
+To find the breaths the plan is rehearsed twice, not six times (`EAR.sketched`): La Folia takes 4.3 s on a fresh start.
+
+The end of the trill in bar 199 is slurred to it, as in bars 3, 11, 31, 47 and 147. In the source it is not.
+
+*A hole in the violin's body.* At 1166 Hz, next to D6, the body gives 23 dB less than around it, where the measured resonances end and the random ones begin: these happen to cancel there. So a D6 is nearly all overtones, its second 16 dB over the first, whatever the bow does, and each D5 and D4 lacks a partial. The violin that was measured has a dip there too, but of 13 dB, at 1200 Hz.
+With one resonance changed (1161.8 Hz, from 0.15 to -0.7, `FILLS` in `scripts/body/wood.py`) the D6 has 15 dB more, and little else moves by over 1 dB. It changes the sound of every piece for the violin, if slightly, and the user preferred it both in the Finale and in the violin's Sarabanda.
+Wrong notes in the five violin pieces by Bach, 4 takes, before and with it: 0 and 0, 0.3 and 0.3, 0.5 and 0, 1.8 and 1.5, 2.0 and 3.0. They differ from before by this alone; the cello's do not at all.
+
+*Baroque after all.* "It's possible that the Baroque version sounded more characterful?" Blind, the bow alone against the whole style, with the same full tone: the whole style in four passages of five (the theme, variations 5 and 6, the Finale), the bow alone in variation 9. So La Folia has `style: baroque` and `bow: expressive` now. The pieces by Bach have the `baroque` bow, which is lighter: what keeps a piece as loud and its long notes as broad is for the other (`lighter`).
+In that style the hand pays for each note above first position, and the tremolo of variation 4 paid again with each note, until the melody over it was let go. To go on with a tremolo is to stay.
+
+**The whole bow** (`SINGS` in `bowing.ts`). Of the Finale, again: "still a little bit distorted", "not enough bow. Does the player use the full bow or stop short of the heel/point?" It started at the heel, and stopped short: 41 to 50% for half notes of 1.7 s and more, at 11 to 18 cm/s. They were C#6 and E6, which ring out on this violin, and were kept in the line by a bow that crept.
+"A very typical violin teacher nag is, 'Why not use the full bow? Bows are expensive.'" And: "we typically do use 90%+ of the bow a lot of the time". So a stroke of a second or more is to have 95% of the hair at f, less if softer, and goes further from the bridge instead. One that is cut short for a lift arrives all the same. In La Folia bows of over a second use 80% in the median, 61 before all this, and in the Finale mostly 80 to 96.
+- It costs nothing: 59 notes over the line for 57, 5.2 wrong for 4.5 (6 takes, +- 0.7). The Finale and the theme are 1 to 2 dB louder.
+- Not on two strings: the bow has no room to go out there. Variation 4, soft, with a tremolo, came out 5 dB louder, with 27 notes over the line for 7.
+- "If the bow stroke is pure enough then it'll 'project' better than the more forced sound." A fifth less weight on these notes changed next to nothing: they were near the least that the string takes already.
+- Also under a trill. Without the whole bow for slurs with a note under 0.1 s, trilled long notes lose up to half of theirs (bar 3: 0.62 to 0.46). Wrong notes 3.3 a take for 5.8, but nearly half of that is one A5, in bar 176, that changed by chance, and the Caprice had 4.5 for 4.0.
+The user preferred it, "though it's a subtle difference".
 
 **The violin from the air** (`CARRIES_AT_FIRST`). In a blind test two bow changes of the Corrente were heard as "harsh" and "an excessive accent": the B4 in bar 18 and the G4 in bar 45. Both start from the air, after a short lift. The bow landed with all of its weight and the bite (`KEY_ATTACK`) at a sixth of its speed:
 3.5 times what goes with that, by weight times distance over speed, where 1.5 is the most now. That goes for each new stroke of the violin without the give of an elastic wrist, so for the quickest ones from the arm too. It is the ceiling of the slurs above, at a new bow. Notes a run, 2 or 3 takes, on main and with it:

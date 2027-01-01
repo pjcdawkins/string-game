@@ -386,4 +386,10 @@ describe("tuning two notes together", () => {
     const { notes } = planPerformance(sarabanda, { together: "pure" });
     for (const n of notes) if (n.stop === 0) expect(OPEN_FREQ).toContain(n.freq);
   });
+
+  it("rolls a chord that is written out in small notes over the strings, and leaves thirds in the hand", () => {
+    const strings = (bar: string): number[] => planPerformance(parseScore(`time: 3/4\ntempo: 70\nkey: D minor\nsection A\n1 | ${bar}`)).notes.map((n) => n.string);
+    expect(strings("{D4 F5}D6/4 D6/4. E6/8")).toEqual([1, 2, 3, 3, 3]); // as at the end of La Folia: it went two octaves up the D string
+    expect(strings("{A4 E5}C#6/2 C#6/4").slice(0, 3)).toEqual([2, 3, 3]);
+  });
 });

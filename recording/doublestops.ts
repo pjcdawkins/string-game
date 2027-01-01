@@ -30,6 +30,7 @@ import { BRIDGE_SHARE, COST, MAX_STOP, STANDS_OUT, contactFor, mordentNotes, tri
 import { SHORT, levelOf, noteLevel } from "./loudness";
 import { CATCH } from "../src/player/wrist";
 import { keyRamp } from "../src/player/keyAttack";
+import { during } from "./during";
 import { drawBow, evenLine, evenOut, firmlyInto, letIn, liftAfter, lineStrokes, markLight, leanOnBass, mostGentle, planBow, SLOW_TO_SWING, reachSteps, staccatoLift } from "./bowing";
 import type { BowStyle, Join, LineNote, BowDistance } from "./bowing";
 import type { Strung } from "./strings";
@@ -170,12 +171,12 @@ function pureWith(freq: number, other: number): number {
  * keeps its fixed place, so the same note can differ by up to a comma nearby.
  */
 function tuneTogether(on: Strung, notes: PlannedNote[]): void {
-  const settled = new Set<PlannedNote>();
+  let settled: PlannedNote[] = []; // those that may not be over
   const anchor = (n: PlannedNote): number => (n.stop === 0 ? 2 : /^[A-G]\d/.test(n.name) && on.names.includes(n.name[0]) ? 1 : 0);
   const order = [...notes].sort((a, b) => a.start - b.start || anchor(b) - anchor(a) || a.freq - b.freq);
   for (const n of order) {
-    const other = n.stop > 0 && [...settled].find((o) => o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
-    settled.add(n);
+    const other = n.stop > 0 && (settled = settled.filter((o) => o.end > n.start)).find((o) => o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+    settled.push(n);
     if (!other) continue;
     n.freq = pureWith(n.freq, other.freq);
     n.stop = 1 - on.freq[n.string] / n.freq;
@@ -214,15 +215,18 @@ function pulledApart(on: Strung, n: PlannedNote, other: PlannedNote, bowAt: (tim
  */
 function placeByEar(on: Strung, notes: PlannedNote[], bowAt: (time: number) => { speed: number; distance: number }): void {
   const off = new Map<PlannedNote, number>(); // cents the finger is from its place in `freq`
+  let recent: PlannedNote[] = []; // those that may not be over, or only just
   for (const n of [...notes].sort((a, b) => a.start - b.start || Number(b.stop === 0) - Number(a.stop === 0) || a.freq - b.freq)) {
-    const other = [...off.keys()].find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
-    const again = [...off.keys()].find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
+    recent = recent.filter((o) => o.end > n.start - 1e-5);
+    const other = recent.find((o) => o.string !== n.string && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6);
+    const again = recent.find((o) => o.string === n.string && o.freq === n.freq && Math.abs(o.end - n.start) < 1e-6);
     let cents = 0;
     if (n.stop > 0 && other) {
       cents = again && off.get(again) ? off.get(again)! : off.get(other)! + pulledApart(on, n, other, bowAt);
       n.stop = 1 - (on.freq[n.string] / n.freq) * 2 ** (-cents / 1200);
     }
     off.set(n, cents);
+    recent.push(n);
   }
 }
 
@@ -248,7 +252,6 @@ export interface VoicesPlan {
   actions: Action[];
   compromises: string[];
   retakes: number;
-  breaths: Breath[];
   /** When each tick is played, at the tempo the body allows. */
   seconds: (tick: number) => number;
   shifts: number; // of the left hand
@@ -268,7 +271,7 @@ export function planVoices(
   passages: Passage[] = [],
   slides = 0,
   { ring, chords }: { ring: Ring; chords: Chord[] } = { ring: "off", chords: [] }
-): VoicesPlan {
+): { breaths: Breath[]; finish: () => VoicesPlan } {
   const strict = style.seconds;
   const compromises: string[] = [];
   const where = (e: Event): string => `bar ${e.bar}, beat ${+e.beat.toFixed(2)}`;
@@ -349,6 +352,9 @@ export function planVoices(
   let choices: Choice[] = [{ cost: 0, held: [], steps: [], from: null }];
   ticks.forEach((t, index) => {
     const fresh = groups.get(t)!;
+    // a chord written out in small notes lies across the strings, as a rolled one does
+    const before = index ? groups.get(ticks[index - 1])! : [];
+    const broken = before.some((n) => notes[n].event.grace && Math.abs(notes[n].midi - notes[fresh[0]].midi) >= CHORD_LEAP);
     const best = new Map<string, Choice>();
     const has = index ? strict(t) - strict(ticks[index - 1]) : 0;
     let least = Infinity; // of the choices so far: one that costs HOPELESS more goes no further
@@ -379,7 +385,7 @@ export function planVoices(
           // a string that is only added or left out is half a crossing
           const first = way.length > 1 ? way[0] : held;
           const moved = from.held.length
-            ? Math.abs(middle(first) - middle(from.held)) * (strokes.has(t) ? COST.crossing : COST.slurredCrossing)
+            ? Math.abs(middle(first) - middle(from.held)) * (strokes.has(t) || broken ? COST.crossing : COST.slurredCrossing)
             : 0;
           const rings = strokes.has(t)
             ? 0
@@ -400,7 +406,9 @@ export function planVoices(
             continue;
           }
           const under = keep && stopsOf(on, notes, [keep]);
-          for (const { grip, name, cost: awkward, impossible, grips, within } of hands) {
+          for (const { grip, name, cost: given, impossible, grips, within } of hands) {
+            // to go on with a tremolo is to stay, and not once more to be away from home
+            const awkward = given - (stays && from.grip?.hand === grip.hand ? awayFromHome(grip, style.baroque) : 0);
             if (cost + awkward > least + HOPELESS) continue;
             const fingered = `${key} ${name}`;
             if (cost + awkward >= (best.get(fingered)?.cost ?? Infinity)) continue; // before the move is even counted
@@ -507,6 +515,7 @@ export function planVoices(
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
   if (together === "pure") tuneTogether(on, planned);
   const whole = planned;
+  const wholeDuring = during(whole);
   const lowerNote = ({ pitch, midi }: { pitch: Pitch; midi: number }, string: number, key: Key): { name: string; freq: number; open: boolean } => {
     const open = midi === on.midi[string];
     return { name: pitchName(pitch), freq: open ? on.freq[string] : frequency(pitch, string, key).freq, open };
@@ -519,7 +528,7 @@ export function planVoices(
     const trill = mordent ? mordentNotes(time) : below ? turnNotes(time) : trillNotes(time, trillLean(trills.baroque, n.event.before, n.midi, n.trill.midi, !strokes.has(n.start)));
     compromises.push(`${where(n.event)}: ${trillText(p.name, trill, mordent)}`);
     const above = lowerNote(n.trill, p.string, n.event.key).freq;
-    const other = together === "pure" && whole.find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
+    const other = together === "pure" && wholeDuring(p.start).find((o) => o !== p && o.start <= p.start + 1e-6 && o.end > p.start + 1e-6);
     const short = playTrill(on, p, trill, pitchName(pitch), above, other && !below ? pureWith(above, other.freq) : above, below && lowerNote(below, p.string, n.event.key));
     short.forEach((s, i) => {
       origin.set(s, { ...n, midi: trill[i].above ? n.trill!.midi : trill[i].below ? below!.midi : n.midi });
@@ -530,9 +539,29 @@ export function planVoices(
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
+  // a chord that is written out in small notes is one for the bow as well: down, and from the heel. Only if it goes up, as a chord is rolled: one that goes down, as in the Caprice, is a run
+  const isSmall = (i: number): boolean => !!groups.get(ticks[i])?.some((n) => notes[n].event.grace);
+  const writtenOut = new Set<number>();
+  for (let i = 0; i < ticks.length; i++) {
+    const first = ticks[i]; // the bow starts there, wherever the leap is
+    for (; i + 1 < ticks.length && isSmall(i); i++) {
+      const [low] = groups.get(ticks[i])!;
+      const [next] = groups.get(ticks[i + 1])!;
+      if (notes[next].midi - notes[low].midi >= CHORD_LEAP) writtenOut.add(first);
+    }
+  }
   // --- the bow follows the first voice, and another where that one rests
   const atOnce = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
   const line: LineNote[] = [];
+  const latestEvent = (tick: number): Event | undefined => {
+    let [lo, hi] = [0, events.length];
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (events[mid].tick <= tick) lo = mid + 1;
+      else hi = mid;
+    }
+    return events[lo - 1];
+  };
   for (let i = 0; i < planned.length; ) {
     const { start } = planned[i];
     const fresh = planned.slice(i).filter((n) => atOnce(n.start, start));
@@ -543,19 +572,21 @@ export function planVoices(
     const top = (leads.length ? leads : fresh).reduce((a, b) => (origin.get(b)!.midi > origin.get(a)!.midi ? b : a));
     const { midi, event } = origin.get(top)!;
     // a lower voice is as loud as the first is then, and can start its section
-    const first = [...events].reverse().find((e) => e.tick <= event.tick);
+    const first = latestEvent(event.tick);
+    const spread = fresh.some((n) => writtenOut.has(origin.get(n)!.start));
     const lead = main.has(event) || !first ? event : { ...event, loud: first.loud, start: first.tick === event.tick ? first.start : undefined };
-    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
+    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: spread || fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
   }
   const bowStyle: BowStyle = { ...style, seconds };
   const bow = lineStrokes(line, bowStyle);
   const bowed = planned.filter((n) => !n.plucked);
-  const unders = bow.map(({ notes: [{ start: from }] }, k) => bowed.filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6));
+  const [plannedDuring, bowedDuring] = [during(planned), during(bowed)];
+  const unders = bow.map(({ notes: [{ start: from }] }, k) => bowedDuring(from, bow[k + 1]?.notes[0].start ?? Infinity).filter((n) => n.start > from - 1e-6 && n.start < (bow[k + 1]?.notes[0].start ?? Infinity) - 1e-6));
   bow.forEach((stroke, k) => {
     const from = stroke.notes[0].start;
     const under = unders[k];
     stroke.starts = under.map((n) => n.start);
-    const crosses = under.some((n) => n.start > from + 1e-6 && !bowed.some((b) => b.string === n.string && b.start < n.start - 1e-6 && b.end > n.start - 1e-6));
+    const crosses = under.some((n) => n.start > from + 1e-6 && !bowedDuring(n.start).some((b) => b.string === n.string && b.start < n.start - 1e-6 && b.end > n.start - 1e-6));
     if (crosses) stroke.slur = "string";
     else if (under.some((n) => n.start > from + 1e-6)) stroke.slur = "finger";
   });
@@ -563,7 +594,7 @@ export function planVoices(
   const joins: Join[] = [];
   const full = bow.map(({ apart, staccato }, k) => {
     const next = bow[k + 1]?.notes[0].start ?? Infinity;
-    const before = bowed.filter((n) => n.start < next - 1e-6);
+    const before = bowedDuring(bow[k].notes[0].start, next).filter((n) => n.start < next - 1e-6);
     // a note that sounds on through the change of bow keeps the bow on the string
     if (before.some((n) => n.end > next + 1e-6)) {
       joins.push({ gap: 0, last: 0, tied: true });
@@ -592,9 +623,9 @@ export function planVoices(
     const [from, to] = [stroke.notes[0].start, bow[k + 1]?.notes[0].start ?? full[k]];
     const long = lasting.reduce((sum, n) => sum + n.end - n.start, 0);
     stroke.low = long && lasting.reduce((sum, n) => sum + (n.string < 2 ? n.end - n.start : 0), 0) / long;
-    stroke.onTwo = bowed.filter((o) => !o.rolled && !o.grace && o.start <= from + 1e-6 && o.end > from + 1e-6).length > 1;
+    stroke.onTwo = bowedDuring(from).filter((o) => !o.rolled && !o.grace && o.start <= from + 1e-6 && o.end > from + 1e-6).length > 1;
     const together = lasting.map((n) => {
-      const beside = bowed.filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
+      const beside = bowedDuring(n.start).filter((o) => o.string !== n.string && !o.rolled && !o.grace && o.start <= n.start + 1e-6 && o.end > n.start + 1e-6 && (o.start < n.start - 1e-6 || o.string < n.string));
       return Math.max(0, ...beside.map((o) => Math.min(o.end, n.end, to) - n.start));
     });
     stroke.paired = Math.min(1, together.reduce((sum, t) => sum + t, 0) / Math.max(1e-6, full[k] - from));
@@ -606,7 +637,7 @@ export function planVoices(
   };
   const evenly = unders.map((under) =>
     under.map((n, i) => {
-      const others = planned.filter((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
+      const others = plannedDuring(n.start, n.end).filter((o) => o !== n && o.start < n.end - 1e-6 && o.end > n.start + 1e-6);
       // two that are held together for most of the note are as loud as both; what else there is, chords spread out and passing notes, is left alone
       const beside = n.rolled || n.grace ? undefined : others.find((o) => !o.rolled && !o.grace && o.string !== n.string && Math.min(o.end, n.end) - Math.max(o.start, n.start) > 0.5 * (n.end - n.start));
       const level = !others.length ? loudAt([n]) : beside && loudAt([n, beside]);
@@ -620,55 +651,47 @@ export function planVoices(
     });
   }
   if (style.even && style.baroque) leanOnBass(bow, unders, evenly);
-  // and each stroke as a whole, with an even bow: the plan for the bow goes by it
-  bow.forEach((stroke, k) => {
-    const known = evenly[k].filter((n) => n.level !== undefined);
-    const time = known.reduce((sum, n) => sum + n.seconds, 0);
-    stroke.level = time ? known.reduce((sum, n) => sum + n.seconds * (n.level! - (n.own ?? 0)), 0) / time : undefined;
-  });
   markLight(bow, full, bowStyle);
   bowStyle.shares = evenOut(bow, full, evenly, bow.map((_, k) => k > 0 && joins[k - 1].gap < 0.02), bowStyle);
-  // what comes of it, in the player's inner ear. In a modern style there is too little hair to spare
-  if (style.baroque) {
-    // all that sounds in the middle of each note
-    const beside = evenly.map((notes, k) =>
-      notes.map(({ time, seconds }, i) => {
-        const held = planned.filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
-        const under = held.length ? held : [unders[k][i]];
-        // for a bow at the far end of the string: its distance and its speed come to that
-        return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+  // what comes of it, in the player's inner ear
+  // all that sounds in the middle of each note
+  const beside = evenly.map((notes, k) =>
+    notes.map(({ time, seconds }, i) => {
+      const held = plannedDuring(time, time + seconds).filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
+      const under = held.length ? held : [unders[k][i]];
+      // for a bow at the far end of the string: its distance and its speed come to that
+      return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+    })
+  );
+  bowStyle.hears = (places, ends) => {
+    const strokes: Action[] = [];
+    // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
+    const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+    let [s, d] = [0, 0];
+    return evenly.map((notes, k) =>
+      notes.flatMap(({ time, seconds, level }, i) => {
+        if (level === undefined) return [];
+        const until = Math.min(time + seconds, ends[k]);
+        const { under, loud } = beside[k][i];
+        const crosses = i > 0 && unders[k][i - 1].string !== unders[k][i].string;
+        const caught = unders[k][i].stop === 0 && unders[k][i].string === SLOW_TO_SWING[on.instrument];
+        // a quick bow turns before it has all of its speed, and each new one takes a moment to have it
+        const reaches = keyRamp(ends[k] - bow[k].notes[0].start) ** 2 * (1 - Math.min(0.5, (!i ? TURNS_S : crosses ? ROLLS_S : 0) / seconds)) * (crosses && caught ? CATCH.speed ** 2 : 1);
+        // the note before can sound on into this one
+        while (s && strokes[s].time > time + 1e-6) s--;
+        while (d && distances[d].time > time + 1e-6) d--;
+        let power = 0;
+        const times = Array.from({ length: 5 }, (_, j) => time + ((until - time) * (j + 0.5)) / 5);
+        for (const t of times) {
+          while (strokes[s + 1]?.time <= t + 1e-6) s++;
+          while (distances[d + 1]?.time <= t + 1e-6) d++;
+          const contact = contactFor(under, distances[d].distance, on.instrument);
+          power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
+        }
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.lighter && { passing: true }) }];
       })
     );
-    bowStyle.hears = (places, ends) => {
-      const strokes: Action[] = [];
-      // without the moment when the bow lightens to hide a slide: that is meant, and not to be made up for
-      const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
-      let [s, d] = [0, 0];
-      return evenly.map((notes, k) =>
-        notes.flatMap(({ time, seconds, level }, i) => {
-          if (level === undefined) return [];
-          const until = Math.min(time + seconds, ends[k]);
-          const { under, loud } = beside[k][i];
-          const crosses = i > 0 && unders[k][i - 1].string !== unders[k][i].string;
-          const caught = unders[k][i].stop === 0 && unders[k][i].string === SLOW_TO_SWING[on.instrument];
-          // a quick bow turns before it has all of its speed, and each new one takes a moment to have it
-          const reaches = keyRamp(ends[k] - bow[k].notes[0].start) ** 2 * (1 - Math.min(0.5, (!i ? TURNS_S : crosses ? ROLLS_S : 0) / seconds)) * (crosses && caught ? CATCH.speed ** 2 : 1);
-          // the note before can sound on into this one
-          while (s && strokes[s].time > time + 1e-6) s--;
-          while (d && distances[d].time > time + 1e-6) d--;
-          let power = 0;
-          const times = Array.from({ length: 5 }, (_, j) => time + ((until - time) * (j + 0.5)) / 5);
-          for (const t of times) {
-            while (strokes[s + 1]?.time <= t + 1e-6) s++;
-            while (distances[d + 1]?.time <= t + 1e-6) d++;
-            const contact = contactFor(under, distances[d].distance, on.instrument);
-            power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
-          }
-          return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)) }];
-        })
-      );
-    };
-  }
+  };
   // the bow is planned ahead, and a retake takes time from the note before it
   const { places, ends } = planBow(bow, full, joins, bowStyle);
   ends.forEach((end, k) => {
@@ -680,73 +703,81 @@ export function planVoices(
     k && places[k].retake && joins[k - 1].gap < places[k].takes && dir === 1 && Number.isInteger(event.beat) ? [{ tick: event.tick, seconds: places[k].takes, beat: event.beatTicks }] : []
   );
 
-  if (together === "pure") {
-    const strokes: Action[] = [];
-    const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
-    // the last of these by `time`
-    const latest = <T extends { time: number }>(list: T[], time: number): T => {
-      let [lo, hi] = [0, list.length];
-      while (hi - lo > 1) {
-        const mid = (lo + hi) >> 1;
-        if (list[mid].time <= time + 1e-6) lo = mid;
-        else hi = mid;
-      }
-      return list[lo];
-    };
-    const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0, gathers }, k) => ({ time, rings, gathers, lasts: ends[k] - time }));
-    placeByEar(on, planned, (time) => {
-      const { time: start, lasts, ...stroke } = latest(starts, time);
-      return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
-    });
-  }
+  // what the hands do comes after that, if the music need not make room for a breath first
+  const finish = (): VoicesPlan => {
+    if (together === "pure") {
+      const strokes: Action[] = [];
+      const { distances } = drawBow(strokes, bow, ends, bowStyle, [], places);
+      // the last of these by `time`
+      const latest = <T extends { time: number }>(list: T[], time: number): T => {
+        let [lo, hi] = [0, list.length];
+        while (hi - lo > 1) {
+          const mid = (lo + hi) >> 1;
+          if (list[mid].time <= time + 1e-6) lo = mid;
+          else hi = mid;
+        }
+        return list[lo];
+      };
+      const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0, gathers }, k) => ({ time, rings, gathers, lasts: ends[k] - time }));
+      placeByEar(on, planned, (time) => {
+        const { time: start, lasts, ...stroke } = latest(starts, time);
+        return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
+      });
+    }
 
-  // --- hands: at every start and end, what is held
-  const actions: Action[] = [];
-  const times = [...new Set(planned.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 1e-6);
-  const at = (t: number): PlannedNote[] => planned.filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6);
-  let under = new Map<number, number>(); // stops under the bow, by string
-  times.forEach((t) => {
-    const now = at(t);
-    if (now.length > 2) throw new Error(`three strings at once at ${t} s`);
-    const a: Action = { time: t };
-    actions.push(a);
-    if (!now.length) {
-      a.bow = 0;
-      return;
+    // --- hands: at every start and end, what is held
+    const actions: Action[] = [];
+    const times = [...new Set(planned.flatMap((n) => [n.start, n.end]))].sort((a, b) => a - b).filter((t, i, all) => i === 0 || t - all[i - 1] > 1e-6);
+    const at = (t: number): PlannedNote[] => plannedDuring(t).filter((n) => n.start <= t + 1e-6 && n.end > t + 1e-6);
+    let under = new Map<number, number>(); // stops under the bow, by string
+    times.forEach((t) => {
+      const now = at(t);
+      if (now.length > 2) throw new Error(`three strings at once at ${t} s`);
+      const a: Action = { time: t };
+      actions.push(a);
+      if (!now.length) {
+        a.bow = 0;
+        return;
+      }
+      const same = now.length === under.size && now.every((n) => under.get(n.string) === n.stop);
+      if (now.length === 2 && !same) {
+        a.hold = now.map(({ string, stop }) => ({ string, stop }));
+        if ([...ready].some((r) => atOnce(r, t))) a.ready = true;
+      } else if (!same) {
+        const [n] = now;
+        if (under.size !== 1 || !under.has(n.string)) a.string = n.string;
+        if (under.get(n.string) !== n.stop) a.stop = n.stop;
+      }
+      under = new Map(now.map((n) => [n.string, n.stop]));
+      const plucked = now.find((n) => n.plucked && atOnce(n.start, t));
+      if (plucked) {
+        a.bow = 0;
+        a.pluck = pluckPoint(plucked, planned);
+      }
+    });
+    // --- the fingers that stay down where the bow has left
+    const harmony = chords.map((c) => ({ from: seconds(c.tick), until: seconds(c.tick + c.ticks), name: c.name }));
+    const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name, harmony.map((c) => c.from));
+    for (const { note, from, leaves } of landEarly(planned, kept, on.hand)) {
+      const a = actions.find((x) => atOnce(x.time, note.start));
+      if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });
     }
-    const same = now.length === under.size && now.every((n) => under.get(n.string) === n.stop);
-    if (now.length === 2 && !same) {
-      a.hold = now.map(({ string, stop }) => ({ string, stop }));
-      if ([...ready].some((r) => atOnce(r, t))) a.ready = true;
-    } else if (!same) {
-      const [n] = now;
-      if (under.size !== 1 || !under.has(n.string)) a.string = n.string;
-      if (under.get(n.string) !== n.stop) a.stop = n.stop;
-    }
-    under = new Map(now.map((n) => [n.string, n.stop]));
-    const plucked = now.find((n) => n.plucked && atOnce(n.start, t));
-    if (plucked) {
-      a.bow = 0;
-      a.pluck = pluckPoint(plucked, planned);
-    }
-  });
-  // --- the fingers that stay down where the bow has left
-  const harmony = chords.map((c) => ({ from: seconds(c.tick), until: seconds(c.tick + c.ticks), name: c.name }));
-  const kept = keepDown(planned, ring, on.hand, (t) => harmony.find((c) => c.from <= t + 1e-6 && c.until > t + 1e-6)?.name, harmony.map((c) => c.from));
-  for (const { note, from, leaves } of landEarly(planned, kept, on.hand)) {
-    const a = actions.find((x) => atOnce(x.time, note.start));
-    if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });
-  }
-  const heard = slidesIn(planned, slides, style.baroque, on.hand);
-  for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
-  actions.push(...heard.actions);
-  const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
-  firmlyInto(actions, bow, evenly, on.instrument);
-  if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
-  placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
-  keepFingers(actions, kept);
-  return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower, breaths };
+    const heard = slidesIn(planned, slides, style.baroque, on.hand);
+    for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;
+    actions.push(...heard.actions);
+    const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
+    firmlyInto(actions, bow, evenly, on.instrument);
+    if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
+    placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
+    keepFingers(actions, kept);
+    return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower };
+  };
+  return { breaths, finish };
 }
+
+/** Small notes that leap by this much (semitones) are a chord written out, and roll over neighbouring strings. It is not for want of reach: a hand spans a sixth on one string, and more further up. But counted as a slur, which
+ * costs for each string it crosses, La Folia's chords went two octaves up the D string. Thirds are left alone: in the Caprice's first variation this took the hand higher up the lower strings. */
+const CHORD_LEAP = 6;
 
 /** What a new bow loses of its note to turning round (seconds at full loudness). */
 const TURNS_S = 0.03;

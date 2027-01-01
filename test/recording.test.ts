@@ -238,7 +238,7 @@ describe("La Folia", () => {
   });
 
   it("plays broken chords of grace notes over neighbouring strings", () => {
-    expect(inBar(201).slice(0, 4).map((n) => [n.name, n.string])).toEqual([["F4", 0], ["C5", 1], ["A5", 2], ["F6", 2]]);
+    expect(inBar(201).slice(0, 4).map((n) => [n.name, n.string])).toEqual([["F4", 0], ["C5", 1], ["A5", 2], ["F6", 3]]);
   });
 });
 
@@ -367,11 +367,13 @@ describe("turns, fermatas and marked bows", () => {
     expect(evenLine(line, 0).map(Math.abs)).toEqual([0, 0, 0, 0, 0, 0]);
     expect(evenLine(line, 0.4)).toEqual([0, -4, -4, 3, 0, 0]);
     expect(evenLine(line, 1)[1]).toBe(-6);
-    const score = "time: 4/4\ntempo: 60\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1";
+    const score = "time: 4/4\ntempo: 110\nstress: plain\nsection A\n1 | B4/4 A4/4 B4/4 A4/4\n2 | D5/1"; // not so slow that each has the whole bow anyway
     const speeds = (even?: number): number[] => planPerformance(parseScore(score), { even, shape: 0 }).actions.filter((a) => a.bow).map((a) => a.speed!);
     const [plain, evened] = [speeds(0), speeds(0.5)];
     expect(speeds()).toEqual(speeds(0.8)); // the default
-    expect((evened[0] + evened[2]) / (plain[0] + plain[2])).toBeGreaterThan(1.05); // B4 is dull
+    // B4 is dull, and has more of the bow there is: all four have less than without, as they lead to a long note that the hair cannot make as loud
+    const shareOfDull = (from: number[]): number => (from[0] + from[2]) / (from[0] + from[1] + from[2] + from[3]);
+    expect(shareOfDull(evened) / shareOfDull(plain)).toBeGreaterThan(1.05);
     // A4 is one of the violin's loudest
     const loud = (from: number[]): number => (from[1] + from[3]) / (from[0] + from[2]);
     expect(loud(evened)).toBeLessThan(0.9 * loud(plain));
@@ -505,7 +507,7 @@ describe("turns, fermatas and marked bows", () => {
   });
 
   it("opens a long bow out, fades it going down and grows it going up, and leaves short ones even", () => {
-    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain" });
+    const { actions, notes } = planPerformance(parseScore("time: 4/4\ntempo: 60\nsection A\n1 | D4/2 E4/4( F4/4)\n2 | G4/8 A4/8 G4/8 A4/8 D4/2\n3 | D4/1\n"), { shape: 1, stress: "plain", even: 0 });
     const under = (from: number, to: number): number[] => actions.filter((a) => a.force && a.time > from - 1e-6 && a.time < to - 1e-6).map((a) => a.force!);
     const [down, up] = [under(0, 2), under(2, 4)];
     for (const bow of [down, up]) expect(Math.max(...bow)).toBeGreaterThan(1.1 * Math.max(bow[0], bow[bow.length - 1]));

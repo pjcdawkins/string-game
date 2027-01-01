@@ -4,6 +4,7 @@
  * the note belongs with what follows, until the string has died away. Lifted or slack, it would damp the string at once.
  * What the hand can hold is body.ts's; how long the string then rings is the violin's.
  */
+import { during } from "./during";
 import { HANDS, grips } from "./body";
 import type { Grip, Hand } from "./body";
 import { chordTones } from "./chords";
@@ -58,9 +59,10 @@ function strainOf(notes: PlannedNote[], hand: Hand): number {
 export function keepDown(notes: PlannedNote[], ring: Ring, hand: Hand = HANDS.violin, chordAt: (time: number) => string | undefined = () => undefined, changes: number[] = []): Kept[] {
   if (ring === "off") return [];
   // whenever something changes: a note starts, one ends under another, or the harmony moves on
-  const ends = notes.map((n) => n.end).filter((t) => notes.some((n) => n.start < t - 1e-6 && n.end > t + 1e-6));
-  const times = [...notes.map((n) => n.start), ...ends, ...changes].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 1e-6);
   const coming = [...notes].sort((a, b) => a.start - b.start);
+  const sounds = during(coming);
+  const ends = notes.map((n) => n.end).filter((t) => sounds(t).some((n) => n.start < t - 1e-6 && n.end > t + 1e-6));
+  const times = [...notes.map((n) => n.start), ...ends, ...changes].sort((a, b) => a - b).filter((t, i, all) => !i || t - all[i - 1] > 1e-6);
   let next = 0;
   let sounding: PlannedNote[] = [];
   const out: Kept[] = [];

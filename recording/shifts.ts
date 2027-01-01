@@ -10,6 +10,7 @@
  * With a new bow, on another string or from a quick note, nothing slides. body.ts says how
  * a hand travels.
  */
+import { during } from "./during";
 import { HANDS, placeOf, semisAt, travelTime } from "./body";
 import type { Hand } from "./body";
 import type { Action, PlannedNote } from "./plan";
@@ -72,11 +73,13 @@ export function slidesIn(notes: PlannedNote[], much: number, baroque = false, on
   const out: Slides = { actions: [], light: [], kinds: [], arrived: [] };
   if (!much) return out;
   const starts = [...new Set(notes.map((n) => n.start))];
+  const sounding = during(notes);
   for (const t of starts) {
-    const to = notes.filter((n) => same(n.start, t));
-    const from = notes.filter((n) => same(n.end, t) && n.start < t - 1e-6);
+    const near = sounding(t);
+    const to = near.filter((n) => same(n.start, t));
+    const from = near.filter((n) => same(n.end, t) && n.start < t - 1e-6);
     // all that sounds goes with the hand, on the strings where it is
-    const others = notes.some((n) => n.start < t - 1e-6 && n.end > t + 1e-6);
+    const others = near.some((n) => n.start < t - 1e-6 && n.end > t + 1e-6);
     if (others || !to.length || to.length !== from.length) continue;
     const pairs = from.map((a) => ({ a, b: to.find((n) => n.string === a.string) }));
     if (!pairs.every(({ a, b }) => b && b.slurred && !a.plucked && !b.plucked && !a.rolled && !b.rolled && !a.grace && a.finger && b.finger)) continue;

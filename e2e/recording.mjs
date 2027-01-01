@@ -39,6 +39,7 @@ const { values: args } = parseArgs({
     repeats: { type: "boolean" },
     tuning: { type: "string" },
     articulation: { type: "string" },
+    bow: { type: "string" },
     wrist: { type: "string" },
     together: { type: "string" },
     stress: { type: "string" },
@@ -62,7 +63,7 @@ const { OUTPUTS } = await load("src/audio/dsp/body.ts");
 const { TUNINGS, isTuning } = await load("src/intonation.ts");
 const { LEAD_S, TAIL_S } = await load("src/pieces/perform.ts");
 const { planPerformance } = await load("recording/plan.ts");
-const { ARTICULATIONS, STRESSES, WRISTS, isArticulation, isStress, isWrist } = await load("recording/bowing.ts");
+const { ARTICULATIONS, BOWS, STRESSES, WRISTS, isArticulation, isStress, isWrist } = await load("recording/bowing.ts");
 if (args.help) {
   console.log(`npm run recording -- [options]
   --bars 5 | 1-4      only these bars
@@ -74,6 +75,8 @@ ${Object.entries(TUNINGS).map(([name, what]) => `                        ${name.
 ${Object.entries(ARTICULATIONS).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --stress NAME       how much the strong beats stand out (default: the score's, or plain):
 ${Object.entries(STRESSES).map(([name, { what }]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
+  --bow NAME          how the bow is shared out (default: the score's, or plain; baroque in baroque style):
+${Object.entries(BOWS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --wrist NAME        the same at every turn of the bow (default: loose in long joined strokes, stiff in quick ones):
 ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.padEnd(18)}${what}`).join("\n")}
   --together pure     how two held notes are tuned: pure, the new one moved until
@@ -132,6 +135,7 @@ const plan = planPerformance(score, {
   repeats: args.repeats,
   tuning: args.tuning,
   articulation: args.articulation,
+  bow: args.bow,
   wrist: args.wrist,
   together: args.together,
   stress: args.stress,
@@ -359,6 +363,7 @@ const name = [
   args.tempo && `tempo${args.tempo}`,
   args.tuning,
   args.articulation,
+  args.bow,
   args.wrist,
   args.together,
   args.stress,
