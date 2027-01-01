@@ -2875,6 +2875,10 @@ A bow that rolls off a string under a slur no longer does so onto notes under 0.
 
 The violinist: it sounds even now, but "rather 'pressed' or not enough bow", as on main. The bow goes at 15 cm/s there for 31 in La Folia, with nearly the same weight (1.75 for 2.33), and a stroke takes 3.4 cm of hair.
 
+*More bow.* Each round of evening out by ear takes some of the bow away. `KEPT` gives it back, but not to the lighter bow of the baroque pieces, as they were approved without. Three versions of bars 1 to 11, matched in loudness: as it was (15 cm/s in the slurs, weight 1.75), with `KEPT` (23, 2.03) and with `bow: expressive` (27, 2.20).
+"Version 2 sounds a bit better and version 3 is a bit better still ... we are playing with a modern bow, and Bach sounds fine with a modern bow but things should be kept sounding light." So the Corrente has `bow: expressive`. In the ten other baroque pieces that bow is 2 to 4 dB louder and no brighter, with no more flaws; they wait for the violinist's ear.
+Less weight for the same speed is no way to a lighter sound: most notes have the least that a string needs already (`GRIP.weight`), and a lower ceiling for the others (`GRIP.most` 1.1 or 0.9 for 1.6) changed neither brightness nor level.
+
 Not tried: what the violinist said of time that cannot be matched, to blend it in with phrasing, dynamics or rubato.
 
 ### An octave up the D string
