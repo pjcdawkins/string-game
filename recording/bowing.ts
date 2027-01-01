@@ -258,6 +258,8 @@ export interface BowStyle {
   /** How freely the bow is drawn (see DRAW). */
   draw?: number;
   instrument?: InstrumentName;
+  /** Only to find where the bow is taken back: the music makes room for that, and then it is planned again in full. */
+  sketch?: boolean;
   /** How each note comes out with the bow drawn in this way, for the plan to be judged by. Without it a stroke is judged by its hair and its time alone. */
   hears?: (places: BowPlace[], ends: number[]) => Sounding[][];
 }
@@ -267,6 +269,8 @@ export interface Sounding {
   time: number;
   seconds: number;
   level: number;
+  /** A small note on the way to another: it is neither the line nor what a bow is judged by. */
+  passing?: boolean;
 }
 
 /** A note of the melody: of two at once, the one that leads. */
@@ -275,7 +279,7 @@ export interface LineNote {
   start: number; // seconds
   end: number; // before any lift
   slurred: boolean;
-  chord: boolean; // a rolled one starts here
+  chord: boolean; // a rolled one starts here, or one that is written out in small notes
   again?: boolean; // a new start in the same bow
   event: Event;
 }
@@ -871,9 +875,9 @@ function moreBow(strokes: BowStroke[], ends: number[], joins: Join[], style: Bow
 }
 
 /** A player hears each stroke against the line around it, and not against what it would be by itself. So the bow is planned, listened to in the mind (how fast it goes, and how loud each note comes out for that), and planned again (see EAR):
- * a stroke that is this much (`even`, of e) louder than the line within some `near` seconds costs 2, and more than that soon far more, and one that is up to `softer` costs nothing. A light note is meant to be `light` softer. What a stroke would be by itself counts only for its `own` share, but in full from `long` seconds on: a long slur needs its hair, and what comes before has to leave it some.
+ * a stroke that is this much (`even`, of e) louder than the line within some `near` seconds costs 2, and more than that soon far more, and one that is up to `softer` costs nothing (`notSofter` in other than baroque pieces: with `softer` a long note that shares its bow with a short one was starved for it, as in La Folia's Finale). A light note is meant to be `light` softer. What a stroke would be by itself counts only for its `own` share, but in full from `long` seconds on: a long slur needs its hair, and what comes before has to leave it some.
  * Without that the up bows that bring back the hair stood out by 6 to 8 dB, and were what a violinist marked as blurting. A slur that is drawn more slowly leaves less to bring back. That is how a line works in any style. */
-const LINE = { near: 0.9, even: 0.05, softer: 0.4, light: 0.35, own: 0.3, long: 2 };
+const LINE = { near: 0.9, even: 0.05, softer: 0.4, notSofter: 0.1, light: 0.35, own: 0.3, long: 2 };
 
 /**
  * Plans the bow ahead, over the whole piece: how much of it each stroke gets, and where it
@@ -901,7 +905,7 @@ export function planBow(strokes: BowStroke[], ends: number[], joins: Join[], sty
 /** What each note will sound like once the bow is drawn (`hears`) decides, in `passes` rounds. A short stroke is faster than its hair and its time say, as it loses some of that in turning round, and the bow is not always as far from the bridge.
  * Each note is compared with those under other bows, or a long chord would be most of the line that it is held against. What is meant to be stronger may be: all of the dynamics, the stress of the beat, and in a baroque piece a share `meant` of it, since a bow change is an accent
  * in itself and light notes (LIGHT) set off the beats there (elsewhere, with so little of it, a light or a strong stress could not be told from a plain one), and `chord` (of e) for a chord. A note that is over both the line and its own stroke by more than `within` dB gets less of the bow, down to the share `least`. */
-const EAR = { passes: 6, meant: 0.3, chord: 0.1, within: 1, least: 0.4 };
+const EAR = { passes: 6, sketched: 2, meant: 0.3, chord: 0.1, within: 1, least: 0.4 };
 /** Compared with its neighbours alone, a whole passage can sink in company. So the line is drawn this much (a share) towards the level that the piece had in the first plan. */
 const ANCHORED = 0.3;
 /** A note that is too loud costs far more than one that is too soft, so evening alone makes the whole piece timid: La Folia came out 2.5 dB softer, with half the bow in places. So each round asks all strokes for this share of what was lost since the first plan.
@@ -909,6 +913,8 @@ const ANCHORED = 0.3;
 const KEPT = 0.3;
 /** The arm goes no faster than this to bring a soft note up to the line (the app's bow speed: some 110 cm of hair a second, three times the usual). La Folia's high D6, a sixteenth, was to have half as much again. */
 const FASTEST = 1.2;
+/** Notes shorter than `note` (seconds) are nearly gone before one could hear that they are softer than the rest: a bow with any of them gets no more than so much `more` (dB) to even them out. */
+const GONE = { note: 0.1, more: 2 };
 /** With one bow to a note the bow goes as far back as it went, and a line between the notes of a pedal cannot go faster for long. Of what it is to have more than they, this share is asked of the speed, and the rest comes with the weight. */
 const ALTERNATE = 0.6;
 /** A new bow may be this much louder (dB) than the end of the one before. Of what is over that, a slur before it makes up `grows` by growing into the beat, over its last `overS` seconds, and is `firmer` as a whole, and the new bow gives up `meets`.
@@ -928,9 +934,13 @@ function planByEar(strokes: BowStroke[], ends: number[], joins: Join[], style: B
   });
   let before: number[] | undefined;
   let usual: number | undefined;
+  // notes that are over before they could be heard to be uneven get hardly more bow than they had: it threw them into the octave
+  const most = strokes.map(({ quickest = Infinity }, k) =>
+    Math.log(!style.baroque && quickest < GONE.note ? Math.max(1e-3, Math.abs(first.places[k].to - first.places[k].from)) * Math.exp(GONE.more * e) : strokeTravel(lasts[k], FASTEST)) - Math.log(lasts[k])
+  );
   let kept = 0; // how much all strokes are asked for more, to stay as loud as a whole
-  for (let pass = 0; pass < EAR.passes; pass++) {
-    const under = hears(plan.places, plan.ends).map((notes, k) => notes.map((n) => ({ ...n, k, middle: n.time + n.seconds / 2, level: n.level * e - meant[k] })));
+  for (let pass = 0; pass < (style.sketch ? EAR.sketched : EAR.passes); pass++) {
+    const under = hears(plan.places, plan.ends).map((notes, k) => (notes.some((n) => !n.passing) ? notes.filter((n) => !n.passing) : notes).map((n) => ({ ...n, k, middle: n.time + n.seconds / 2, level: n.level * e - meant[k] })));
     const inOrder = under.flat().sort((a, b) => a.middle - b.middle);
     const lines = new Map<(typeof inOrder)[number], number>();
     let from = 0;
@@ -981,7 +991,7 @@ function planByEar(strokes: BowStroke[], ends: number[], joins: Join[], style: B
       inLine[k + 1] -= INTO_BEAT.meets * jump;
     });
     before = [...inLine];
-    inLine.forEach((_, k) => (inLine[k] = Math.min(inLine[k] + kept, Math.log(strokeTravel(lasts[k], FASTEST) / lasts[k]))));
+    inLine.forEach((_, k) => (inLine[k] = Math.min(inLine[k] + kept, most[k])));
     const planned = strokes.map((stroke, k) => {
       const { speed, taken } = strokeShape(stroke, ends[k], style, []);
       return strokeTravel(taken, speed);
@@ -1077,7 +1087,7 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     const standsOut = (hair: number): number => {
       if (!inLine || (chord && !style.hears) || isAccented(stroke)) return 0;
       const over = (Math.log(hair / lasts) - inLine[k]) / LINE.even;
-      return over > 0 ? over ** 2 + over ** 4 : Math.max(0, -over - LINE.softer / LINE.even) ** 2;
+      return over > 0 ? over ** 2 + over ** 4 : Math.max(0, -over - (style.baroque ? LINE.softer : LINE.notSofter) / LINE.even) ** 2;
     };
     const powers = draw ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS;
     // the same wherever it starts

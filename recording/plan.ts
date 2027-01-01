@@ -608,11 +608,13 @@ export function planPerformance(score: Score, opts: PlanOptions = {}): Plan {
     below: (p: Pitch, key: Key, turn?: Turn): Pitch => neighbour(p, -1, key, turn),
     baroque,
   };
-  const playedIn = (time: (tick: number) => number): ReturnType<typeof planVoices> =>
-    planVoices(strung, events, extra, frequency, { ...style, seconds: time }, trills, opts.together, passages, slides, { ring, chords });
-  let voices = playedIn(seconds);
+  const playedIn = (time: (tick: number) => number, sketch = false): ReturnType<typeof planVoices> =>
+    planVoices(strung, events, extra, frequency, { ...style, seconds: time, ...(sketch && { sketch }) }, trills, opts.together, passages, slides, { ring, chords });
+  const sketch = expressive && !baroque; // a baroque piece is planned in full both times, as it was when it was approved
+  let voices = playedIn(seconds, sketch);
   // where the bow is taken back is known only now; with an expressive bow the player breathes there
   if (expressive && voices.breaths.length) voices = playedIn(remembered(takeBreaths(seconds, voices.breaths, beat)));
+  else if (sketch) voices = playedIn(seconds);
   const { seconds: played, retakes, notes, actions, compromises, shifts, slides: heard, slower, kept } = voices.finish();
   loosenWrist(actions, played(total), opts.wrist, instrument, notes.filter((n) => n.rolled).map((n) => n.end));
   return { instrument, notes, actions, compromises, retakes, shifts, slides: heard, kept, slower, duration: played(total), tuning, tempo, tempos: [...new Set(tempos.filter((t) => !t.bent).map((t) => t.tempo))].sort((a, b) => a - b) };

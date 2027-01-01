@@ -537,6 +537,8 @@ export function planVoices(
   });
   planned.sort((a, b) => a.start - b.start || a.string - b.string);
 
+  // a chord that is written out in small notes is one for the bow as well: down, and from the heel
+  const writtenOut = new Set(ticks.filter((t, i) => i + 1 < ticks.length && groups.get(t)!.some((n) => notes[n].event.grace && notes[groups.get(ticks[i + 1])![0]].midi - notes[n].midi >= CHORD_LEAP)));
   // --- the bow follows the first voice, and another where that one rests
   const atOnce = (a: number, b: number): boolean => Math.abs(a - b) < 1e-6;
   const line: LineNote[] = [];
@@ -560,8 +562,9 @@ export function planVoices(
     const { midi, event } = origin.get(top)!;
     // a lower voice is as loud as the first is then, and can start its section
     const first = latestEvent(event.tick);
+    const spread = fresh.some((n) => writtenOut.has(origin.get(n)!.start));
     const lead = main.has(event) || !first ? event : { ...event, loud: first.loud, start: first.tick === event.tick ? first.start : undefined };
-    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
+    line.push({ midi, start, end: top.end, slurred: top.slurred, chord: spread || fresh.some((n) => n.rolled), again: again.has(event.tick), event: lead });
   }
   const bowStyle: BowStyle = { ...style, seconds };
   const bow = lineStrokes(line, bowStyle);
@@ -674,7 +677,7 @@ export function planVoices(
           const contact = contactFor(under, distances[d].distance, on.instrument);
           power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
         }
-        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)) }];
+        return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && !style.baroque && { passing: true }) }];
       })
     );
   };

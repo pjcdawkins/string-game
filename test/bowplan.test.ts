@@ -128,6 +128,15 @@ describe("planning the bow", () => {
     expect(() => planPerformance(parseScore(`bow: wild\n${text}`))).toThrow(/unknown bow/);
   });
 
+  it("starts a chord that is written out in small notes on a fresh down bow, and does not hold the stroke back for them", () => {
+    // low small notes ring out far louder than the high note before them: taken for the line, they cost the next bow half of its speed
+    const all = (graces: string): Action[] => strokes(planPerformance(parseScore(`time: 3/4\ntempo: 70\nkey: D minor\nsection A\n${[1, 2, 3, 4].map((n) => `${n} | ${graces}F6/2 F6/4`).join("\n")}`)));
+    const [alone, chord] = [all(""), all("{F4 C5 A5}")];
+    const long = (from: Action[]): Action[] => [from[2], from[4]];
+    for (const a of long(chord)) expect([a.bow, a.retake]).toEqual([1, true]);
+    expect(long(chord)[0].speed! + long(chord)[1].speed!).toBeGreaterThan(0.9 * (long(alone)[0].speed! + long(alone)[1].speed!));
+  });
+
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {
     const own = (seconds: number, up: number): number | undefined => {
       const heard = [{ seconds, level: 0, own: undefined as number | undefined }, { seconds, level: 0 }];
