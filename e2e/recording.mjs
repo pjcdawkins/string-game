@@ -50,6 +50,7 @@ const { values: args } = parseArgs({
     gentle: { type: "string" },
     shape: { type: "string" },
     draw: { type: "string" },
+    arm: { type: "string" },
     slides: { type: "string" },
     ring: { type: "string" },
     seed: { type: "string", default: "1" },
@@ -82,6 +83,7 @@ ${Object.entries(WRISTS).map(([name, what]) => `                        ${name.p
   --together pure     how two held notes are tuned: pure, the new one moved until
                       they agree, or fixed, each in its own place (default: pure)
   --draw 1            how freely the bow is drawn: more bow, each stroke in its place on the hair, light recoveries, emphasis that leans in (default: the score's, or 1; 0 for not at all)
+  --arm 1             how much the bow keeps nearer the heel for quick crossings, where the hand has less far to go (default: the score's, or 1; 0 for not at all)
   --slides 0          how much is heard of the hand as it shifts (default: 1)
   --ring chord        which fingers stay down when the bow leaves their string: chord, all, or off (default: chord)
   --phrasing 1        how far each phrase flows on and settles (default: the score's, or 0)
@@ -146,6 +148,7 @@ const plan = planPerformance(score, {
   harmony: args.harmony === undefined ? undefined : Number(args.harmony),
   shape: args.shape === undefined ? undefined : Number(args.shape),
   draw: args.draw === undefined ? undefined : Number(args.draw),
+  arm: args.arm === undefined ? undefined : Number(args.arm),
   slides: args.slides === undefined ? undefined : Number(args.slides),
   ring: args.ring,
   bars,
@@ -374,6 +377,7 @@ const name = [
   args.gentle && `gentle${args.gentle}`,
   args.shape && `shape${args.shape}`,
   args.draw && `draw${args.draw}`,
+  args.arm && `arm${args.arm}`,
   args.slides && `slides${args.slides}`,
   args.ring && `ring${args.ring}`,
   seed !== 1 && `seed${seed}`,

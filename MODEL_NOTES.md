@@ -2816,7 +2816,7 @@ bridge is then seen edge-on; over the bridge it is not.
 - *A crossing is instant.* On its way a real bow is on both strings for a while, 5 to 8 degrees of it at 1 N. With the weight passing over evenly in 15, 30 or 50 ms, and nothing else changed, 9, 14 and 10 of 72 came out wrong on the violin and
   11, 12 and 14 on the cello, for none now, and the new pitch came 20 to 50 ms later. The dip in level, 2 to 3 dB, hardly changed. So it is heard, mostly as harm: the attack would need tuning again.
 - *How far the hand goes depends on where the bow is.* One string is 1 to 2 cm at the heel and about 19 at the point of a violin bow. `BOW.crossing` and `COST.crossing` are the same everywhere. In the plans the median is 7 to 16 cm. In quick alternation the hand would need
-  over 50 m/s2 at times (the top twentieth in the Allegro assai, the Giga, La Folia and the Caprice); that motion capture, 1 to 1.5 m/s back and forth 3.75 times a second, comes to about 25 to 35.
+  over 50 m/s2 at times (the top twentieth in the Allegro assai, the Giga, La Folia and the Caprice); that motion capture, 1 to 1.5 m/s back and forth 3.75 times a second, comes to about 25 to 35. Built in since: see "How far the hand goes".
 - *A skipped string is jumped over.* 56 times the plans skip one without a new stroke, 47 of them in La Folia and the Caprice. Brushed for 8 to 20 ms, an open string between is left ringing 25 to 31 dB below the new note on the violin, but 12 to 15 on the cello. No note went wrong.
 - *Three strings at once.* The middle one is 1.6 mm above the line of its neighbours (cello 1.8). To press it down that far takes 2.1 N on the D and 2.6 on the A at the usual contact point, 1.4 and 1.7 at 0.8, and on a cello 3.4 and 2.2. So short loud three-note
   chords could sound together, further from the bridge. All are rolled now.
@@ -2828,6 +2828,28 @@ bridge is then seen edge-on; over the bridge it is not.
 down in advance, where that is possible and practical; in some changes of chord it is not. (In the trial above it was down already.) To skip a string, the bow is lifted, so there is nothing to brush.
 
 "The split" above gives 3 to 5 degrees at 1 N, as does `ViolinSim.bowShare`. Its own formula, 2F / (k d), gives 5 to 8 with today's strings. Nothing uses the number.
+
+### How far the hand goes
+
+"String changes at the point are more effortful." The bow turns about the string that it is on, so the hand goes the further the further out the bow is. To get over by an angle in the time `t` that there is, from the middle of one stay to the middle of the next, it has to be thrown at
+4 x its distance from the string x the angle / t² (`swing` in `recording/body.ts`). Each crossing costs the square of that, in units of what a hand does with ease (`SWINGS_EASILY`, 30 m/s²), and the plan of the bow weighs it against the rest (`crossingCost` in
+`recording/bowing.ts`): the place on the hair that suits a stroke, evenness, and sparing a lift. So only quick crossings count, wide ones more, and a cello's less, as its bridge is flatter. `arm` 0 turns it off.
+
+Where the bow is at crossings with under 0.25 s to spare, by the median, 0 the heel and 1 the point, and how many crossings ask for more than 30 m/s²; and wrong notes a take (`npm run listen`, 3 takes):
+
+| | place | over 30 m/s² | wrong notes |
+|---|---|---|---|
+| Caprice | 0.62 to 0.54 | 160 to 116 of 516 | 5.7 to 3.7 |
+| Giga | 0.54 to 0.50 | 43 to 41 of 324 | 1.3 to 3.0 |
+| La Folia | 0.55 to 0.54 | 79 to 78 of 735 | 5.7 to 4.0 |
+| Allegro assai | 0.54 to 0.63 | 124 to 176 of 530 | 2.3 to 0.3 |
+
+The wrong notes are within chance, and so are the other measures. In the other pieces no crossing is over 30 m/s², and the bow hardly moves. In the Caprice it is the variations that go to and fro over the strings that move: bars 61 to 68 from 0.60 to 0.40.
+
+*The Allegro assai goes the wrong way.* Its slurs go up and its single notes come back by less, so the bow works its way to the point. Before, it was lifted once more at bar 45 and set down at the heel. A lift costs 3000 (`PLANNING.lifted`), chosen because it sounded like a mistake,
+and as the new plan starts that stretch nearer the heel it can do without, and ends up at the point for some 30 s. No weight on the crossings changes that (up to 10 tried).
+
+*Not done.* The tempo and the fingering still take a crossing to be as easy everywhere (`BOW.crossing`, `COST.crossing`), since both are settled before the bow has a place.
 
 ## The problem
 
