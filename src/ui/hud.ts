@@ -312,8 +312,8 @@ export class Hud {
       notify();
     });
     // Guides: a native select (no tap() — that would preventDefault the very
-    // pointerdown that opens its dropdown). The guide lines show in either
-    // finger mode, so the select never grays out.
+    // pointerdown that opens its dropdown). It never grays out, even in
+    // Touch mode, where the lines are hidden.
     const guideSel = $<HTMLSelectElement>("#guideSel");
     guideSel.addEventListener("change", () => {
       state.guides = guideSel.value as GuideMode;
