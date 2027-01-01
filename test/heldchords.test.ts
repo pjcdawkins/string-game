@@ -288,7 +288,7 @@ describe("the bow on two strings", () => {
     const lifts = (below: string): number[] =>
       held(`1 | D5/4 C5/4 r/2\n+ | ${below} r/2`, "4/4\narticulation: lifted").actions.flatMap((a) => (a.bow === 0 && a.time < 1.5 ? [a.time] : []));
     expect(lifts("F4/2")).toEqual([]);
-    expect(lifts("F4/4 E4/4")).toEqual([1 - 0.14]);
+    expect(lifts("F4/4 E4/4")).toEqual([expect.closeTo(1 - 0.85 * 0.14, 9)]); // less than the 0.14 of a lift, as it stays on its strings
   });
 });
 

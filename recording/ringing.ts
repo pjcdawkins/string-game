@@ -127,8 +127,9 @@ export interface Early {
   leaves: number[]; // the strings where fingers were kept until then, that the hand now gives up
 }
 
-/** How long the bow stays on the string that it rolls off (seconds), but for no more than this share of either note. */
-const ROLLS_OFF = { most: 0.05, share: 0.3 };
+/** How long the bow stays on the string that it rolls off (seconds), but for no more than this share of either note. Onto a note shorter than `least` it goes
+ * at once: that has no time to recover if the old string disturbs its start. */
+const ROLLS_OFF = { most: 0.05, share: 0.3, least: 0.11 };
 
 /**
  * Where the bow rolls over to the next string in mid-stroke, it is on both for a moment. That takes both fingers, or an open string:
@@ -139,7 +140,7 @@ export function rollsOver(notes: PlannedNote[], hand: Hand = HANDS.violin): { no
   return sorted.flatMap((note, i) => {
     const from = sorted[i - 1];
     if (!from || !note.slurred || note.rolled || from.rolled || note.plucked || from.plucked || Math.abs(note.string - from.string) !== 1) return [];
-    if (Math.abs(from.end - note.start) > 1e-3) return [];
+    if (Math.abs(from.end - note.start) > 1e-3 || note.end - note.start < ROLLS_OFF.least) return [];
     const near = sorted.slice(Math.max(0, i - 4), i + 4);
     // on its own before and after: two strings at once have a start of their own
     if (near.some((o) => o !== from && o !== note && o.start < note.end - 1e-6 && o.end > from.start + 1e-6)) return [];

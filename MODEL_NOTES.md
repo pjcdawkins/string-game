@@ -2862,6 +2862,19 @@ went wrong. Now the new string starts just as it would by itself, and what is le
 
 Wrong notes at those crossings, before and now: 6 and 5 in 22 takes each (Allegro assai, Giga, Corrente, Menuets).
 
+### The same from beat to beat
+
+On the Corrente with these crossings: "the articulation may be a little bit inconsistent between beats ... the player would compensate for that by making the articulation of everything else match". Two causes, neither of them the crossings themselves:
+
+- *Dotted figures were lifted or joined by the melody.* A baroque line is joined by step and lifted at leaps, note by note, so in bars 3, 4 and 10 the third beat had no lift before its short note and the others 131 ms. An uneven rhythm that keeps coming back is now articulated as most of it is (`matchFigures` in `recording/bowing.ts`).
+  Notes of even length are still left to the line. It changes 13 notes of the Corrente and one of the cello's Gigue.
+- *The same lift is heard as less where the bow changes strings*, as the old string rings on through it: after medium notes the sound is 4 dB down for 33 ms, for 65 on the same string. So the lift is a fifth longer there and a seventh shorter on the same string (`MATCHED` in `recording/doublestops.ts`). Recorded, with the room: 57 and 57 ms after medium notes, 73 and 89 after long ones (for 84 and 122).
+  Not more than 0.14 s: at 0.15 the gap is a rest to the plan of the bow, which then set it down elsewhere, too slow for the C5 in bar 10.
+
+A bow that rolls off a string under a slur no longer does so onto notes under 0.11 s: A4 to E4 in bar 26 jumped an octave in 5 takes of 8.
+
+Not tried: what the violinist said of time that cannot be matched, to blend it in with phrasing, dynamics or rubato.
+
 ### An octave up the D string
 
 The violinist heard "some distortion" in bars 61 to 70 of the Caprice, "might be 'not enough bow'". Two things:

@@ -41,7 +41,8 @@ describe("where the bow can be on both", () => {
 
   it("is for some 50 ms, or less in quick notes", () => {
     expect(seconds(note(1, 2, 1), note(2, 3, 2))).toBeCloseTo(0.05, 9);
-    expect(seconds(note(1, 2, 1, { end: 0.1 }), note(2, 3, 2, { end: 0.1 }))).toBeCloseTo(0.03, 9);
+    expect(seconds(note(1, 2, 1, { end: 0.12 }), note(2, 3, 2, { end: 0.12 }))).toBeCloseTo(0.036, 9);
+    expect(seconds(note(1, 2, 1), note(2, 3, 2, { end: 0.1 }))).toBeUndefined(); // no time to recover
     expect(seconds(note(1, 2, 1), note(2, 0, 0))).toBeCloseTo(0.05, 9); // an open string needs no finger
   });
 

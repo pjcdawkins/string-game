@@ -340,6 +340,35 @@ export function crossingsAround(held: { time: number; strings: number[] }[], str
   });
 }
 
+/** In an uneven rhythm, such as dotted notes, one note has at least so many times the length of the next. */
+const UNEVEN = 2;
+/** A figure is heard as going on until it has been away for more than so many bars. */
+const FIGURE_BARS = 1;
+/** An uneven rhythm that keeps coming back is articulated the same way each time: lifted or joined as most of it is, where note by note it would be joined
+ * when it happens to move by step. "The player would compensate by making the articulation of everything else match." Notes of even length are left to the line. */
+function matchFigures(strokes: BowStroke[]): void {
+  const figures = new Map<string, { bar: number; of: BowStroke[] }[]>();
+  strokes.slice(0, -1).forEach((stroke, k) => {
+    const next = strokes[k + 1];
+    if (stroke.notes.length > 1 || next.notes.length > 1 || stroke.staccato) return;
+    const [a, b] = [stroke, next].map(({ notes: [{ event }] }) => event);
+    const [long, short] = [Math.max(a.item.length, b.item.length), Math.min(a.item.length, b.item.length)];
+    if (long < UNEVEN * short || a.tick + a.item.length !== b.tick || a.item.tenuto) return;
+    const key = `${a.item.length} ${b.item.length} ${(a.beat % 1).toFixed(3)}`;
+    const runs = figures.get(key) ?? [];
+    figures.set(key, runs);
+    const run = last(runs);
+    if (run && a.bar - run.bar <= FIGURE_BARS + 1) {
+      run.bar = a.bar;
+      run.of.push(stroke);
+    } else runs.push({ bar: a.bar, of: [stroke] });
+  });
+  for (const { of } of [...figures.values()].flat()) {
+    const apart = 2 * of.filter((stroke) => stroke.apart).length >= of.length;
+    if (of.length > 2) for (const stroke of of) stroke.apart = apart;
+  }
+}
+
 /** The strokes of a line, and which way they go. */
 export function lineStrokes(line: LineNote[], { expressive }: BowStyle): BowStroke[] {
   const strength = ({ beat: b, beats }: Event): number =>
@@ -357,7 +386,7 @@ export function lineStrokes(line: LineNote[], { expressive }: BowStyle): BowStro
     })),
     expressive
   );
-  return first.map((i, k) => {
+  const strokes = first.map((i, k): BowStroke => {
     const next = first[k + 1] ?? line.length;
     // written alone under its bow (a chord, of one voice or two, or a trill is one note), and in a line
     const alone = line[i].event.tick === line[next - 1].event.tick;
@@ -366,6 +395,8 @@ export function lineStrokes(line: LineNote[], { expressive }: BowStyle): BowStro
     const leads = line[next] && line[next].start - end.end < REST_S ? { leads: line[next].midi - end.midi } : {};
     return { ...leads, notes: line.slice(i, next), dir: dirs[k], staccato, apart: staccato || (!tenuto && next < line.length && !(expressive && alone && runsOn(timed, next - 1))) };
   });
+  if (expressive) matchFigures(strokes);
+  return strokes;
 }
 
 /** How long the bow is off the string after a stroke whose last note has `seconds`. */
