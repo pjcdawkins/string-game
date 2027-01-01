@@ -28,7 +28,7 @@ export const BOW_HAIR_SPAN = BOW_HAIR_FROG - BOW_HAIR_TIP; // 2.72, the base hai
 // That shape is deepest under the contact itself and greatest when the
 // contact is mid-hair; near the head or the frog the load sits beside a
 // support and the stick barely gives, exactly as on a real bow. FLEX_MAX is
-// the worst-case sag (full pressure, mid-hair), sized to bring the stick's
+// the worst-case sag (full pressure, mid-hair; a cello's has half, see BOWS), sized to bring the stick's
 // underside (y ≈ 0.04 mid-bow) just short of the hair ribbon's top edge
 // (y = 0.007) — the camber closes until the hair almost touches the wood.
 const FLEX_TIP = -1.56; // support at the head, where the stick outline ends
@@ -40,7 +40,8 @@ const FLEX_MAX = 0.03;
  * long to the violin's 740, but some 80 g to 60: a stouter stick, a wider ribbon of hair, a
  * broader head, and a taller, bigger frog with its heel rounded off, where the violin's
  * is square. The weights, lengths and shapes are from makers' and dealers' descriptions; no
- * drawing with measurements was found, so these proportions are by eye. */
+ * drawing with measurements was found, so these proportions are by eye, all but the stick's
+ * (see MODEL_NOTES.md, "The bows"). */
 interface BowDesign {
   /** Everything across the bow: the stick, its clearance over the hair, head and frog. */
   depth: number;
@@ -50,15 +51,21 @@ interface BowDesign {
   frogEnd: number;
   heel: number;
   eye: number;
+  /** How far the stick gives at most, as a share of FLEX_MAX. */
+  give: number;
+  /** The stick's diameter in mm at the head and at the frog, of a bow so long (MODEL_NOTES.md, "The bows"). */
+  stick: { head: number; frog: number; length: number };
 }
 const BOWS: Record<InstrumentName, BowDesign> = {
-  violin: { depth: 1, head: 1, frogEnd: 1.41, heel: 0, eye: 1 },
-  cello: { depth: 1.28, head: 1.2, frogEnd: 1.428, heel: 0.042, eye: 1.3 },
+  violin: { depth: 1, head: 1, frogEnd: 1.41, heel: 0, eye: 1, give: 1,
+    stick: { head: 5.4, frog: 8.1, length: 740 } },
+  cello: { depth: 1.28, head: 1.2, frogEnd: 1.428, heel: 0.042, eye: 1.3, give: 0.5,
+    stick: { head: 6.7, frog: 10.3, length: 716 } },
 };
 const THROAT = -1.5785; // the inside of the head, where it meets the hair
 
 interface BowFlex {
-  depth: number;
+  most: number; // how far the stick gives at full pressure, mid-hair
   strips: { mesh: THREE.Mesh; base: Float32Array }[];
   pressure: number; // smoothed applied weight, 0..1
   contact: number; // smoothed contact point, bow-local x
@@ -75,9 +82,12 @@ interface BowFlex {
  * ebony frog with a pearl eye and silver ferrule, and a
  * short silver winding and leather thumb grip near the frog. The coordinates are
  * the violin's; a cello's are reshaped from them at the end (see BowDesign).
+ *
+ * It is flat, and `seenAt` is the angle to its plane from which it is seen: a quarter turn is from its side. A round
+ * stick looks as thick from anywhere, so it is drawn thicker by what the angle takes away.
  */
-export function makeBow(name: InstrumentName = "violin"): THREE.Group {
-  const { depth, head: headScale, frogEnd, heel: r, eye: eyeScale } = BOWS[name];
+export function makeBow(name: InstrumentName = "violin", seenAt = Math.PI / 2): THREE.Group {
+  const { depth, head: headScale, frogEnd, heel: r, eye: eyeScale, give, stick: size } = BOWS[name];
   const g = new THREE.Group();
 
   const ebony = 0x141419;
@@ -116,7 +126,9 @@ export function makeBow(name: InstrumentName = "violin"): THREE.Group {
   // cross-sections at the ends of the leather and button round their edges.
   function section(x: number, padding = 0): Station {
     const y = 0.04 + 0.019 * (x + 0.16) ** 2;
-    const thickness = 0.018 + 0.003 * (x - FLEX_TIP);
+    const along = Math.min(1, (x - FLEX_TIP) / FLEX_SPAN);
+    const diameter = size.head + along * (size.frog - size.head);
+    const thickness = (diameter * BOW_LENGTH) / (size.length * depth * Math.sin(seenAt));
     return [x, y - padding, x, y + thickness + padding];
   }
   const sticks: THREE.Mesh[] = [];
@@ -149,6 +161,11 @@ export function makeBow(name: InstrumentName = "violin"): THREE.Group {
     [-1.564, 0.077, -1.582, 0.0965],
     section(FLEX_TIP),
   ];
+  // The crest rises to meet the stick, as these are for a thinner one.
+  const crest = section(FLEX_TIP)[3] - 0.0952;
+  for (const edges of contour.slice(0, -1)) {
+    edges[3] += crest * THREE.MathUtils.smoothstep(edges[3], 0.03, 0.0965);
+  }
   // Interpolate both contours so the crest stays round in close-up.
   const throat = new THREE.SplineCurve(contour.map(([x, y]) => new THREE.Vector2(x, y)));
   const face = new THREE.SplineCurve(contour.map(([, , x, y]) => new THREE.Vector2(x, y)));
@@ -252,7 +269,7 @@ export function makeBow(name: InstrumentName = "violin"): THREE.Group {
   }
 
   const flex: BowFlex = {
-    depth,
+    most: FLEX_MAX * depth * give,
     strips: sticks.map(mesh => ({
       mesh, base: new Float32Array(mesh.geometry.getAttribute("position").array),
     })),
@@ -289,7 +306,7 @@ export function setBowFlex(bow: THREE.Group, pressure: number, contactX: number,
   const b = L - a;
   // point-load deflection of a simply supported beam, normalised by the
   // mid-span case's maximum (L³/48) so FLEX_MAX is the worst-case sag
-  const amp = (FLEX_MAX * flex.depth * flex.pressure * 48) / (L * L * L);
+  const amp = (flex.most * flex.pressure * 48) / (L * L * L);
   const sag = (x: number): number => {
     const u = Math.min(Math.max(x - FLEX_TIP, 0), L);
     return u <= a
@@ -347,8 +364,8 @@ export interface ToolSet {
   keptFingers: THREE.Group[];
 }
 
-export function makeTools(parent: THREE.Group, instrument: InstrumentName): ToolSet {
-  const bow = makeBow(instrument);
+export function makeTools(parent: THREE.Group, instrument: InstrumentName, seenAt: number): ToolSet {
+  const bow = makeBow(instrument, seenAt);
   const pick = makePlectrum();
   const rightFinger = makeFinger();
   const leftFinger = makeFinger();

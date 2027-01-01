@@ -102,8 +102,11 @@ const SMALL_SCREEN_MAX = 600;
 // as it rolls from string to string. The strings lie in the plane z = 0, which the pointer is
 // mapped to exactly; heights above the belly are true to scale, but the strings' own curve is left out.
 const TILT = (15 * Math.PI) / 180;
-/** The player leans the stick this far over towards the fingerboard, by eye. */
-const STICK_LEANS = Math.PI / 6;
+/** The player leans the stick this far over towards the fingerboard: the violin's by eye, the cello's so that, with TILT,
+ * it is seen nearly from its side, as in a photograph of a cellist (MODEL_NOTES.md, "The bows"). */
+const STICK_LEANS: Record<InstrumentName, number> = { violin: Math.PI / 6, cello: Math.PI / 3 };
+/** So its side is seen at this angle. */
+const bowSeenAt = (name: InstrumentName): number => TILT + STICK_LEANS[name];
 /** How thick the edge of the bridge is that the strings cross: 1.4 mm on a violin. */
 const BRIDGE_EDGE = 0.016;
 // The bridge's natural break point sits at STRING_BOT (s = 1), which lands its
@@ -265,7 +268,7 @@ export class SceneView {
     this.buildFurniture();
     this.visual = new VisualString(STRING_TOP, STRING_BOT);
     this.instrument.add(this.visual.group);
-    this.tools = makeTools(this.instrument, state.instrument);
+    this.tools = makeTools(this.instrument, state.instrument, bowSeenAt(state.instrument));
     this.bows[state.instrument] = this.tools.bow;
     this.setInstrument(state.instrument);
     this.setActiveString(state.stringIdx);
@@ -330,7 +333,7 @@ export class SceneView {
     for (const [n, g] of Object.entries(this.bodies)) g.visible = n === name;
     this.bowMeshScale = ((STRING_LEN - BRIDGE_RISE) * look.bow) / (look.string * BOW_LENGTH);
     this.tools.bow.visible = false;
-    if (!this.bows[name]) this.instrument.add((this.bows[name] = makeBow(name)));
+    if (!this.bows[name]) this.instrument.add((this.bows[name] = makeBow(name, bowSeenAt(name))));
     this.tools.bow = this.bows[name];
     this.tools.bow.scale.set(this.bowMeshScale * DOWN_BOW[name], this.bowMeshScale, 1);
     this.lineWidths = look.lineWidths;
@@ -484,7 +487,7 @@ export class SceneView {
     const pivot = laneX(across, s);
     // it is drawn from the side: stood up on its hair, leant over, and rolled
     quaternion.setFromAxisAngle(new THREE.Vector3(0, -1, 0), roll);
-    quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - STICK_LEANS));
+    quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2 - STICK_LEANS[this.instrumentName!]));
     position.set(pivot + (x - pivot) * Math.cos(roll), this.sToY(s), 0.01 + (x - pivot) * Math.sin(roll));
   }
 
