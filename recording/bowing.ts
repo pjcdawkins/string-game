@@ -10,8 +10,8 @@ import type { DynamicBow } from "../src/player/dynamics";
 import type { Action, Event } from "./plan";
 import type { Dynamic } from "./score";
 import type { InstrumentName } from "../src/instrument";
-import { GRIP_M, HAIR_M, SWINGS_EASILY, retakeTime, swing } from "./body";
-import { acrossStrings, stringStep } from "../src/bridge";
+import { HAIR_M, retakeTime } from "./body";
+import { acrossStrings } from "../src/bridge";
 import { last } from "./score";
 
 /** How separate the bow strokes are, where they are not joined: the share of a stroke's last note for
@@ -261,8 +261,8 @@ export interface BowStyle {
   shape?: number;
   /** How freely the bow is drawn (see DRAW). */
   draw?: number;
-  /** How much the bow keeps to where its hand has less far to go from string to string (see crossingsOf). */
-  arm?: number;
+  /** How much passages of string crossings keep to their own place on the hair (see PLACES.crossings). */
+  crossings?: number;
   instrument?: InstrumentName;
   /** Only to find where the bow is taken back: the music makes room for that, and then it is planned again in full. */
   sketch?: boolean;
@@ -310,8 +310,8 @@ export interface BowStroke {
   low?: number;
   /** It starts on two strings at once. */
   onTwo?: boolean;
-  /** What the crossings in it, and the one it starts with, ask of the hand. */
-  crossings?: Crossings;
+  /** How much the music around it goes quickly from string to string, 0 to 1 (see crossingsAround). */
+  crosses?: number;
   /** When the notes under it start, whichever voice has them. */
   starts?: number[];
   /** How far the line goes after it, in semitones, up or down; nowhere if it rests. */
@@ -320,39 +320,22 @@ export interface BowStroke {
   slur?: "finger" | "string";
 }
 
-/** The crossings of a stroke, for what they cost at any place on the hair. The hand is thrown over by `swing` times its distance from the string, which
- * goes evenly from the start of the stroke to its end. An effort counts by its square, as everywhere in the body. Summed over the crossings, each of them `s` and
- * at the share `a` of the stroke: s², s² a and s² a². */
-export type Crossings = [number, number, number];
-
-/** What each stroke asks of the arm, from the strings under the bow at each `time`, in order. The bow has from the middle of one stay to the middle of the next. */
-export function crossingsOf(held: { time: number; strings: number[] }[], strokes: { from: number; to: number }[], instrument: InstrumentName): Crossings[] {
+/** A crossing with less than this (seconds) from the middle of one stay to the middle of the next is quick. A passage is what is heard within `around` of a stroke. */
+const CROSSES = { quick: 0.25, around: 1 };
+/** For each stroke, the share of the notes around it that come by a quick crossing, twice over: every other note is as many as there are in a figure that goes to and fro. `held` are the strings under the bow at each `time`, in order. */
+export function crossingsAround(held: { time: number; strings: number[] }[], strokes: { from: number; to: number }[]): number[] {
   const stays: { time: number; across: number }[] = [];
   for (const { time, strings } of held) {
     const across = acrossStrings(Math.min(...strings), Math.max(...strings));
     if (stays[stays.length - 1]?.across !== across) stays.push({ time, across });
   }
-  let i = 1;
+  const quick = stays.flatMap(({ time }, i) => (i && ((stays[i + 1]?.time ?? Infinity) - stays[i - 1].time) / 2 < CROSSES.quick ? [time] : []));
+  const within = (times: number[], from: number, to: number): number => times.filter((t) => t > from && t < to).length;
+  const all = held.map(({ time }) => time);
   return strokes.map(({ from, to }) => {
-    const sums: Crossings = [0, 0, 0];
-    for (; i < stays.length && stays[i].time < to - 1e-6; i++) {
-      const { time, across } = stays[i];
-      const leaves = stays[i + 1]?.time ?? Infinity;
-      const seconds = Math.max(CROSSES_S, Math.min(1, (leaves - stays[i - 1].time) / 2));
-      const s = swing(Math.abs(across - stays[i - 1].across) * stringStep(instrument), seconds) / SWINGS_EASILY;
-      const a = Math.max(0, Math.min(1, (time - from) / Math.max(1e-6, to - from)));
-      [1, a, a * a].forEach((x, k) => (sums[k] += s * s * x));
-    }
-    return sums;
+    const [a, b] = [from - CROSSES.around, to + CROSSES.around];
+    return Math.min(1, (2 * within(quick, a, b)) / Math.max(1, within(all, a, b)));
   });
-}
-/** Grace notes and rolled chords are one throw, not several: no crossing is taken to be quicker than this (seconds). */
-const CROSSES_S = 0.1;
-/** What the crossings of a stroke from `from` to `to` cost, in the units of PLACES.holds: 1 for each that asks for SWINGS_EASILY. */
-export function crossingCost([all, later, latest]: Crossings, from: number, to: number): number {
-  const reach = (x: number): number => LEVER.gripM + (LEVER.hairM * (x + BOW_LIMIT)) / (2 * BOW_LIMIT);
-  const [start, goes] = [reach(from), reach(to) - reach(from)];
-  return all * start * start + 2 * later * start * goes + latest * goes * goes;
 }
 
 /** The strokes of a line, and which way they go. */
@@ -594,6 +577,7 @@ const PLACES = {
   balance: 1 / 3, // the bow balances there: ordinary playing, and whatever bounces
   smooth: 0.62, // quick joined strokes: easily led, and it will not bounce
   heel: 0.12, // heavy attacks
+  crossings: 2 / 3, // many quick string crossings: "it feels easier there". The hand goes further than at the heel, but the hair gives, and the bow does not bounce by accident
   brisk: 0.3, broad: 0.45, // seconds: a quick stroke, and one with time to travel
   softer: 0.12, // further out for each halving of the loudness
   holds: 6, travels: 0.6, // how much it matters, to a quick stroke and to a broad one
@@ -610,7 +594,8 @@ function bestPlace(stroke: BowStroke, seconds: number, stress: Stress): number {
   const loud = first.event.loud * strokeWeight(stroke, stress);
   if (loud > 1.4 && (first.chord || isAccented(stroke))) return PLACES.heel;
   const usual = stroke.staccato ? PLACES.balance : PLACES.balance + (PLACES.smooth - PLACES.balance) * Math.max(1 - roomy(seconds), TRAVELS_AT);
-  return Math.max(0.1, Math.min(0.85, usual - PLACES.softer * Math.log2(Math.max(0.35, loud))));
+  const best = Math.max(0.1, Math.min(0.85, usual - PLACES.softer * Math.log2(Math.max(0.35, loud))));
+  return stroke.staccato ? best : best + (PLACES.crossings - best) * (stroke.crosses ?? 0);
 }
 /** How much bow. A player measures it out so that slurs and separate notes go at about the same speed, which also lets the bow stay at one distance from the bridge.
  * - A stroke takes up to e ** `broad` times the bow that its loudness needs, a quick one e ** `brisk`, but no more than gives it `speed` (cm of hair a second, for a usual note, and in proportion for one that is softer, off the beat, or held back to come out even), nor than `most` of the hair.
@@ -632,7 +617,7 @@ const upToSpeed = (seconds: number): number => Math.max(0, Math.min(1, (seconds 
  * bow starts firm and fades, and an up bow starts light and gathers. How much depends on where the bow is and how much of it a stroke takes. Players learn to make up
  * for most of it (`evened`), fewer in baroque playing, whose bows are also light at the point. A cellist's arm hangs on the string from above, and hides more of it:
  * as much in either style, since it was set by ear in the first Suite, which is baroque. `gripM`: from the hand to the nearest hair, `hairM` its length. The speed follows half of it (LETS_GO in wrist.ts). */
-const LEVER = { gripM: GRIP_M, hairM: HAIR_M, evened: { violin: { modern: 0.7, baroque: 0.35 }, cello: { modern: 0.85, baroque: 0.85 } } };
+const LEVER = { gripM: 0.07, hairM: HAIR_M, evened: { violin: { modern: 0.7, baroque: 0.35 }, cello: { modern: 0.85, baroque: 0.85 } } };
 /** The weight at `x` on the hair (-1.1 the heel, 1.1 the point) for the same effort, as a share of that in the middle. */
 export function leverAt(x: number, baroque: boolean, instrument: InstrumentName = "violin"): number {
   const fromHand = (at: number): number => LEVER.gripM + (LEVER.hairM * (at + BOW_LIMIT)) / (2 * BOW_LIMIT);
@@ -1069,6 +1054,16 @@ interface Sizes {
   wides: number[];
 }
 
+/** What a stroke costs that is so far over the line, or under it, in units of LINE.even: more and more, but from `steady` on in proportion. Some notes cannot be had in line, and
+ * each round by ear asks more of them. Without that limit they cost tens of thousands, where its place on the hair costs a stroke one or two and a lift 3000, and accidents decided where the bow was.
+ * With 2 it is too cheap to win back the hair with a whoosh: four quick notes with 60% of it, rather than a lift. */
+const STANDS_OUT = { steady: 3 };
+function sticksOut(by: number, over = true): number {
+  const x = Math.min(by, STANDS_OUT.steady);
+  const fourth = over ? 1 : 0;
+  return x ** 2 + fourth * x ** 4 + (2 * x + fourth * 4 * x ** 3) * (by - x);
+}
+
 /** `inLine`: for each stroke the speed (its logarithm) at which it would be as loud as the line around it. */
 function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: BowStyle, { planned: planneds, wides }: Sizes, inLine?: number[]): { places: BowPlace[]; ends: number[] } {
   interface Way {
@@ -1134,11 +1129,10 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     const room = roomy(lasts);
     const wide = wides[k];
     const spot = onHair(bestPlace(stroke, lasts, style.stress));
-    const holds = PLACES.holds + (PLACES.travels - PLACES.holds) * room;
+    const holds = PLACES.holds + (PLACES.travels - PLACES.holds) * room * (1 - (stroke.crosses ?? 0));
     const sung = inLine ? sungHair(stroke, lasts, style) : 0;
     const sings = sung / (2 * BOW_LIMIT * SINGS.hair); // and then the point is no place to avoid
     const misplaced = (from: number, to: number): number =>
-      (stroke.crossings && style.arm ? style.arm * crossingCost(stroke.crossings, from, to) : 0) +
       draw * ((stroke.light ? 0 : holds) * (((from + to) / 2 - spot) / BOW_LIMIT) ** 2 + PLACES.end * (1 - sings) * Math.max(0, Math.abs(to) / BOW_LIMIT - PLACES.near) ** 2);
     const quickest = draw && !free && !wins ? Math.max(faster, PLANNING.faster + 0.4 * room) : faster;
     const clings = FULL.clings * (first.event.beat === 1 ? 2 : 1);
@@ -1152,7 +1146,7 @@ function planOnce(strokes: BowStroke[], ends: number[], joins: Join[], style: Bo
     const standsOut = (hair: number): number => {
       if (!inLine || (chord && !style.hears) || isAccented(stroke)) return 0;
       const over = (Math.log(hair / lasts) - inLine[k]) / LINE.even;
-      return over > 0 ? over ** 2 + over ** 4 : Math.max(0, -over - (style.lighter ? LINE.softer : LINE.notSofter) / LINE.even) ** 2;
+      return over > 0 ? sticksOut(over) : sticksOut(Math.max(0, -over - (style.lighter ? LINE.softer : LINE.notSofter) / LINE.even), false);
     };
     const powers = draw ? POWERS : free || wins ? [...SPEEDS, ...FREE_UP, ...(wins ? [0.7, 0.9] : [])] : SPEEDS;
     // the same wherever it starts

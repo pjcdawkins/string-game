@@ -168,15 +168,6 @@ export interface BowChange {
 export const changeBow = ({ stroke, crossed, pairs }: BowChange): number =>
   (stroke ? BOW.stroke : 0) + BOW.crossing * crossed + BOW.roll * (pairs - 1);
 
-/** How far the hand is from the nearest hair, in metres. */
-export const GRIP_M = 0.07;
-/** Crossing to other strings turns the bow about the one it is on, so the hand goes further the further out the bow
- * is: one string is some 2 cm at the heel of a violin bow and 20 at the point. This is how hard it has to be thrown there and stopped again (m/s²) for
- * each metre of bow between it and the string, if the bow turns by `angle` in `seconds`. */
-export const swing = (angle: number, seconds: number): number => (4 * angle) / seconds ** 2;
-/** A hand in quick détaché, back and forth some 3.75 times a second at 1 to 1.5 m/s: motion capture, see MODEL_NOTES "The curve of the bridge". More is an effort. */
-export const SWINGS_EASILY = 30;
-
 /** A retake: the bow is off the string for as long as it takes to lift and set it down
  * (seconds), and to carry it back. Its hair is some 65 cm long. A quicker arm than any real
  * one: the next stroke takes 0.05 to 0.1 s more to speak, and the ear counts that in. */
