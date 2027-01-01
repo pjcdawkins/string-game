@@ -263,6 +263,8 @@ export interface BowStyle {
   draw?: number;
   /** How much passages of string crossings keep to their own place on the hair (see PLACES.crossings). */
   crossings?: number;
+  /** How long the bow stays on a string that it rolls off under a slur: 1 as usual, 0 not at all. */
+  rolls?: number;
   instrument?: InstrumentName;
   /** Only to find where the bow is taken back: the music makes room for that, and then it is planned again in full. */
   sketch?: boolean;

@@ -45,7 +45,7 @@ import { awayFromHome, costOfChange, startAt, waysToHold, waysToRoll } from "./f
 import type { Fingered } from "./fingering";
 import { slidesIn } from "./shifts";
 import type { ShiftKind } from "./shifts";
-import { keepDown, landEarly } from "./ringing";
+import { keepDown, landEarly, rollsOver } from "./ringing";
 import type { Kept, Ring } from "./ringing";
 import type { Chord } from "./chords";
 import { choosePace } from "./timing";
@@ -767,6 +767,12 @@ export function planVoices(
     for (const { note, from, leaves } of landEarly(planned, kept, on.hand)) {
       const a = actions.find((x) => atOnce(x.time, note.start));
       if (a) (a.early ??= []).push({ string: note.string, stop: note.stop, ahead: note.start - from, leaves });
+    }
+    if (style.rolls !== 0) {
+      for (const { note, from, seconds } of rollsOver(planned, on.hand)) {
+        const a = actions.find((x) => atOnce(x.time, note.start));
+        if (a?.string === note.string) a.rollsOff = { string: from.string, stop: from.stop, seconds: seconds * (style.rolls ?? 1) };
+      }
     }
     const heard = slidesIn(planned, slides, style.baroque, on.hand);
     for (const a of actions) if (a.stop && heard.arrived.some((t) => atOnce(t, a.time))) delete a.stop;

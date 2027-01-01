@@ -112,7 +112,7 @@ describe("the performer", () => {
       expect(speed(again.track, at + 0.001)).toBeLessThan(speed(whole.track, at + 0.001) / 4);
       // from the next stroke on it is the same performance
       const next = whole.strokes.find((t) => t > at)! + 1;
-      const drifts = ["bowPosition", "bowForce"]; // looks ahead and back over the whole piece, so hardly differs
+      const drifts = ["bowPosition", "bowForce", "bowShare"]; // looks ahead and back over the whole piece, so hardly differs
       const rest = ({ track }: typeof whole) => track.controls.filter((c) => c.time > next && c.name !== "bowHair" && !drifts.includes(c.name));
       expect(rest(again)).toEqual(rest(whole));
       const reader = ({ track }: typeof whole, name: string): ((time: number) => number) => {

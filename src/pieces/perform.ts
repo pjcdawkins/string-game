@@ -278,8 +278,61 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const place = drifting(track, rolls, gripping.length > 0);
   if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
+  rollOff(track, actions, strokes, newStroke);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
+
+/** The bow on its way over to the next string: it lets go of the one before little by little. The new one starts just as it
+ * would by itself, and what is left on the old one comes on top: with its weight only passed on to it, it would jump an octave. */
+function rollOff(track: Track, actions: Action[], strokes: number[], newStroke?: number): void {
+  const passing = actions.filter((a) => a.rollsOff && a.rollsOff.seconds > ROLL_OFF.stepS && !strokes.some((t) => same(t, a.time)) && !(newStroke !== undefined && same(a.time, newStroke)));
+  if (!passing.length) return;
+  const { controls } = track;
+  const names = ["bowForce", "bowShare", "secondFingerOn", "secondFingerPosition", "secondFingerPressure"] as const;
+  const curves = Object.fromEntries(names.map((name) => [name, controls.filter((c) => c.name === name)]));
+  /** What a control is at `time`, or just before it. */
+  const at = (name: (typeof names)[number], time: number, before = false): number | undefined => {
+    const curve = curves[name];
+    let [low, high] = [-1, curve.length - 1];
+    while (low < high) {
+      const mid = (low + high + 1) >> 1;
+      if (curve[mid].time < time + (before ? -1e-6 : 1e-6)) low = mid;
+      else high = mid - 1;
+    }
+    return curve[low]?.value;
+  };
+  const added: Track["controls"] = [];
+  const spans: { from: number; to: number }[] = [];
+  for (const { time, rollsOff } of passing) {
+    const { string, stop, seconds } = rollsOff!;
+    const i = track.strings.findIndex((s) => same(s.time, time));
+    const now = track.strings[i];
+    const to = time + seconds;
+    if (!now || now.second !== undefined || Math.abs(now.index - string) !== 1 || track.strings[i + 1]?.time < to + 1e-6) continue;
+    const had = at("bowForce", time, true);
+    if (had === undefined) continue;
+    const set = (when: number, name: ControlName, value: number | undefined): void => void (value !== undefined && added.push({ time: when, name, value }));
+    now.second = string;
+    track.strings.splice(i + 1, 0, { time: to, index: now.index });
+    set(time, "secondFingerOn", stop ? 1 : 0);
+    set(time, "secondFingerPosition", stop ? stop - FINGER_RADIUS : 0);
+    set(time, "secondFingerPressure", stop ? 1 : 0);
+    const steps = Math.ceil(seconds / ROLL_OFF.stepS);
+    for (let k = 0; k < steps; k++) {
+      const when = time + (k * seconds) / steps;
+      const own = at("bowForce", when) ?? had;
+      const left = ROLL_OFF.left * Math.min(own, had) * (1 - (k + 0.5) / steps);
+      set(when, "bowForce", own + left);
+      set(when, "bowShare", left / (own + left));
+    }
+    for (const name of names) set(to, name, at(name, to));
+    spans.push({ from: time, to });
+  }
+  const within = (time: number): boolean => spans.some(({ from, to }) => time > from - 1e-6 && time < to + 1e-6);
+  track.controls = [...controls.filter((c) => !(names as readonly string[]).includes(c.name) || !within(c.time)), ...added].sort((a, b) => a.time - b.time);
+}
+/** The old string keeps this share of what it had, or of what the new one has if that is less, and then less and less. With all of it, more new strings jump an octave. */
+const ROLL_OFF = { left: 0.5, stepS: 0.004 };
 
 /** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
 function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number): Track["controls"] {
