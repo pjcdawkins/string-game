@@ -46,7 +46,7 @@ describe("a bow that grips the string", () => {
     expect(at(played({ length: steady(0.5) }).force, 1.3)).toBeCloseTo(0.5 * at(force, 1.3), 6);
     // a firmer plan stays, up to where the string would crackle
     expect(at(played({ force: steady(3) }).force, 1.3)).toBe(3);
-    expect((at(played({ force: steady(9) }).force, 1.3) * 0.13) / at(velocity, 1.3)).toBeCloseTo(1.6, 6);
+    expect((at(played({ force: steady(9) }).force, 1.3) * 0.13) / at(velocity, 1.3)).toBeCloseTo(1.1, 6);
   });
 
   it("bears less weight on a very high note, and as much as ever on those below", () => {
@@ -54,10 +54,10 @@ describe("a bow that grips the string", () => {
       const { velocity, force } = played({ force: steady(9), freq: steady(freq) });
       return (at(force, 1.3) * 0.13) / at(velocity, 1.3);
     };
-    expect(most(1000)).toBeCloseTo(1.6, 6);
+    expect(most(1000)).toBeCloseTo(1.1, 6);
     expect(most(1175)).toBeLessThan(0.85); // La Folia's D6 crackled from here on
     expect(most(1760)).toBeLessThan(most(1175));
-    expect(most(1760)).toBeGreaterThan(1.5 * gripFor(1760)); // and there is room between too much and too little
+    expect(most(1760)).toBeGreaterThan(1.3 * gripFor(1760)); // and there is room between too much and too little: with more of it the highest notes hissed
     // of two notes the higher decides
     const both = played({ force: steady(20), freq: steady(440), top: steady(1175), strings: steady(2) });
     expect((at(both.force, 1.3) * 0.13) / at(both.velocity, 1.3)).toBeCloseTo(2 * most(1175), 6);
