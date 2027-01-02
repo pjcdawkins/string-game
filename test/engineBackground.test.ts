@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Engine } from "../src/audio/engine";
 import type { Track } from "../src/audio/track";
+import { reloadIfReplaced } from "../src/replaced";
 
 const track: Track = { controls: [], strings: [], plucks: [], end: 10 };
 const page = { hidden: false, listeners: [] as (() => void)[], addEventListener: (_: string, f: () => void) => page.listeners.push(f) };
@@ -178,13 +179,13 @@ it("does not fall asleep while a piece waits for it to load", async () => {
     ...window,
     AudioContext: function (this: unknown, ...args: unknown[]) {
       const made = new (whole as unknown as new (...a: unknown[]) => object)(...args);
-      return Object.assign(made, { audioWorklet: { addModule: () => new Promise<void>((r) => (loaded = r)) } });
+      return Object.assign(made, { close: () => Promise.resolve(), audioWorklet: { addModule: () => new Promise<void>((r) => (loaded = r)) } });
     },
   });
   const engine = new Engine(true);
   vi.useFakeTimers();
   const ready = engine.ensureStarted();
-  vi.advanceTimersByTime(30000);
+  await vi.advanceTimersByTimeAsync(30000);
   expect(engine.isAside).toBe(false);
   loaded();
   await ready;
@@ -193,4 +194,88 @@ it("does not fall asleep while a piece waits for it to load", async () => {
   vi.useRealTimers();
   expect(engine.isAside).toBe(false);
   expect(calls).not.toContain("suspended");
+});
+
+/** Each attempt to load the worklet goes as `load` says. */
+const loading = (load: (url: string, attempt: number) => Promise<void>): string[] => {
+  const urls: string[] = [];
+  const whole = window.AudioContext;
+  vi.stubGlobal("window", {
+    ...window,
+    AudioContext: function () {
+      const made = new (whole as unknown as new () => object)();
+      return Object.assign(made, {
+        close: () => Promise.resolve(),
+        audioWorklet: { addModule: (url: string) => load(url, urls.push(url)) },
+      });
+    },
+  });
+  return urls;
+};
+
+it("asks for the worklet again if the request hangs, but not while hidden", async () => {
+  const urls = loading((_, attempt) => (attempt === 1 ? new Promise(() => {}) : Promise.resolve()));
+  const engine = new Engine();
+  vi.useFakeTimers();
+  engine.prewarm();
+  hide(true);
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(urls).toHaveLength(1);
+  hide(false);
+  await vi.advanceTimersByTimeAsync(0);
+  vi.useRealTimers();
+  expect(urls).toHaveLength(2);
+  expect(urls[1]).not.toBe(urls[0]);
+  expect(engine.running).toBe(true);
+});
+
+it("tries again when the page is back in view, if the worklet failed to load", async () => {
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+  const urls = loading((_, attempt) => (attempt === 1 ? Promise.reject(new Error("offline")) : Promise.resolve()));
+  const engine = new Engine();
+  engine.prewarm();
+  await settle();
+  expect(engine.started).toBe(false);
+  hide(true);
+  hide(false);
+  await settle();
+  expect(urls).toHaveLength(2);
+  expect(engine.running).toBe(true);
+});
+
+it("can start later though the browser first refused a context", async () => {
+  const whole = window.AudioContext;
+  const refuse = { AudioContext: function () { throw new Error("no context"); } };
+  vi.stubGlobal("fetch", () => Promise.reject(new Error("offline")));
+  vi.stubGlobal("window", { ...window, ...refuse });
+  const engine = new Engine();
+  await expect(engine.ensureStarted()).rejects.toThrow("no context");
+  vi.stubGlobal("window", { ...window, AudioContext: whole });
+  await engine.ensureStarted();
+  expect(engine.started).toBe(true);
+});
+
+it("reloads an old page whose worklet is gone from the server, once", async () => {
+  const stored = new Map<string, string>();
+  const reload = vi.fn();
+  let type = "text/html";
+  vi.stubGlobal("sessionStorage", { getItem: (k: string) => stored.get(k) ?? null, setItem: (k: string, v: string) => stored.set(k, v) });
+  vi.stubGlobal("location", { reload });
+  vi.stubGlobal("fetch", () => Promise.resolve({ ok: true, status: 200, headers: new Headers({ "content-type": type }) }));
+  loading(() => Promise.reject(new Error("not a script")));
+  const fail = async (): Promise<void> => {
+    await expect(new Engine().ensureStarted()).rejects.toThrow("not a script");
+    await settle();
+  };
+  type = "text/javascript"; // it is there, so something else is wrong
+  await fail();
+  expect(reload).not.toHaveBeenCalled();
+  type = "text/html";
+  await fail();
+  await fail();
+  expect(reload).toHaveBeenCalledTimes(1);
+  await reloadIfReplaced("/another.js");
+  expect(reload).toHaveBeenCalledTimes(2);
+  await fail(); // the first is not forgotten
+  expect(reload).toHaveBeenCalledTimes(2);
 });

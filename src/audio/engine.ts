@@ -6,6 +6,7 @@
 import { HeardClock } from "./heardClock";
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { bodyImpulse, OUTPUTS } from "./dsp/body";
+import { reloadIfReplaced } from "../replaced";
 import { firstEchoes, roomImpulse } from "./reverb";
 import { STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
@@ -79,6 +80,33 @@ const MAX_COMING = 400;
 
 /** The most the audio's clock and the page's may differ in rate. */
 const CLOCK_DRIFT = 0.001;
+
+/** The worklet is given this long to load, in ms, then it is asked for again, with twice the
+ * time at each attempt, up to LOAD_MOST_MS: a request made as the phone went to sleep or woke may never be answered. */
+const LOAD_MS = 8000;
+const LOAD_MOST_MS = 30000;
+
+class TooSlow extends Error {}
+
+/** Rejects if `loading` is not done within `ms`. */
+async function within(ms: number, loading: Promise<void>): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new TooSlow("The audio worklet did not load in time")), ms);
+  });
+  try {
+    await Promise.race([loading, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Resolves once the page is in view. */
+async function inView(): Promise<void> {
+  while (globalThis.document?.hidden) {
+    await new Promise<void>((resolve) => document.addEventListener("visibilitychange", () => resolve(), { once: true }));
+  }
+}
 
 export class Engine {
   private ctx: AudioContext | null = null;
@@ -161,8 +189,7 @@ export class Engine {
       this.resumeNow();
       return this.starting;
     }
-    this.starting = this.start();
-    return this.starting;
+    return this.begin();
   }
 
   get started(): boolean {
@@ -182,12 +209,21 @@ export class Engine {
    * in silence. Creating the context without user activation is fine: it just
    * starts suspended, and the first gesture merely resume()s it (near-instant)
    * via ensureStarted() / the unlock handlers. A prewarm failure is swallowed:
-   * start()'s catch has already torn down and cleared `starting`, so the first
-   * gesture retries from scratch exactly as it did before prewarming. */
+   * build() has already torn down and begin() cleared `starting`, so the first
+   * gesture, or the page coming back into view, retries from scratch exactly as it did before prewarming. */
   prewarm(): void {
     if (this.node || this.starting) return;
-    this.starting = this.start();
-    this.starting.catch(() => {});
+    this.begin().catch(() => {});
+  }
+
+  /** start(), and if it fails, leave the way free for another try. */
+  private begin(): Promise<void> {
+    const starting = this.start();
+    this.starting = starting;
+    starting.catch(() => {
+      if (this.starting === starting) this.starting = null;
+    });
+    return starting;
   }
 
   /** Resume the context synchronously from within a user gesture. iOS only
@@ -278,11 +314,32 @@ export class Engine {
     window.addEventListener("touchstart", unlock, true);
     window.addEventListener("touchend", unlock, true);
     window.addEventListener("click", unlock, true);
-    globalThis.document?.addEventListener("visibilitychange", () => this.restWhileHidden());
+    globalThis.document?.addEventListener("visibilitychange", () => {
+      this.restWhileHidden();
+      if (!document.hidden) this.prewarm(); // if it failed before: the network may be back
+    });
   }
 
   private async start(): Promise<void> {
+    this.installUnlockHandlers();
     Engine.requestPlaybackSession();
+    for (let attempt = 0; ; attempt++) {
+      // another address, or the browser may wait for the request that hangs
+      const url = attempt ? `${workletUrl}${workletUrl.includes("?") ? "&" : "?"}again=${attempt}` : workletUrl;
+      try {
+        return await this.build(url, Math.min(LOAD_MS * 2 ** attempt, LOAD_MOST_MS));
+      } catch (err) {
+        if (!(err instanceof TooSlow)) {
+          void reloadIfReplaced(workletUrl);
+          throw err;
+        }
+      }
+      await inView();
+    }
+  }
+
+  /** One attempt, with so many ms to load the worklet. */
+  private async build(url: string, ms: number): Promise<void> {
     // Older iPads only expose the webkit-prefixed constructor.
     const Ctor =
       window.AudioContext ??
@@ -291,18 +348,17 @@ export class Engine {
     const ctx = new Ctor({ latencyHint: this.forPieces ? PIECES_BUFFER_S : "interactive" });
     this.ctx = ctx;
     this.heard = new HeardClock(ctx);
-    this.installUnlockHandlers();
     try {
       // Kick the resume off *before* the async addModule below: on iOS Safari
       // the context starts suspended and can only be unlocked while the user
-      // gesture that called start() is still active. Awaiting addModule first
+      // gesture that called build() is still active. Awaiting addModule first
       // would drop that activation and leave the context muted. On a
       // pre-gesture prewarm this resume is premature — some browsers hold the
       // promise pending until activation arrives, others reject — which is
       // why it is never awaited on the main path below.
       // Aside, it must not run at all, though once the page was touched it would by itself.
       const unlocked = (this.aside ? ctx.suspend() : ctx.resume()).catch(() => {});
-      await ctx.audioWorklet.addModule(workletUrl);
+      await within(ms, ctx.audioWorklet.addModule(url));
       const node = new AudioWorkletNode(ctx, "bowed-string", {
         numberOfInputs: 0,
         numberOfOutputs: OUTPUTS.length,
@@ -398,16 +454,14 @@ export class Engine {
       void unlocked.then(() => this.resumeNow());
     } catch (err) {
       // Worklet load failed (network, parse, CORS) or the context could not be
-      // built. Tear down so the leaked context is released and a later gesture
-      // can retry from scratch: ensureStarted() re-runs start() once `starting`
-      // is cleared below.
+      // built. Tear down so the leaked context is released and a later attempt
+      // starts from scratch.
       void ctx.close().catch(() => {});
       this.ctx = null;
       this.heard = null;
       this.level = null;
       this.node = null;
       this.analyser = null;
-      this.starting = null;
       throw err;
     }
   }
