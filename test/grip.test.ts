@@ -72,6 +72,18 @@ describe("a bow that grips the string", () => {
     expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.4)).toBeCloseTo(0.65 * later, 6); // on a violin, or it goes sharp
   });
 
+  it("eases off a violin's string once it swings, but not before the next note, nor on a cello", () => {
+    const long = [{ time: 1, end: 4, upS: 0.05, noteEnd: 3 }];
+    const curves = { velocity: [{ time: 0, value: 0.4 }], force: [{ time: 0, value: 0.1 }], place: steady(0.9), length: steady(1), freq: steady(200) };
+    const violin = grip(curves, long).force;
+    const usual = (0.7 * 0.4) / 0.1;
+    expect(at(violin, 1.3)).toBeCloseTo(usual, 6);
+    expect(at(violin, 2.3)).toBeCloseTo(0.75 * usual, 6);
+    for (const time of [3.05, 3.6]) expect(at(violin, time)).toBeCloseTo(usual, 6);
+    const cello = grip(curves, long, undefined, "cello").force;
+    expect(at(cello, 2.3)).toBeCloseTo(at(cello, 1.3), 6);
+  });
+
   it("keeps its grip with an unsteady arm", () => {
     const { velocity, force } = grip({ velocity: slowly, force: lightly, place: steady(0.87), length: steady(1), freq: steady(200) }, stroke, { speed: () => 0.1, weight: () => -0.3 });
     expect((at(force, 1.3) * 0.13) / at(velocity, 1.3)).toBeCloseTo(0.7, 6);

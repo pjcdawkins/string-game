@@ -2906,13 +2906,16 @@ Blind but for the labels, matched in loudness, all 30% nearer: with the same spe
 *Chords were too light.* "In the cello, the chords are way lighter than the other notes." They were 4 dB under the line around them, and 3 before all this. The player took two strings to be as loud as the sum of both, and gave them less bow for it. But they share the weight of one bow, and came out some 3 dB softer than that (four scores). Now they count as the mean of the two.
 A cello's double stops also had 0.65 of the weight (`FULL.paired`), for their tuning: with all of it they stay within 2 cents, and are level with the line. A violin's keep it: with more they are no louder, and go 3 cents sharp.
 
-`npm run listen`, 3 takes of all scores, before that last step for high notes: in the cello's six pieces small slips 117 to 24 a take and slow starts 70 to 22; wrong notes in all fourteen 20.3 to 14.0. After it La Folia's hiss is 8.3 for 7.3 (14.7 without). A G4 in its bar 116 now starts an octave high.
-
 "They are still too light, the notes afterwards sound really abruptly louder." Means over a note had hidden it. Measured at the start and the end of each, through the body:
 
 - *They died away*, by 6 dB: a chord closed like a sung note, gave way to weaker beats as well, and had no least weight once it sounded. Now it is not let go below `HELD_OUT` of its fullest, and two strings have together what one takes to grip, on the violin 0.65 of it (`PAIRED.then`).
 - *What came next was forced.* "A long note sings with nearly the whole bow" (`SINGS`) was a floor under every long *stroke*: eighths of 0.7 s next to chords that had none of it, and three slurred sixteenths in bar 4 of the cello's Sarabande at 52 cm/s, where the player's ear asked for 12.
   "Rules should not 'force' anything above the player's ear." So it counts notes and not strokes, from 0.8 s on, and is a wish: no note is more than `OVER` dB over the line for it. The rule about a downbeat after a long slur ("One bow") went, as it is not needed. The downbeats of La Folia's theme, which had stood 5 to 7 dB over the rest, come closer too.
+
+"They sound good", but for "a touch of overpressure in the middle of the long notes in the La Folia theme". They keep the whole bow, and so, nearer the bridge, had more weight for the same speed, and in the middle, where the bow goes faster, a third more again (1.9 to 2.5). That was the least that a string takes to *start* (`GRIP.weight`). One that swings holds with 0.75 of it (`SWINGS`): as loud, and no slip in the theme.
+What did not help: to have the bow go outwards as a note opens. It is as far out as it is let go already.
+
+`npm run listen` before that, 3 takes of all scores, main and now: wrong notes 20.3 to 14.0, too loud 8.7 to 4.0, hiss 42.0 to 33.3; small slips 169 to 99, in the cello's pieces 117 to 23. F4 in bar 61 and E4 in bar 135 of the Caprice start an octave high now.
 
 The violinist's bowing for bars 1 and 2 of the Sarabanda is down, up, up.
 

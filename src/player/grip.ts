@@ -23,6 +23,9 @@ const HAIR = { flat: 0.1, rolls: 0.3, least: 0.92, before: 0.08, high: 500, octa
 /** Two strings are gripped alike, each with its share of the weight, but only until they sound, and then they have together no less than `then` of what one takes: they leave the bow no room to go further out, and so much for long pulls them
  * sharp, each by its own amount. The one with less of the weight counts as having the share `least`: the other would be crushed for one that is only brushed. */
 const PAIRED = { untilS: 0.1, fadesS: 0.12, least: 0.35, then: { violin: 0.65, cello: 1 } };
+/** A string that swings `takes` only this share of the weight that starts it. So in the first note of a stroke the weight eases, from `afterS` on over `fadesS`, and is back in its last `turnS`, for what comes next: a violin's long notes were pressed in the middle, where the bow goes faster.
+ * Not on a cello, which slips. */
+const SWINGS = { takes: { violin: 0.75, cello: 1 }, afterS: 0.5, fadesS: 0.4, turnS: 0.2 };
 const STEP_S = 0.004;
 const HAIR_STEP_S = 0.02;
 
@@ -112,7 +115,8 @@ export function grip(
       speed *= 1 + off.speed(time);
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
-      const least = (gripFor(freqAt(time), instrument) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
+      const eased = 1 - (1 - SWINGS.takes[instrument]) * smooth((u - SWINGS.afterS) / SWINGS.fadesS) * smooth((Math.min(end, noteEnd) - time) / SWINGS.turnS);
+      const least = (gripFor(freqAt(time), instrument) * eased * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
       const most = (GRIP.most * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
