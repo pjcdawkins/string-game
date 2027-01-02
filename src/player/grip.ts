@@ -10,9 +10,9 @@ import type { Curve } from "./wrist";
  * The bow grips the string if its weight is at least `weight` times speed over distance from the bridge (as a share of the string that sounds), all through the
  * stroke and from its first moment: with less, the string slips a second time in each period, which sounds like too little rosin. That is a law of the string, so it is not varied. A cello's strings want more:
  * with 0.7 one note in 17 slipped or was slow to speak, with 0.95 one in 60, and with 1.1 they crackle.
- * More than `most` crackles. Above `high` (Hz) it takes less, by that `power` of the pitch, down to `least`: more only hisses there. Lighter notes are slower ones. At first the weight is there `ahead` of the speed, for that share of the speed to come, until `aheadS`, and no longer after `fadesS` more.
+ * More than `most` crackles: a slow violin bow that lands near the bridge, with a bite and leaning in, was at 1.6. Above `high` (Hz) it takes less, by that `power` of the pitch, down to `least`: more only hisses there. Lighter notes are slower ones. At first the weight is there `ahead` of the speed, for that share of the speed to come, until `aheadS`, and no longer after `fadesS` more.
  */
-const GRIP = { weight: { violin: 0.7, cello: 0.95 }, most: 1.6, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
+const GRIP = { weight: { violin: 0.7, cello: 0.95 }, most: { violin: 1.1, cello: 1.6 }, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
 /** The speed a stroke is heading for is its greatest in this time (seconds), or in this share of it. */
 const HEADS = { from: 0.02, to: 0.2, share: 0.75 };
 /** It is up to that in no more than `most` of the stroke, and `blend` after that, or after `leastS`, is as it was planned. The last `left` are for the turn. */
@@ -42,9 +42,9 @@ export interface Gripping {
   ahead?: number;
 }
 
-/** A very high note bears less weight for its speed as well, by the same law as GRIP.high: this is how much of `most`. None of it up to `from` (Hz) and all from `to` on: La Folia's D6 to A6 crackled, and a fifth less weight was enough to stop it.
+/** A very high note bears less weight for its speed as well, by the same law as GRIP.high: this is how much of `most`. None of it up to `from` (Hz) and all from `to` on: La Folia's C#6 to A6 crackled, and a fifth less weight was enough to stop it.
  * Lower down it would lighten the violin's dances from D5 on, which are approved as they are. */
-const VERY_HIGH = { from: 1050, to: 1150 };
+const VERY_HIGH = { from: 1000, to: 1100 };
 const bears = (freq: number): number => {
   const share = Math.max(0, Math.min(1, (freq - VERY_HIGH.from) / (VERY_HIGH.to - VERY_HIGH.from)));
   return 1 - share * (1 - (GRIP.high / freq) ** GRIP.power);
@@ -119,7 +119,7 @@ export function grip(
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
       const eased = 1 - (1 - SWINGS.takes[instrument]) * smooth((u - SWINGS.afterS) / SWINGS.fadesS) * smooth((Math.min(end, movesAt) - time) / SWINGS.turnS);
       const least = (gripFor(freqAt(time), instrument) * eased * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
-      const most = (GRIP.most * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
+      const most = (GRIP.most[instrument] * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }
   }

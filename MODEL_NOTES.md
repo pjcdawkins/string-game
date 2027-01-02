@@ -2919,6 +2919,11 @@ What did not help: to have the bow go outwards as a note opens. It is as far out
 
 The violinist's bowing for bars 1 and 2 of the Sarabanda is down, up, up.
 
+*A crackle at the end of La Folia* (the C#6 of bar 204, in every take). The bow comes straight from a high A6, so it lands nearer the bridge than is best and leans in for that, with a bite as well, and goes at 12 cm/s. That is three times the weight the note settles to, and the C#6, a tenth of a second later, still gets it. It was under the ceiling (`GRIP.most` 1.6).
+So the ceiling is 1.1 on the violin, and what lets a very high note bear less (`VERY_HIGH`) is all there from C#6 on, not from D6: 3 periods of crackle for 10, no longer a flaw. `npm run listen`, 3 takes of La Folia and the Caprice, before and after: crackles 1.0 to 0.3, hiss 22.4 to 12.6, wrong notes 9.7 to 9.6. F4 in bar 61 of the Caprice no longer jumps an octave each time, and D4 in bar 56 of La Folia now does.
+Bars 199 to 204 by themselves, where the plan is another, still have 12 periods for 24: the C#6 has to speak just as the finger lands. A ceiling that looks 0.1 s ahead, to what the next note bears, made that 9, but took the weight from notes that need it: twice the wrong notes.
+Not the cause, though it looked like it: the grip for two strings, and the firm catch of the open A. The cello keeps 1.6.
+
 ### An octave up the D string
 
 The violinist heard "some distortion" in bars 61 to 70 of the Caprice, "might be 'not enough bow'". Two things:
