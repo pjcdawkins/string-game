@@ -36,6 +36,8 @@ export interface Gripping {
   upS: number;
   /** When the first note under it ends, if that is before the stroke does: the bow heads for the speed of this one, not of the next. With that of the next, a note that was meant to be light blurted out. */
   noteEnd?: number;
+  /** When the left hand first moves under it, also for two strings, which the string may not wait for with an eased weight: see SWINGS. */
+  movesAt?: number;
   /** How much of its weight is there ahead of the speed, instead of the usual share. */
   ahead?: number;
 }
@@ -93,7 +95,7 @@ export function grip(
     stringsAt(time) > 1 ? Math.max(PAIRED.then[instrument], (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time)))) : 1;
   const speeds: Curve = [];
   const weights: Curve = [];
-  for (const { time: from, end, upS, noteEnd = Infinity, ahead = GRIP.ahead } of strokes) {
+  for (const { time: from, end, upS, noteEnd = Infinity, movesAt = noteEnd, ahead = GRIP.ahead } of strokes) {
     const lasts = end - from;
     const signed = speedAt(from + Math.min(0.06, lasts / 2));
     const way = Math.sign(signed) || 1;
@@ -115,7 +117,7 @@ export function grip(
       speed *= 1 + off.speed(time);
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
-      const eased = 1 - (1 - SWINGS.takes[instrument]) * smooth((u - SWINGS.afterS) / SWINGS.fadesS) * smooth((Math.min(end, noteEnd) - time) / SWINGS.turnS);
+      const eased = 1 - (1 - SWINGS.takes[instrument]) * smooth((u - SWINGS.afterS) / SWINGS.fadesS) * smooth((Math.min(end, movesAt) - time) / SWINGS.turnS);
       const least = (gripFor(freqAt(time), instrument) * eased * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
       const most = (GRIP.most * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });

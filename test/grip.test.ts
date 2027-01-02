@@ -80,6 +80,10 @@ describe("a bow that grips the string", () => {
     expect(at(violin, 1.3)).toBeCloseTo(usual, 6);
     expect(at(violin, 2.3)).toBeCloseTo(0.75 * usual, 6);
     for (const time of [3.05, 3.6]) expect(at(violin, time)).toBeCloseTo(usual, 6);
+    // also where the next are two at once, for which the speed does not wait
+    const toTwo = grip(curves, [{ time: 1, end: 4, upS: 0.05, movesAt: 3 }]).force;
+    expect(at(toTwo, 2.3)).toBeCloseTo(0.75 * usual, 6);
+    expect(at(toTwo, 3.05)).toBeCloseTo(usual, 6);
     const cello = grip(curves, long, undefined, "cello").force;
     expect(at(cello, 2.3)).toBeCloseTo(at(cello, 1.3), 6);
   });

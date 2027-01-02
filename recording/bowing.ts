@@ -784,7 +784,7 @@ function shapeUnder(stroke: BowStroke, end: number, style: BowStyle): { time: nu
       const level = shapeAt((middle - from) / (to - from), stroke, to - from, shape);
       fullest = Math.max(fullest, level * eased);
       const holds = Math.max(1, (held * fullest) / (level * eased));
-      return { time, level: level * holds, weight: eased };
+      return { time, level, weight: eased * holds }; // the speed goes with the weight in proportion, and with the level only by way of bowFor
     })
     .filter((p) => p.time < end);
 }
