@@ -16,6 +16,7 @@
  */
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import type { InstrumentName } from "../instrument";
+import { distinct, timesOf } from "./times";
 
 /** The bow slows to a stop along a quarter sine over the last SLOW_S, and is at full speed
  * after another of SPEED_UP_S. */
@@ -193,12 +194,12 @@ export function leanInto(curve: Curve, strokes: Leaning[], speed = curve, always
   };
   const [ownSteps, withSpeed] = [stepsIn(curve), stepsIn(speed)];
   const steps = strokes.map(({ crossing }, i) => (always || crossing ? withSpeed[i] : ownSteps[i]));
-  const times = curve.map((e) => e.time);
+  const more: number[] = [];
   const over = strokes.map(({ time, end }) => Math.min(LEANS_IN.overS, LEANS_IN.most * (end - time)));
   strokes.forEach(({ time }, i) => {
-    for (let t = time; t < time + over[i]; t += 2 * STEP_S) times.push(t);
+    for (let t = time; t < time + over[i]; t += 2 * STEP_S) more.push(t);
   });
-  times.sort((a, b) => a - b);
+  const times = timesOf([curve], more);
   const read = reader(curve);
   const out: Curve = [];
   let k = -1;
@@ -279,14 +280,14 @@ function add(curve: Curve, time: number, value: number): void {
  * speed that each stroke is heading for, which can change on the way. */
 export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Turn[]): { velocity: Curve; force: Curve } {
   if (!turns.length || !velocity.length || !force.length) return { velocity, force };
-  const times = [...velocity, ...force].map((e) => e.time);
+  const more: number[] = [];
   for (const turn of turns) {
     const { time, end } = turn;
-    for (let t = time - Math.max(SLOW_S, LIGHTEN_S, gentleness(turn) ? GENTLE.slowS : 0); t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
-    times.push(time);
-    if (end < Infinity) times.push(end);
+    for (let t = time - Math.max(SLOW_S, LIGHTEN_S, gentleness(turn) ? GENTLE.slowS : 0); t < Math.min(end, time + BITE_S); t += STEP_S) more.push(t);
+    more.push(time);
+    if (end < Infinity) more.push(end);
   }
-  times.sort((a, b) => a - b);
+  const times = timesOf([velocity, force], more);
 
   const speedAt = reader(velocity);
   const aimAt = reader(aim);
@@ -331,13 +332,13 @@ export function giveAtTurns(velocity: Curve, force: Curve, aim: Curve, turns: Tu
  * `settled` is the force without any bite. */
 export function giveAtRolls(velocity: Curve, force: Curve, settled: Curve, rolls: Roll[]): { velocity: Curve; force: Curve } {
   if (!rolls.length || !velocity.length || !force.length) return { velocity, force };
-  const times = [...velocity, ...force].map((e) => e.time);
+  const more: number[] = [];
   for (const { time, end } of rolls) {
-    for (let t = time - ROLL_SLOW_S; t < Math.min(end, time + BITE_S); t += STEP_S) times.push(t);
-    times.push(time);
-    if (end < Infinity) times.push(end);
+    for (let t = time - ROLL_SLOW_S; t < Math.min(end, time + BITE_S); t += STEP_S) more.push(t);
+    more.push(time);
+    if (end < Infinity) more.push(end);
   }
-  times.sort((a, b) => a - b);
+  const times = timesOf([velocity, force], more);
 
   const speedAt = reader(velocity);
   const forceAt = reader(force);
@@ -381,7 +382,7 @@ export function carried(force: Curve, velocity: Curve, place: Curve, share: Curv
   const [forceAt, speedAt, placeAt] = [force, velocity, place].map(reader);
   const shareAt = share.length ? reader(share) : null;
   const until = ({ time, end }: Roll): number => Math.min(end, time + BITE_S + 0.04);
-  const times = [...new Set([...[...force, ...velocity, ...place, ...share].map((e) => e.time), ...rolls.flatMap((r) => [r.time, until(r)])])].sort((a, b) => a - b);
+  const times = distinct(timesOf([force, velocity, place, share], rolls.flatMap((r) => [r.time, until(r)])));
   const out: Curve = [];
   let next = 0; // the first still to come
   for (const time of times) {
@@ -409,12 +410,12 @@ export const CATCH = { weight: 1.2, holdS: 0.05, overS: 0.07, speed: 0.7 };
 export function giveAtCatches(velocity: Curve, force: Curve, catches: { time: number; end: number }[]): { velocity: Curve; force: Curve } {
   if (!catches.length || !velocity.length || !force.length) return { velocity, force };
   const shaped = (curve: Curve, over: number, share: (since: number) => number): Curve => {
-    const times = curve.map((e) => e.time);
+    const more: number[] = [];
     for (const { time, end } of catches) {
-      for (let t = time; t < Math.min(end, time + over); t += STEP_S) times.push(t);
-      times.push(Math.min(end, time + over), end);
+      for (let t = time; t < Math.min(end, time + over); t += STEP_S) more.push(t);
+      more.push(Math.min(end, time + over), end);
     }
-    times.sort((a, b) => a - b);
+    const times = timesOf([curve], more);
     const at = reader(curve);
     const out: Curve = [];
     let next = 0;
