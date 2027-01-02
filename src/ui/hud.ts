@@ -569,7 +569,7 @@ export class Hud {
 
 /** Where a finger centred here stops the string, in this finger mode. */
 function stopAt(center: number, mode: LeftMode): number {
-  return mode === "touch" ? Math.max(0, center) : fingerStop(center, LEFT_PRESSURE[mode]);
+  return fingerStop(center, LEFT_PRESSURE[mode]);
 }
 
 /**

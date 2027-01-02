@@ -16,15 +16,16 @@
 import { LEFT_PRESSURE } from "../player/player";
 import { state } from "../state";
 import { scaleTargets } from "../guides";
-import { HARMONIC_NODES } from "../harmonics";
+import { ALL_NODES_TO, HARMONIC_NODES } from "../harmonics";
 
-/** Snap targets for Touch mode: the natural-harmonic nodes (HARMONIC_NODES —
- * the very set the node markers draw), as fingertip centres, over the whole
+/** Snap targets for Touch mode: the natural-harmonic nodes (from HARMONIC_NODES,
+ * the very set the node markers draw) up to the 8th harmonic. Nearer the ends, where
+ * the higher ones crowd together, the finger stays where it is put. They are fingertip centres, over the whole
  * string from the nut toward the bridge. A light touch damps the string
  * under the *middle* of the finger (unlike a firm press, which stops it at
  * the patch's bridge-side edge), so the centre aims dead on the node — a
  * finger snapped onto a marker dot sounds its flageolet. */
-const NODE_TARGETS = HARMONIC_NODES.map(({ p }) => p);
+const NODE_TARGETS = HARMONIC_NODES.filter(({ n }) => n <= ALL_NODES_TO).map(({ p }) => p);
 
 export function nodeTargets(): number[] {
   return NODE_TARGETS;
@@ -73,8 +74,9 @@ export function snapPosition(
   }
   const t = targets[i];
   const d = p - t;
-  // window: to the halfway point toward the neighbour on this side, capped
-  const nb = d >= 0 ? targets[i + 1] : targets[i - 1];
+  // window: to the halfway point toward the neighbour on this side, capped. Past the last
+  // target it is as wide as on its other side, so that it does not pull from afar
+  const nb = (d >= 0 ? targets[i + 1] : targets[i - 1]) ?? (d >= 0 ? targets[i - 1] : targets[i + 1]);
   const w = Math.min(window, nb === undefined ? Infinity : Math.abs(nb - t) / 2);
   if (w <= 0 || Math.abs(d) >= w) return p;
   return t + d * Math.pow(Math.abs(d) / w, ease);

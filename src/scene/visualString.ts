@@ -23,7 +23,7 @@ import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 import { LineMaterial } from "three/examples/jsm/lines/LineMaterial.js";
 import * as THREE from "three";
 import { WaveString } from "./waveString";
-import { FINGER_RADIUS, MAX_STOP_NODE, STOP_PRESSURE } from "../instrument";
+import { MAX_STOP_NODE, STOP_PRESSURE, fleshReach } from "../instrument";
 import type { Grab } from "../player/player";
 import { lowestNodeMode } from "../harmonics";
 import { laneX } from "./lanes";
@@ -238,7 +238,7 @@ export class VisualString {
     // below) always sits at the centre.
     const node = Math.min(
       MAX_STOP_NODE,
-      Math.max(0, inp.fingerPos + FINGER_RADIUS * Math.min(1, Math.max(0, inp.fingerPressure)))
+      Math.max(0, inp.fingerPos + fleshReach(inp.fingerPressure))
     );
     const L0 = firmStop ? node : 0;
     const harmonicAt =

@@ -12,7 +12,7 @@
  * when `update(dt)` is called. Finger positions are taken as given: snapping
  * them to a guide is the input layer's business.
  */
-import { BOW_MAX, FINGER_RADIUS, STOP_PRESSURE, fingerStop } from "../instrument";
+import { BOW_MAX, FINGER_RADIUS, STOP_PRESSURE, TOUCH_PRESSURE, fingerStop } from "../instrument";
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import { readPull } from "./pluck";
 import { EDGE_S, strokeSpeed } from "./strokeProfile";
@@ -23,7 +23,7 @@ export type LeftMode = "press" | "half" | "touch";
 /** Finger pressure each left-hand mode settles at: a firm stop, a half-press
  * in the middle of the zone where the string buzzes against the finger (see
  * HALF_* in audio/dsp/StringSim.ts), and a harmonic touch. */
-export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: 0.13 };
+export const LEFT_PRESSURE: Record<LeftMode, number> = { press: 1, half: 0.45, touch: TOUCH_PRESSURE };
 
 /** How much of the hair the "Hair" slider and the `;` / `'` keys can put on the string: from its edge to all of it. */
 export const BOW_HAIR = { least: 0.1, most: 1 };
@@ -124,6 +124,10 @@ const FINGER_MIN = -FINGER_RADIUS;
 // a bow can still fit between it and the bridge: a bow-clearance short of 7 mm
 // from a violin's bridge. (The bow itself can go nearer, BOW_MAX.)
 const FINGER_DRAG_MAX = 0.917957;
+// A light touch goes on to the 16th harmonic's last node, with the bow closer behind it: the edge of
+// the hair, tilted for a harmonic, just clears the fingertip.
+const TOUCH_DRAG_MAX = 15 / 16;
+const TOUCH_BOW_CLEARANCE = 0.04;
 // Furthest the string can be pulled aside for a pluck (world units), and the
 // displacement at which the pluck reaches full force. Kept within a few lane
 // widths (the lanes sit 0.062..0.128 apart, see scene/lanes.ts) so the bend
@@ -344,12 +348,18 @@ export class Player {
     return clamp(this.effectiveForce() / FORCE_MAX, 0, 1);
   }
 
+  /** How near the bridge the finger goes, in its present mode. */
+  private get fingerMax(): number {
+    return this.state.leftMode === "touch" ? TOUCH_DRAG_MAX : FINGER_DRAG_MAX;
+  }
+
   /** Lowest position the bow/pluck may take: always on the bridge side of a
    * stopped finger — the nut-side portion of the string is not modelled. */
   implementMin(): number {
     const { fingerOn, fingerPos } = this.state;
-    const min = fingerOn ? Math.max(BOW_MIN, fingerPos + BOW_CLEARANCE) : BOW_MIN;
-    return this.second?.fingerOn ? Math.max(min, this.second.fingerPos + BOW_CLEARANCE) : min;
+    const clearance = this.state.leftMode === "touch" ? TOUCH_BOW_CLEARANCE : BOW_CLEARANCE;
+    const min = fingerOn ? Math.max(BOW_MIN, fingerPos + clearance) : BOW_MIN;
+    return this.second?.fingerOn ? Math.max(min, this.second.fingerPos + clearance) : min;
   }
 
   /** The other string of a double stop, for the scene to draw. */
@@ -417,12 +427,12 @@ export class Player {
     if (first.position === null) {
       if (state.fingerOn) this.liftFinger();
     } else {
-      const p = clamp(first.position, FINGER_MIN, FINGER_DRAG_MAX);
+      const p = clamp(first.position, FINGER_MIN, this.fingerMax);
       if (moved || !state.fingerOn || state.fingerPos !== p) this.stopFinger(p);
       if (ready || this.kept.includes(first.string)) this.fingerPressure = target;
     }
     const s = this.second;
-    const p = other.position === null ? s.fingerPos : clamp(other.position, FINGER_MIN, FINGER_DRAG_MAX);
+    const p = other.position === null ? s.fingerPos : clamp(other.position, FINGER_MIN, this.fingerMax);
     const on = other.position !== null;
     if (on !== s.fingerOn || p !== s.fingerPos) s.bite.biteTimer = 0;
     s.fingerOn = on;
@@ -466,7 +476,7 @@ export class Player {
 
   /** The second string's part of a finger landing, moving or lifting. */
   private moveSecond(s: SecondString, on: boolean, position: number, glide: boolean): void {
-    const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    const p = clamp(position, FINGER_MIN, this.fingerMax);
     s.eased = null;
     if (glide && s.fingerOn) s.glideTarget = p;
     else {
@@ -512,7 +522,7 @@ export class Player {
     if (this.second?.string === string) return this.moveSecond(this.second, true, position, glide);
     this.eased = null;
     this.latest = state.stringIdx;
-    const p = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    const p = clamp(position, FINGER_MIN, this.fingerMax);
     this.prevLeftMode = state.leftMode; // placed for this mode: nothing to roll
     if (glide && state.fingerOn) {
       this.fingerGlideTarget = p;
@@ -534,13 +544,13 @@ export class Player {
     const eased = pressure === undefined ? null : pressure * LEFT_PRESSURE[this.state.leftMode];
     if (this.second?.string === string) {
       this.second.eased = eased;
-      this.second.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+      this.second.fingerPos = clamp(position, FINGER_MIN, this.fingerMax);
       this.second.glideTarget = null;
       this.events.changed?.();
       return;
     }
     this.eased = eased;
-    this.state.fingerPos = clamp(position, FINGER_MIN, FINGER_DRAG_MAX);
+    this.state.fingerPos = clamp(position, FINGER_MIN, this.fingerMax);
     this.prevLeftMode = this.state.leftMode;
     this.fingerGlideTarget = null; // the hand takes over from any glide
     this.events.changed?.();
@@ -768,13 +778,16 @@ export class Player {
       if (state.fingerOn && state.leftMode !== "touch" && this.prevLeftMode !== "touch") {
         const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
         const from = this.fingerGlideTarget ?? state.fingerPos;
-        this.fingerGlideTarget = clamp(from + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
+        this.fingerGlideTarget = clamp(from + FINGER_RADIUS * roll, FINGER_MIN, this.fingerMax);
       }
       const s = this.second;
       if (s?.fingerOn && state.leftMode !== "touch" && this.prevLeftMode !== "touch") {
         const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
-        s.glideTarget = clamp((s.glideTarget ?? s.fingerPos) + FINGER_RADIUS * roll, FINGER_MIN, FINGER_DRAG_MAX);
+        s.glideTarget = clamp((s.glideTarget ?? s.fingerPos) + FINGER_RADIUS * roll, FINGER_MIN, this.fingerMax);
       }
+      // a touch right at the bridge is too near it to press there
+      if (state.fingerPos > this.fingerMax) this.fingerGlideTarget = this.fingerMax;
+      if (s && s.fingerPos > this.fingerMax) s.glideTarget = this.fingerMax;
       this.prevLeftMode = state.leftMode;
     }
     // portamento: the finger slides toward its target position

@@ -176,16 +176,26 @@ export const BOW_MAX = 0.99;
  * speaking length ≈ a 5 mm fingertip contact radius. */
 export const FINGER_RADIUS = 0.015;
 
-/** Acoustic stopping node (fraction from the nut) for a fingertip whose
- * centre is at `center`: the bridge-side edge of the contact patch, flattened
- * fully by a firm press (the default) and less by a lighter one. (A light Touch-mode brush instead damps the string
- * under the finger's middle — the centre itself; see fingerNode in
- * audio/dsp/StringSim.ts.) Floored at 0 — at or above the nut the string
- * simply speaks open. */
-export function fingerStop(center: number, pressure = 1): number {
-  return Math.max(0, center + FINGER_RADIUS * pressure);
-}
+/** Pressure of a light touch, for a harmonic. */
+export const TOUCH_PRESSURE = 0.13;
 
 /** Pressure above which the finger counts as stopping the string (drawn, and
  * plucked, from the finger to the bridge) rather than brushing it. */
 export const STOP_PRESSURE = 0.3;
+
+/** How far past its centre a finger acts on the string, for its pressure. A press flattens the
+ * flesh, by more the firmer it is. A light touch does not: it acts under the finger's middle. Even
+ * 0.002 of the string matters there, as the 15th and 16th harmonics' nodes are only 0.004 apart. */
+export function fleshReach(pressure: number): number {
+  const q = Math.min(1, Math.max(0, pressure));
+  const flattens = Math.min(1, Math.max(0, (q - TOUCH_PRESSURE) / (STOP_PRESSURE - TOUCH_PRESSURE)));
+  return FINGER_RADIUS * q * flattens;
+}
+
+/** Acoustic stopping node (fraction from the nut) for a fingertip whose
+ * centre is at `center`: the bridge-side edge of the contact patch, flattened
+ * fully by a firm press (the default) and less by a lighter one (see fleshReach).
+ * Floored at 0 — at or above the nut the string simply speaks open. */
+export function fingerStop(center: number, pressure = 1): number {
+  return Math.max(0, center + fleshReach(pressure));
+}

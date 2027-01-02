@@ -661,7 +661,8 @@ export class SceneView {
     for (const { p, n } of HARMONIC_NODES) {
       const c = new THREE.Color().setHSL(0.52 + (n - 2) * 0.07, 0.8, 0.6);
       const dot = new THREE.Mesh(
-        new THREE.CircleGeometry(0.025, 20),
+        // the high ones crowd together at the ends: small enough not to touch
+        new THREE.CircleGeometry(Math.min(0.025, (0.45 * STRING_LEN) / (n * (n - 1))), 20),
         new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 })
       );
       dot.userData.p = p;
