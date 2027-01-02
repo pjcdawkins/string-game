@@ -74,9 +74,10 @@ only fire `click` for the primary pointer, which used to make string switching
 impossible until the bowing finger lifted.
 
 - **Listen** — beside ☰. Lists the pieces (`src/ui/listen.ts`), which load on first use.
-  Each shows a spinner until it is planned and its length known, several at a time
-  (`src/pieces/planners.ts`). A piece chosen before that has the device to itself, and while one plays
-  the rest are planned one at a time. The chosen row lights up and says
+  The build has planned them all (`scripts/plans.mjs`), so their lengths show at once, and only the plan of a
+  piece that is chosen is fetched. If it cannot be had, a worker makes it (`src/pieces/planners.ts`). On the
+  development server they are all planned that way: each shows a spinner until its length is known, a piece chosen
+  before that has the device to itself, and while one plays the rest are planned one at a time. The chosen row lights up and says
   "Preparing…" until it plays; a piece already playing goes on until then. Closing the list, or choosing another piece, cancels it.
   While one plays, a bar at the bottom has pause, stop, the time, and a slider to
   move to another place (on release, or with the arrow keys), and the

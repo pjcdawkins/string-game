@@ -144,13 +144,17 @@ async function timeApp() {
       };
       const catalog = await window.__debug.loadPieces();
       const piece = catalog.pieces.find((p) => p.score.meta.title === title);
+      const asked = performance.now();
+      await catalog.planAhead(piece, true);
+      const fetched = performance.now() - asked;
       const [prepared, prepare] = time(() => catalog.preparePiece(piece));
       window.__perf = { catalog, piece };
       const slurred = prepared.starts.filter((t) => !prepared.whole.strokes.includes(t));
       const seeks = [0.1, 0.3, 0.5, 0.7, 0.9].map((q) => time(() => prepared.startingAt(slurred[Math.floor(q * slurred.length)]))[1]);
-      return { prepare, frames: prepared.whole.frames.length, seek: Math.max(...seeks) };
+      return { fetched, prepare, frames: prepared.whole.frames.length, seek: Math.max(...seeks) };
     }, /^title: (.*)$/m.exec(text)[1]);
-    console.log(`  preparing this one, when it is chosen: ${cost.prepare.toFixed(0)} ms (${cost.frames} frames)`);
+    console.log(`  fetching the plan of this one, when it is chosen: ${cost.fetched.toFixed(0)} ms from this machine`);
+    console.log(`  preparing it then: ${cost.prepare.toFixed(0)} ms (${cost.frames} frames)`);
     console.log(`  a jump into the middle of a slur: up to ${cost.seek.toFixed(0)} ms`);
 
     /** Choose the piece, let it play, jump about, pause, resume and stop. */
