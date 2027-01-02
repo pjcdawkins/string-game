@@ -1222,8 +1222,8 @@ if ((await labels()) !== "C2 G2 D3 A3" || Math.abs(res.freq - 65.2) > 65.2 * 0.0
 else ok("and it sounds like one from the start");
 await chooseInstrument("violin");
 
-// while the pieces are being planned (here on a slow device): the list says so, several are planned
-// at once, the one chosen goes first and says what it waits for, and can be given up
+// the build planned the pieces, so the list has their lengths at once. Only the one chosen is fetched (here on a
+// slow line): it says what it waits for, and can be given up. If it cannot be had, it is planned here
 {
   const slow = await browser.newPage({ viewport: { width: 390, height: 664 } });
   slow.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
@@ -1231,15 +1231,23 @@ await chooseInstrument("violin");
     localStorage.setItem("stringGame.helpSeen", "1");
     window.__held = []; // plans held back until they are let go
     window.__hold = true;
-    window.__asked = []; // the titles sent to be planned
+    window.__asked = []; // the plans fetched
+    window.__workers = 0;
     Object.defineProperty(navigator, "hardwareConcurrency", { value: 4 });
+    const { fetch } = window;
+    window.fetch = async (address, ...more) => {
+      const [, name] = /([^/]+)-[^/]{8}\.json$/.exec(String(address)) ?? [];
+      if (!name) return fetch(address, ...more);
+      window.__asked.push(name);
+      if (localStorage.getItem("noPlans")) return fetch("/"); // as the site answers for a file it no longer has
+      const response = await fetch(address, ...more);
+      if (window.__hold) await new Promise((resolve) => window.__held.push(resolve));
+      return response;
+    };
     window.Worker = class extends Worker {
-      postMessage(score) {
-        window.__asked.push(score.meta.title);
-        super.postMessage(score);
-      }
-      set onmessage(f) {
-        super.onmessage = (e) => (window.__hold ? window.__held.push(() => f(e)) : f(e));
+      constructor(...all) {
+        super(...all);
+        window.__workers++;
       }
     };
     window.__letGo = () => {
@@ -1252,15 +1260,18 @@ await chooseInstrument("violin");
   await slow.click("#listenBtn");
   await slow.waitForSelector(".piece");
   const rows = () => slow.evaluate(() => ({
-    pending: [...document.querySelectorAll(".piece-length:empty")].filter((el) => getComputedStyle(el, "::before").animationName === "spin").length,
     preparing: [...document.querySelectorAll(".piece.preparing")].map((el) => el.innerText.replace(/\s+/g, " ").trim()),
     said: document.querySelector("#pieces .wait-status").textContent,
     open: document.querySelector("#pieces").open,
     playing: window.__debug.pieces.active,
   }));
-  const pieceCount = await slow.locator(".piece").count();
-  if ((await rows()).pending !== pieceCount) fail(`not every piece shows that it is being planned (${JSON.stringify(await rows())})`);
-  else ok("the list shows that the pieces are being planned");
+  const listed = await slow.evaluate(() => ({
+    lengths: [...document.querySelectorAll(".piece-length")].map((el) => el.textContent),
+    asked: window.__asked.length,
+    workers: window.__workers,
+  }));
+  if (!listed.lengths.every((text) => /^\d+:\d\d$/.test(text)) || listed.asked || listed.workers) fail(`the list has to wait for plans (${JSON.stringify(listed)})`);
+  else ok("the list shows every length at once, without planning or fetching anything");
   const is = async (what, title) => {
     const r = await rows();
     if (r.preparing.join() !== (title ? `${title} Preparing…` : "") || r.said !== (title ? `Preparing: ${title}` : "") || r.playing) fail(`${what}: ${JSON.stringify(r)}`);
@@ -1268,9 +1279,6 @@ await chooseInstrument("violin");
   };
   await slow.click(".piece >> text=Corrente");
   await is("a piece that is not ready says so when chosen", "Corrente");
-  const asked = await slow.evaluate(() => window.__asked.filter((title) => title.endsWith("Corrente")).length);
-  if (asked !== 1) fail(`a piece already being planned was started ${asked} times when chosen`);
-  else ok("one already being planned is not started again");
   await slow.click(".piece >> text=Caprice");
   await is("choosing another takes its place", "Caprice No. 24 in A minor, Op. 1 No. 24");
   if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/list-end.png` });
@@ -1279,6 +1287,7 @@ await chooseInstrument("violin");
   await slow.waitForFunction(() => !document.querySelector(".preparing"), null, { timeout: 2000 }).catch(() => {});
   await is("closing the list gives it up", "");
   await slow.click("#listenBtn");
+  await slow.click(".piece >> text=Corrente"); // again, while it is still on its way
   await slow.click(".piece >> text=Giga");
   if (process.env.SHOTS) await slow.screenshot({ path: `${process.env.SHOTS}/list.png` });
   await slow.evaluate(() => window.__letGo());
@@ -1286,6 +1295,9 @@ await chooseInstrument("violin");
     .waitForFunction(() => window.__debug.pieces.elapsed > 0.2 && !document.querySelector("#pieces").open && !document.querySelector(".preparing"), null, { timeout: 15000 })
     .then(() => slow.textContent("#pieceTitle"))
     .then((title) => (title === "Giga" ? ok("the one last chosen plays when it is ready") : fail(`${title} plays`)), () => fail("the piece chosen never played"));
+  const fetched = await slow.evaluate(() => ({ asked: window.__asked.join(), workers: window.__workers }));
+  if (fetched.asked !== "bwv1004-2-corrente,paganini-op1-24,bwv1004-4-giga" || fetched.workers) fail(`not just the pieces chosen were fetched, once each (${JSON.stringify(fetched)})`);
+  else ok("only the pieces chosen are fetched, once each, and none is planned here");
   await slow.goto(url + "cello/bwv1007-1-prelude"); // held back again
   await slow.waitForSelector("#invite[open]");
   await slow.click("#invitePlay");
@@ -1308,7 +1320,19 @@ await chooseInstrument("violin");
   await slow.waitForTimeout(500);
   if (await slow.evaluate(() => window.__debug.pieces.active)) fail("a piece given up plays all the same");
   else ok("a piece given up just as it is ready does not play");
-  // without workers the page plans them itself, and still the one chosen first
+  // without the build's plan a worker makes one, and without workers the page does
+  const plansItself = async (how, workers) => {
+    await slow.goto(url + "violin");
+    await slow.waitForFunction(() => window.__debug !== undefined);
+    await slow.click("#listenBtn");
+    await slow.click(".piece >> text=Giga");
+    const played = await slow.waitForFunction(() => window.__debug.pieces.elapsed > 0.2, null, { timeout: 15000 }).then(() => true, () => false);
+    const used = await slow.evaluate(() => window.__workers);
+    if (!played || used !== workers) fail(`${how}: ${played ? "played" : "did not play"}, with ${used} workers`);
+    else ok(how);
+  };
+  await slow.evaluate(() => localStorage.setItem("noPlans", "1"));
+  await plansItself("a piece whose plan cannot be fetched is planned in a worker", 1);
   await slow.addInitScript(() => {
     window.Worker = class {
       constructor() {
@@ -1316,15 +1340,7 @@ await chooseInstrument("violin");
       }
     };
   });
-  await slow.goto(url + "violin");
-  await slow.waitForFunction(() => window.__debug !== undefined);
-  await slow.click("#listenBtn");
-  await slow.click(".piece >> text=Giga");
-  const left = await slow
-    .waitForFunction(() => window.__debug.pieces.active && { left: document.querySelectorAll(".piece-length:empty").length }, null, { timeout: 15000 })
-    .then((found) => found.jsonValue(), () => null);
-  if (!left || left.left < 5) fail(`without workers the piece chosen ${left ? "waits for the others" : "does not play"}`);
-  else ok("without workers the piece chosen still goes first");
+  await plansItself("without workers either, the page plans it itself", 0);
   await slow.close();
 }
 

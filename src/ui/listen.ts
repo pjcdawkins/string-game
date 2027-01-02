@@ -77,7 +77,7 @@ export class Listen {
           <button class="seg close-x" id="closePieces" aria-label="Close">✕</button>
         </div>
         <div class="card-body">
-          <p>The violin and the cello play these by themselves, a little differently each time.</p>
+          <p>The violin and the cello play these by themselves.</p>
           <div id="pieceList"></div>
           ${WAIT_STATUS}
         </div>
@@ -257,7 +257,7 @@ export class Listen {
     const dialog = $<HTMLDialogElement>("#invite");
     $("#inviteTitle").textContent = found.title;
     $("#inviteBy").textContent = [found.composer, found.work !== found.title && found.work].filter(Boolean).join(" · ");
-    $("#inviteText").textContent = `A ${instrument} plays this by itself, in slow motion you can see. Your device makes the sound as you listen, so it is a little different each time.`;
+    $("#inviteText").textContent = `A ${instrument} plays this by itself, in slow motion you can see. Your device makes the sound as you listen.`;
     $("#inviteCredit").replaceChildren(credit(found));
     $("#yourTurnText").textContent = `That was a simulated ${instrument}, not a recording.`;
     let accepted = false;
@@ -408,8 +408,8 @@ export class Listen {
       const catalog = (this.catalog = await this.load());
       this.setPace();
       const lengths = this.fill(catalog);
-      // these take a moment, so the list comes first
-      await catalog.planAll((piece) => (lengths.get(piece)!.textContent = clock(catalog.pieceLength(piece))));
+      // if they have to be planned first, that takes a while, so the list comes first
+      await catalog.measureAll((piece) => (lengths.get(piece)!.textContent = clock(catalog.pieceLength(piece))));
     } catch {
       this.list.textContent = "";
       const p = document.createElement("p");

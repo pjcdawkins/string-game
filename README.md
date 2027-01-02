@@ -35,7 +35,7 @@ Press **?** or open **☰ → How to play** for all the shortcuts.
 ## Listen
 
 Tap **Listen** and choose a piece. The violin or the cello plays it live, with the
-bow and fingers moving on screen, a little differently each time. Stop it
+bow and fingers moving on screen. Stop it
 or use a playing key to take over: you keep that instrument, with your settings as you left them.
 On a phone the controls fold away to a line at the bottom: tap the line or the violin to bring them back.
 
@@ -95,6 +95,8 @@ own, and notes every control with its time. The worklet then plays that track, s
 rhythm does not depend on how fast the page draws, and the picture follows the sound. Pieces have an audio engine of
 their own, with a bigger buffer: it rides out a busy moment on a phone, where your own playing
 needs a quick answer instead. Only one of the two is awake.
+The plan is the same each time, so `npm run build` makes those of all the pieces, which takes several seconds, and
+the page fetches the one it needs. The sound is made live.
 The pieces are the [scores](recording/scores) that `npm run recording` also uses. To add
 one, add its file there.
 

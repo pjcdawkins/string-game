@@ -17,6 +17,7 @@
  * Like the wrist (wrist.ts) this needs to know what is coming, so it is for pieces and not
  * for live playing. Measured in MODEL_NOTES.md, "The bow drifts along the string".
  */
+import { distinct, timesOf } from "./times";
 import type { Curve } from "./wrist";
 
 /** The cost of a slant (its tangent, squared) against that of being off the best place (as a share
@@ -115,8 +116,9 @@ export function drift({ wanted, velocity, on, pair, end, stringMm }: Drawn): Cur
 export function leanIn(force: Curve, wanted: Curve, place: Curve): Curve {
   if (!force.length || !wanted.length || !place.length) return force;
   const [forceAt, wantedAt, placeAt] = [force, wanted, place].map(reader);
-  const times = [...new Set([...force, ...wanted, ...place].map((e) => e.time))].sort((a, b) => a - b);
-  return times
-    .filter((time) => time >= force[0].time)
-    .map((time) => ({ time, value: forceAt(time) * Math.max(1, (1 - wantedAt(time)) / (1 - placeAt(time))) ** LEAN }));
+  const times = distinct(timesOf([force, wanted, place]));
+  return Array.from(
+    times.filter((time) => time >= force[0].time),
+    (time) => ({ time, value: forceAt(time) * Math.max(1, (1 - wantedAt(time)) / (1 - placeAt(time))) ** LEAN })
+  );
 }
