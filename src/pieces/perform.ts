@@ -9,7 +9,7 @@
 import { HANDS } from "../../recording/body";
 import { handsMove } from "../../recording/bowing";
 import type { Action } from "../../recording/plan";
-import { controlSetters } from "../audio/track";
+import { CONTROLS, controlSetters } from "../audio/track";
 import type { ControlName, Track } from "../audio/track";
 import { FINGER_RADIUS, STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";
@@ -77,9 +77,34 @@ export function prepare(actions: Action[], starts: number[], end: number, instru
   };
 }
 
+/** What each control does, by itself: a long piece has hundreds of thousands of changes, so those of the others are left alone until the end. */
+type Curves = Record<ControlName, Curve>;
+const noCurves = (): Curves => Object.fromEntries(CONTROLS.map(({ name }) => [name, []])) as unknown as Curves;
+
+/** In order of time, if it is not yet. */
+function inOrder(curve: Curve): Curve {
+  for (let i = 1; i < curve.length; i++) if (curve[i].time < curve[i - 1].time) return [...curve].sort((a, b) => a.time - b.time);
+  return curve;
+}
+
+/** All of them as one list, in order of time. */
+function together(curves: Curves): Track["controls"] {
+  const left = CONTROLS.map(({ name }) => ({ name, curve: curves[name], i: 0 })).filter(({ curve }) => curve.length);
+  const out: Track["controls"] = [];
+  while (left.length) {
+    let first = left[0];
+    for (const one of left) if (one.curve[one.i].time < first.curve[first.i].time) first = one;
+    const { time, value } = first.curve[first.i++];
+    out.push({ time, name: first.name, value });
+    if (first.i === first.curve.length) left.splice(left.indexOf(first), 1);
+  }
+  return out;
+}
+
 /** With `newStroke`, the bow also starts afresh at the note then. */
 export function perform(actions: Action[], end: number, instrument: InstrumentName = "violin", newStroke?: number): Performance {
   const track: Track = { instrument, controls: [], strings: [], plucks: [], end };
+  const curves = noCurves();
   const frames: Performance["frames"] = [];
   const strokes: number[] = [];
   const plucks: Performance["plucks"] = [];
@@ -90,7 +115,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     ...controlSetters((name, value) => {
       if (last.get(name) === value) return;
       last.set(name, value);
-      track.controls.push({ time: now, name, value });
+      curves[name].push({ time: now, value });
     }),
     selectString: (index, second) => track.strings.push({ time: now, index, ...(second !== undefined && { second }) }),
     pluck: (position, force, contactWidth, angle, at) => track.plucks.push({ time: now, position, force, contactWidth, angle, ...(at !== undefined && { at }) }),
@@ -258,39 +283,35 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   }
   showEarly(frames, actions);
   for (const c of catches) c.end = Math.min(c.end, end);
-  if (turns.length || rolls.length || catches.length) track.controls = withGive(track.controls, { aim, turns, settled, rolls, catches });
+  if (turns.length || rolls.length || catches.length) give(curves, { aim, turns, settled, rolls, catches });
   if (ringing.length) {
     const ended = ringing.map((r) => ({ ...r, end: Math.min(r.end, end) }));
-    const reshaped = (["bowVelocity", "bowForce"] as const).flatMap((name) => letGo(track.controls.filter((c) => c.name === name), ended, name === "bowVelocity" ? "speed" : "force").map((e) => ({ ...e, name })));
-    track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...reshaped].sort((x, y) => x.time - y.time);
+    curves.bowVelocity = inOrder(letGo(curves.bowVelocity, ended, "speed"));
+    curves.bowForce = inOrder(letGo(curves.bowForce, ended, "force"));
   }
   if (leaning.length) {
     const ended = leaning.map((l) => ({ ...l, end: Math.min(l.end, end) }));
-    const speed = track.controls.filter((c) => c.name === "bowVelocity");
-    const leant = (["bowVelocity", "bowForce"] as const).flatMap((name) => leanInto(track.controls.filter((c) => c.name === name), ended, speed, instrument === "cello").map((e) => ({ ...e, name })));
-    track.controls = [...track.controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"), ...leant].sort((x, y) => x.time - y.time);
+    const speed = curves.bowVelocity;
+    for (const name of ["bowVelocity", "bowForce"] as const) curves[name] = leanInto(curves[name], ended, speed, instrument === "cello");
   }
   // the fingers roll the stick from one amount of hair to the next, never in a jump
   const hair = rolled(actions.flatMap((a) => (a.hair !== undefined ? [{ time: a.time, value: a.hair }] : [])), end);
-  if (hair.length) {
-    track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
-  }
-  const place = drifting(track, rolls, gripping.length > 0);
-  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end, instrument);
+  if (hair.length) curves.bowHair = hair;
+  const place = drifting(curves, track, rolls, gripping.length > 0);
+  if (gripping.length) hold(curves, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end, instrument);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
-  rollOff(track, actions, strokes, newStroke);
-  showHair(frames, track.controls);
+  rollOff(curves, track.strings, actions, strokes, newStroke);
+  showHair(frames, curves.bowHair);
+  track.controls = together(curves);
   return { track, frames, strokes, maxDrift, outOfBow, plucks };
 }
 
 /** The bow on its way over to the next string: it lets go of the one before little by little. The new one starts just as it
  * would by itself, and what is left on the old one comes on top: with its weight only passed on to it, it would jump an octave. */
-function rollOff(track: Track, actions: Action[], strokes: number[], newStroke?: number): void {
+function rollOff(curves: Curves, strings: Track["strings"], actions: Action[], strokes: number[], newStroke?: number): void {
   const passing = actions.filter((a) => a.rollsOff && a.rollsOff.seconds > ROLL_OFF.stepS && !strokes.some((t) => same(t, a.time)) && !(newStroke !== undefined && same(a.time, newStroke)));
   if (!passing.length) return;
-  const { controls } = track;
   const names = ["bowForce", "bowShare", "secondFingerOn", "secondFingerPosition", "secondFingerPressure"] as const;
-  const curves = Object.fromEntries(names.map((name) => [name, controls.filter((c) => c.name === name)]));
   /** What a control is at `time`, or just before it. */
   const at = (name: (typeof names)[number], time: number, before = false): number | undefined => {
     const curve = curves[name];
@@ -302,19 +323,19 @@ function rollOff(track: Track, actions: Action[], strokes: number[], newStroke?:
     }
     return curve[low]?.value;
   };
-  const added: Track["controls"] = [];
+  const added = noCurves();
   const spans: { from: number; to: number }[] = [];
   for (const { time, rollsOff } of passing) {
     const { string, stop, seconds } = rollsOff!;
-    const i = track.strings.findIndex((s) => same(s.time, time));
-    const now = track.strings[i];
+    const i = strings.findIndex((s) => same(s.time, time));
+    const now = strings[i];
     const to = time + seconds;
-    if (!now || now.second !== undefined || Math.abs(now.index - string) !== 1 || track.strings[i + 1]?.time < to + 1e-6) continue;
+    if (!now || now.second !== undefined || Math.abs(now.index - string) !== 1 || strings[i + 1]?.time < to + 1e-6) continue;
     const had = at("bowForce", time, true);
     if (had === undefined) continue;
-    const set = (when: number, name: ControlName, value: number | undefined): void => void (value !== undefined && added.push({ time: when, name, value }));
+    const set = (when: number, name: ControlName, value: number | undefined): void => void (value !== undefined && added[name].push({ time: when, value }));
     now.second = string;
-    track.strings.splice(i + 1, 0, { time: to, index: now.index });
+    strings.splice(i + 1, 0, { time: to, index: now.index });
     set(time, "secondFingerOn", stop ? 1 : 0);
     set(time, "secondFingerPosition", stop ? stop - FINGER_RADIUS : 0);
     set(time, "secondFingerPressure", stop ? 1 : 0);
@@ -329,40 +350,38 @@ function rollOff(track: Track, actions: Action[], strokes: number[], newStroke?:
     for (const name of names) set(to, name, at(name, to));
     spans.push({ from: time, to });
   }
-  const within = (time: number): boolean => spans.some(({ from, to }) => time > from - 1e-6 && time < to + 1e-6);
-  track.controls = [...controls.filter((c) => !(names as readonly string[]).includes(c.name) || !within(c.time)), ...added].sort((a, b) => a.time - b.time);
+  spans.sort((a, b) => a.from - b.from);
+  for (const name of names) {
+    let k = 0; // the first that is not over yet
+    const kept = curves[name].filter(({ time }) => {
+      while (spans[k] && time >= spans[k].to + 1e-6) k++;
+      return !(spans[k] && time > spans[k].from - 1e-6);
+    });
+    curves[name] = inOrder([...kept, ...added[name]]);
+  }
 }
 /** The old string keeps this share of what it had, or of what the new one has if that is less, and then less and less. With all of it, more new strings jump an octave. */
 const ROLL_OFF = { left: 0.5, stepS: 0.004 };
 
 /** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
-function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number, instrument: InstrumentName): Track["controls"] {
-  const curve = (name: ControlName): Curve => controls.filter((c) => c.name === name);
+function hold(curves: Curves, gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number, instrument: InstrumentName): void {
   const [speed, weight] = (["speed", "weight"] as const).map(unsteady);
-  const { velocity, force } = grip({ velocity: curve("bowVelocity"), force: curve("bowForce"), place: curve("bowPosition"), ...sounds, share: curve("bowShare") }, gripping, { speed, weight }, instrument);
+  const { velocity, force } = grip({ velocity: curves.bowVelocity, force: curves.bowForce, place: curves.bowPosition, ...sounds, share: curves.bowShare }, gripping, { speed, weight }, instrument);
   const all = strokes.map((time, i) => ({ time, end: strokes[i + 1] ?? Infinity, upS: 0 }));
-  const reshaped: Partial<Record<ControlName, Curve>> = {
-    bowVelocity: velocity,
-    bowForce: force,
-    bowHair: flatAtFirst(curve("bowHair"), all, sounds.freq),
-    fingerPosition: restless(curve("fingerPosition"), FINGER_RADIUS, end),
-    secondFingerPosition: restless(curve("secondFingerPosition"), FINGER_RADIUS, end),
-  };
-  const names = Object.keys(reshaped) as ControlName[];
-  return [...controls.filter(({ name }) => !names.includes(name)), ...names.flatMap((name) => reshaped[name]!.map((e) => ({ ...e, name })))].sort((a, b) => a.time - b.time);
+  curves.bowVelocity = velocity;
+  curves.bowForce = force;
+  curves.bowHair = flatAtFirst(curves.bowHair, all, sounds.freq);
+  curves.fingerPosition = inOrder(restless(curves.fingerPosition, FINGER_RADIUS, end));
+  curves.secondFingerPosition = inOrder(restless(curves.secondFingerPosition, FINGER_RADIUS, end));
 }
 
-/** The bow's controls reshaped where the wrist gives; the rest as they were. */
-function withGive(controls: Track["controls"], { aim, turns, settled, rolls, catches }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[]; catches: { time: number; end: number }[] }): Track["controls"] {
-  const curve = (name: ControlName): Track["controls"] => controls.filter((c) => c.name === name);
-  const turned = giveAtTurns(curve("bowVelocity"), curve("bowForce"), aim, turns);
+/** Reshapes the bow's speed and weight where the wrist gives. */
+function give(curves: Curves, { aim, turns, settled, rolls, catches }: { aim: Curve; turns: Turn[]; settled: Curve; rolls: Roll[]; catches: { time: number; end: number }[] }): void {
+  const turned = giveAtTurns(curves.bowVelocity, curves.bowForce, aim, turns);
   const rolled = giveAtRolls(turned.velocity, turned.force, settled, rolls.filter((r) => !r.lands));
   const { velocity, force } = giveAtCatches(rolled.velocity, rolled.force, catches);
-  return [
-    ...controls.filter(({ name }) => name !== "bowVelocity" && name !== "bowForce"),
-    ...velocity.map((e) => ({ ...e, name: "bowVelocity" as const })),
-    ...force.map((e) => ({ ...e, name: "bowForce" as const })),
-  ].sort((a, b) => a.time - b.time);
+  curves.bowVelocity = velocity;
+  curves.bowForce = force;
 }
 
 /** The fingers start a little ahead (seconds), and take about so long. */
@@ -378,19 +397,15 @@ function rolled(wanted: Curve, end: number): Curve {
   });
 }
 
-/** Has the bow drift along the string in the track instead of jumping, and says where it then is
+/** Has the bow drift along the string instead of jumping, and says where it then is
  * at times that only go forward. `wanders`: the hand does not hold it quite where it was meant to be. */
-function drifting(track: Track, rolls: Roll[], wanders: boolean): (time: number) => number | undefined {
-  const curve = (name: ControlName): Curve => track.controls.filter((c) => c.name === name);
-  const wanted = wanders ? drifts(curve("bowPosition"), track.end) : curve("bowPosition");
+function drifting(curves: Curves, track: Track, rolls: Roll[], wanders: boolean): (time: number) => number | undefined {
+  const wanted = wanders ? drifts(curves.bowPosition, track.end) : curves.bowPosition;
   const { stringMm } = HANDS[track.instrument ?? "violin"];
   const pair = [{ time: 0, value: 0 }, ...track.strings.map(({ time, second }) => ({ time, value: second === undefined ? 0 : 1 }))];
-  const place = drift({ wanted, velocity: curve("bowVelocity"), on: curve("bowOn"), pair, end: track.end, stringMm });
-  track.controls = [
-    ...track.controls.filter(({ name }) => name !== "bowPosition" && name !== "bowForce"),
-    ...place.map((e) => ({ ...e, name: "bowPosition" as const })),
-    ...carried(leanIn(curve("bowForce"), wanted, place), curve("bowVelocity"), place, curve("bowShare"), rolls).map((e) => ({ ...e, name: "bowForce" as const })),
-  ].sort((a, b) => a.time - b.time);
+  const place = drift({ wanted, velocity: curves.bowVelocity, on: curves.bowOn, pair, end: track.end, stringMm });
+  curves.bowPosition = place;
+  curves.bowForce = carried(leanIn(curves.bowForce, wanted, place), curves.bowVelocity, place, curves.bowShare, rolls);
   let i = 0;
   return (time) => {
     while (place[i + 1]?.time <= time + 1e-9) i++;
@@ -399,8 +414,7 @@ function drifting(track: Track, rolls: Roll[], wanders: boolean): (time: number)
 }
 
 /** Draws the bow with as much of its hair on the string as the track has. */
-function showHair(frames: Performance["frames"], controls: Track["controls"]): void {
-  const hair = controls.filter(({ name }) => name === "bowHair");
+function showHair(frames: Performance["frames"], hair: Curve): void {
   let i = 0;
   for (const frame of frames) {
     while (hair[i + 1]?.time <= frame.time + 1e-9) i++;

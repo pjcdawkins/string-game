@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { planScores } from "./scripts/plans.mjs";
 import { STRINGS_OF } from "./src/instrument";
 
 /** When the commit being built was made, or now if git cannot say. */
@@ -25,6 +26,10 @@ interface Page {
   image: string; // in public/share, made by e2e/share-images.mjs
 }
 
+const SCORES = "recording/scores";
+/** The scores of the app's pieces, as in src/pieces/catalog.ts. */
+const scoreFiles = (root: string): string[] => readdirSync(path.join(root, SCORES)).filter((file) => file.endsWith(".txt") && file !== "double-stops.txt");
+
 /** The front page, one for each instrument, and one for each piece (src/route.ts). */
 function pages(root: string): Page[] {
   const instruments = Object.keys(STRINGS_OF);
@@ -34,11 +39,9 @@ function pages(root: string): Page[] {
     description: `Bow or pluck ${a} in your browser, and watch the strings vibrate in slow motion. Your device makes the sound as you play.`,
     image,
   });
-  const scores = path.join(root, "recording/scores");
-  const pieces = readdirSync(scores)
-    .filter((file) => file.endsWith(".txt") && file !== "double-stops.txt") // as in src/pieces/catalog.ts
+  const pieces = scoreFiles(root)
     .map((file): Page => {
-      const text = readFileSync(path.join(scores, file), "utf8");
+      const text = readFileSync(path.join(root, SCORES, file), "utf8");
       const header = (key: string): string | undefined => new RegExp(`^${key}: *(.+)$`, "m").exec(text)?.[1];
       const id = file.replace(/\.txt$/, "");
       const instrument = header("instrument") ?? "violin";
@@ -105,8 +108,36 @@ function sharedPages() {
   };
 }
 
+/** `virtual:plans` (src/build.d.ts): each piece planned in advance, in a file of its own. Only for the build: the
+ * development server leaves it to the page, which then follows every change to the planner. */
+function plannedPieces() {
+  const id = "\0virtual:plans";
+  let root = "";
+  let building = false;
+  return {
+    name: "planned-pieces",
+    configResolved(config: { root: string; command: string }): void {
+      root = config.root;
+      building = config.command === "build";
+    },
+    resolveId: (source: string): string | undefined => (source === "virtual:plans" ? id : undefined),
+    async load(this: { emitFile(file: { type: "asset"; name: string; source: string }): string }, source: string): Promise<string | undefined> {
+      if (source !== id) return undefined;
+      if (!building) return "export default {};";
+      const files = scoreFiles(root);
+      const plans = await planScores(files.map((file) => path.join(root, SCORES, file)));
+      const entries = plans.map(({ json, duration }, i) => {
+        const name = files[i].replace(/\.txt$/, "");
+        const ref = this.emitFile({ type: "asset", name: `${name}.json`, source: json });
+        return `${JSON.stringify(name)}: { url: import.meta.ROLLUP_FILE_URL_${ref}, duration: ${duration} }`;
+      });
+      return `export default { ${entries.join(", ")} };`;
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [sharedPages()],
+  plugins: [sharedPages(), plannedPieces()],
   define: {
     __LAST_UPDATED__: JSON.stringify(lastUpdated()),
   },
