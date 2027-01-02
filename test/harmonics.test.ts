@@ -6,7 +6,7 @@ import { ViolinSim } from "../src/audio/dsp/ViolinSim";
 import { Player } from "../src/player/player";
 import { PLAYER_DEFAULTS } from "../src/state";
 import { simViolin } from "./simViolin";
-import { CELLO_STRINGS, STRINGS, TOUCH_BOW_CLEARANCE, TOUCH_PRESSURE } from "../src/instrument";
+import { BOW_MAX, CELLO_STRINGS, STRINGS, TOUCH_BOW_CLEARANCE, TOUCH_PRESSURE } from "../src/instrument";
 import type { InstrumentString } from "../src/instrument";
 
 const FS = 48000;
@@ -157,5 +157,61 @@ describe("a light touch near the bridge", () => {
     state.leftMode = "press";
     for (let i = 0; i < 120; i++) hands.update(1 / 60);
     expect(state.fingerPos).toBeCloseTo(0.918, 3);
+  });
+
+  it("does nothing to the bow once it is on the nut", () => {
+    const sim = touching();
+    sim.fingerPosition = 0;
+    for (let i = 0; i < 100; i++) sim.process(block);
+    expect((sim as unknown as { tgtNearer: number }).tgtNearer).toBe(0);
+  });
+
+  it("stays where it is when the bow goes to another string, until it lifts", () => {
+    const v = new ViolinSim(FS, STRINGS.map((s) => s.spec), 3);
+    const left = v.strings[3] as unknown as { mirrored: boolean; rfSm: { value: number } };
+    v.fingerOn = v.bowOn = true;
+    v.fingerPosition = 0.9;
+    v.fingerPressure = TOUCH_PRESSURE;
+    v.bowPosition = 0.98;
+    for (let i = 0; i < 200; i++) v.process(block);
+    expect(left.mirrored).toBe(true);
+    v.selectString(2);
+    for (let i = 0; i < 40; i++) {
+      v.process(block);
+      expect(left.mirrored).toBe(true);
+      expect(left.rfSm.value).toBeGreaterThan(0.5);
+    }
+    for (let i = 0; i < 200; i++) v.process(block);
+    expect(left.mirrored).toBe(false);
+  });
+
+  it("neither rubs nor damps on its way, when it is pressed harder", () => {
+    const sim = touching();
+    sim.fingerPosition = 0.9;
+    for (let i = 0; i < 200; i++) sim.process(block);
+    const inside = sim as unknown as { hopping: boolean; halfSm: { value: number }; rfSm: { value: number } };
+    sim.fingerPressure = 0.2;
+    let hops = 0;
+    for (let i = 0; i < 40; i++) {
+      sim.process(block);
+      if (!inside.hopping) continue;
+      hops++;
+      expect(inside.halfSm.value + inside.rfSm.value).toBeLessThan(1e-3);
+    }
+    expect(hops).toBeGreaterThan(0);
+  });
+
+  it("is brought back on both strings of a double stop, with the bow in reach meanwhile", () => {
+    const state = { ...PLAYER_DEFAULTS, tool: "bow" as const, leftMode: "touch" as "touch" | "press", stringIdx: 2 };
+    const hands = new Player(state, simViolin(new ViolinSim(FS, STRINGS.map((s) => s.spec), 2)));
+    hands.doubleStop({ string: 2, position: 0.9375 }, { string: 3, position: 0.9375 });
+    hands.update(1 / 60);
+    state.leftMode = "press";
+    hands.slideFinger(0.5, state.stringIdx); // before the next frame
+    for (let i = 0; i < 120; i++) {
+      expect(hands.implementMin()).toBeLessThanOrEqual(BOW_MAX);
+      hands.update(1 / 60);
+    }
+    expect(hands.secondString!.fingerPos).toBeLessThan(0.919);
   });
 });

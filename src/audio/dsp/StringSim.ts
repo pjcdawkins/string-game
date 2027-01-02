@@ -1005,20 +1005,23 @@ export class StringSim {
     return Math.max(1, is / Math.max(GLASS.at, meant)) ** near;
   }
 
-  /** Under a finger that touches the string lightly, for a harmonic, and stays: not one on its way down or up. */
+  /** Under a finger that touches the string lightly, for a harmonic, and stays: not one on its way down or up, nor one on the nut. */
   private brushes(): boolean {
     const q = this.fingerPressure;
-    return this.contact && this.fingerOn && q > 0 && q <= HALF_IN0 && Math.abs(q - this.pressSlow.value) < HALF_LAG0;
+    return this.contact && this.fingerOn && q > 0 && q <= HALF_IN0 && this.fingerNode() > NUT_OPEN && Math.abs(q - this.pressSlow.value) < HALF_LAG0;
   }
 
   /** See TOUCH_ROOM. The finger itself hardly moves as this changes, so it must not be dragged over all the nodes in between. */
   private mirror(): void {
     const room = ((1 - this.fingerNode()) * this.fs) / (2 * this.spec.f0);
-    const mirrored = this.brushes() && room < (this.mirrored ? TOUCH_ROOM_BACK : TOUCH_ROOM);
+    // one left on a string that the bow has gone from stays as it is until it lifts
+    const left = this.mirrored && this.fingerOn && !this.contact;
+    const mirrored = left || (this.brushes() && room < (this.mirrored ? TOUCH_ROOM_BACK : TOUCH_ROOM));
     if (mirrored === this.mirrored) return;
     this.mirrored = mirrored;
     this.hopping = true;
     this.rfSm.jump(0);
+    this.halfSm.jump(0);
   }
 
   /** The delay of the filters at the bridge, in samples. */
@@ -1037,7 +1040,7 @@ export class StringSim {
     this.tgtHalf = 0;
     // not on a string the hand has left: the finger ViolinSim relaxes there
     // crosses the zone slowly, and is meant to damp the string, not rattle it
-    if (!this.contact || q <= HALF_IN0 || q >= HALF_OUT1) return;
+    if (this.hopping || !this.contact || q <= HALF_IN0 || q >= HALF_OUT1) return;
     const lag = Math.abs(q - this.pressSlow.value);
     this.tgtHalf =
       ramp(q, HALF_IN0, HALF_IN1) *

@@ -53,9 +53,9 @@ describe("detectPitch", () => {
     }
   });
 
-  it("does not take a note under a light touch for its strong overtone", () => {
-    const note = Float32Array.from({ length: 2048 }, (_, i) => 0.02 * (Math.sin((2 * Math.PI * 1760 * i) / FS) + 5 * Math.sin((6 * Math.PI * 1760 * i) / FS)));
+  it.each([1760, 2640])("does not take a note under a light touch for its strong overtone (%i Hz)", (f) => {
+    const note = Float32Array.from({ length: 2048 }, (_, i) => 0.02 * (Math.sin((2 * Math.PI * f * i) / FS) + 5 * Math.sin((6 * Math.PI * f * i) / FS)));
     const analyser = { getFloatTimeDomainData: (b: Float32Array) => b.set(note) } as unknown as AnalyserNode;
-    expect(Math.abs(detectPitch(analyser, FS, true) / 1760 - 1)).toBeLessThan(0.005);
+    expect(Math.abs(detectPitch(analyser, FS, true) / f - 1)).toBeLessThan(0.005);
   });
 });

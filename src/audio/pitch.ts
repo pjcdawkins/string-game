@@ -59,16 +59,16 @@ function detectHigh(sampleRate: number): Dip | null {
     FINE_BUF[i] = v;
   }
   const rate = sampleRate * FINE;
-  // to twice the longest period, to tell a note from its octave
-  const period = findPeriod(FINE_BUF, Math.floor(rate / HIGHEST_HARMONIC_HZ), Math.ceil((2.1 * rate) / HIGHEST_HZ));
+  // to twice the longest period, to tell a note from its octave, and here from its other overtones too
+  const period = findPeriod(FINE_BUF, Math.floor(rate / HIGHEST_HARMONIC_HZ), Math.ceil((2.1 * rate) / HIGHEST_HZ), 5);
   return period && rate / period.tau > HIGHEST_HZ ? { tau: period.tau / FINE, depth: period.depth } : null;
 }
 
 /** A period in samples, and by how much the sound differs from one to the next. */
 type Dip = { tau: number; depth: number };
 
-/** The period of `buf`, between these two, if it has one. */
-function findPeriod(buf: Float32Array, minLag: number, maxLag: number): Dip | null {
+/** The period of `buf`, between these two, if it has one. It is not that of an overtone, up to the one of this number. */
+function findPeriod(buf: Float32Array, minLag: number, maxLag: number, overtones = 2): Dip | null {
   const n = buf.length;
   const d = new Float32Array(maxLag + 2);
   for (let tau = 1; tau <= maxLag + 1; tau++) {
@@ -100,8 +100,12 @@ function findPeriod(buf: Float32Array, minLag: number, maxLag: number): Dip | nu
   // Take the first dip, unless the one at twice its period is clearly deeper: a
   // note whose odd harmonics fall between the body's resonances (G#3 and A3 do)
   // almost repeats after half a period too, and would read an octave high.
-  const dip = dips.find(
-    (d) => !dips.some((e) => Math.abs(e.tau / d.tau - 2) < 0.08 && e.depth < d.depth - OCTAVE_MARGIN)
-  );
+  const better = (d: Dip): Dip | undefined =>
+    dips.find((e) => {
+      const times = Math.round(e.tau / d.tau);
+      return times > 1 && times <= overtones && Math.abs(e.tau / d.tau - times) < 0.08 && e.depth < d.depth - OCTAVE_MARGIN;
+    });
+  let dip: Dip | undefined = dips[0];
+  for (let next = dip && better(dip); next; next = better(dip)) dip = next;
   return dip ?? null;
 }

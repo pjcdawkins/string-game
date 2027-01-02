@@ -357,7 +357,8 @@ export class Player {
     const { fingerOn, fingerPos } = this.state;
     const clearance = this.state.leftMode === "touch" ? TOUCH_BOW_CLEARANCE : BOW_CLEARANCE;
     const min = fingerOn ? Math.max(BOW_MIN, fingerPos + clearance) : BOW_MIN;
-    return this.second?.fingerOn ? Math.max(min, this.second.fingerPos + clearance) : min;
+    // (a touch right at the bridge that now presses is still on its way back)
+    return Math.min(BOW_MAX, this.second?.fingerOn ? Math.max(min, this.second.fingerPos + clearance) : min);
   }
 
   /** The other string of a double stop, for the scene to draw. */
@@ -783,11 +784,11 @@ export class Player {
         const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
         s.glideTarget = clamp((s.glideTarget ?? s.fingerPos) + FINGER_RADIUS * roll, FINGER_MIN, this.fingerMax);
       }
-      // a touch right at the bridge, or on its way there, is too near it to press
-      if ((this.fingerGlideTarget ?? state.fingerPos) > this.fingerMax) this.fingerGlideTarget = this.fingerMax;
-      if (s && (s.glideTarget ?? s.fingerPos) > this.fingerMax) s.glideTarget = this.fingerMax;
       this.prevLeftMode = state.leftMode;
     }
+    // a touch right at the bridge, or on its way there, is too near it to press
+    if (state.fingerOn && (this.fingerGlideTarget ?? state.fingerPos) > this.fingerMax) this.fingerGlideTarget = this.fingerMax;
+    if (this.second?.fingerOn && (this.second.glideTarget ?? this.second.fingerPos) > this.fingerMax) this.second.glideTarget = this.fingerMax;
     // portamento: the finger slides toward its target position
     if (this.fingerGlideTarget !== null && state.fingerOn) {
       const d = this.fingerGlideTarget - state.fingerPos;
