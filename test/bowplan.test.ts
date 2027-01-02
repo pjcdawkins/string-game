@@ -140,12 +140,23 @@ describe("planning the bow", () => {
 
   it("sings a long loud note with nearly the whole bow, also one that rings out by itself, but not a soft one", () => {
     // C#6 blooms: it was kept in the line by a bow that crept, with less than half of the hair
-    const used = (mark: string): number => {
+    const used = (mark: string, k: number): number => {
       const all = strokes(planPerformance(parseScore(`style: baroque\ntime: 3/4\ntempo: 70\nkey: D minor\nsection A\n1 | ${mark} D6/2. \n2 | C#6/2.\n3 | D6/2.\n4 | C#6/2.`)));
-      return (all[1].speed! * 90 * (180 / 70)) / 65; // about 90 cm a second for each 1 of speed, and 65 cm of hair
+      return (all[k].speed! * 90 * (180 / 70)) / 65; // about 90 cm a second for each 1 of speed, and 65 cm of hair
     };
-    expect(used("f")).toBeGreaterThan(0.7);
-    expect(used("p")).toBeLessThan(0.8 * used("f"));
+    expect(used("f", 2)).toBeGreaterThan(0.85); // the D6
+    expect(used("f", 1)).toBeGreaterThan(0.6); // as much as the ear lets it stand out
+    for (const k of [1, 2]) expect(used("p", k)).toBeLessThan(0.9 * used("f", k));
+  });
+
+  it("has a slur of quick notes go as the line does, however long it lasts, and a chord last until the next note", () => {
+    const plan = planPerformance(parseScore(sarabandeText));
+    const speed = (bar: number, beat: number): number => strokes(plan).find((a) => Math.abs(a.time - plan.notes.find((n) => n.bar === bar && Math.abs(n.beat - beat) < 0.01)!.start) < 1e-3)!.speed!;
+    // it had all of the hair, at four times the speed that the ear asked for
+    expect(speed(4, 1.25)).toBeLessThan(2 * speed(4, 1));
+    const chord = plan.notes.find((n) => n.bar === 1 && n.name === "C4")!;
+    const during = plan.actions.filter((a) => a.speed !== undefined && a.time > chord.start && a.time < chord.end - 0.05).map((a) => a.speed!);
+    expect(during[during.length - 1]).toBeGreaterThan(0.6 * Math.max(...during)); // it was 0.4
   });
 
   it("does not starve a long chord, though two strings are hardly to sing", () => {
@@ -153,7 +164,7 @@ describe("planning the bow", () => {
     const plan = baroque[1];
     const long = plan.notes.find((n) => n.bar === 21 && n.beat === 2 && n.name === "F5")!;
     const during = plan.actions.filter((a) => a.speed !== undefined && a.time > long.start && a.time < long.end - 0.2);
-    expect(during.reduce((sum, a) => sum + a.speed!, 0) / during.length).toBeGreaterThan(0.1);
+    expect(during.reduce((sum, a) => sum + a.speed!, 0) / during.length).toBeGreaterThan(0.06); // at mf, and nearer the bridge with a slower bow: it was 0.03 with that fault
   });
 
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {

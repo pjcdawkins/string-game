@@ -190,6 +190,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const starts = newStroke !== undefined && same(a.time, newStroke);
     const holds = gripping[gripping.length - 1];
     if (drawn?.prompt && holds?.end === Infinity && handsMove(a) && !a.hold && bowed().length === 1) holds.noteEnd ??= a.time;
+    if (holds?.end === Infinity && (handsMove(a) || a.slide?.length)) holds.movesAt ??= a.time;
     const rolling = rolls[rolls.length - 1];
     if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
     const caught = catches[catches.length - 1];
@@ -298,7 +299,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
   const hair = rolled(actions.flatMap((a) => (a.hair !== undefined ? [{ time: a.time, value: a.hair }] : [])), end);
   if (hair.length) curves.bowHair = hair;
   const place = drifting(curves, track, rolls, gripping.length > 0);
-  if (gripping.length) hold(curves, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end);
+  if (gripping.length) hold(curves, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end, instrument);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   rollOff(curves, track.strings, actions, strokes, newStroke);
   showHair(frames, curves.bowHair);
@@ -364,9 +365,9 @@ function rollOff(curves: Curves, strings: Track["strings"], actions: Action[], s
 const ROLL_OFF = { left: 0.5, stepS: 0.004 };
 
 /** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
-function hold(curves: Curves, gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number): void {
+function hold(curves: Curves, gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number, instrument: InstrumentName): void {
   const [speed, weight] = (["speed", "weight"] as const).map(unsteady);
-  const { velocity, force } = grip({ velocity: curves.bowVelocity, force: curves.bowForce, place: curves.bowPosition, ...sounds, share: curves.bowShare }, gripping, { speed, weight });
+  const { velocity, force } = grip({ velocity: curves.bowVelocity, force: curves.bowForce, place: curves.bowPosition, ...sounds, share: curves.bowShare }, gripping, { speed, weight }, instrument);
   const all = strokes.map((time, i) => ({ time, end: strokes[i + 1] ?? Infinity, upS: 0 }));
   curves.bowVelocity = velocity;
   curves.bowForce = force;

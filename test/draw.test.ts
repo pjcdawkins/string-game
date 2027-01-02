@@ -44,7 +44,8 @@ describe("a freely drawn bow", () => {
 
   it("wins back a slur's hair with a single note that is faster, but not as much heavier", () => {
     const bar = "D4/16( E4/16 F4/16) G4/16 ".repeat(4).trim();
-    const all = strokes(plan([1, 2, 3, 4].map((n) => `${n} | ${bar}`).join("\n"), "style: baroque\nstress: plain\n").actions).slice(4, -4);
+    // with the bow planned by ear, as it is in the app: without that the slurs lurch, and take the hair in turns
+    const all = strokes(planPerformance(score([1, 2, 3, 4].map((n) => `${n} | ${bar}`).join("\n"), "style: baroque\nstress: plain\n")).actions).slice(4, -4);
     const mean = (dir: number, of: "speed" | "force"): number => {
       const some = all.filter((a) => a.bow === dir).map((a) => a[of]!);
       return some.reduce((x, y) => x + y) / some.length;
@@ -94,6 +95,19 @@ describe("a freely drawn bow", () => {
     expect(share(strokes(actions)[0])).toBeLessThan(0.2);
   });
 
+  it("plays long notes nearer the bridge than quick ones, with a slower bow", () => {
+    const placed = (bars: string, quarter: number): number => {
+      const { actions, duration, instrument } = planPerformance(score(bars), { tempo: quarter });
+      const at = perform(actions, duration, instrument).track.controls.filter((c) => c.name === "bowPosition" && c.time > 0.3 * duration && c.time < 0.7 * duration);
+      return 1 - at.reduce((sum, c) => sum + c.value, 0) / at.length;
+    };
+    const line = [1, 2, 3].map((n) => `${n} | ${"B4/8 C#5/8 ".repeat(4).trim()}`).join("\n");
+    const [slow, quick] = [placed(line, 60), placed(line, 240)];
+    // of the string that sounds, some 0.85 of it. Violinists: 0.075 to 0.11 in long notes at f, and some 0.15 in quick ones
+    expect(slow).toBeLessThan(0.8 * quick);
+    expect(slow / 0.85).toBeLessThan(0.13);
+  });
+
   it("goes further from the bridge with a faster bow, and lighter for it, but not where it is loud", () => {
     const event = { beat: 1, beats: 4, tick: 0, beatTicks: 48, loud: 1, item: {} } as unknown as LineNote["event"];
     const style: BowStyle = { stress: "plain", articulation: "held", expressive: false, baroque: false, seconds: (tick) => tick, dynamics: [], draw: 1 };
@@ -103,7 +117,7 @@ describe("a freely drawn bow", () => {
       const { distances } = drawBow(actions, [stroke], [0.75], style, [], [{ from: -to, to, retake: false, takes: 0 }]);
       return distances[0];
     };
-    const [slow, fast] = [drawn(0.2, 1), drawn(0.6, 1)];
+    const [slow, fast] = [drawn(0.14, 1), drawn(0.6, 1)];
     expect(fast.distance / slow.distance).toBeGreaterThan(1.3);
     expect(fast.further! / slow.further!).toBeCloseTo(fast.distance / slow.distance, 9);
     expect(drawn(0.6, 1, true)).toEqual(fast); // one that wins its hair back too

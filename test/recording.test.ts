@@ -746,7 +746,7 @@ describe("planning", () => {
   });
 
   it("holds ties, plays trills from above, and p with less bow", () => {
-    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0, even: 0, draw: 0 });
+    const plan = planPerformance(parseScore("time: 3/4\nstyle: baroque\nstress: plain\nkey: D minor\ntempo: 60\nsection A\n1 | f D4/4 p A4/2~\n2 | A4/8( D5/8) f C5/2tr\n3 | D4/2."), { shape: 0, even: 0, draw: 0 });
     expect(plan.notes.slice(0, 3).map((n) => [n.name, n.end - n.start, n.slurred])).toEqual([["D4", expect.closeTo(1, 0), false], ["A4", expect.closeTo(2.5, 0), false], ["D5", expect.closeTo(0.5, 1), true]]);
     const trill = plan.notes.slice(3, -1);
     expect(trill.length % 2).toBe(0);
@@ -875,7 +875,8 @@ describe("planning", () => {
   it("leans on the beats, and lightens up bows on slower notes", () => {
     const speeds = (stress: "plain" | "light" | "strong", tempo: number): number[] => {
       const score = parseScore(`time: 4/4\ntempo: ${tempo}\nsection A\n1 | D4/8 E4/8 F4/8 G4/8 D4/8 E4/8 F4/8 G4/8\n2 | D4/1`);
-      return planPerformance(score, { stress }).actions.flatMap((a) => (a.bow ? [a.speed! * 100] : []));
+      // the rule by itself: in a single bar of a freely drawn bow it is lost among the places on the hair
+      return planPerformance(score, { stress, draw: 0, even: 0 }).actions.flatMap((a) => (a.bow ? [a.speed! * 100] : []));
     };
     const contrast = (s: number[]): number => s[0] / s[1];
     expect(contrast(speeds("light", 60))).toBeGreaterThan(contrast(speeds("plain", 60)) + 0.1);

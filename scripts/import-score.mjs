@@ -249,6 +249,9 @@ const PIECES = [
       "28": "Dm . .",
     },
     changes: [
+      // bars 1 and 2, the user's bowing: down, up, up
+      ["1  | [D4 A4 D5 F5]/4 [G4 Bb4]/4. Bb4/8", "1  | [D4 A4 D5 F5]/4n [G4 Bb4]/4.v Bb4/8v"],
+      ["2  | [C#4 G4 Bb4 E5]/4 [G4 A4]/4. A4/8", "2  | [C#4 G4 Bb4 E5]/4n [G4 A4]/4.v A4/8v"],
       // bar 3, the user's reading: two slurs over held notes, then the D5 alone
       ["3  | A4/8 Bb4/8 Bb4/8 A4/8 A4/8 D5/8", "3  | A4/8( Bb4/8) Bb4/8( A4/8) A4/8 D5/8"],
       ["+  | [D4 F4]/4 [C4 E4]/4 [Bb3 D4]/4", "+  | [D4 F4]/4 [C4 E4]/4 [Bb3 D4]/8 r/8"],

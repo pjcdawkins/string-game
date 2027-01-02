@@ -250,6 +250,8 @@ export interface Event {
 const BROADENS = 0.5;
 const BROADENS_FROM = 0.3;
 
+/** How loud a baroque score is until it has a mark, and most of Bach's have none: the violinist's choice. */
+const UNMARKED: Dynamic = "mf";
 /** How much louder a passage is (dB) for each 1 of tension. */
 const SWELL_DB = 5;
 
@@ -277,7 +279,7 @@ function unfold(score: Score, opts: PlanOptions, loudness: Record<Dynamic, numbe
   const pace = (opts.tempo ?? main) / main; // another tempo moves every section's alike
   const repeats = opts.repeats ?? score.meta.repeats === "yes";
   let tick = 0;
-  let loud = 1;
+  let loud = score.meta.style === "baroque" ? loudness[UNMARKED] : 1;
   // the last note of the first voice, across rests, and in bars left out
   let before: number | undefined;
   const topOf = (item: Item): number | undefined => (item.pitches.length ? Math.max(...item.pitches.map(midi)) : undefined);
