@@ -153,7 +153,7 @@ describe("planning the bow", () => {
     const plan = baroque[1];
     const long = plan.notes.find((n) => n.bar === 21 && n.beat === 2 && n.name === "F5")!;
     const during = plan.actions.filter((a) => a.speed !== undefined && a.time > long.start && a.time < long.end - 0.2);
-    expect(during.reduce((sum, a) => sum + a.speed!, 0) / during.length).toBeGreaterThan(0.1);
+    expect(during.reduce((sum, a) => sum + a.speed!, 0) / during.length).toBeGreaterThan(0.06); // at mf, and nearer the bridge with a slower bow: it was 0.03 with that fault
   });
 
   it("gives the quick bass of a broken chord more bow, and a slow one no more", () => {

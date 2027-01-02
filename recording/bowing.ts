@@ -630,7 +630,7 @@ function bestPlace(stroke: BowStroke, seconds: number, stress: Stress): number {
 /** How much bow. A player measures it out so that slurs and separate notes go at about the same speed, which also lets the bow stay at one distance from the bridge.
  * - A stroke takes up to e ** `broad` times the bow that its loudness needs, a quick one e ** `brisk`, but no more than gives it `speed` (cm of hair a second, for a usual note, and in proportion for one that is softer, off the beat, or held back to come out even), nor than `most` of the hair.
  * - Nor more extra than a long slur next to it that has no hair to spare: a player saves bow to match. An accent or a chord may.
- * - Two strings leave the bow no room to go out, so it stays heavy, and a string that is pressed too hard for the speed swings two or three times as widely and goes sharp, each by its own amount. So a double stop has `paired` of the weight.
+ * - Two strings leave the bow no room to go out, so it stays heavy, and a string that is pressed too hard for the speed swings two or three times as widely and goes sharp, each by its own amount. So a double stop has `paired` of the weight. A cello's do not: they stay within 2 cents with all of it, and were far softer than the line with less.
  * - Where there is not enough hair, it gives some of that up, at a price of `clings`, twice on a downbeat, before the bow is lifted.
  * - A faster bow goes further from the bridge, by the power `out`, up to `furthest` times as far: that keeps it from being much louder. Not in loud strokes, which belong
  *   near the bridge: `near` says how soon that ends, in doublings of the loudness.
@@ -638,8 +638,17 @@ function bestPlace(stroke: BowStroke, seconds: number, stress: Stress): number {
  * A cello needs more speed for its separate notes, or they are weaker than its slurs. */
 const FULL = {
   broad: 1, brisk: { violin: 0.5, cello: 0.7 }, speed: { violin: 36, cello: 40 }, most: 0.7,
-  paired: 0.65, clings: 40, out: 0.8, furthest: 1.35, near: 2, press: 1.4,
+  paired: { violin: 0.65, cello: 1 }, clings: 40, out: 0.8, furthest: 1.35, near: 2, press: 1.4,
 };
+/** How near the bridge the bow plays. Violinists have it at 0.075 to 0.11 of the string in long notes at f, and further out, at 0.15, in quick strokes (Schoonderwaldt's thesis, fig. 2.14). So notes of `slow` seconds or more are played at this share
+ * (`by`) of the distance that the quick ones have, up to `quick`, and as much more slowly: that is as loud, with the same weight.
+ * Less so above the pitch `high`, and not at all from `highest` on (MIDI): on so short a string that is a few mm from the bridge, and hisses. */
+const CLOSER = { by: 0.7, quick: 0.1, slow: 0.3, high: 76, highest: 81 };
+/** That share for a stroke, whose quickest note lasts so many seconds. */
+function closer({ notes }: BowStroke, quickest: number, draw = 0): number {
+  const low = Math.max(0, Math.min(1, (CLOSER.highest - Math.max(...notes.map((n) => n.midi))) / (CLOSER.highest - CLOSER.high)));
+  return CLOSER.by ** (Math.min(1, draw) * low * Math.max(0, Math.min(1, (quickest - CLOSER.quick) / (CLOSER.slow - CLOSER.quick))));
+}
 /** Separate strokes shorter than this (seconds) are over before the bow has its speed: they get none of the extra speed and weight at `none`, and all from `all` on. */
 const UP_TO_SPEED_S = { none: 0.08, all: 0.13 };
 const upToSpeed = (seconds: number): number => Math.max(0, Math.min(1, (seconds - UP_TO_SPEED_S.none) / (UP_TO_SPEED_S.all - UP_TO_SPEED_S.none)));
@@ -839,7 +848,7 @@ function strokeShape(stroke: BowStroke, end: number, style: BowStyle, lighter: {
   const { draw = 0 } = style;
   const quick = stroke.wins ? 1 : (DRAW.long / lasts) ** (DRAW.power * draw * upToSpeed(whole));
   return {
-    speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening),
+    speed: SPEED * BASE_SPEED * STRONGEST * weight * quick * speedAt(opening) * closer(stroke, quickest, draw),
     force: quick * forceAt(opening),
     distance: bowAt(opening).distance,
     taken,
@@ -922,7 +931,7 @@ function moreBow(strokes: BowStroke[], ends: number[], joins: Join[], style: Bow
     const asked = bowFor(first.event.loud, stroke.quickest ?? lasts, stroke.slur).speed * weight * reins;
     const cmPerSecond = (100 * HAIR_M * planned) / (2 * BOW_LIMIT) / lasts;
     const extra = draw * (FULL.broad * room + FULL.brisk[instrument] * (1 - room));
-    const wanted = Math.min(extra, Math.log((FULL.speed[instrument] * asked) / cmPerSecond));
+    const wanted = Math.min(extra, Math.log((FULL.speed[instrument] * asked * closer(stroke, stroke.quickest ?? lasts, draw)) / cmPerSecond));
     const hair = Math.log((FULL.most * 2 * BOW_LIMIT) / Math.min(planned, 2 * BOW_LIMIT));
     return { wide: Math.max(0, Math.min(wanted, hair)), short: hair < wanted };
   });
@@ -1287,13 +1296,14 @@ export function drawBow(
       const doublings = Math.log2(Math.max(1, loud * strokeWeight(stroke, style.stress)));
       return Math.min(FULL.furthest, Math.max(1, gained) ** (FULL.out * Math.max(0, 1 - FULL.near * doublings))) ** Math.min(1, draw);
     };
-    const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired) * (stroke.paired ?? 0)) * LIGHT.hand ** (stroke.light ?? 0);
+    const followed = FULL.press * Math.max(1, gained) * (1 - (1 - FULL.paired[instrument]) * (stroke.paired ?? 0)) * LIGHT.hand ** (stroke.light ?? 0);
     const firmer = draw ? plain ** (1 - draw) * (arm * followed) ** draw : plain;
     // firm to light in a down bow, and the other way in an up bow
     const [starts, stops] = [from, to].map((x) => leverAt(x, style.expressive, instrument));
     const rings = (Math.min(1, draw) * (starts - stops)) / (starts + stops);
     const flatness = (power: number): number => HAIR_ON.usual + HAIR_ON.gains * Math.log2(power / HAIR_ON.of);
     const { quickest = ends[k] - first.start } = stroke;
+    const byNow = closer(stroke, quickest, draw);
     const agile = stroke.paired ? 1 : HAIR_ON.least + (1 - HAIR_ON.least) * Math.max(0, (quickest - HAIR_ON.agile) / (HAIR_ON.quick - HAIR_ON.agile));
     const hairAt = (power: number): number => Math.max(HAIR_ON.least, Math.min(1, agile, flatness(power) - (style.expressive && dir === -1 ? HAIR_ON.up : 0)));
     // with more hair on the string the bow goes nearer the bridge, which gives back the edge and the loudness that the width takes. Quick strokes have no time to move for it, and stay where the usual amount has it
@@ -1314,7 +1324,7 @@ export function drawBow(
     for (const r of [{ time: first.start, distance, loud }, ...changes]) {
       const further = furtherAt(r.loud);
       const before = last(distances);
-      if (before?.distance !== r.distance * further * nearer || before.further !== further) distances.push({ time: r.time, distance: r.distance * further * nearer, further });
+      if (before?.distance !== r.distance * further * nearer || before.further !== further || before.closer !== byNow) distances.push({ time: r.time, distance: r.distance * further * nearer, further, closer: byNow });
     }
   });
   actions.sort((a, b) => a.time - b.time);
@@ -1327,6 +1337,8 @@ export interface BowDistance {
   distance: number;
   /** The part of that which is for a faster bow, and makes it lighter. */
   further?: number;
+  /** ...and as much nearer again, whatever keeps the bow from going further out: see CLOSER. */
+  closer?: number;
 }
 /** The hand takes this long (seconds) to move the bow along the string, or half the time there is. */
 const REACH_S = 0.2;
@@ -1343,14 +1355,15 @@ const DRIFT = Math.log(4 / 3) / REACH_STEPS;
 export function reachSteps(reach: BowDistance[], drifts = false): BowDistance[] {
   return reach.flatMap((to, i) => {
     const from = reach[i - 1];
-    if (!from || (drifts && Math.abs(Math.log(to.distance / from.distance)) < DRIFT)) return [to];
-    const away = to.distance > from.distance;
+    if (!from || (drifts && Math.abs(Math.log((to.distance * (to.closer ?? 1)) / (from.distance * (from.closer ?? 1)))) < DRIFT)) return [to];
+    const away = to.distance * (to.closer ?? 1) > from.distance * (from.closer ?? 1);
     const room = away ? to.time - from.time : (reach[i + 1]?.time ?? Infinity) - to.time;
     const takes = Math.min(REACH_S, room / 2);
     return Array.from({ length: REACH_STEPS }, (_, k) => ({
       time: to.time + takes * (k / (REACH_STEPS - 1) - (away ? 1 : 0)),
       distance: from.distance * (to.distance / from.distance) ** ((k + 1) / REACH_STEPS),
       further: (from.further ?? 1) * ((to.further ?? 1) / (from.further ?? 1)) ** ((k + 1) / REACH_STEPS),
+      closer: (from.closer ?? 1) * ((to.closer ?? 1) / (from.closer ?? 1)) ** ((k + 1) / REACH_STEPS),
     }));
   });
 }

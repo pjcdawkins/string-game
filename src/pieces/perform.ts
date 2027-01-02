@@ -276,7 +276,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     track.controls = [...track.controls.filter(({ name }) => name !== "bowHair"), ...hair.map((e) => ({ ...e, name: "bowHair" as const }))].sort((x, y) => x.time - y.time);
   }
   const place = drifting(track, rolls, gripping.length > 0);
-  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end);
+  if (gripping.length) track.controls = held(track.controls, gripping.map((g) => ({ ...g, end: Math.min(g.end, end) })), strokes, { length: lengths, freq: pitches, top: tops, strings }, end, instrument);
   for (const frame of frames) frame.player.bowPos = place(frame.time) ?? frame.player.bowPos;
   rollOff(track, actions, strokes, newStroke);
   showHair(frames, track.controls);
@@ -336,10 +336,10 @@ function rollOff(track: Track, actions: Action[], strokes: number[], newStroke?:
 const ROLL_OFF = { left: 0.5, stepS: 0.004 };
 
 /** The bow's controls as an arm that is never quite steady draws it, and grips the string all the same. `strokes`: the start of each, whether or not it grips. */
-function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number): Track["controls"] {
+function held(controls: Track["controls"], gripping: Gripping[], strokes: number[], sounds: Record<"length" | "freq" | "top" | "strings", Curve>, end: number, instrument: InstrumentName): Track["controls"] {
   const curve = (name: ControlName): Curve => controls.filter((c) => c.name === name);
   const [speed, weight] = (["speed", "weight"] as const).map(unsteady);
-  const { velocity, force } = grip({ velocity: curve("bowVelocity"), force: curve("bowForce"), place: curve("bowPosition"), ...sounds, share: curve("bowShare") }, gripping, { speed, weight });
+  const { velocity, force } = grip({ velocity: curve("bowVelocity"), force: curve("bowForce"), place: curve("bowPosition"), ...sounds, share: curve("bowShare") }, gripping, { speed, weight }, instrument);
   const all = strokes.map((time, i) => ({ time, end: strokes[i + 1] ?? Infinity, upS: 0 }));
   const reshaped: Partial<Record<ControlName, Curve>> = {
     bowVelocity: velocity,

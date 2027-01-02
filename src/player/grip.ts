@@ -3,14 +3,16 @@
  * what the bow has been planned to do, like wrist.ts. Measured on open strings and stopped notes, bow after bow, and
  * judged by ear: MODEL_NOTES.md, "Practising the start of a bow".
  */
+import type { InstrumentName } from "../instrument";
 import type { Curve } from "./wrist";
 
 /**
  * The bow grips the string if its weight is at least `weight` times speed over distance from the bridge (as a share of the string that sounds), all through the
- * stroke and from its first moment: with less, the string slips a second time in each period, which sounds like too little rosin. That is a law of the string, so it is not varied.
+ * stroke and from its first moment: with less, the string slips a second time in each period, which sounds like too little rosin. That is a law of the string, so it is not varied. A cello's strings want more:
+ * with 0.7 one note in 17 slipped or was slow to speak, with 0.95 one in 60, and with 1.1 they crackle.
  * More than `most` crackles. Above `high` (Hz) it takes less, by that `power` of the pitch, down to `least`: more only hisses there. Lighter notes are slower ones. At first the weight is there `ahead` of the speed, for that share of the speed to come, until `aheadS`, and no longer after `fadesS` more.
  */
-const GRIP = { weight: 0.7, most: 1.6, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
+const GRIP = { weight: { violin: 0.7, cello: 0.95 }, most: 1.6, high: 520, power: 0.87, least: 0.28, ahead: 0.85, aheadS: 0.08, fadesS: 0.06 };
 /** The speed a stroke is heading for is its greatest in this time (seconds), or in this share of it. */
 const HEADS = { from: 0.02, to: 0.2, share: 0.75 };
 /** It is up to that in no more than `most` of the stroke, and `blend` after that, or after `leastS`, is as it was planned. The last `left` are for the turn. */
@@ -44,7 +46,7 @@ const bears = (freq: number): number => {
 };
 
 /** What it takes to grip a note of this pitch (Hz). */
-export const gripFor = (freq: number): number => Math.max(GRIP.least, GRIP.weight * Math.min(1, (GRIP.high / freq) ** GRIP.power));
+export const gripFor = (freq: number, instrument: InstrumentName = "violin"): number => Math.max(GRIP.least, GRIP.weight[instrument] * Math.min(1, (GRIP.high / freq) ** GRIP.power));
 
 /** The value of a curve at a time, any time. */
 const valueAt = (curve: Curve) => (time: number): number => {
@@ -78,7 +80,8 @@ function under(curve: Curve, strokes: Gripping[], own: Curve): Curve {
 export function grip(
   { velocity, force, place, length, freq, top = freq, strings = [], share: shared = [] }: Record<"velocity" | "force" | "place" | "length" | "freq", Curve> & { top?: Curve; strings?: Curve; share?: Curve },
   strokes: Gripping[],
-  off: { speed: (time: number) => number; weight: (time: number) => number } = { speed: () => 0, weight: () => 0 }
+  off: { speed: (time: number) => number; weight: (time: number) => number } = { speed: () => 0, weight: () => 0 },
+  instrument: InstrumentName = "violin"
 ): { velocity: Curve; force: Curve } {
   const [speedAt, weightAt, placeAt, lengthAt, freqAt] = [velocity, force, place, length, freq].map(valueAt);
   const [topAt, stringsAt, sharedAt] = [top, strings, shared].map(valueAt);
@@ -109,7 +112,7 @@ export function grip(
       speed *= 1 + off.speed(time);
       speeds.push({ time, value: way * speed });
       const share = (1 - placeAt(time)) / Math.max(0.2, lengthAt(time));
-      const least = (gripFor(freqAt(time)) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
+      const least = (gripFor(freqAt(time), instrument) * Math.max(ahead * heads * (1 - smooth((u - GRIP.aheadS) / GRIP.fadesS)), speed)) / Math.max(0.02, share);
       const most = (GRIP.most * bears(topAt(time)) * Math.max(speed, u < HEADS.to ? heads : 0) * (stringsAt(time) > 1 ? 2 : 1)) / Math.max(0.02, share);
       weights.push({ time, value: Math.max(Math.min(weightAt(time) * (1 + off.weight(time)), most), least * forBoth(time, u)) });
     }

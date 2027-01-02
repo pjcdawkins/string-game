@@ -670,7 +670,8 @@ export function planVoices(
       const held = plannedDuring(time, time + seconds).filter((n) => !n.rolled && !n.grace && n.start < time + 0.5 * seconds && n.end > time + 0.5 * seconds);
       const under = held.length ? held : [unders[k][i]];
       // for a bow at the far end of the string: its distance and its speed come to that
-      return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) };
+      // two strings share the weight of one bow, and come out no louder than one: taken for the sum of both, chords were given too little bow, and were 3 dB softer than they were meant to be
+      return { under, loud: under.reduce((sum, n) => sum + 10 ** (noteLevel(on.instrument, n.string, n.freq, 0) / 10), 0) / under.length };
     })
   );
   bowStyle.hears = (places, ends) => {
@@ -695,7 +696,7 @@ export function planVoices(
         for (const t of times) {
           while (strokes[s + 1]?.time <= t + 1e-6) s++;
           while (distances[d + 1]?.time <= t + 1e-6) d++;
-          const contact = contactFor(under, distances[d].distance, on.instrument);
+          const contact = 1 - (1 - contactFor(under, distances[d].distance, on.instrument)) * (distances[d].closer ?? 1);
           power += loud * ((strokes[s].speed ?? 0) / (1 - contact)) ** 2;
         }
         return [{ time, seconds, level: 10 * Math.log10(Math.max(1e-9, (power / times.length) * reaches)), ...(unders[k][i].grace && { passing: true }) }];
@@ -731,7 +732,7 @@ export function planVoices(
       const starts = strokes.flatMap((a) => (a.bow ? [a] : [])).map(({ time, rings = 0, gathers }, k) => ({ time, rings, gathers, lasts: ends[k] - time }));
       placeByEar(on, planned, (time) => {
         const { time: start, lasts, ...stroke } = latest(starts, time);
-        return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance };
+        return { speed: latest(strokes, time).speed! * ringingSpeed(stroke, lasts, Math.max(0, time - start)), distance: latest(distances, time).distance * (latest(distances, time).closer ?? 1) };
       });
     }
 
@@ -815,13 +816,14 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
   let next = 0;
   let distance = 1;
   let further = 1;
+  let closer = 1;
   let force: number | undefined; // as planned, for a bow no further out than usual
   let lighter = 1;
   const inOrder = [...actions].sort((a, b) => a.time - b.time);
   let first = 0; // of those that are not over
   const planned = new Map(actions.flatMap((a) => (a.force === undefined ? [] : [[a, a.force] as const]))); // two of the times can be one action
   for (const time of [...new Set([...times, ...reach.map((r) => r.time), ...[...planned.keys()].map((a) => a.time)])].sort((a, b) => a - b)) {
-    while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1 } = reach[next++]);
+    while (reach[next]?.time <= time + 1e-6) ({ distance, further = 1, closer = 1 } = reach[next++]);
     while (inOrder[first]?.time <= time - 1e-6) first++;
     const now: Action[] = [];
     for (let i = first; inOrder[i]?.time < time + 1e-6; i++) now.push(inOrder[i]);
@@ -830,9 +832,10 @@ export function placeContact(actions: Action[], times: number[], reach: BowDista
     const held = at(time);
     if (!held.length) continue; // off the string
     const safe = instrument === "cello" && held.length === 1 && !held[0].slurred && held[0].end - held[0].start < RECOVERS_S ? 1 - STANDS_OUT.cello * BRIDGE_SHARE * (1 - held[0].stop) : 0;
-    const contact = Math.max(safe, contactFor(held, distance, instrument));
+    const near = (most: number): number => 1 - (1 - Math.max(safe, most)) * closer;
+    const contact = near(contactFor(held, distance, instrument));
     // the least weight goes with 1 / distance squared: as far as it does get further out
-    const usual = Math.max(safe, contactFor(held, distance / further, instrument));
+    const usual = near(contactFor(held, distance / further, instrument));
     const share = ((1 - usual) / (1 - contact)) ** 2;
     for (const a of weighted) a.force = planned.get(a)! * share;
     const change: Partial<Action> = {};
