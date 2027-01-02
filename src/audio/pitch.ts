@@ -39,16 +39,21 @@ export function detectPitch(analyser: AnalyserNode, sampleRate: number, harmonic
   let energy = 0;
   for (let i = 0; i < BUF.length; i++) energy += BUF[i] * BUF[i];
   if (energy / BUF.length < 1e-7) return 0;
-  const high = harmonic ? detectHigh(sampleRate) : 0;
-  if (high) return high;
-  const period = findPeriod(BUF, Math.floor(sampleRate / HIGHEST_HZ), Math.floor(sampleRate / LOWEST_HZ));
-  return period ? sampleRate / period : 0;
+  const low = findPeriod(BUF, Math.floor(sampleRate / HIGHEST_HZ), Math.floor(sampleRate / LOWEST_HZ));
+  const high = harmonic ? detectHigh(sampleRate) : null;
+  if (high) {
+    // a lower note with one strong overtone almost repeats at that overtone's period too
+    const times = low ? low.tau / high.tau : 0;
+    const overtone = low && Math.round(times) > 1 && Math.abs(times - Math.round(times)) < 0.08 && low.depth < high.depth - OCTAVE_MARGIN;
+    if (!overtone) return sampleRate / high.tau;
+  }
+  return low ? sampleRate / low.tau : 0;
 }
 
-function detectHigh(sampleRate: number): number {
+function detectHigh(sampleRate: number): Dip | null {
   for (let i = 0; i < FINE_BUF.length; i++) {
     const weights = BETWEEN[i % FINE];
-    const from = Math.floor(i / FINE);
+    const from = BUF.length - FINE_FROM + Math.floor(i / FINE); // the newest
     let v = 0;
     for (let k = 0; k < weights.length; k++) v += weights[k] * BUF[from + k];
     FINE_BUF[i] = v;
@@ -56,11 +61,14 @@ function detectHigh(sampleRate: number): number {
   const rate = sampleRate * FINE;
   // to twice the longest period, to tell a note from its octave
   const period = findPeriod(FINE_BUF, Math.floor(rate / HIGHEST_HARMONIC_HZ), Math.ceil((2.1 * rate) / HIGHEST_HZ));
-  return period && rate / period > HIGHEST_HZ ? rate / period : 0;
+  return period && rate / period.tau > HIGHEST_HZ ? { tau: period.tau / FINE, depth: period.depth } : null;
 }
 
-/** The period of `buf` in samples, between these two, or 0. */
-function findPeriod(buf: Float32Array, minLag: number, maxLag: number): number {
+/** A period in samples, and by how much the sound differs from one to the next. */
+type Dip = { tau: number; depth: number };
+
+/** The period of `buf`, between these two, if it has one. */
+function findPeriod(buf: Float32Array, minLag: number, maxLag: number): Dip | null {
   const n = buf.length;
   const d = new Float32Array(maxLag + 2);
   for (let tau = 1; tau <= maxLag + 1; tau++) {
@@ -81,7 +89,7 @@ function findPeriod(buf: Float32Array, minLag: number, maxLag: number): number {
   }
   // Every dip, with its position and depth interpolated between samples (a high
   // note's period is a few dozen samples, too coarse to compare depths raw).
-  const dips: { tau: number; depth: number }[] = [];
+  const dips: Dip[] = [];
   for (let tau = minLag; tau <= maxLag; tau++) {
     const [a, b, c] = [cmndf[tau - 1], cmndf[tau], cmndf[tau + 1]];
     if (b >= THRESHOLD || b > a || b >= c) continue;
@@ -95,5 +103,5 @@ function findPeriod(buf: Float32Array, minLag: number, maxLag: number): number {
   const dip = dips.find(
     (d) => !dips.some((e) => Math.abs(e.tau / d.tau - 2) < 0.08 && e.depth < d.depth - OCTAVE_MARGIN)
   );
-  return dip ? dip.tau : 0;
+  return dip ?? null;
 }

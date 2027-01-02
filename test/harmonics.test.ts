@@ -2,7 +2,11 @@ import { beforeAll, afterAll, describe, expect, it } from "vitest";
 import { StringSim } from "../src/audio/dsp/StringSim";
 import { HARMONIC_NODES, HIGHEST_HARMONIC, heldFreq, lowestNodeMode } from "../src/harmonics";
 import { nodeTargets, snapPosition } from "../src/input/snap";
-import { CELLO_STRINGS, STRINGS, TOUCH_PRESSURE } from "../src/instrument";
+import { ViolinSim } from "../src/audio/dsp/ViolinSim";
+import { Player } from "../src/player/player";
+import { PLAYER_DEFAULTS } from "../src/state";
+import { simViolin } from "./simViolin";
+import { CELLO_STRINGS, STRINGS, TOUCH_BOW_CLEARANCE, TOUCH_PRESSURE } from "../src/instrument";
 import type { InstrumentString } from "../src/instrument";
 
 const FS = 48000;
@@ -96,5 +100,62 @@ describe("high harmonics, with the bow near the bridge", () => {
         if (h === n) right++;
       }
     expect(right / heard.length, heard.join(" ")).toBeGreaterThanOrEqual(0.65);
+  });
+});
+
+describe("a light touch near the bridge", () => {
+  const E = STRINGS[3].spec;
+  const touching = (spec = E): StringSim => {
+    const sim = new StringSim(FS);
+    sim.setString(spec);
+    sim.fingerOn = sim.bowOn = true;
+    sim.fingerPressure = TOUCH_PRESSURE;
+    sim.bowPosition = 0.98;
+    sim.bowVelocity = 0.3;
+    return sim;
+  };
+  const block = new Float32Array(128);
+  type Inside = { dA: { value: number }; rfSm: { value: number }; clampedPositions(): [number, number] };
+
+  it("is never dragged over the nodes between, as it goes over to the nut's side and back", () => {
+    const sim = touching();
+    const { dA, rfSm } = sim as unknown as Inside;
+    const half = FS / (4 * E.f0);
+    let [near, far] = [0, 0];
+    for (const [from, to] of [[0.7, 0.9], [0.9, 0.7]])
+      for (let i = 0; i <= 400; i++) {
+        sim.fingerPosition = from + ((to - from) * i) / 400;
+        sim.beginBlock();
+        for (let k = 0; k < 128; k++) {
+          sim.tickBridgeRead();
+          sim.tickComplete();
+          if (Math.abs(dA.value - half) < 0.3 * half) expect(rfSm.value).toBeLessThan(0.01);
+        }
+        if (i > 100) {
+          if (dA.value < half) near++;
+          else far++;
+        }
+      }
+    expect(Math.min(near, far)).toBeGreaterThan(100); // it did go over, and back
+  });
+
+  it("leaves the bow where the player has it", () => {
+    const sim = touching(CELLO_STRINGS[0].spec);
+    sim.fingerPosition = 15 / 16;
+    sim.bowPosition = 15 / 16 + TOUCH_BOW_CLEARANCE;
+    for (let i = 0; i < 100; i++) sim.process(block);
+    expect((sim as unknown as Inside).clampedPositions()[1]).toBeCloseTo(sim.bowPosition, 9);
+  });
+
+  it.each([null, 0.9375])("is brought back to where a finger can press, also in mid-glide (to %f)", (glideTo) => {
+    const state = { ...PLAYER_DEFAULTS, tool: "bow" as const, leftMode: "touch" as "touch" | "press", stringIdx: 3 };
+    const hands = new Player(state, simViolin(new ViolinSim(FS, STRINGS.map((s) => s.spec), 3)));
+    hands.stopFinger(glideTo === null ? 0.9375 : 0.6);
+    hands.update(1 / 60);
+    if (glideTo !== null) hands.stopFinger(glideTo, true);
+    hands.update(1 / 60);
+    state.leftMode = "press";
+    for (let i = 0; i < 120; i++) hands.update(1 / 60);
+    expect(state.fingerPos).toBeCloseTo(0.918, 3);
   });
 });

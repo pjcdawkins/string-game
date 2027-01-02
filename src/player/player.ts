@@ -12,7 +12,7 @@
  * when `update(dt)` is called. Finger positions are taken as given: snapping
  * them to a guide is the input layer's business.
  */
-import { BOW_MAX, FINGER_RADIUS, STOP_PRESSURE, TOUCH_PRESSURE, fingerStop } from "../instrument";
+import { BOW_MAX, FINGER_RADIUS, STOP_PRESSURE, TOUCH_BOW_CLEARANCE, TOUCH_PRESSURE, fingerStop } from "../instrument";
 import { KEY_ATTACK, keyBite, keyRamp } from "./keyAttack";
 import { readPull } from "./pluck";
 import { EDGE_S, strokeSpeed } from "./strokeProfile";
@@ -124,10 +124,8 @@ const FINGER_MIN = -FINGER_RADIUS;
 // a bow can still fit between it and the bridge: a bow-clearance short of 7 mm
 // from a violin's bridge. (The bow itself can go nearer, BOW_MAX.)
 const FINGER_DRAG_MAX = 0.917957;
-// A light touch goes on to the 16th harmonic's last node, with the bow closer behind it: the edge of
-// the hair, tilted for a harmonic, just clears the fingertip.
+// A light touch goes on to the 16th harmonic's last node, with the bow closer behind it (TOUCH_BOW_CLEARANCE).
 const TOUCH_DRAG_MAX = 15 / 16;
-const TOUCH_BOW_CLEARANCE = 0.04;
 // Furthest the string can be pulled aside for a pluck (world units), and the
 // displacement at which the pluck reaches full force. Kept within a few lane
 // widths (the lanes sit 0.062..0.128 apart, see scene/lanes.ts) so the bend
@@ -785,9 +783,9 @@ export class Player {
         const roll = LEFT_PRESSURE[this.prevLeftMode] - LEFT_PRESSURE[state.leftMode];
         s.glideTarget = clamp((s.glideTarget ?? s.fingerPos) + FINGER_RADIUS * roll, FINGER_MIN, this.fingerMax);
       }
-      // a touch right at the bridge is too near it to press there
-      if (state.fingerPos > this.fingerMax) this.fingerGlideTarget = this.fingerMax;
-      if (s && s.fingerPos > this.fingerMax) s.glideTarget = this.fingerMax;
+      // a touch right at the bridge, or on its way there, is too near it to press
+      if ((this.fingerGlideTarget ?? state.fingerPos) > this.fingerMax) this.fingerGlideTarget = this.fingerMax;
+      if (s && (s.glideTarget ?? s.fingerPos) > this.fingerMax) s.glideTarget = this.fingerMax;
       this.prevLeftMode = state.leftMode;
     }
     // portamento: the finger slides toward its target position

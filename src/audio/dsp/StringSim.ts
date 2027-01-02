@@ -45,7 +45,7 @@ import { MEASURED_BODY } from "./bodyModes";
 import type { BodyModel } from "./bodyModes";
 import { ModalBank } from "./ModalBank";
 import { SecondPolarisation } from "./SecondPolarisation";
-import { MAX_STOP_NODE, fleshReach } from "../../instrument";
+import { MAX_STOP_NODE, TOUCH_BOW_CLEARANCE, fleshReach } from "../../instrument";
 
 export interface StringSpec {
   /** Open-string fundamental in Hz. */
@@ -232,6 +232,8 @@ const GLASS = { from: 0.07, at: 0.04, lighter: 1.5, louder: 0.6, least: 0.5 };
  * strong at the one place as at the other, so it picks out the same ones, and between it and the bridge there is no room for the bow:
  * held off by the shortest segments, on a violin's E it never got past the 6th harmonic's node. See MODEL_NOTES "High harmonics". */
 const TOUCH_ROOM = 8;
+/** It goes back only this much further out, so that a finger that rests there does not go to and fro. */
+const TOUCH_ROOM_BACK = 9;
 
 // Terminating-node positions (fraction of the string from the nut) over which
 // a stopped finger releases into the open string as it nears the nut. With the
@@ -518,6 +520,8 @@ export class StringSim {
   // a short string, so that the bow gets nearer the bridge (see brushes)
   private nearer = 0;
   private tgtNearer = 0;
+  private mirrored = false; // a touch near the bridge is worked out near the nut (see TOUCH_ROOM)
+  private hopping = false; // and is on its way there or back, off the string meanwhile
   private nutCoeff = 0.997;
   private impedance = 1; // see StringSpec.impedance
   // the string's own damping, all in one place: on the way from the finger (or the nut) to the bow
@@ -946,6 +950,7 @@ export class StringSim {
     this.pressSlow.flush();
     this.bowVelSm.flush();
     this.bowForceSm.flush();
+    this.nearer = flushed(this.nearer);
     this.temp = flushed(this.temp);
     this.rollSpring = flushed(this.rollSpring);
     if (this.bundles > 1) for (const a of [this.goesOn, this.comesBack, this.twist, this.heat, this.hairMoves]) for (let i = 0; i < this.bundles; i++) a[i] = flushed(a[i]);
@@ -1004,6 +1009,16 @@ export class StringSim {
   private brushes(): boolean {
     const q = this.fingerPressure;
     return this.contact && this.fingerOn && q > 0 && q <= HALF_IN0 && Math.abs(q - this.pressSlow.value) < HALF_LAG0;
+  }
+
+  /** See TOUCH_ROOM. The finger itself hardly moves as this changes, so it must not be dragged over all the nodes in between. */
+  private mirror(): void {
+    const room = ((1 - this.fingerNode()) * this.fs) / (2 * this.spec.f0);
+    const mirrored = this.brushes() && room < (this.mirrored ? TOUCH_ROOM_BACK : TOUCH_ROOM);
+    if (mirrored === this.mirrored) return;
+    this.mirrored = mirrored;
+    this.hopping = true;
+    this.rfSm.jump(0);
   }
 
   /** The delay of the filters at the bridge, in samples. */
@@ -1074,9 +1089,9 @@ export class StringSim {
     // pitch (and, for a light touch, the selected flageolet) keeps rising into
     // the very high register up to MAX_STOP_NODE, where the bow only just fits.
     const node = Math.max(0, this.fingerNode());
-    if ((1 - node) * this.fs < TOUCH_ROOM * 2 * this.spec.f0 && this.brushes()) return [Math.max(0, 1 - node), Math.min(0.99, this.bowPosition)];
+    if (this.mirrored) return [Math.max(0, 1 - node), Math.min(0.99, this.bowPosition)];
     const pf = Math.min(MAX_STOP_NODE, node);
-    const pb = Math.min(0.99, Math.max(pf + 0.05, this.bowPosition));
+    const pb = Math.min(0.99, Math.max(pf + (this.brushes() ? TOUCH_BOW_CLEARANCE : 0.05), this.bowPosition));
     return [pf, pb];
   }
 
@@ -1142,6 +1157,7 @@ export class StringSim {
   beginBlock(): void {
     if (this.bundles > 1) this.shareWeight();
     this.updateMaterial();
+    this.mirror();
     if (this.contact) {
       const beta = 1 - this.clampedPositions()[1]; // bow-bridge distance fraction
 
@@ -1160,7 +1176,8 @@ export class StringSim {
     this.tgtA = tA;
     this.tgtB = tB;
     this.tgtC = tC;
-    this.tgtRf = this.effectiveRf();
+    if (Math.abs(tA - this.dA.value) < 1) this.hopping = false;
+    this.tgtRf = this.hopping ? 0 : this.effectiveRf();
     this.updateHalfPress();
     const fingerTau = this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S);
     this.rfSm.setTimeConstant(fingerTau);

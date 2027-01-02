@@ -3034,7 +3034,7 @@ A violinist: taking the touching finger close to the bridge or the nut should go
 
 **What the short strings do now**, under a light touch that stays (`brushes` in `StringSim.ts`):
 
-- Within 8 samples of the bridge the touch is worked out at the same distance from the nut (all strings). Every harmonic is as strong at the one place as at the other.
+- Within 8 samples of the bridge the touch is worked out at the same distance from the nut (all strings). Every harmonic is as strong at the one place as at the other. It goes over and back with the finger off the string for some 12 ms, as it would otherwise brush all the nodes on the way.
 - The bow has its full weight near the bridge: `GLASS` took it for far too near, but what sounds is a short part of the string.
 - On the A, the E and the cello's A the hair is one bundle and the two samples of the unused dispersion filters are left out, so the bow gets to some 6% of the E instead of 10%. On the D and the cello's C these two made no clear difference.
 

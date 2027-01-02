@@ -176,6 +176,10 @@ export const BOW_MAX = 0.99;
  * speaking length ≈ a 5 mm fingertip contact radius. */
 export const FINGER_RADIUS = 0.015;
 
+/** How near the bow comes to a light touch, as a share of the string: the edge of the hair, tilted for a
+ * harmonic, just clears the fingertip. */
+export const TOUCH_BOW_CLEARANCE = 0.04;
+
 /** Pressure of a light touch, for a harmonic. */
 export const TOUCH_PRESSURE = 0.13;
 

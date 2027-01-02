@@ -658,17 +658,18 @@ export class SceneView {
   private buildNodeMarkers(): void {
     // natural-harmonic node markers: the shared node set (harmonics.ts) also
     // feeds the Touch-mode snap, so a dot and a snap target can never drift
-    for (const { p, n } of HARMONIC_NODES) {
+    HARMONIC_NODES.forEach(({ p, n }, i) => {
+      const gap = Math.min(p - (HARMONIC_NODES[i - 1]?.p ?? 0), (HARMONIC_NODES[i + 1]?.p ?? 1) - p);
       const c = new THREE.Color().setHSL(0.52 + (n - 2) * 0.07, 0.8, 0.6);
       const dot = new THREE.Mesh(
         // the high ones crowd together at the ends: small enough not to touch
-        new THREE.CircleGeometry(Math.min(0.025, (0.45 * STRING_LEN) / (n * (n - 1))), 20),
+        new THREE.CircleGeometry(Math.min(0.025, 0.45 * gap * STRING_LEN), 20),
         new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 })
       );
       dot.userData.p = p;
       dot.position.set(0, this.sToY(p), 0.005);
       this.nodeMarkers.add(dot);
-    }
+    });
     this.instrument.add(this.nodeMarkers);
   }
 
@@ -687,6 +688,7 @@ export class SceneView {
       const abs = stop + p * (1 - stop);
       d.position.x = laneX(this.activeString, abs);
       d.position.y = this.sToY(abs);
+      d.scale.setScalar(1 - stop); // as they are closer together
     }
   }
 
