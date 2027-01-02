@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Engine } from "../src/audio/engine";
 import type { Track } from "../src/audio/track";
+import { reloadIfReplaced } from "../src/replaced";
 
 const track: Track = { controls: [], strings: [], plucks: [], end: 10 };
 const page = { hidden: false, listeners: [] as (() => void)[], addEventListener: (_: string, f: () => void) => page.listeners.push(f) };
@@ -273,4 +274,8 @@ it("reloads an old page whose worklet is gone from the server, once", async () =
   await fail();
   await fail();
   expect(reload).toHaveBeenCalledTimes(1);
+  await reloadIfReplaced("/another.js");
+  expect(reload).toHaveBeenCalledTimes(2);
+  await fail(); // the first is not forgotten
+  expect(reload).toHaveBeenCalledTimes(2);
 });

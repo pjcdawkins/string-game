@@ -81,8 +81,8 @@ const MAX_COMING = 400;
 /** The most the audio's clock and the page's may differ in rate. */
 const CLOCK_DRIFT = 0.001;
 
-/** The worklet is given this long to load, in ms, then it is asked for again, with this much more
- * time at each attempt: a request made as the phone went to sleep or woke may never be answered. */
+/** The worklet is given this long to load, in ms, then it is asked for again, with twice the
+ * time at each attempt, up to LOAD_MOST_MS: a request made as the phone went to sleep or woke may never be answered. */
 const LOAD_MS = 8000;
 const LOAD_MOST_MS = 30000;
 
