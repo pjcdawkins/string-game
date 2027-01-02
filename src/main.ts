@@ -157,7 +157,7 @@ function frame(now: number): void {
   state.meter = shownEngine().heardMeter;
   if (engine.analyser) {
     // of two notes at once it would find neither, and a piece hides the tuner
-    state.detectedFreq = piece || played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate);
+    state.detectedFreq = piece || played.secondString ? 0 : detectPitch(engine.analyser, engine.analyser.context.sampleRate, hand.leftMode === "touch" && hand.fingerOn);
   }
 
   // --- visual string, or two: each swings by its share of the sound

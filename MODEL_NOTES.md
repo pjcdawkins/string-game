@@ -3020,6 +3020,30 @@ with next to no weight (0.15 at 0.5) is silent there on all of the strings, as i
 
 **Not in it**: the hiss of hair on the bridge. Pieces are as they were, but for a few bars of the Caprice, as only it goes nearer than 7% of what sounds.
 
+## High harmonics
+
+A violinist: taking the touching finger close to the bridge or the nut should go on giving new harmonics, but they "seem to stop at maybe around the 10th". On a violin it is hard to make one speak beyond the 12th or 13th, on a cello's C about the 16th.
+
+**Why they stopped.**
+
+- *The snap* knew the nodes up to the 8th harmonic, and pulled from well beyond the last: a tap on the 12th's node landed between the 9th's and the 10th's. Now it pulls no wider beyond the last node than within it, so from the 9th on the finger stays where it is put: those nodes are too close together for a snap to matter. They have dots up to the 12th, the same from both ends (`harmonics.ts`).
+- *The finger* stopped at 0.918 of the string, the 12th's last node. A light touch goes to 15/16.
+- *A light touch acted 0.002 past its middle*, where the 15th and 16th are 0.004 apart (`fleshReach`).
+- *The tuner* heard nothing above 2200 Hz, the 5th on the A. Under a light touch it reads to 11 kHz.
+- *The E* never passed the 6th or 7th with the bow near the bridge, and the A, from the bridge, the 9th. At 192 kHz the same E gave all from the 6th to the 16th: it has 36 samples from nut to bridge, and the shortest segments held finger and bow away.
+
+**What the short strings do now**, under a light touch that stays (`brushes` in `StringSim.ts`):
+
+- Within 8 samples of the bridge the touch is worked out at the same distance from the nut (all strings). Every harmonic is as strong at the one place as at the other. It goes over and back with the finger off the string for some 12 ms, as it would otherwise brush all the nodes on the way.
+- The bow has its full weight near the bridge: `GLASS` took it for far too near, but what sounds is a short part of the string.
+- On the A, the E and the cello's A the hair is one bundle and the two samples of the unused dispersion filters are left out, so the bow gets to some 6% of the E instead of 10%. On the D and the cello's C these two made no clear difference.
+
+With the bow at 0.93 to 0.98 and a weight of 0.3 to 0.9, the harmonic aimed at among the 6th to 14th, from either end: G 75 of 93, A 65, E 64. To the 9th they are nearly all right; from the 10th a neighbour may speak, and beyond the 12th often the open string. With the bow at its usual 0.88 the 7th and 8th often fail, as it is then on their node, or close.
+
+**A sweep**, 3 s from 0.3 of the string to 1/16 under a moving bow, or back, from either end, goes through the harmonics one or two at a time. It hangs on to the last one for a moment, by up to two or three when it goes up to the 14th. Further from the ends, with the bow near the bridge, high ones with a node there speak as well (the 10th at 3/10, the 11th at 3/11).
+
+*Not adopted*: a firmer touch (0.16) gave A 74 and E 70, but firmer ones turn into a stop under a heavy bow (see "Half-pressed finger").
+
 ## The problem
 
 A bow attack does not automatically produce Helmholtz motion (the fundamental

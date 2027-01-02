@@ -175,7 +175,8 @@ impossible until the bowing finger lifted.
   scale (see `src/input/snap.ts`; a tap snaps more firmly than a glissando, and
   the snap alone carries on past the board's end),
   *Snap to nodes* is a checkbox (also on by default) doing the same for a
-  Touch-mode finger and the natural-harmonic nodes, and *GitHub repo* (with
+  Touch-mode finger and the natural-harmonic nodes up to the 8th harmonic (the dots go on
+  to the 12th, near the two ends), and *GitHub repo* (with
   the GitHub mark) links out to the source. The Guides select is always
   live; the two snap rows swap roles with the finger mode — *Snap to guides*
   grays out in Touch mode (and whenever Guides is Off), the node toggle in

@@ -45,7 +45,7 @@ import { MEASURED_BODY } from "./bodyModes";
 import type { BodyModel } from "./bodyModes";
 import { ModalBank } from "./ModalBank";
 import { SecondPolarisation } from "./SecondPolarisation";
-import { FINGER_RADIUS, MAX_STOP_NODE } from "../../instrument";
+import { MAX_STOP_NODE, TOUCH_BOW_CLEARANCE, fleshReach } from "../../instrument";
 
 export interface StringSpec {
   /** Open-string fundamental in Hz. */
@@ -227,6 +227,13 @@ const BLOCK = 128;
  * most weight a full note bears and 2 for the least it needs), but no less than `least` for its speed, if it had that, or a high note would not sound. And it is heard louder, as the same bow moves the bridge more from nearer (`louder`: by the whole of it in theory, and here by what the G and D do). From `from` (the distance as a share of the string that
  * sounds) this comes in, and at `at` it is all there. Nothing is taken to be nearer than that, as the G and D hardly are. See MODEL_NOTES.md, "Sul ponticello". */
 const GLASS = { from: 0.07, at: 0.04, lighter: 1.5, louder: 0.6, least: 0.5 };
+
+/** A light touch nearer the bridge than this (samples) is worked out at the same distance from the nut. Every harmonic is as
+ * strong at the one place as at the other, so it picks out the same ones, and between it and the bridge there is no room for the bow:
+ * held off by the shortest segments, on a violin's E it never got past the 6th harmonic's node. See MODEL_NOTES "High harmonics". */
+const TOUCH_ROOM = 8;
+/** It goes back only this much further out, so that a finger that rests there does not go to and fro. */
+const TOUCH_ROOM_BACK = 9;
 
 // Terminating-node positions (fraction of the string from the nut) over which
 // a stopped finger releases into the open string as it nears the nut. With the
@@ -509,6 +516,12 @@ export class StringSim {
   private bridgeLP = new OnePoleLP();
   private disp1 = new AllpassDispersion();
   private disp2 = new AllpassDispersion();
+  // How much of the two samples that disp1 and disp2 take is left out, 0 to 1, under a light touch on
+  // a short string, so that the bow gets nearer the bridge (see brushes)
+  private nearer = 0;
+  private tgtNearer = 0;
+  private mirrored = false; // a touch near the bridge is worked out near the nut (see TOUCH_ROOM)
+  private hopping = false; // and is on its way there or back, off the string meanwhile
   private nutCoeff = 0.997;
   private impedance = 1; // see StringSpec.impedance
   // the string's own damping, all in one place: on the way from the finger (or the nut) to the bow
@@ -826,7 +839,7 @@ export class StringSim {
 
     // boost the low strings so they read as present as the highs (see the
     // PLUCK_LF_* notes) — a √-frequency tilt anchored at the top string
-    const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    const comp = this.atBridgeDelay();
     const freq = this.fs / Math.max(1, 2 * total + comp);
     const lfGain = Math.min(PLUCK_LF_MAX, Math.max(1, Math.pow(PLUCK_LF_REF_HZ / freq, PLUCK_LF_TILT)));
     // a tighter string turns the same pull into a bigger bridge force (see the
@@ -937,6 +950,7 @@ export class StringSim {
     this.pressSlow.flush();
     this.bowVelSm.flush();
     this.bowForceSm.flush();
+    this.nearer = flushed(this.nearer);
     this.temp = flushed(this.temp);
     this.rollSpring = flushed(this.rollSpring);
     if (this.bundles > 1) for (const a of [this.goesOn, this.comesBack, this.twist, this.heat, this.hairMoves]) for (let i = 0; i < this.bundles; i++) a[i] = flushed(a[i]);
@@ -946,7 +960,7 @@ export class StringSim {
 
   getState(): SimState {
     const total = this.dA.value + this.dB.value + this.dC.value;
-    const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    const comp = this.atBridgeDelay();
     const vibLen = (this.effectiveRf() > 4 ? this.dB.value + this.dC.value : total) + 2 * this.across + this.material.phaseDelay() / 2;
     const roundTrip = 2 * vibLen + comp;
     return {
@@ -984,10 +998,35 @@ export class StringSim {
     const sounds = this.effectiveRf() > 4 ? 1 - pf : 1;
     const meant = (1 - pb) / sounds;
     const near = 1 - ramp(meant, GLASS.at, GLASS.from);
-    if (!this.bowOn || near === 0) return 1;
-    const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    // what sounds under a light touch is a harmonic, a small part of the string, and the bow is not near the bridge for that
+    if (!this.bowOn || near === 0 || this.brushes()) return 1;
+    const comp = this.atBridgeDelay();
     const is = ((dC + this.across + comp / 2) * 2 * this.spec.f0) / (this.fs * sounds);
     return Math.max(1, is / Math.max(GLASS.at, meant)) ** near;
+  }
+
+  /** Under a finger that touches the string lightly, for a harmonic, and stays: not one on its way down or up, nor one on the nut. */
+  private brushes(): boolean {
+    const q = this.fingerPressure;
+    return this.contact && this.fingerOn && q > 0 && q <= HALF_IN0 && this.fingerNode() > NUT_OPEN && Math.abs(q - this.pressSlow.value) < HALF_LAG0;
+  }
+
+  /** See TOUCH_ROOM. The finger itself hardly moves as this changes, so it must not be dragged over all the nodes in between. */
+  private mirror(): void {
+    const room = ((1 - this.fingerNode()) * this.fs) / (2 * this.spec.f0);
+    // one left on a string that the bow has gone from stays as it is until it lifts
+    const left = this.mirrored && this.fingerOn && !this.contact;
+    const mirrored = left || (this.brushes() && room < (this.mirrored ? TOUCH_ROOM_BACK : TOUCH_ROOM));
+    if (mirrored === this.mirrored) return;
+    this.mirrored = mirrored;
+    this.hopping = true;
+    this.rfSm.jump(0);
+    this.halfSm.jump(0);
+  }
+
+  /** The delay of the filters at the bridge, in samples. */
+  private atBridgeDelay(): number {
+    return this.bridgeLP.phaseDelay() + (this.disp1.delayAtDC() + this.disp2.delayAtDC()) * (1 - this.tgtNearer);
   }
 
   private nutFade(): number {
@@ -1001,7 +1040,7 @@ export class StringSim {
     this.tgtHalf = 0;
     // not on a string the hand has left: the finger ViolinSim relaxes there
     // crosses the zone slowly, and is meant to damp the string, not rattle it
-    if (!this.contact || q <= HALF_IN0 || q >= HALF_OUT1) return;
+    if (this.hopping || !this.contact || q <= HALF_IN0 || q >= HALF_OUT1) return;
     const lag = Math.abs(q - this.pressSlow.value);
     this.tgtHalf =
       ramp(q, HALF_IN0, HALF_IN1) *
@@ -1044,7 +1083,7 @@ export class StringSim {
    * pressure between those extremes — the flesh flattens as the finger leans
    * in — which also keeps a mode switch under a latched finger continuous. */
   private fingerNode(): number {
-    return this.fingerPosition + FINGER_RADIUS * Math.min(1, Math.max(0, this.fingerPressure));
+    return this.fingerPosition + fleshReach(this.fingerPressure);
   }
 
   private clampedPositions(): [number, number] {
@@ -1052,13 +1091,15 @@ export class StringSim {
     // node may run well past the fingerboard's end toward the bridge — the
     // pitch (and, for a light touch, the selected flageolet) keeps rising into
     // the very high register up to MAX_STOP_NODE, where the bow only just fits.
-    const pf = Math.min(MAX_STOP_NODE, Math.max(0, this.fingerNode()));
-    const pb = Math.min(0.99, Math.max(pf + 0.05, this.bowPosition));
+    const node = Math.max(0, this.fingerNode());
+    if (this.mirrored) return [Math.max(0, 1 - node), Math.min(0.99, this.bowPosition)];
+    const pf = Math.min(MAX_STOP_NODE, node);
+    const pb = Math.min(0.99, Math.max(pf + (this.brushes() ? TOUCH_BOW_CLEARANCE : 0.05), this.bowPosition));
     return [pf, pb];
   }
 
   private delayTargets(): [number, number, number] {
-    const comp = this.bridgeLP.phaseDelay() + this.disp1.delayAtDC() + this.disp2.delayAtDC();
+    const comp = this.atBridgeDelay();
     const MIN = 2; // samples in each segment
     // tension modulation: vibration amplitude stretches the string slightly,
     // raising the pitch — shorten all segments by the same factor. The detune is
@@ -1078,7 +1119,8 @@ export class StringSim {
     // past the fingerboard's end what sounds can be shorter than the hair is wide: then only some of it fits
     const stopped = this.effectiveRf() > 4;
     const room = (stopped ? 1 - pf : 1) * oneWay - (this.material.phaseDelay() + comp) / 2 - 2 * MIN;
-    const fits = Math.max(1, Math.min(this.wide, 1 + this.steps * Math.floor(room)));
+    // on a short string the hair's width would keep the bow from the bridge, where it has to be for a high harmonic
+    const fits = this.steps > 1 && this.brushes() ? 1 : Math.max(1, Math.min(this.wide, 1 + this.steps * Math.floor(room)));
     if (fits !== this.bundles) this.fitHair(fits);
     const { across } = this;
     let dB = (pb - pf) * oneWay - this.material.phaseDelay() / 2 - across;
@@ -1118,6 +1160,7 @@ export class StringSim {
   beginBlock(): void {
     if (this.bundles > 1) this.shareWeight();
     this.updateMaterial();
+    this.mirror();
     if (this.contact) {
       const beta = 1 - this.clampedPositions()[1]; // bow-bridge distance fraction
 
@@ -1131,11 +1174,13 @@ export class StringSim {
       this.bridgeLP.a = 0.12 + 0.5 * this.spec.darkness;
     }
 
+    this.tgtNearer = this.steps > 1 && this.spec.stiffness === 0 && this.brushes() ? 1 : 0;
     const [tA, tB, tC] = this.delayTargets();
     this.tgtA = tA;
     this.tgtB = tB;
     this.tgtC = tC;
-    this.tgtRf = this.effectiveRf();
+    if (Math.abs(tA - this.dA.value) < 1) this.hopping = false;
+    this.tgtRf = this.hopping ? 0 : this.effectiveRf();
     this.updateHalfPress();
     const fingerTau = this.fs * (this.fingerOn ? FINGER_TAU_S : FINGER_LIFT_TAU_S);
     this.rfSm.setTimeConstant(fingerTau);
@@ -1163,6 +1208,7 @@ export class StringSim {
     dA.value += dA.coeff * (this.tgtA - dA.value);
     dB.value += dB.coeff * (this.tgtB - dB.value);
     dC.value += dC.coeff * (this.tgtC - dC.value);
+    this.nearer += dC.coeff * (this.tgtNearer - this.nearer);
     if (dA.value !== tapA.delay) {
       tapA.delay = dA.value;
       tapA.aim();
@@ -1207,7 +1253,7 @@ export class StringSim {
       // both directions stretch the string, so both count; the second is never
       // bowed, so it carries no steady offset to take out
       const rf = this.rfSm.value;
-      this.pol2.tick(dA.value, dB.value + dC.value + 2 * this.across, this.nutCoeff, rf, fleshLoss(rf), this.bowForceSm.value);
+      this.pol2.tick(dA.value, dB.value + dC.value + 2 * this.across - this.nearer, this.nutCoeff, rf, fleshLoss(rf), this.bowForceSm.value);
       sq += this.pol2.atBridge * this.pol2.atBridge;
     }
     this.amp2 = (1 - this.amp2Coeff) * (this.amp2 + this.amp2Coeff * sq);
@@ -1215,7 +1261,8 @@ export class StringSim {
     const { bridgeLP } = this;
     bridgeLP.y1 = (1 - bridgeLP.a) * atBridge + bridgeLP.a * bridgeLP.y1;
     const lossy = bridgeLP.gain * bridgeLP.y1;
-    this.sBridgeR = this.disp2.process(this.disp1.process(lossy));
+    const late = this.disp2.process(this.disp1.process(lossy));
+    this.sBridgeR = late + this.nearer * (lossy - late);
     // the siblings also feel the second direction, as faintly as the body does
     this.atTheBridge = this.pol2.active ? lossy + this.pol2.transmitted : lossy;
   }

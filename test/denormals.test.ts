@@ -79,6 +79,14 @@ describe("decay to silence", () => {
     run(0.3);
     v.fingerPressure = 1;
     run(0.5);
+    v.selectString(3); // a light touch on a short string, let go
+    v.fingerPressure = 0.13;
+    run(0.3);
+    v.fingerOn = false;
+    run(0.1);
+    v.fingerOn = true;
+    v.fingerPressure = 1;
+    run(0.1);
     v.selectString(1); // the finger left behind relaxes, then lifts
     v.bowOn = v.fingerOn = false;
     v.pluck(1, 0.02);

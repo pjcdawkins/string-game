@@ -44,4 +44,18 @@ describe("detectPitch", () => {
       expect(Math.abs(detectPitch(analyser as unknown as AnalyserNode, FS) / f - 1)).toBeLessThan(0.01);
     }
   });
+
+  it("reads high harmonics under a light touch, and low ones as before", () => {
+    for (const f of [130.4, 392, 1320, 2150, 2250, 3960, 5280, 7040, 7920, 10560]) {
+      const note = Float32Array.from({ length: 2048 }, (_, i) => 0.1 * (Math.sin((2 * Math.PI * f * i) / FS) + 0.3 * Math.sin((4 * Math.PI * f * i) / FS + 1)));
+      const analyser = { getFloatTimeDomainData: (b: Float32Array) => b.set(note) } as unknown as AnalyserNode;
+      expect(Math.abs(detectPitch(analyser, FS, true) / f - 1)).toBeLessThan(0.005);
+    }
+  });
+
+  it.each([1760, 2640])("does not take a note under a light touch for its strong overtone (%i Hz)", (f) => {
+    const note = Float32Array.from({ length: 2048 }, (_, i) => 0.02 * (Math.sin((2 * Math.PI * f * i) / FS) + 5 * Math.sin((6 * Math.PI * f * i) / FS)));
+    const analyser = { getFloatTimeDomainData: (b: Float32Array) => b.set(note) } as unknown as AnalyserNode;
+    expect(Math.abs(detectPitch(analyser, FS, true) / f - 1)).toBeLessThan(0.005);
+  });
 });
