@@ -20,9 +20,9 @@ const UP = { most: 0.4, leastS: 0.12, blend: 0.08, left: 0.012 };
 /** All of the hair is on the string for `flat` seconds, and `rolls` later no less than `least` of it. The fingers begin to roll it back `before` the next stroke.
  * That is for notes up to `high` (Hz), and not at all from so many `octaves` above: there flat hair hisses, and the bow is tilted as it was planned. */
 const HAIR = { flat: 0.1, rolls: 0.3, least: 0.92, before: 0.08, high: 500, octaves: 0.7 };
-/** Two strings are gripped alike, each with its share of the weight, but only until they sound, and then the weight is as planned: they leave the bow no room to go further out, and so much for long pulls them
+/** Two strings are gripped alike, each with its share of the weight, but only until they sound, and then they have together no less than `then` of what one takes: they leave the bow no room to go further out, and so much for long pulls them
  * sharp, each by its own amount. The one with less of the weight counts as having the share `least`: the other would be crushed for one that is only brushed. */
-const PAIRED = { untilS: 0.1, fadesS: 0.12, least: 0.35 };
+const PAIRED = { untilS: 0.1, fadesS: 0.12, least: 0.35, then: { violin: 0.65, cello: 1 } };
 const STEP_S = 0.004;
 const HAIR_STEP_S = 0.02;
 
@@ -87,7 +87,7 @@ export function grip(
   const [topAt, stringsAt, sharedAt] = [top, strings, shared].map(valueAt);
   /** How much more weight it takes on two strings, `u` seconds into the stroke, for the one with less of it to have enough. */
   const forBoth = (time: number, u: number): number =>
-    stringsAt(time) > 1 ? (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time))) : 1;
+    stringsAt(time) > 1 ? Math.max(PAIRED.then[instrument], (1 - smooth((u - PAIRED.untilS) / PAIRED.fadesS)) / Math.max(PAIRED.least, Math.min(sharedAt(time), 1 - sharedAt(time)))) : 1;
   const speeds: Curve = [];
   const weights: Curve = [];
   for (const { time: from, end, upS, noteEnd = Infinity, ahead = GRIP.ahead } of strokes) {

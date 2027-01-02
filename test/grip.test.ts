@@ -63,12 +63,13 @@ describe("a bow that grips the string", () => {
     expect((at(both.force, 1.3) * 0.13) / at(both.velocity, 1.3)).toBeCloseTo(2 * most(1175), 6);
   });
 
-  it("grips both of two strings until they sound, also the one with less of the weight, and then is as planned", () => {
+  it("grips both of two strings until they sound, also the one with less of the weight, and then the two together like one", () => {
     const one = at(played().force, 1.08);
     expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.08)).toBeCloseTo(2 * one, 6);
     expect(at(played({ strings: steady(2), share: steady(0.6) }).force, 1.08) * 0.4).toBeCloseTo(one, 6);
     expect(at(played({ strings: steady(2), share: steady(0.95) }).force, 1.08)).toBeLessThan(3 * one);
-    expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.4)).toBe(0.4);
+    const later = at(played().force, 1.4);
+    expect(at(played({ strings: steady(2), share: steady(0.5) }).force, 1.4)).toBeCloseTo(0.65 * later, 6); // on a violin, or it goes sharp
   });
 
   it("keeps its grip with an unsteady arm", () => {

@@ -2908,6 +2908,12 @@ A cello's double stops also had 0.65 of the weight (`FULL.paired`), for their tu
 
 `npm run listen`, 3 takes of all scores, before that last step for high notes: in the cello's six pieces small slips 117 to 24 a take and slow starts 70 to 22; wrong notes in all fourteen 20.3 to 14.0. After it La Folia's hiss is 8.3 for 7.3 (14.7 without). A G4 in its bar 116 now starts an octave high.
 
+"They are still too light, the notes afterwards sound really abruptly louder." Means over a note had hidden it. Measured at the start and the end of each, through the body:
+
+- *They died away*, by 6 dB: a chord closed like a sung note, gave way to weaker beats as well, and had no least weight once it sounded. Now it is not let go below `HELD_OUT` of its fullest, and two strings have together what one takes to grip, on the violin 0.65 of it (`PAIRED.then`).
+- *What came next was forced.* "A long note sings with nearly the whole bow" (`SINGS`) was a floor under every long *stroke*: eighths of 0.7 s next to chords that had none of it, and three slurred sixteenths in bar 4 of the cello's Sarabande at 52 cm/s, where the player's ear asked for 12.
+  "Rules should not 'force' anything above the player's ear." So it counts notes and not strokes, from 0.8 s on, and is a wish: no note is more than `OVER` dB over the line for it. The rule about a downbeat after a long slur ("One bow") went, as it is not needed. The downbeats of La Folia's theme, which had stood 5 to 7 dB over the rest, come closer too.
+
 The violinist's bowing for bars 1 and 2 of the Sarabanda is down, up, up.
 
 ### An octave up the D string
