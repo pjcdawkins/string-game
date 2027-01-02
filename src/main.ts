@@ -17,6 +17,7 @@ import type { Hands } from "./pieces/perform";
 import { BOW_MAX, DOWN_BOW, fingerStop, FINGER_RADIUS, STOP_PRESSURE } from "./instrument";
 import { Player, BOW_END, LEFT_PRESSURE } from "./player/player";
 import type { InstrumentName } from "./instrument";
+import { reloadIfReplaced } from "./replaced";
 import { state, notify } from "./state";
 import { choseInstrument, onInstrumentVisited, openingInstrument, pieceAt } from "./route";
 import "@fontsource/spectral/latin-500.css";
@@ -61,7 +62,11 @@ const input = new Interactions(view, canvas, player);
 new Keyboard(player, input);
 
 // pieces that the violin or the cello plays by itself
-const loadPieces = () => import("./pieces/catalog");
+const loadPieces = () =>
+  import("./pieces/catalog").catch((err: unknown) => {
+    void reloadIfReplaced();
+    throw err;
+  });
 let pieceWas: Status = "stopped";
 const pieceChanged = (status: Status): void => {
   listen.sync(status);

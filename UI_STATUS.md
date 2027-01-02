@@ -95,7 +95,8 @@ impossible until the bowing finger lifted.
   audio rests in the background. The screen is kept awake while it plays, where the browser allows.
 - **Sound hint** — "Sound loading…" until the audio is built, then "Tap for sound" until a tap lets it run. If loading
   hangs or fails, as when a phone wakes, it is tried again: after 8 s, when the page comes back into view, or at a tap.
-  If the site was deployed since the page was loaded, and its audio script is gone, the page reloads once (`src/audio/replaced.ts`).
+  If the site was deployed since the page was loaded, and its audio script is gone, the page reloads once (`src/replaced.ts`).
+  So it does if the list of pieces is gone when Listen is first opened; it then has to be opened again.
 - **A link to a piece** — `/violin/god-rest-you-merry`: the instrument, then the score's file name (`src/route.ts`).
   A card offers to play it, as browsers allow no sound before a tap; the help stays away. When the
   piece ends or is stopped, a second card says how to play, once; if the user took over, only

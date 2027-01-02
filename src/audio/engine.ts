@@ -6,7 +6,7 @@
 import { HeardClock } from "./heardClock";
 import workletUrl from "./processor.worklet.ts?worker&url";
 import { bodyImpulse, OUTPUTS } from "./dsp/body";
-import { reloadIfReplaced } from "./replaced";
+import { reloadIfReplaced } from "../replaced";
 import { firstEchoes, roomImpulse } from "./reverb";
 import { STRINGS_OF } from "../instrument";
 import type { InstrumentName } from "../instrument";

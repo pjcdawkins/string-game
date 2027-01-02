@@ -5,8 +5,9 @@
  */
 const KEY = "reloadedFor";
 
-/** Reload the page if the script at `url` is no longer on the server; once only for each. */
-export async function reloadIfReplaced(url: string): Promise<void> {
+/** Reload the page if the script at `url` is no longer on the server; once only for each. By default that is
+ * the page's main script, which is renamed whenever one that it loads later is. */
+export async function reloadIfReplaced(url: string = import.meta.url): Promise<void> {
   try {
     const answer = await fetch(url, { cache: "no-store" });
     const gone = answer.status === 404 || (answer.ok && !/javascript/.test(answer.headers.get("content-type") ?? ""));
