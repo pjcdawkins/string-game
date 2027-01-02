@@ -1357,13 +1357,15 @@ const DRIFT = Math.log(4 / 3) / REACH_STEPS;
  * Where the bow is as it moves from one distance to the next. Away from the bridge it goes before
  * the change, while the bow is still heavy, and towards it after, once it is heavy: a light
  * bow near the bridge is what catches the wrong note. `drifts`: in a plan whose long bows have a shape,
- * any change smaller than DRIFT is made in one go, under whichever bow it comes.
+ * any change smaller than DRIFT is made in one go, under whichever bow it comes. `placed`: how far out the bow really gets with what is held at a time.
  */
-export function reachSteps(reach: BowDistance[], drifts = false): BowDistance[] {
+export function reachSteps(reach: BowDistance[], drifts = false, placed: (to: BowDistance, time: number) => number = ({ distance, closer = 1 }) => distance * closer): BowDistance[] {
   return reach.flatMap((to, i) => {
     const from = reach[i - 1];
-    if (!from || (drifts && Math.abs(Math.log((to.distance * (to.closer ?? 1)) / (from.distance * (from.closer ?? 1)))) < DRIFT)) return [to];
-    const away = to.distance * (to.closer ?? 1) > from.distance * (from.closer ?? 1);
+    if (!from) return [to];
+    const [now, before] = [to, from].map((r) => placed(r, to.time));
+    if (drifts && Math.abs(Math.log(now / before)) < DRIFT) return [to];
+    const away = now > before;
     const room = away ? to.time - from.time : (reach[i + 1]?.time ?? Infinity) - to.time;
     const takes = Math.min(REACH_S, room / 2);
     return Array.from({ length: REACH_STEPS }, (_, k) => ({

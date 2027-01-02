@@ -190,7 +190,7 @@ export function perform(actions: Action[], end: number, instrument: InstrumentNa
     const starts = newStroke !== undefined && same(a.time, newStroke);
     const holds = gripping[gripping.length - 1];
     if (drawn?.prompt && holds?.end === Infinity && handsMove(a) && !a.hold && bowed().length === 1) holds.noteEnd ??= a.time;
-    if (holds?.end === Infinity && handsMove(a)) holds.movesAt ??= a.time;
+    if (holds?.end === Infinity && (handsMove(a) || a.slide?.length)) holds.movesAt ??= a.time;
     const rolling = rolls[rolls.length - 1];
     if (rolling?.end === Infinity && (starts || handsMove(a))) rolling.end = a.time;
     const caught = catches[catches.length - 1];

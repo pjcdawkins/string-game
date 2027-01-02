@@ -790,7 +790,12 @@ export function planVoices(
     const { retakes, distances } = drawBow(actions, bow, ends, bowStyle, heard.light, places);
     firmlyInto(actions, bow, evenly, on.instrument);
     if (style.gentle) letIn(actions, bow, evenly, Math.min(1, style.gentle));
-    placeContact(actions, times, reachSteps(distances, !!style.shape), at, on.instrument);
+    // how far out that is for the notes that are held, which may keep it in
+    const outAt = (bow: BowDistance, time: number): number => {
+      const held = at(time);
+      return held.length ? 1 - placedFor(held, bow, on.instrument) : bow.distance * (bow.closer ?? 1);
+    };
+    placeContact(actions, times, reachSteps(distances, !!style.shape, outAt), at, on.instrument);
     keepFingers(actions, kept);
     return { kept, notes: planned, actions, compromises, retakes, seconds, shifts, slides: heard.kinds, slower };
   };
